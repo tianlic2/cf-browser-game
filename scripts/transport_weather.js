@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { freightGust } from './transport_wind.js';
+import { hasDirectRainPath } from './transport_rain_acoustics.js';
 
 // A column follows the wind all the way to its first exposed surface. Intersect
 // the imported convex hulls once at load time, including sloping roofs.
@@ -171,8 +172,12 @@ export function createTransportRain(brushes, cover) {
           const distance=(d.x-eye.x)**2+(d.y-eye.y)**2+(d.z-eye.z)**2;
           if (distance>100) continue;
           const score=d.size/(3+distance);
-          if (d.kind===1 && score>steelScore) {steel=d;steelScore=score;}
-          if (d.kind===2 && score>canvasScore) {canvas=d;canvasScore=score;}
+          if (d.kind===1 && now>=nextSteel && score>steelScore && hasDirectRainPath(physical,eye,d)) {
+            steel=d;steelScore=score;
+          }
+          if (d.kind===2 && now>=nextCanvas && score>canvasScore && hasDirectRainPath(physical,eye,d)) {
+            canvas=d;canvasScore=score;
+          }
         }
       }
     if (steel && now>=nextSteel) {emit(steel);nextSteel=now+.14+steel.phase*.14;}
@@ -196,7 +201,7 @@ const freightDoorways = [
 // envelopes keep the patter and the thunder roll smooth between rendered frames.
 export function createTransportStormAudio() {
   let graph=null, rainBuffer=null, rollBuffer=null;
-  let audibleHits=false, cabin=null;
+  let audibleHits=false;
   const doorWeights=[0,0];
   function recording(file,store) {
     const url=new URL('../audio/weather/'+file,import.meta.url);
@@ -218,14 +223,6 @@ export function createTransportStormAudio() {
   const lastVariant=[-1,-1];
   function impact(sfx,hit) {
     if (!graph || !taps || !audibleHits) return;
-    if (cabin) {
-      // Only exposed hits with a clear line through either opening enter the cabin.
-      const dz=hit.z-graph.eyeZ;
-      const t=dz ? (cabin.z-graph.eyeZ)/dz : -1;
-      if (t<0 || t>1) return;
-      const crossing=graph.eyeX+t*(hit.x-graph.eyeX);
-      if (!cabin.openings.some(([x,w])=>Math.abs(crossing-x)<w)) return;
-    }
     const steel=hit.kind===1, family=steel?0:1;
     const variant=(lastVariant[family]+1+Math.floor(Math.random()*5))%6;
     lastVariant[family]=variant;
@@ -253,7 +250,7 @@ export function createTransportStormAudio() {
     for (const voice of thunderVoices) voice.stop(now+.1);
     thunderVoices.clear();
     graph=null;
-    cabin=null;audibleHits=false;
+    audibleHits=false;
   }
   function start(sfx) {
     const ctx=sfx.ctx;
@@ -269,6 +266,9 @@ export function createTransportStormAudio() {
     const tapFilter=ctx.createBiquadFilter();
     tapFilter.type='lowpass';tapFilter.Q.value=.55;
     tapBus.connect(tapFilter).connect(bus);
+    const thunderFilter=ctx.createBiquadFilter(), thunderGain=ctx.createGain();
+    thunderFilter.type='lowpass';thunderFilter.Q.value=.65;
+    thunderFilter.connect(thunderGain).connect(bus);
     // Use the same loop and clock for all paths. The broad stereo bed remains
     // audible under cover; direct upper frequencies arrive at the doorways.
     const doorFilter=ctx.createBiquadFilter();
@@ -280,24 +280,25 @@ export function createTransportStormAudio() {
       doorFilter.connect(level).connect(pan).connect(bus);
       return {level,pan};
     });
-    graph={ctx,bus,source:null,filter,level,tapBus,tapFilter,doorFilter,doors,targets:new Map(),side:null};
+    graph={ctx,bus,source:null,filter,level,tapBus,tapFilter,thunderFilter,thunderGain,
+      doorFilter,doors,targets:new Map(),side:null};
     nextFlash=ctx.currentTime+4+Math.random()*2;
     flashAt=-100;
   }
-  function roll(at, strength, inside) {
-    const {ctx,bus}=graph;
+  function roll(at, strength) {
+    const {ctx,thunderFilter}=graph;
     const src=ctx.createBufferSource(), low=ctx.createBiquadFilter(), gain=ctx.createGain();
     src.buffer=rollBuffer;
     src.playbackRate.value=.86+Math.random()*.12;
     low.type='lowpass'; low.Q.value=.74;
-    low.frequency.setValueAtTime(inside?440:1050,at);
+    low.frequency.setValueAtTime(1050,at);
     low.frequency.exponentialRampToValueAtTime(105,at+.85);
     low.frequency.exponentialRampToValueAtTime(60,at+3.9);
-    const peak=(inside?.69:1)*strength, env=gain.gain;
+    const peak=strength, env=gain.gain;
     env.setValueAtTime(.0001,at);
     for (const [delay,amplitude] of [[.08,1.25],[.32,.39],[.77,.92],[1.24,.33],[1.76,.61],[2.6,.32],[4.4,.001]])
       env.exponentialRampToValueAtTime(peak*amplitude,at+delay);
-    src.connect(low).connect(gain).connect(bus);
+    src.connect(low).connect(gain).connect(thunderFilter);
     thunderVoices.add(src);
     src.onended=()=>{thunderVoices.delete(src);gain.disconnect();};
     src.start(at);src.stop(at+4.5);
@@ -322,8 +323,6 @@ export function createTransportStormAudio() {
     const nearCabin=Math.abs(eye.x)<15.4 && eye.y<3.16 && depth> -2.8;
     // At roof height an outdoor player still hears the open-deck mix.
     const threshold=nearCabin ? THREE.MathUtils.smoothstep(depth,-2.8,1.7) : 0;
-    cabin=nearCabin && depth>.05 && inside ? side : null;
-    graph.eyeX=eye.x;graph.eyeZ=eye.z;
     let total=0;
     for(let i=0;i<2;i++) {
       const [x,width]=side.openings[i];
@@ -339,6 +338,7 @@ export function createTransportStormAudio() {
     graph.side=side;
     const cover=nearCabin ? threshold : Number(inside);
     const direct=Math.min(1,total);
+    const thunderCover=cover*(1-.48*direct);
     const gain=(param,value,lag)=>{
       const previous=graph.targets.get(param);
       if (previous!==undefined && Math.abs(previous-value)<Math.max(.001,value*.004)) return;
@@ -352,11 +352,13 @@ export function createTransportStormAudio() {
     const tapGain=1-cover+.60*direct;
     gain(graph.tapBus.gain,Math.min(1,tapGain),.095);
     gain(graph.tapFilter.frequency,1800+13000*Math.min(1,1-cover+direct),.13);
+    gain(graph.thunderFilter.frequency,10500*Math.pow(430/10500,thunderCover),.14);
+    gain(graph.thunderGain.gain,1-.34*thunderCover,.16);
     audibleHits=tapGain>.08;
     if (now>=nextFlash) {
       power=.58+Math.random()*.4;flashAt=now;
       nextFlash=now+30+Math.random()*30;
-      roll(now+.65+1.35*(1-power),power,inside);
+      roll(now+.65+1.35*(1-power),power);
     }
     return power*Math.exp(-Math.max(0,now-flashAt)*5.6);
   }};

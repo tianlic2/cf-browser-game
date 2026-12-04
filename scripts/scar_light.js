@@ -36,7 +36,7 @@ function addScopeLensFade(material) {
 
 export async function loadScarLightView() {
   const [{ClassicView}, THREE] = await Promise.all([
-    import('./classic_view.js?v=scar-scope-smooth-1'), import('three'),
+    import('./classic_view.js?v=transport-hand-surfaces-1'), import('three'),
   ]);
   const base = new URL('../assets/local/scar_light/', import.meta.url);
   const url = name => new URL(name + '?v=baihu-game-1', base).href;

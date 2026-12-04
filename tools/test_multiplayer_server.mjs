@@ -53,12 +53,15 @@ try {
 
   // Spawn protection is part of the public-room contract.
   a.send(JSON.stringify({ type: 'shot', origin: [0, 1.55, 27], dir: [0, 0, -1], weapon: 'ak', maxDistance: 100 }));
+  assert.equal((await message(b,'peer-shot')).targetDistance,null);
   await wait(100); assert.equal(inbox.get(a).some(item => item.type === 'damage'), false);
   await wait(3000);
   // A wall before the target must cap the authoritative ray.
   a.send(JSON.stringify({ type: 'shot', origin: [0, 1.55, 27], dir: [0, 0, -1], weapon: 'ak', maxDistance: 8 }));
+  assert.equal((await message(b,'peer-shot')).targetDistance,null);
   await wait(120); assert.equal(inbox.get(a).some(item => item.type === 'damage'), false);
   a.send(JSON.stringify({ type: 'shot', origin: [0, 1.55, 27], dir: [0, 0, -1], weapon: 'ak', maxDistance: 100 }));
+  assert.equal((await message(b,'peer-shot')).targetDistance,54);
   const damage = await message(a, 'damage');
   assert.equal(damage.target, bw.id); assert.equal(damage.head, true); assert.equal(damage.hp, 0);
   const kill = await message(a, 'kill');

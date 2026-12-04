@@ -1,16 +1,20 @@
-import { createTransportCompartments, createCompartmentLightProbe, paintCompartmentWalls } from './transport_compartments.js';
+import { createTransportCompartments, createCompartmentLightProbe, paintCompartmentWalls } from './transport_compartments.js?v=transport-area-2';
 import { createDeckhouseWindowFrames, createDeckhouseGlass } from './transport_pilothouse.js';
 import { createTransportSuperstructure } from './transport_superstructure.js';
-import { dampenTransportMaterial } from './transport_damp.js?v=wet-film-2';
+import { dampenTransportMaterial } from './transport_damp.js?v=shared-film-1';
 import { createTransportDynamics, harbourWaterGeometry } from './transport_dynamics.js';
-import { formTimberBoards, formCabinetSteel, precisionHatchGeometry, addBattenFasteners, createCaseCornerPlates } from './transport_precision.js';
-import { createTransportReflections } from './transport_reflections.js?v=ship-only-2';
+import { formTimberBoards, formCabinetSteel, formPressedFreightDoors, precisionHatchGeometry, addBattenFasteners, createCaseCornerPlates } from './transport_precision.js?v=freight-doors-1';
+import { createTransportRayLighting } from './transport_ray_lighting.js?v=stable-capture-2';
+import { createTransportDynamicBounce } from './transport_dynamic_bounce.js?v=door-gi-2';
+import { createTransportReflections } from './transport_reflections.js?v=stable-capture-2-ship-daylight-1';
 import { transportPlacard,orientTransportPlacard } from './transport_placards.js';
 import * as THREE from 'three';
-import { lightTransportSurfaces, createTransportSkyProbe, createTransportSunProbe, softenTransportCargoShadow, transportSunPosition } from './transport_lighting.js?v=compartment-light-1';
-import { createDeckTracks, createFreightNote } from './transport_paper_and_tracks.js';
+import { indexImpactReceiver } from './impact_geometry.js';
+import { attachTransportAir } from './transport_sun_air.js';
+import { lightTransportSurfaces, lightTransportMaterial, createTransportSkyProbe, createTransportSunProbe, softenTransportCargoShadow, transportSunPosition } from './transport_lighting.js?v=stable-capture-2';
+import { createDeckTracks, createFreightNote } from './transport_paper_and_tracks.js?v=transport-realism-1';
 import { detachMastScanner, createHoistSignals } from './transport_deck_signals.js';
-import { createTransportRain, createTransportStormAudio } from './transport_weather.js?v=roof-runoff-1';
+import { createTransportRain, createTransportStormAudio } from './transport_weather.js?v=spatial-rain-2';
 import { animateShipWater } from './transport_motion.js?v=harbour-swell-1';
 import { waterMaps } from './map.js';
 import { configureMapTexture } from './map_texture_quality.js';
@@ -18,16 +22,17 @@ import { hasCardinalBoxFootprint } from './brush_collision.js?v=transport-rounde
 import { createTransportSurfaceDetail } from './transport_surface_detail.js?v=3';
 import { createFreightFlySheets, updateFreightWind } from './transport_fly_sheets.js?v=gust-steps-1';
 import { canvasLoads, formTransportCanvas } from './transport_canvas_relief.js?v=hanging-folds-2';
+import { createCanvasYarnMap, addCanvasYarn } from './transport_canvas_weave.js';
 import { formTransportCargoPanel } from './transport_corrugation.js?v=2';
-import { createTransportCargoDetail } from './transport_cargo_detail.js?v=precision-models-1';
+import { createTransportCargoDetail } from './transport_cargo_detail.js?v=freight-doors-1';
 import { upgradeTransportTexture } from './transport_texture_detail.js?v=1';
 
-import { createTransportOutfitting, createDeckContactMap, addBulkheadLight, deckStencil } from './transport_outfitting.js?v=cargo-dust-1';
-import { createTransportDoorGear } from './transport_door_gear.js';
+import { createTransportOutfitting, createDeckContactMap, addBulkheadLight, deckStencil } from './transport_outfitting.js?v=transport-lamp-glare-1';
+import { createTransportDoorGear } from './transport_door_gear.js?v=cam-keepers-1';
 import { createTransportBooms } from './transport_booms.js?v=open-platforms-1';
 import { caseAtlas, dressTimberCases } from './transport_case_hardware.js';
 import { markTransportFreight } from './transport_freight_marks.js';
-import { paintTransportStacks, matchTransportDoorPaint } from './transport_stack_paint.js?v=freight-steel-1';
+import { paintTransportStacks, matchTransportDoorPaint, prepareTransportReflectedCoating } from './transport_stack_paint.js?v=coat-flake-1';
 
 const BASE = new URL('../assets/classic/', import.meta.url).href;
 // Imported Transport Ship uses these materials on the actual wooden crate faces.
@@ -162,9 +167,9 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     loadSurface('flush-hatch','surface'),
     loadSurface('corner-sheet','color'),
     loadSurface('corner-sheet','normal'),
-    loader.loadAsync(new URL('sky/ship-sky-access.png',materialBase).href),
+    loader.loadAsync(new URL('sky/ship-daylight.png?v=cargo-bounce-1',materialBase).href),
     loader.loadAsync(new URL('rain-cover.png?v=surface-rain-1',materialBase).href),
-    loader.loadAsync(new URL('tween-deck-light.png',materialBase).href),
+    loader.loadAsync(new URL('tween-deck-light.png?v=transport-area-1',materialBase).href),
   ]);
   roomLight.name='transport-tween-deck-light';
   roomLight.flipY=false;
@@ -201,7 +206,9 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   const reflectionProxies=new THREE.Group();reflectionProxies.name='transport-reflection-proxies';reflectionProxies.scale.x=-1;
   const caseMarks=caseAtlas();
   const loads=canvasLoads(data.colliders);
+  const yarn=createCanvasYarnMap();
   const obstacles=[];
+  let doorGear;
   data.parts.forEach((p,i)=>{
     const buffer=new THREE.InterleavedBuffer(new Float32Array(binary,p.offset,p.count*7),7);
     const g=new THREE.BufferGeometry();
@@ -209,8 +216,11 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     g.setAttribute('uv',new THREE.InterleavedBufferAttribute(buffer,2,3));
     g.setAttribute('uv1',new THREE.InterleavedBufferAttribute(buffer,2,5));
     const proxyMaterial=new THREE.MeshBasicMaterial({map:textures[i],lightMap:light,lightMapIntensity:.8,
-      color:0xcbd2d2,side:THREE.DoubleSide,alphaTest:p.material.alphaTest||0});
-    reflectionProxies.add(new THREE.Mesh(g,proxyMaterial));
+      color:0xffffff,side:THREE.DoubleSide,alphaTest:p.material.alphaTest||0});
+    const proxy=new THREE.Mesh(g,proxyMaterial);
+    proxy.name=p.material.name;
+    prepareTransportReflectedCoating(proxy,authored.get(p.material.name),roughness.get(p.material.name));
+    reflectionProxies.add(proxy);
     const surface=SHIP_SURFACE_MATERIALS.has(p.material.name)||p.material.name.startsWith('ship/');
     const organic=WOOD_BULLET_MATERIALS.has(p.material.name)||CANVAS_SURFACE_MATERIALS.has(p.material.name);
     const deck=p.material.name==='transportship/texture_95';
@@ -266,6 +276,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
         shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
           '#include <normal_fragment_maps>\n#ifdef USE_BUMPMAP\nnormal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);\n#endif');
         if(fabric) {
+          addCanvasYarn(shader,yarn);
           // The green channel controls roughness. Red masks the fibre lobe
           // away from the pallet skirt and lowers it over the webbing.
           shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',
@@ -349,7 +360,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
 
         }
       };
-      mat.customProgramCacheKey=()=> `transport-surface-detail-v7-${fabric?'cloth':'solid'}-${deck?'dry-deck':authored.get(p.material.name)==='canvas-side'?'hanging-folds':/texture_(93|94)$/.test(p.material.name)?'bulkhead':'dry'}`;
+      mat.customProgramCacheKey=()=> `transport-surface-detail-v7-${fabric?'woven-cloth':'solid'}-${deck?'dry-deck':authored.get(p.material.name)==='canvas-side'?'hanging-folds':/texture_(93|94)$/.test(p.material.name)?'bulkhead':'dry'}`;
     } else {
       // Signs, alpha-tested fencing and small authored details keep their
       // original source colours; they are not metallic structural surfaces.
@@ -364,13 +375,18 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
       mat.alphaToCoverage=true;
     }
     mat.name=p.material.name;
+    if (mat.isMeshBasicMaterial) attachTransportAir(mat,skyAccess);
     const mesh=new THREE.Mesh(g,mat);mesh.name=p.material.name;
     if(authored.get(p.material.name)==='cargo') {
       formTransportCargoPanel(mesh);
       paintTransportStacks(mesh);
       mat.normalScale.setScalar(.92);
     }
-    if(authored.get(p.material.name)==='cargo-doors')matchTransportDoorPaint(mesh);
+    if(authored.get(p.material.name)==='cargo-doors'){
+      doorGear=createTransportDoorGear(mesh);
+      formPressedFreightDoors(mesh);
+      matchTransportDoorPaint(mesh);
+    }
     if(['canvas-side','canvas-top'].includes(authored.get(p.material.name))) {
       formTransportCanvas(mesh,loads,authored.get(p.material.name)==='canvas-top');
       mat.normalScale.setScalar(.78);
@@ -391,6 +407,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     if (surface || airframe) {
       mesh.userData.impactSurface = WOOD_BULLET_MATERIALS.has(mesh.name) ? 'wood'
         : CANVAS_SURFACE_MATERIALS.has(mesh.name) ? 'cloth' : 'metal';
+      mesh.userData.impactFinish = authored.get(mesh.name);
     }
     group.add(mesh);
     obstacles.push(mesh);
@@ -401,9 +418,13 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   booms.add(signals,createDeckhouseWindowFrames(),createTransportSuperstructure(group.getObjectByName('transportship/texture_94').material));
   const fog=new THREE.Fog(0xb4bdc1,42,185);
   const rain=createTransportRain(data.colliders,rainCover);
+  const steelDeck=group.getObjectByName('transportship/texture_95');
+  steelDeck.userData.wetImpactAt =
+    point => rain.receiverAt(point.x,point.y,point.z)===1;
   const dynamics=createTransportDynamics(rainCover,rain.roofAt);
   const cargoRelief=createTransportCargoDetail(data.colliders);
-  cargoRelief.add(createTransportDoorGear(group.getObjectByName('transportship/texture_79')));
+  cargoRelief.add(doorGear);
+  cargoRelief.userData.updateDoorLod=doorGear.userData.updateLod;
   cargoRelief.add(createFreightFlySheets(data.colliders,sheetColor,sheetNormal));
   const pine=group.getObjectByName('transportship/texture_234').material;
   const fittings=createTransportOutfitting(data.colliders,pine);
@@ -412,18 +433,23 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   const fans=fittings.getObjectByName('transport-vent-impellers');
   const tail=cargoRelief.getObjectByName('transport-loose-buckle-tail');
   const receipt=createFreightNote(data.colliders);
-  const tracks=createDeckTracks(deckContact);
+  const tracks=createDeckTracks(deckContact,footSurface,(point,strength)=>steelDeck.material.userData.addWetImpact(point,strength));
   fittings.add(receipt,tracks.mesh,createTransportCompartments());
   const braces = fittings.getObjectByName('transport-timber-braces');
   const casePlates=createCaseCornerPlates(data.colliders,caseMarks);
+  indexImpactReceiver(casePlates);
   fittings.add(casePlates);
   fittings.add(addBattenFasteners(braces));
   const bands = cargoRelief.getObjectByName('transport-tarp-webbing');
   const clips = cargoRelief.getObjectByName('transport-tarp-clips');
   // Use the same receiving filter across the cloth, hems and fastening hardware.
   for(const material of new Set([sheet.material,bands.material,clips.material])){
-    material.onBeforeCompile=softenTransportCargoShadow;
-    material.customProgramCacheKey=()=>'transport-freight-penumbra-1';
+    const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
+    material.onBeforeCompile=function(shader,renderer){
+      compile.call(this,shader,renderer);
+      softenTransportCargoShadow(shader);
+    };
+    material.customProgramCacheKey=()=>key+'-transport-freight-penumbra-1';
   }
   sheet.userData.impactSurface = 'cloth';
   braces.userData.impactSurface = 'wood';
@@ -432,13 +458,26 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   clips.userData.impactSurface = 'metal';
   for (const mesh of obstacles) {
     const finish = authored.get(mesh.name);
-    if (finish === 'pine' || finish === 'painted-wood') mesh.impactLayers = [sheet,braces,casePlates];
-    if (finish !== 'canvas-side' && finish !== 'canvas-top' && finish !== 'cargo') continue;
+    const boards=finish==='pine' || finish==='painted-wood';
+    const cabinet=finish==='service-cabinet';
+    const container=finish==='cargo' || finish==='cargo-doors';
+    if (!boards && !container && !cabinet && finish!=='canvas-side' && finish!=='canvas-top') continue;
     // These meshes override raycast with the flat BSP proxy. Share the formed
     // geometry and matrix with a receiver outside the scene for the VFX query.
     const skin = new THREE.Mesh(mesh.geometry,mesh.material);
     skin.matrixWorld = mesh.matrixWorld;
     skin.userData.impactSurface = mesh.userData.impactSurface;
+    skin.userData.impactFinish=finish;
+    indexImpactReceiver(skin);
+    if(boards){
+      mesh.impactLayers=[skin,sheet,braces,casePlates];
+      continue;
+    }
+    if(cabinet || container){
+      skin.userData.precisionKind=mesh.userData.precisionKind;
+      mesh.impactLayers=[skin];
+      continue;
+    }
     if (finish === 'canvas-side') {
       // The authored roughness atlas stores cloth coverage in red and zero
       // on the exposed galvanized skirt. Sample once per hit, from a CPU copy.
@@ -454,7 +493,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
         return mask[(y*image.width+x)*4] < 7 ? 'metal' : 'cloth';
       };
     }
-    mesh.impactLayers = finish === 'cargo' ? [skin] : [skin,sheet,bands,clips];
+    mesh.impactLayers = [skin,sheet,bands,clips];
   }
   // Flush covers share a draw and sit on the actual 25.4 mm raised deck plate.
   const coverMaterial=new THREE.MeshStandardMaterial({map:hatchPaint,alphaTest:.5,
@@ -497,8 +536,21 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   }));
   sea.name='transport-open-water';
   const updateWater=animateShipWater(sea.material,dynamics.userData.clock);
+  attachTransportAir(sea.material,skyAccess);
   sea.rotation.x=-Math.PI/2;sea.position.y=-3.42;scene.add(sea);
-  const reflections=createTransportReflections(reflectionProxies,sky,environment);
+  const renderLook={hemiSky:0xccdaea,hemiGround:0x939089,hemiIntensity:1.25,
+    sunPosition:transportSunPosition,sunColor:0xffead3,sunIntensity:5.05,exposure:1.02};
+  const skyIntensity=1.24;
+  const rayLighting=createTransportRayLighting(reflectionProxies,renderLook.sunPosition);
+  rayLighting.attach([group,cargoRelief,fittings,booms]);
+  const doorBounce=createTransportDynamicBounce(reflectionProxies,renderLook.sunPosition);
+  doorBounce.attach(steelDeck.material);
+  group.userData.rayLightingStatus=rayLighting.status;
+  group.userData.dynamicBounceStatus=doorBounce.status;
+  group.userData.dynamicBounceWeight=doorBounce.weight;
+  group.userData.sampleDoorBounce=doorBounce.sample;
+  const reflections=createTransportReflections(reflectionProxies,sky,environment,rainCover,
+    steelDeck.material.userData.filmUniforms,renderLook,scene.children.find(o=>o.isDirectionalLight && o.castShadow),skyAccess);
   reflections.attach(group.getObjectByName('transportship/texture_95').material,'deck');
   reflections.attach(sea.material,'sea');group.userData.reflectionStats=reflections.stats;
   const storm=createTransportStormAudio();
@@ -521,26 +573,41 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     return 'dry-steel';
   }
   return {...data, obstacles, visuals:[group,cargoRelief,sea,fittings,booms,rain.root,dynamics,reflections.root], background:sky, environment, fog,
-    beforeRender:reflections.capture,
+    beforeRender(renderer,scene,camera,force,frameMs,enemies,localBody) {
+      reflections.capture(renderer,scene,camera,force,frameMs,enemies);
+      rayLighting.capture(renderer,camera,frameMs,enemies ?? []);
+      if (rayLighting.active) doorBounce.update(camera,enemies,localBody,frameMs);
+      else doorBounce.suspend();
+    },
+    setRayLighting(enabled) {
+      rayLighting.setEnabled(enabled);
+      doorBounce.setEnabled(enabled);
+    },
+    rayLightingStatus:rayLighting.status,
+    dynamicBounceStatus:doorBounce.status,
     prepareRender:reflections.prepare,
-    renderLook:{hemiSky:0xccdaea,hemiGround:0x939089,hemiIntensity:1.25,
-      sunPosition:transportSunPosition,sunColor:0xffe0b8,sunIntensity:2.05,exposure:1.02},
+    setRayReflections:reflections.setRayTracing,
+    rayReflectionStatus:reflections.rayStatus,
+    renderLook,
+    lightCharacterMaterial: material=>lightTransportMaterial(material,skyAccess,roomLight,{character:true}),
     skyVisibilityAt:createTransportSkyProbe(skyAccess),
     compartmentLightAt:createCompartmentLightProbe(roomLight),
     sunVisibilityAt:createTransportSunProbe(data.colliders),
     deckImpulse:tail.userData.impulse,
-    deckWalk:tracks.walk, footSurface,
+    deckWalk:tracks.walk, resetDeckStride:tracks.resetStride, footSurface,
     rainSheltered:rain.sheltered,
     weatherAudio(sfx,eye,playing) {
-      if (!playing) {rain.soundHits(eye,null);storm.stop();scene.backgroundIntensity=1;return;}
+      if (!playing) {rain.soundHits(eye,null);storm.stop();scene.backgroundIntensity=skyIntensity;return;}
       const inside=rain.sheltered(eye);
       const flash=storm.update(sfx,inside,eye);
       rain.soundHits(eye,!storm.canHearHits() || !sfx.ctx || sfx.muted ? null : hit=>storm.impact(sfx,hit));
-      scene.backgroundIntensity=1+.46*flash;
+      scene.backgroundIntensity=skyIntensity+.46*flash;
     },
     setActive(active) {
       tracks.reset();
-      if (!active) {storm.stop();reflections.reset();scene.backgroundIntensity=1;}
+      steelDeck.material.userData.clearWetImpacts?.();
+      scene.backgroundIntensity=active?skyIntensity:1;
+      if (!active) {storm.stop();reflections.reset();rayLighting.suspend();doorBounce.suspend();}
     },
     source:'cf-transportship-source-port', update(t,dt,camera){
       if(camera)cargoRelief.userData.updateDetailLod(camera.position,t);

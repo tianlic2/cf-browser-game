@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createVentFans } from './transport_motion.js';
+import { compartments, luminaires } from './transport_compartment_layout.js';
 
 // World-space centres of the four clear openings in the ship's two bulkheads.
 // On each end one sliding leaf already covers part of its opening.
@@ -9,6 +10,61 @@ const exits = [
   { x: 5.13, z: -37.91, halfWidth: 1.32, sign: '03' },
   { x: -6.66, z: -37.91, halfWidth: 1.68, sign: '04' },
 ];
+
+// Soft scatter around the existing emitters, in one depth-tested batch.
+function createLampGlare() {
+  const lamps = exits.map(({x,z})=>{
+    const side=Math.sign(z);
+    return {x:x-side*.48,y:3.045,z:z+side*.152,rx:0,ry:side>0?0:Math.PI,w:.71,h:.085};
+  });
+  for(const {height,facing,wall} of compartments) {
+    for(const [x,depth] of luminaires)
+      lamps.push({x:facing*x,y:height-.259,z:wall+facing*depth,rx:Math.PI/2,ry:0,w:1.34,h:.195});
+  }
+  const geometry=new THREE.PlaneGeometry(2,2);
+  const lensSize=new Float32Array(lamps.length*2);
+  geometry.setAttribute('lensSize',new THREE.InstancedBufferAttribute(lensSize,2));
+  const material=new THREE.ShaderMaterial({
+    transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,
+    vertexShader:`
+      attribute vec2 lensSize;
+      varying vec2 vLensUV,vLensSize;
+      varying float vFacing;
+      void main(){
+        vec4 world=modelMatrix*instanceMatrix*vec4(position,1.);
+        vec3 front=normalize(mat3(modelMatrix*instanceMatrix)*vec3(0.,0.,1.));
+        vFacing=smoothstep(.035,.38,dot(front,normalize(cameraPosition-world.xyz)));
+        vLensUV=position.xy;
+        vLensSize=lensSize;
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader:`
+      varying vec2 vLensUV,vLensSize;
+      varying float vFacing;
+      void main(){
+        vec2 margin=max(vec2(0.),abs(vLensUV)-vLensSize)/(1.-vLensSize);
+        float radius=length(margin);
+        float scatter=(.15*exp(-6.*radius*radius)+.055*exp(-1.8*radius*radius))*
+          (1.-smoothstep(.52,1.,radius));
+        gl_FragColor=vec4(vec3(1.,.74,.40),vFacing*scatter);
+        #include <colorspace_fragment>
+      }`
+  });
+  const mesh=new THREE.InstancedMesh(geometry,material,lamps.length);
+  const pose=new THREE.Object3D();
+  for(const [i,lamp] of lamps.entries()) {
+    const width=lamp.w+.43,height=lamp.h+.27;
+    pose.position.set(lamp.x,lamp.y,lamp.z);
+    pose.rotation.set(lamp.rx,lamp.ry,0);
+    pose.scale.set(width*.5,height*.5,1);
+    pose.updateMatrix();
+    mesh.setMatrixAt(i,pose.matrix);
+    lensSize.set([lamp.w/width,lamp.h/height],i*2);
+  }
+  mesh.computeBoundingSphere();
+  mesh.name='transport-lamp-glare';
+  return mesh;
+}
 
 function instancedParts(name, geometry, material, parts) {
   const mesh = new THREE.InstancedMesh(geometry, material, parts.length);
@@ -248,8 +304,9 @@ export function createTransportOutfitting(colliders, pine) {
     metalness: .32, roughness: .65,
   }), steel));
   group.add(instancedParts('transport-bulkhead-lamps', box, new THREE.MeshStandardMaterial({
-    emissive: 0xffdb99, emissiveIntensity: 1.45, roughness: .45,
+    emissive: 0xffe8c2, emissiveIntensity: 3.85, roughness: .45,
   }), glass));
+  group.add(createLampGlare());
   return group;
 }
 
@@ -269,7 +326,7 @@ export function addBulkheadLight(shader) {
         float falloff = (1. - smoothstep(2., 13., radius)) / (.64 + radius);
         // The fixture is inside this compartment. Outdoor sky occlusion
         // must not extinguish its local contribution under the lintel.
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.14,.80,.47)
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.38,.98,.55)
           * inside * falloff * (.16 + .95 * incidence);
       }
     }`);
@@ -299,10 +356,11 @@ export function createDeckContactMap(colliders) {
     }
     footprints.push({x:c.x,z:c.z,yaw,a,b,cargo:c.textures.some(t=>/texture_(78|80|83|234)$/.test(t))});
   }
-  for (const blur of [6, 2]) {
+  for (const [blur,tone,cargoOnly] of [[6,'#a5a5a5',false],[2,'#686868',false],[.9,'#4f4f4f',true]]) {
     ctx.filter = 'blur(' + blur + 'px)';
-    ctx.fillStyle = blur === 6 ? '#a5a5a5' : '#686868';
-    for(const {x,z,yaw,a,b} of footprints){
+    ctx.fillStyle = tone;
+    for(const {x,z,yaw,a,b,cargo} of footprints){
+      if(cargoOnly&&!cargo)continue;
       ctx.save();
       ctx.translate(192 + x*12, 576 + z*12);
       ctx.rotate(yaw);

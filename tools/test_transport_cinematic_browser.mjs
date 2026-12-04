@@ -56,8 +56,34 @@ try{
 
 
   await page.evaluate(()=>{__tactical.freezeEnemies(true);__tactical.pause();});
+  const footfalls=process.argv.includes('--before')?[]:await page.evaluate(async()=>{
+    const {createDeckTracks}=await import('./scripts/transport_paper_and_tracks.js?v=transport-realism-1');
+    function crossSeam(frames){
+      const points=[],sounds=[],splashes=[];
+      // Straddle a seam: right boot is on wet steel and left boot is on dusty dry steel.
+      const tracks=createDeckTracks({image:{data:new Uint8Array(4),width:1,height:1}},(x,y,z)=>{
+        points.push([x,z]);return x>0?'wet-steel':'dry-steel';
+      },(point,strength)=>splashes.push([point.x,point.z,strength]));
+      const dz=3.6/frames;
+      for(let frame=1;frame<=frames;frame++){
+        const sound=tracks.walk({x:0,y:.0254,z:frame*dz},0,dz,0,frame/frames,.8);
+        if(sound)sounds.push(sound);
+      }
+      return {points,sounds,splashes,prints:tracks.mesh.count};
+    }
+    return [crossSeam(60),crossSeam(17)];
+  });
+  for(const run of footfalls){
+    assert.deepEqual(run.sounds,['wet-steel','dry-steel','wet-steel','dry-steel']);
+    assert.equal(run.prints,2);assert.equal(run.splashes.length,2);
+    run.points.forEach(([x,z],i)=>{assert.equal(x,i%2?-.1:.1);assert(Math.abs(z-.8*(i+1))<1e-6);});
+    run.splashes.forEach(([x,z,strength],i)=>{assert.equal(x,run.points[2*i][0]);assert.equal(z,run.points[2*i][1]);assert(strength>0 && strength<1);});
+  }
   assert.equal(await page.evaluate(()=>['transport-distant-quay','transport-bulk-terminal','transport-quay-fenders','transport-boiler-vapour'].some(n=>__tactical.scene.getObjectByName(n))?true:null),null,'new exterior port structures removed');
-  const views=[{name:'lane',eye:[7,1.7,-15],target:[7,1,-2]},{name:'cabin',eye:[-6.69,1.7,41.87],target:[-5.5,1.5,30]},{name:'harbour',eye:[21,5,15],target:[65,12,35]},{name:'terminal',eye:[0,10,32],target:[15,22,101]},{name:'sea',eye:[-21,3,12],target:[-47,-3.42,-2]}];const captures=[];
+  const views=[{name:'lane',eye:[7,1.7,-15],target:[7,1,-2]},{name:'cabin',eye:[-6.69,1.7,41.87],target:[-5.5,1.5,30]},
+    {name:'apron-return',eye:[-4.65,1.7,33],target:[-4.65,.4,39]},
+    {name:'harbour',eye:[21,5,15],target:[65,12,35]},{name:'terminal',eye:[0,10,32],target:[15,22,101]},
+    {name:'sea',eye:[-21,3,12],target:[-47,-3.42,-2]}];const captures=[];
   const proofs=[];
   for(const view of views){
     const stats=await page.evaluate(view=>{
@@ -73,6 +99,9 @@ try{
         restored:JSON.stringify(before)===JSON.stringify(after)};
     },view);
     assert(stats.restored,'reflection restores camera and renderer state');assert(stats.calls<300&&stats.triangles<800000);
+    if(view.name==='apron-return'&&!process.argv.includes('--before'))
+      assert.equal(stats.reflection.mode,1,'turning back toward the cabin keeps deck reflections');
+    if(view.name==='sea')assert.equal(stats.reflection.mode,2,'an outward view from the hull edge uses the sea reflection');
     await page.screenshot({path:resolve(evidence,view.name+'.png')});
     const item={view,...stats};
     if(inspector){
@@ -127,7 +156,7 @@ try{
     assert.equal(switching.target,null);assert(!switching.refVisible);assert.equal(switching.mode,0);assert.equal(switching.errors,0);
   }
   assert.deepEqual(errors,[]);const video=page.video();await context.close();await video.saveAs(resolve(evidence,'motion.webm'));
-  await writeFile(resolve(evidence,'report.json'),JSON.stringify({captures,proofs,active,switching,errors},null,2));console.log(JSON.stringify({captures:captures.map(c=>({view:c.view.name,calls:c.calls,triangles:c.triangles,metrics:c.inspection?.result.metrics})),proofs,active,switching,errors}));
+  await writeFile(resolve(evidence,'report.json'),JSON.stringify({captures,proofs,active,switching,footfalls,errors},null,2));console.log(JSON.stringify({captures:captures.map(c=>({view:c.view.name,calls:c.calls,triangles:c.triangles,metrics:c.inspection?.result.metrics})),proofs,active,switching,errors}));
  }
  console.log('PASS cinematic transport captures');
 }finally{await browser.close()}

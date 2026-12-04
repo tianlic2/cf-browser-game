@@ -1,28 +1,25 @@
 import * as THREE from 'three';
 
-// Inward-facing runs of skinned steel on the upper tiers of this BSP. A run
-// spans several brush cells, but is one container with one set of markings.
-const upperRuns=[
-  [-11.52,-21.53,-12.02,3.05,6.07,0x98acaf],
-  [-11.52,17.01,26.52,3.05,6.10,0xb78368],
-  [-11.52,-19.94,-10.43,6.07,9.12,0xad7362],
-  [-11.52,-5.68,3.83,6.17,9.02,0x79959a],
-  [11.74,3.80,10.14,3.05,6.10,0x839689],
-  [11.74,-2.54,6.97,6.17,9.02,0xabb1a6],
-  [11.74,11.20,20.71,6.12,9.17,0x738d9d],
-];
+import { upperRuns, workingContainers } from './transport_stack_layout.js';
 
-// Footprints of the six continuous lower-tier steel loads, measured on the
-// imported brush faces. Paint travels around each unit onto its actual doors.
-const workingContainers = [
-  { x0:-14.68, x1:-11.51, z0:-24.70, z1:-15.19, color:0x728a94 },
-  { x0:-14.68, x1:-11.51, z0:26.55, z1:36.06, color:0x70958b },
-  { x0:11.73, x1:14.90, z0:-37.37, z1:-27.87, color:0xa6aba2 },
-  { x0:11.73, x1:14.90, z0:-8.85, z1:-2.54, color:0x7a8a90 },
-  { x0:-2.00, x1:7.51, z0:-28.66, z1:-25.49, color:0x668884 },
-  { x0:-4.94, x1:4.57, z0:-18.36, z1:-15.19, color:0xad7662 },
-];
 const rows = upperRuns.length + workingContainers.length;
+const sidePaint=new THREE.Color(0x586f7c), doorPaint=new THREE.Color(0x687778);
+
+// The formed triangle carries the same linear paint multiplier that is
+// decoded in the hull shader. Use it for the freshly chipped enamel face.
+export function cargoPaintAtHit(hit,tint) {
+  const colors=hit.object.geometry?.attributes.color;
+  const side=hit.object.userData.impactFinish==='cargo';
+  if(!side && hit.object.userData.impactFinish!=='cargo-doors')return null;
+  tint.copy(side?sidePaint:doorPaint);
+  if(colors && hit.face){
+    const i=hit.face.a, scale=255/64;
+    tint.r*=colors.getX(i)*scale;
+    tint.g*=colors.getY(i)*scale;
+    tint.b*=colors.getZ(i)*scale;
+  }
+  return tint;
+}
 
 function lowerUnit(x, y, z) {
   if (y < -.03 || y > 3.075) return -1;
@@ -30,9 +27,39 @@ function lowerUnit(x, y, z) {
     x >= b.x0-.045 && x <= b.x1+.045 && z >= b.z0-.045 && z <= b.z1+.045);
 }
 
+function upperRunAt(x,y,z) {
+  return upperRuns.findIndex(([side,z0,z1,y0,y1])=>
+    Math.abs(x-side)<.06 && z>z0-.01 && z<z1+.01 && y>y0+.008 && y<y1-.008);
+}
+
 function paintBytes(color, base) {
   const c = new THREE.Color(color);
   return ['r','g','b'].map(k => Math.min(255, Math.round(64*c[k]/base[k])));
+}
+
+// Reflections use untessellated BSP triangles. Keep the livery attached to
+// its original side/door so the two capture paths can share one colour tag.
+export function prepareTransportReflectedCoating(proxy,finish,wear) {
+  if(finish!=='cargo' && finish!=='cargo-doors')return;
+  const side=finish==='cargo';
+  const base=new THREE.Color(side?0x586f7c:0x687778);
+  const palette=[...upperRuns.map(row=>row[5]),...workingContainers.map(box=>box.color)]
+    .map(color=>paintBytes(color,base));
+  const position=proxy.geometry.attributes.position;
+  const tints=new Uint8Array(position.count*3).fill(64);
+  for(let i=0;i<position.count;i+=3){
+    let x=0,y=0,z=0;
+    for(let v=i;v<i+3;v++){x-=position.getX(v)/3;y+=position.getY(v)/3;z+=position.getZ(v)/3;}
+    let index=side?upperRunAt(x,y,z):-1;
+    if(index<0){
+      const lower=lowerUnit(x,y,z);
+      if(lower<0)continue;
+      index=upperRuns.length+lower;
+    }
+    for(let v=i;v<i+3;v++)tints.set(palette[index],v*3);
+  }
+  proxy.geometry.setAttribute('shipCoating',new THREE.BufferAttribute(tints,3,true));
+  proxy.material.userData.shipCoating={side,wear:side?wear:null};
 }
 
 function markingsAtlas() {
@@ -109,8 +136,7 @@ export function paintTransportStacks(mesh) {
   for(let i=0;i<position.count;i+=3) {
     let cx=0,y=0,z=0;
     for(let j=i;j<i+3;j++){cx-=position.getX(j)/3;y+=position.getY(j)/3;z+=position.getZ(j)/3;}
-    let index=upperRuns.findIndex(([x,z0,z1,y0,y1])=>
-      Math.abs(cx-x)<.06 && z>z0-.01 && z<z1+.01 && y>y0+.008 && y<y1-.008);
+    let index=upperRunAt(cx,y,z);
     let alongX=false, reverse=false, start, length, floor, height;
     if(index>=0) {
       const [x,z0,z1,y0,y1]=upperRuns[index];

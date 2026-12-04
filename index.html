@@ -322,7 +322,7 @@
         <div id="gameMenuHome">
         <div class="game-menu-actions">
           <button id="gameMenuResume" type="button">返回游戏</button>
-          <button id="gameMenuSettingsOpen" type="button">设置<span>技能与准心</span></button>
+          <button id="gameMenuSettingsOpen" type="button">设置<span>画质、技能与准心</span></button>
           <button id="gameMenuPause" type="button">暂停游戏</button>
           <button id="gameMenuReset" type="button">刷新位置<span>返回复活点</span></button>
           <button id="gameMenuEnd" class="game-menu-end" type="button">结束游戏<span>返回主界面</span></button>
@@ -330,6 +330,17 @@
         <p class="game-menu-tip">Esc 返回游戏 · 暂停后可继续当前对局</p>
         </div>
         <div id="gameMenuSettings" class="game-menu-settings hidden" aria-label="游戏设置">
+          <h3>画质</h3>
+          <button id="rayReflectionToggle" class="skill-setting-toggle" type="button"
+              aria-pressed="false" aria-describedby="rayReflectionStatus">
+            <span><b>光追反射</b><small>运输船湿甲板</small></span><strong>关闭</strong>
+          </button>
+          <p id="rayReflectionStatus" role="status">湿甲板使用平面反射。</p>
+          <button id="rayLightingToggle" class="skill-setting-toggle" type="button"
+              aria-pressed="false" aria-describedby="rayLightingStatus">
+            <span><b>动态光追光照</b><small>运输船阳光阴影与舱门间接光</small></span><strong>关闭</strong>
+          </button>
+          <p id="rayLightingStatus" role="status">使用常规阴影和预计算间接光。</p>
           <h3>技能功能</h3>
           <button id="skillSettingToggle" class="skill-setting-toggle" type="button" aria-pressed="false">
             <span><b>玩家技能</b><small>飞行、折叠掩体与天降禁闭笼</small></span><strong>关闭</strong>
@@ -582,6 +593,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=ship-only-20261124"></script>
+  <script type="module" src="./scripts/main.js?v=jump-feel-1"></script>
   </body>
 </html>

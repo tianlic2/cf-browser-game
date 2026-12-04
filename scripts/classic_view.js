@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerTransportHandMaterial } from './transport_hand_surfaces.js';
 import { makeKn57SourceMaterial } from './kn57_source_material.js?v=source-5';
 import { fetchJoinedAsset } from './chunked_asset.js?v=github-publish-1';
 
@@ -8,7 +9,7 @@ export class ClassicView {
   static async load(asset='ak/view') {
     try {
       const base=new URL(`../assets/classic/${asset}/`,import.meta.url);
-      const version='kukri-hand-material-1';
+      const version='kukri-unified-hands-2';
       const assetUrl=name=>{const u=new URL(name,base);u.searchParams.set('v',version);return u;};
       const r=await fetch(assetUrl('view.json'));if(!r.ok)throw new Error('view.json');
       const data=await r.json();
@@ -20,10 +21,10 @@ export class ClassicView {
           metalnessMap:await load(p.metalnessMap),roughnessMap:await load(p.roughnessMap),aoMap:await load(p.aoMap),
           emissiveMap:await load(p.emissiveMap),reflectionMap:await load(p.reflectionMap)};
       }));
-      return new ClassicView(data,bytes,textures,asset!=='m4_ironbeast');
+      return new ClassicView(data,bytes,textures,asset!=='m4_ironbeast',asset);
     } catch(e) { console.warn('CF 视模加载失败，使用握点回退',e);return null; }
   }
-  constructor(data,bytes,textures,extendSleeves=true) {
+  constructor(data,bytes,textures,extendSleeves=true,asset='') {
     this.root=new THREE.Group();this.root.name='cf-authored-first-person';
     this.effects=[];this.partMeshes=[];
     const rigData=data.rigs||[{bones:data.bones,clips:data.clips}],rigStates=rigData.map((spec,index)=>{
@@ -59,7 +60,11 @@ export class ClassicView {
           position.needsUpdate=true;
         }
       }
-      for(let j=0;j<p.count;j++)g.attributes.uv.setY(j,1-g.attributes.uv.getY(j));
+      // The imported Kukri hand atlas occupies Source's fourth V tile.
+      // Clamp-to-edge sampling otherwise collapses the entire hand onto one
+      // row of pixels. Translate the complete island, preserving its seams.
+      const handTile = asset==='kukri_dragon' ? ({v_hands:4,Arms:5}[p.textureName] || 0) : 0;
+      for(let j=0;j<p.count;j++)g.attributes.uv.setY(j,1-(g.attributes.uv.getY(j)-handTile));
       // UVs above already flip the SMD V axis; TextureLoader must not flip it again.
       const maps=textures[i],map=maps.map;
       for(const texture of Object.values(maps))if(texture){texture.flipY=false;texture.anisotropy=8;}
@@ -105,6 +110,14 @@ export class ClassicView {
       const mesh=new THREE.SkinnedMesh(g,material);
       mesh.frustumCulled=false;rig.add(mesh);mesh.bind(skeleton,rig.matrixWorld);
       this.partMeshes.push(mesh);
+      if(!p.weapon && !p.effect) {
+        const sourceName=(p.textureName||'').toLowerCase();
+        const localRole=asset==='barrett' && sourceName==='v_hands.tga'?'uniform-arm':
+          asset==='m4c_view' && sourceName==='v_hands'?'mixed-arm':
+          asset==='axe_festa' || asset==='deagle_festa'?
+            ({'view_glove.bmp':'glove','view_skin.bmp':'exposed-arm','view_finger.bmp':'finger'})[sourceName]:null;
+        if(localRole)registerTransportHandMaterial(material,localRole);
+      }
       if(maps.reflectionMap) {
         maps.reflectionMap.colorSpace=THREE.NoColorSpace;
         const reflectionMaterial=new THREE.MeshBasicMaterial({map:maps.reflectionMap,
@@ -126,6 +139,9 @@ export class ClassicView {
     this.muzzleBone=data.muzzleBone?this.bones.find(b=>b.name===data.muzzleBone):null;
     this.q=new THREE.Quaternion();this.sample('idle_0',0);
     this.sleeveExtension=extendSleeves&&this.sleeves?new SleeveExtension(this.sleeves,this.root):null;
+    if(this.hands)registerTransportHandMaterial(this.hands.material,'gr-glove');
+    if(this.sleeves)registerTransportHandMaterial(this.sleeves.material,'gr-sleeve');
+    if(this.sleeveExtension)registerTransportHandMaterial(this.sleeveExtension.mesh.material,'gr-sleeve');
     const v=new THREE.Vector3(),sign=data.muzzleSign||-1;let front=sign>0?-Infinity:Infinity;this.tip=0;
     for(let i=0;i<this.gun.geometry.attributes.position.count;i++) {
       this.gun.getVertexPosition(i,v);

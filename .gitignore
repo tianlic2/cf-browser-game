@@ -56,6 +56,7 @@ counter-strike-in-browser-main/
 /assets/*
 !/assets/classic/
 !/assets/transport-materials/
+!/assets/impact-marks/
 !/assets/hud/
 !/assets/ui/
 !/assets/bio/

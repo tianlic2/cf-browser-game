@@ -30,16 +30,14 @@ assert.equal(blade.reflectionOpacity,.22,'source reflection remains subordinate 
 assert.ok(data.parts.find(p=>p.textureName==='Arms')?.normalMap,'source arm normal map is wired');
 const exposedHands=data.parts.find(p=>p.textureName==='v_hands');
 const sourceArms=data.parts.find(p=>p.textureName==='Arms');
-assert.equal(exposedHands?.roughness,.94,'the exposed hand sheet remains matte under viewmodel lighting');
-assert.equal(exposedHands?.envMapIntensity,.08,'the level IBL cannot bleach the exposed hand sheet');
-assert.equal(exposedHands?.color,'#dcecff','the warm fallback atlas receives a Kukri-only neutral balance');
-assert.equal(exposedHands?.emissiveMap,exposedHands?.map,'the hand receives a restrained texture-coloured fill');
-assert.equal(exposedHands?.emissiveIntensity,.16,'the fill light is visible without flattening the hand');
-assert.ok(sourceArms?.roughnessMap,'the Source Phong exponent mask is converted and wired');
-assert.deepEqual(sourceArms?.normalScale,[.55,-.55],'the Source normal is corrected and kept below the harsh full-strength Three response');
-assert.equal(sourceArms?.envMapIntensity,.3,'the authored low-energy arm highlight stays restrained');
-assert.ok(statSync(path.join(root,`assets/classic/kukri_dragon/${sourceArms.roughnessMap}`)).size>100,
-  'the converted roughness map is a real runtime asset');
+for(const part of [exposedHands,sourceArms]){
+  assert(part.map.startsWith('hand-finish/'),'each original UV atlas has an independently authored finish');
+  assert(part.normalMap && part.roughnessMap);
+  assert.equal(part.metalness,0,'cloth and gloves remain dielectric');
+  assert.equal(part.emissiveMap,undefined,'hand lighting follows the environment');
+  for(const key of ['map','normalMap','roughnessMap'])assert(statSync(path.join(root,'assets/classic/kukri_dragon',part[key])).size>100);
+}
+assert.deepEqual(sourceArms.normalScale,[.7,.7],'newly authored tangent normal has matching axes');
 assert.ok(statSync(path.join(root,'assets/classic/kukri_dragon/view.bin')).size>1_000_000);
 const glb=read('assets/classic/kukri_dragon/world.glb');
 assert.equal(glb.subarray(0,4).toString(),'glTF');
@@ -53,7 +51,8 @@ for(let i=0;i<sounds.length;i++){
 }
 
 const main=text('scripts/main.js'), audio=text('scripts/audio.js'), skins=text('scripts/skins.js');
-assert.match(main,/meleeSkin: "dragon"[^\n]+\n\s*\{ primary: "m4", skin: "ironbeastgold", secondary: "deagle", meleeSkin: "dragon"/);
+assert.match(main,/primary: "barrett"[^\n]+meleeSkin: PUBLIC_DEPLOY \? STOCK : "dragon"/);
+assert.match(main,/primary: "m4", skin: "ironbeastgold"[^\n]+meleeSkin: "dragon"/);
 assert.match(main,/ClassicView\.load\('kukri_dragon'\)/);
 assert.match(main,/KUKRI_CLIP_BY_ATTACK = Object\.freeze\(\{ light: "midslash1", thrust: "midslash2", heavy: "stab" \}\)/);
 assert.match(main,/kind==="heavy"\?"stab_miss":null/,'heavy misses use the authored miss sequence');

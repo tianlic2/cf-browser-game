@@ -1,16 +1,17 @@
 // ===== 敌人系统（Fox 原生人物动作 + 点射走位 AI + 倒地尸体 + 对象池）=====
 import * as THREE from "three";
 import { createNpcNamePool } from './npc_names.js';
-import { FoxSoldierRig as SoldierRig } from "./fox_soldier.js?v=visit-skeleton-1";
-import { addEnemyOutline } from './enemy_outline.js?v=yellow-1';
+import { FoxSoldierRig as SoldierRig } from "./fox_soldier.js?v=npc-natural-2";
+import { addEnemyOutline, setTransportOutline } from './enemy_outline.js?v=transport-portrait-1';
 import { makeBlobShadow } from "./blobshadow.js";
 import { intersectsBrush, canMoveThroughBrushes } from "./brush_collision.js?v=zone13-collision-alignment-1";
 import { overlapsActors, sweepActorAxis, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { makeAwareness, updateAwareness, awarenessGoal, chooseCover,
-  makeTacticalProfile, chooseRouteDiversion, chooseCombatPosition } from "./npc_tactics.js?v=tdm-realism-1";
+  makeTacticalProfile, chooseRouteDiversion, chooseCombatPosition, chooseCombatAdjustment } from "./npc_tactics.js?v=npc-natural-2";
 import { advanceFacing, angleDelta, separationOffset } from './npc_motion.js';
 import { selectFoxDeathDirection } from './fox_death_direction.js';
+import { setTransportFoxSurface } from './transport_character_surfaces.js';
 
 // 敌人血量恒定：HP 必须固定，否则「AK 3 枪死」的数值不成立 —— 所以难度**不碰血量**，
 // 只缩放下面这份 ENEMY_TUNING 里的乘数。
@@ -203,6 +204,11 @@ export class Enemy {
     this.combatPlanT = 0;
     this.combatTargetX = x;
     this.combatTargetZ = z;
+    this.adjustmentGoal = null;
+    this.adjustmentSerial = 0;
+    this.adjustmentT = .8 + (Math.sin(this.seed * 8.1) * .5 + .5) * 1.5;
+    this.reloadCover = false;
+    this.intent = 'advance';
     this.postKillGoal = null;
     this.postKillT = 0;
     this.postKillDelay = 0;
@@ -315,6 +321,7 @@ export class Enemy {
 
   // 玩家死亡时立即丢失目标；复活后从一次新的点射停顿开始。
   loseTarget(goal = null, role = '', delay = 0) {
+    this.adjustmentGoal = null;
     this.wantShoot = false;
     this.burstLeft = 0;
     this.burstTimer = 0;
@@ -552,7 +559,11 @@ export class Enemy {
     this.travelPace += (this.travelPaceTarget - this.travelPace) * k(
       this.travelPaceTarget > this.travelPace ? 4.2 : 8.5);
     const pace = this.airborne ? 1 : Math.max(0, this.travelPace);
-    const sp = this.speed * (blind ? 0.4 : 1) * pace;
+    // Brake into a sharp route turn before accelerating out of it.
+    // Combat sidesteps still face the opponent instead of turning sideways.
+    const turnError = Math.abs(angleDelta(targetRot, this.group.rotation.y));
+    const cornerPace = !canSee && !this.airborne ? .28 + .72 * Math.max(0, Math.cos(turnError)) : 1;
+    const sp = this.speed * (blind ? 0.4 : 1) * pace * cornerPace;
     const tx = wl > 1e-4 ? (wx / wl) * sp : 0;
     const tz = wl > 1e-4 ? (wz / wl) * sp : 0;
     this.vel.x += (tx - this.vel.x) * k(MOVE_ACCEL);
@@ -638,7 +649,7 @@ export class Enemy {
     // 端枪程度：进入交战距离就据枪，退远了回到低姿
     const wantAim = (canSee || this.awareness.memory > 0) && dist < this.fireRange ? 1 : 0;
     this.aimLevel += (wantAim - this.aimLevel) * k(1.6);
-    this.crouching = !this.airborne && (this.reloadT > 0 ||
+    this.crouching = !this.airborne && ((this.reloadT > 0 && speedNow < 1.25) ||
       (this.stanceT > 0 && canSee && speedNow < .72));
     this.rig.animate(dt, {
       moved,                          // 本帧实际走过的路程 → 步频/步幅
@@ -663,7 +674,8 @@ export class Enemy {
     });
     // 脚步声：相位每跨过 π 就是一个支撑期的开始（= 脚落地），与步态天然同步
     const gait = this.rig.baseAction;
-    const nativeRun = this.rig.baseName === 'run.001' || this.rig.baseName === 'crouchrun';
+    const nativeRun = this.rig.baseName === 'run.001' || this.rig.baseName === 'crouchrun' ||
+      this.rig.baseName === 'walk';
     const stepIdx = nativeRun && gait
       ? Math.floor(2 * gait.time / gait.getClip().duration)
       : Math.floor(this.rig.phase / Math.PI);
@@ -676,7 +688,8 @@ export class Enemy {
     // ---- 点射：3~5 连发 + 停顿，替代原来的「2 秒一发」----
     // 致盲时不推进点射：updateBurst 结尾会把 wantShoot 置回 true，
     // 而旧写法在致盲分支直接 return，根本走不到这里（main.js 的 enemiesShoot 也有 blindT 守卫，是双保险）
-    if (!blind && canSee && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0)
+    if (!blind && canSee && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0 &&
+        !this.adjustmentGoal)
       this.updateBurst(dt, dist);
     else this.wantShoot = false;
 
@@ -800,7 +813,9 @@ export class Enemy {
     if (dist > this.fireRange) { this.burstLeft = 0; this.wantShoot = false; return; }
     // 还没把枪口转过来就先不打（否则会一边转身一边朝侧面泼子弹）
     const focusNeed = dist > 32 ? .58 : dist > 18 ? .38 : .2;
-    if ((this.aimErr || 0) > AIM_TOL || this.aimFocus < focusNeed) {
+    if ((this.aimErr || 0) > AIM_TOL || this.aimFocus < focusNeed ||
+        (dist > 18 && this.motionSpeed > 1.6)) {
+      if (dist > 18) this.aimHoldT = Math.max(this.aimHoldT, .22);
       this.wantShoot = false; return;
     }
     if (this.sniperCadence) {
@@ -1245,6 +1260,14 @@ export class EnemyManager {
       e.bounds = this._bounds || null;
     }
     e.reset(x, z, Object.assign({ name: this.nextName() }, load || {}));
+    e.rig.transportMotion = !!this.transportMotion;
+    setTransportOutline(e.outlineMeshes,e.rig.transportMotion);
+    // The ship's cached sun already contains cargo and cabin occluders.
+    // Its moving characters can receive that map without rendering it again.
+    if (e.rig.fox) for (const mesh of e.rig.meshes) {
+      mesh.receiveShadow = e.rig.transportMotion;
+      setTransportFoxSurface(mesh,e.rig.transportMotion,this.lightCharacterMaterial);
+    }
     const tacticalSlot = this.tacticalSerial++;
     const travelProfile = makeTacticalProfile(e.seed, tacticalSlot);
     if (e.sniperCadence) {
@@ -1448,10 +1471,18 @@ export class EnemyManager {
         e.awareness.homeY = p.y;
         const remembered = awarenessGoal(e.awareness, p);
         let moveGoal = null;
+        if (e.reloadT > 0 && !e.reloadCover) {
+          e.reloadCover = true;
+          if (e.awareness.memory > 0) e.coverT = Math.max(e.coverT, e.reloadT + .45);
+        }
+        if (e.reloadT <= 0) e.reloadCover = false;
+        e.adjustmentT = Math.max(0, e.adjustmentT - dt);
         if (visible) {
           e.routeGoal = null;
           e.routeGoalT = 0;
           const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+          e.intent = 'advance';
+          if (dist <= 4 || dist >= 36 || e.coverT > 0) e.adjustmentGoal = null;
           if (e.coverT > 0) {
             e.coverT = Math.max(0, e.coverT - dt);
             if (!e.coverGoal) e.coverGoal = chooseCover(colliders, p, player.pos,
@@ -1473,7 +1504,7 @@ export class EnemyManager {
               Math.abs(e.combatGoal.x) >= arena.hw - ENEMY_RADIUS ||
               Math.abs(e.combatGoal.z) >= arena.hl - ENEMY_RADIUS);
             if (!e.combatGoal || invalid ||
-                (e.combatPlanT <= 0 && (e.combatGoalArrived || contactShifted))) {
+                (e.combatPlanT <= 0 && !e.adjustmentGoal && (e.combatGoalArrived || contactShifted))) {
               e.combatGoal = chooseCombatPosition(p, player.pos, e.tacticalProfile,
                 (x,z) => !e.blockedAt(x,z) && Math.abs(x) < arena.hw - ENEMY_RADIUS &&
                   Math.abs(z) < arena.hl - ENEMY_RADIUS &&
@@ -1494,14 +1525,41 @@ export class EnemyManager {
                 e.combatGoalArrived = true;
                 e.combatPlanT = Math.max(e.combatPlanT, 2.5);
               }
-              else if (goalDistance >= 1.8) e.combatGoalArrived = false;
+              else if (goalDistance >= 1.8 && !e.adjustmentGoal) e.combatGoalArrived = false;
               // Once in position, hold briefly to aim instead of falling back
               // to pursuit and immediately pulling away from the same goal.
-              moveGoal = e.combatGoalArrived ? p : e.combatGoal;
+              if (e.combatGoalArrived) {
+                if (!e.adjustmentGoal && e.adjustmentT <= 0 && e.burstLeft <= 0 &&
+                    e.reloadT <= 0 && e.coverT <= 0) {
+                  e.adjustmentGoal = chooseCombatAdjustment(p, remembered, e.seed,
+                    e.adjustmentSerial++,
+                    (x,z) => !e.blockedAt(x,z,p.y) &&
+                      Math.abs(x) < arena.hw - ENEMY_RADIUS &&
+                      Math.abs(z) < arena.hl - ENEMY_RADIUS &&
+                      (!this.navigation || this.navigation.nearest(x,z,p.y) >= 0),
+                    combatReservations);
+                  e.adjustmentT = 1.35 + (Math.sin(e.seed * 5 + e.adjustmentSerial) * .5 + .5) * 2;
+                  if (e.adjustmentGoal) e.aimHoldT = 0;
+                }
+                if (e.adjustmentGoal && (e.blockedAt(e.adjustmentGoal.x,e.adjustmentGoal.z,p.y) ||
+                    Math.hypot(e.adjustmentGoal.x-p.x,e.adjustmentGoal.z-p.z) < .42 ||
+                    e.adjustmentT <= 0)) {
+                  e.adjustmentGoal = null;
+                  e.adjustmentT = 1.1 + (Math.sin(e.seed + e.adjustmentSerial * 3.1) * .5 + .5) * 1.8;
+                }
+                moveGoal = e.adjustmentGoal || p;
+                e.intent = e.adjustmentGoal ? 'reposition' : 'aim';
+              } else {
+                moveGoal = e.combatGoal;
+                e.adjustmentGoal = null;
+                e.intent = 'advance';
+              }
             }
           }
         } else {
-          e.coverT = 0; e.coverGoal = null; e.flankGoal = null; e.flankGoalT = 0;
+          e.flankGoal = null; e.flankGoalT = 0;
+          e.adjustmentGoal = null;
+          e.intent = e.awareness.mode;
           e.combatGoal = null; e.combatGoalArrived = false; e.combatPlanActive = false; e.combatPlanT = 0;
           const remaining = Math.hypot(remembered.x - p.x, remembered.z - p.z);
           e.routeGoalT -= dt;
@@ -1525,6 +1583,17 @@ export class EnemyManager {
           if (remaining <= 9) e.routeGoal = null;
           if (e.routeGoal) { routeReservations.push(e.routeGoal); moveGoal = e.routeGoal; }
         }
+        // A soldier reaching concealment must complete the committed retreat
+        // even after that cover interrupts line of sight to the opponent.
+        if (!visible && e.coverT > 0) {
+          e.coverT = Math.max(0,e.coverT-dt);
+          if (!e.coverGoal) e.coverGoal = chooseCover(colliders,p,e.awareness,
+            (x,z) => !e.blockedAt(x,z,p.y) && Math.abs(x)<arena.hw-ENEMY_RADIUS &&
+              Math.abs(z)<arena.hl-ENEMY_RADIUS);
+          if (e.coverGoal) moveGoal = e.coverGoal;
+        }
+        if (e.coverT > 0 && e.coverGoal) e.intent = e.reloadT > 0 ? 'reload-cover' : 'take-cover';
+        else if (e.coverT <= 0) e.coverGoal = null;
         const goal = moveGoal || remembered;
         this.navigation?.update(goal);
         e.update(dt, { pos: visible ? player.pos : remembered },

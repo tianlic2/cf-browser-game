@@ -196,3 +196,35 @@ for (const [impact, direction] of [
   }
 }
 console.log('PASS: Fox hit reaction preserves the grip; directional deaths settle head, chest and hips on the floor.');
+
+function strideSample(side, forward, speed = 3.2) {
+  rig.reset();
+  rig.transportMotion = true;
+  for (let frame = 0; frame < 36; frame++)
+    rig.animate(1 / 60, { speed, moveSide: side, moveForward: forward });
+  return {
+    foot: rig.fox.getObjectByName('Bip01_L_Foot').getWorldPosition(new THREE.Vector3()),
+    hand: rig.hand.getWorldPosition(new THREE.Vector3()),
+    playback: rig.baseAction.timeScale,
+  };
+}
+const leftStride = strideSample(-1, 0), rightStride = strideSample(1, 0);
+assert.ok(leftStride.foot.distanceTo(rightStride.foot) > .10, 'side steps redirect the native foot trajectory');
+assert.ok(Math.abs(leftStride.foot.y - rightStride.foot.y) < .001, 'side steps retain source sole clearance');
+assert.ok(leftStride.hand.distanceTo(rightStride.hand) < .001, 'the held upper-body pose stays aligned');
+assert.ok(strideSample(0, -1).playback < 0, 'backpedalling reverses the authored contact cycle');
+strideSample(0, 1, 1.2);
+assert.equal(rig.baseName, 'walk');
+const walkPhase = rig.baseAction.time / rig.baseAction.getClip().duration;
+rig.animate(0, { speed: 3.1, moveForward: 1, moveSide: 0 });
+assert.equal(rig.baseName, 'run.001');
+assert.ok(Math.abs(rig.baseAction.time / rig.baseAction.getClip().duration - walkPhase) < .001);
+rig.animate(0, { speed: 2.8, crouching: true, moveForward: 1, moveSide: 0 });
+assert.equal(rig.baseName, 'crouchrun');
+assert.ok(Math.abs(rig.baseAction.time / rig.baseAction.getClip().duration - walkPhase) < .001);
+rig.transportMotion = false;
+rig.reset();
+rig.animate(1 / 60, { speed: 1.2, moveForward: -1 });
+assert.equal(rig.baseName, 'run.001');
+assert.ok(rig.baseAction.timeScale > 0);
+console.log('PASS: Fox steers both boots, reverses on retreat, and retains stride phase through walk, run and crouch.');

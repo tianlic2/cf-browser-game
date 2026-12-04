@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { camAndKeeper, hingeStrap, leverAndLatch } from './transport_lock_hardware.js';
 
 // The import batches many doors into one mesh, often clipped at occluders.
 // Fit hardware to each UV tile, using the actual visible triangles as a mask.
@@ -28,9 +29,14 @@ export function createTransportDoorGear(source) {
     faces.get(key).tris.push(tri);
   }
 
-  const boxes=[],round=[];
-  const metal=new THREE.MeshStandardMaterial({roughness:.65,metalness:.41,envMapIntensity:.55});
+  const boxes=[],round=[],cams=[],levers=[],hinges=[];
+  const metal=new THREE.MeshStandardMaterial({roughness:.56,metalness:.39,envMapIntensity:.82});
+  const workedSteel=new THREE.MeshStandardMaterial({roughness:.48,metalness:.47,envMapIntensity:.85,vertexColors:true});
+  const upright=new THREE.Vector3(0,1,0),forward=new THREE.Vector3(0,0,1);
   for(const {origin,u,v,n,tris} of faces.values()) {
+    const rotation=new THREE.Quaternion().setFromAxisAngle(upright,Math.atan2(n.x,n.z));
+    const reversed=rotation.clone().multiply(new THREE.Quaternion().setFromAxisAngle(forward,Math.PI));
+    const axisSign=Math.sign(new THREE.Vector3(1,0,0).applyQuaternion(rotation).dot(u));
     function contains(x,y) {
       return tris.some(([a,b,c])=>{
         const edge=(p,q)=>(q.x-p.x)*(y-p.y)-(q.y-p.y)*(x-p.x);
@@ -38,44 +44,85 @@ export function createTransportDoorGear(source) {
         return (s>=-.0001&&t>=-.0001&&r>=-.0001)||(s<=.0001&&t<=.0001&&r<=.0001);
       });
     }
-    function add(batch,x,y,lift,w,h,d,color) {
+    function add(batch,x,y,lift,w,h,d,color,flip=false) {
       const pos=origin.clone().addScaledVector(u,x).addScaledVector(v,y).addScaledVector(n,lift);
-      const rotation=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.atan2(n.x,n.z));
-      batch.push([new THREE.Matrix4().compose(pos,rotation,new THREE.Vector3(w,h,d)),color]);
+      batch.push([new THREE.Matrix4().compose(pos,flip?reversed:rotation,new THREE.Vector3(w,h,d)),color]);
     }
     for(const x of [.14,.425,.575,.86]) {
       // Trim the rod at map cut-outs instead of projecting past an open door.
       let start=-1;
       for(let slice=0;slice<=32;slice++) {
-        const visible=slice<32&&contains(x,.05+.9*(slice+.5)/32);
+        const visible=slice<32&&contains(x,.04+.92*(slice+.5)/32);
         if(visible&&start<0)start=slice;
         if(!visible&&start>=0) {
-          add(round,x,.05+.9*(slice+start)/64,.027,.045,v.length()*.9*(slice-start)/32,.045,0x94958a);
+          add(round,x,.04+.92*(slice+start)/64,.034,.045,v.length()*.92*(slice-start)/32,.045,0xaeb1a2);
           start=-1;
         }
       }
       for(const y of [.11,.43,.89])if(contains(x,y)) {
-        add(boxes,x,y,.022,.116,.13,.045,0x4c5654);
-        add(boxes,x,y,.054,.076,.073,.035,0x838782);
+        add(boxes,x,y,.012,.124,.13,.024,0x66706a);
+        add(round,x,y,.034,.068,.082,.068,0x9ea495);
       }
-      const direction=x<.5?1:-1;
-      if(contains(x+.039*direction,.386)){
-        add(boxes,x+.039*direction,.386,.058,.25,.04,.042,0x959388);
-        add(boxes,x+.071*direction,.386,.053,.06,.085,.055,0x586260);
+      for(const y of [.038,.962]) {
+        if(contains(x-.033,y)&&contains(x+.033,y)&&contains(x,y+(y<.5?-.020:.020)))
+          add(cams,x,y,0,1,1,1,0xffffff,y>.5);
+      }
+      // Each pair closes onto its own leaf. Innermost handles used to
+      // overlap the opposite door across the centre seal.
+      const direction=x%0.5<.25?1:-1;
+      if(contains(x,.386)&&contains(x+.09*direction,.386)){
+        add(levers,x,.386,0,1,1,1,0xffffff,direction*axisSign<0);
       }
     }
-    for(const x of [.047,.953])for(const y of [.18,.5,.81])if(contains(x,y)) {
-      add(boxes,x,y,.022,.22,.085,.042,0x63706e);
-      add(round,x,y,.05,.072,.14,.072,0x8c9087);
+    for(const x of [.047,.953])for(const y of [.18,.5,.81]){
+      const direction=x<.5?1:-1;
+      if(contains(x,y)&&contains(x+direction*.065,y))
+        add(hinges,x,y,0,1,1,1,0xffffff,direction*axisSign<0);
     }
   }
   const root=new THREE.Group();root.name='transport-door-gear';
-  for(const [shape,parts,name] of [[new THREE.BoxGeometry(),boxes,'door-hinges-and-keepers'],
-     [new THREE.CylinderGeometry(.5,.5,1,8),round,'door-locking-bars']]) {
-    const mesh=new THREE.InstancedMesh(shape,metal,parts.length);
-    mesh.name=name;mesh.receiveShadow=true;
+  const ranges=[];
+  for(const [shape,parts,name,material] of [[new THREE.BoxGeometry(),boxes,'door-hinges-and-keepers',metal],
+     [new THREE.CylinderGeometry(.5,.5,1,10),round,'door-locking-bars',metal],
+     [camAndKeeper(),cams,'door-cam-gear',workedSteel],[leverAndLatch(),levers,'door-latching-levers',workedSteel],
+     [hingeStrap(),hinges,'door-hinge-straps',workedSteel]]) {
+    const mesh=new THREE.InstancedMesh(shape,material,parts.length);
+    mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;
     parts.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,new THREE.Color(color));});
     mesh.computeBoundingSphere();root.add(mesh);
+    if(material===workedSteel){
+      // One coarse box for each assembly preserves the sightline silhouette at
+      // distance. Near instances keep the engaged cam, pin and lever geometry.
+      const [x,y,z,w,h,d]=parts===cams?[0,0,.038,.17,.075,.05]:
+        parts===levers?[.118,-.014,.046,.31,.042,.04]:[.083,0,.026,.22,.073,.04];
+      const box=new THREE.Matrix4().makeScale(w,h,d).setPosition(x,y,z);
+      const placements=parts.map(([matrix])=>({matrix,box:matrix.clone().multiply(box),
+        centre:new THREE.Vector3().setFromMatrixPosition(matrix),near:false}));
+      mesh.userData.total=placements.length;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      ranges.push({mesh,placements});
+    }
   }
+  const coarse=new THREE.InstancedMesh(new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({color:0x929886,roughness:.59,metalness:.35}),cams.length+levers.length+hinges.length);
+  coarse.name='door-distant-fittings';coarse.castShadow=true;coarse.receiveShadow=true;
+  coarse.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  let index=0;
+  for(const {placements} of ranges)for(const item of placements)coarse.setMatrixAt(index++,item.box);
+  coarse.computeBoundingSphere();root.add(coarse);
+  root.userData.updateLod=eye=>{
+    let distant=0;
+    for(const {mesh,placements} of ranges){
+      let nearby=0;
+      for(const item of placements){
+        item.near=eye.distanceToSquared(item.centre)<(item.near?16*16:13*13);
+        if(item.near)mesh.setMatrixAt(nearby++,item.matrix);
+        else coarse.setMatrixAt(distant++,item.box);
+      }
+      mesh.count=nearby;mesh.visible=nearby>0;mesh.instanceMatrix.needsUpdate=true;
+    }
+    coarse.count=distant;coarse.visible=distant>0;coarse.instanceMatrix.needsUpdate=true;
+  };
+  root.userData.updateLod(new THREE.Vector3(0,1.7,0));
   return root;
 }

@@ -1,3 +1,40 @@
+// The deck BRDF and the reflection ray use the same world-space water surface.
+export const deckFilmGLSL = `
+uniform float uShipSurfaceTime;
+uniform int uShipFilmImpactCount;
+uniform vec4 uShipFilmImpacts[6];
+vec2 shipImpactWaves(vec2 point){
+  vec2 slope=vec2(0.);
+  for(int index=0;index<6;index++){
+    if(index>=uShipFilmImpactCount)break;
+    vec4 impact=uShipFilmImpacts[index];
+    float age=uShipSurfaceTime-impact.z;
+    if(age<0. || age>.46)continue;
+    vec2 delta=point-impact.xy;
+    float radius=length(delta);
+    float band=(radius-.045-age*.96)*65.;
+    if(abs(band)>5.)continue;
+    slope+=delta/max(radius,.015)*sin(2.4*band)*exp(-.33*band*band)
+      *(1.-smoothstep(.035,.46,age))*.32*impact.w;
+  }
+  return slope;
+}
+vec2 shipRainRing(vec2 p,float offset){
+  vec2 cell=floor(p/.73),v=p-.73*(cell+.5);
+  float seed=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+  float age=mod(uShipSurfaceTime+seed*2.7+offset,1.45+seed*.9);
+  float r=length(v),radius=age*.67;
+  float band=(r-radius)*83.;
+  float shape=band*exp(-band*band*.5);
+  float fade=(1.-smoothstep(.12,.42,age))*smoothstep(0.,.035,age);
+  return v/max(r,.015)*shape*fade*.07;
+}
+vec2 shipFilmSlope(vec2 p){
+  vec2 swell = .014*sin(dot(p,vec2(1.3,2.4))-uShipSurfaceTime*1.5)*vec2(.48,.88)
+             + .008*sin(dot(p,vec2(-3.4,1.65))+uShipSurfaceTime*2.1)*vec2(-.90,.44);
+  return swell + shipRainRing(p,0.) + .65*shipRainRing(p+vec2(.31,.43),.71) + shipImpactWaves(p);
+}`;
+
 // Added after the underlying material's colour, normal and wear adjustments.
 // vShipLightPosition is the game-space position from lightTransportSurfaces,
 // also correct for instanced hatch covers and the moving corner sheets.
@@ -5,29 +42,35 @@ export function dampenTransportMaterial(material, mask, finish,clock={value:0}) 
   const previous=material.onBeforeCompile;
   const previousKey=material.customProgramCacheKey();
   const cloth=finish==='side' || finish==='top' || finish==='sheet';
+  const impactCount={value:0}, impacts={value:new Float32Array(24)};
+  if(finish==='deck'){
+    let cursor=0;
+    material.userData.filmUniforms={uShipSurfaceTime:clock,uShipFilmImpacts:impacts,uShipFilmImpactCount:impactCount};
+    material.userData.addWetImpact=(point,strength=1)=>{
+      const start=cursor*4;
+      impacts.value[start]=point.x;
+      impacts.value[start+1]=point.z;
+      impacts.value[start+2]=clock.value;
+      impacts.value[start+3]=strength;
+      cursor=(cursor+1)%6;
+      impactCount.value=Math.min(6,impactCount.value+1);
+    };
+    material.userData.clearWetImpacts=()=>{impactCount.value=0;cursor=0;};
+  }
   material.onBeforeCompile=function(shader,renderer) {
     previous.call(this,shader,renderer);
     shader.uniforms.uRainCover={value:mask};
     shader.fragmentShader='uniform sampler2D uRainCover;\n'+shader.fragmentShader;
     if(finish==='deck'){
-      shader.uniforms.uShipSurfaceTime=clock;
-      shader.fragmentShader=`uniform float uShipSurfaceTime;
+      Object.assign(shader.uniforms,material.userData.filmUniforms);
+      shader.fragmentShader=`${deckFilmGLSL}
         float shipFilmHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
         float shipFilmPatch(vec2 p){
           vec2 a=floor(p),f=fract(p);f=f*f*(3.-2.*f);
           return mix(mix(shipFilmHash(a),shipFilmHash(a+vec2(1.,0.)),f.x),
             mix(shipFilmHash(a+vec2(0.,1.)),shipFilmHash(a+1.),f.x),f.y);
         }
-        vec2 shipRainRing(vec2 p,float offset){
-          vec2 cell=floor(p/.73),v=p-.73*(cell+.5);
-          float seed=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
-          float age=mod(uShipSurfaceTime+seed*2.7+offset,1.45+seed*.9);
-          float r=length(v),radius=age*.67;
-          float band=(r-radius)*83.;
-          float shape=band*exp(-band*band*.5);
-          float fade=(1.-smoothstep(.12,.42,age))*smoothstep(0.,.035,age);
-          return v/max(r,.015)*shape*fade*.07;
-        }\n`+shader.fragmentShader;
+\n`+shader.fragmentShader;
     }
     const coverage=cloth ? `
       // Read just outside the formed canvas, so its own brush does not
@@ -63,10 +106,9 @@ export function dampenTransportMaterial(material, mask, finish,clock={value:0}) 
        #include <metalnessmap_fragment>`);
     if(finish==='deck')shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
       // Perturb the steel itself; roof and dry margins remain motionless.
-      vec2 ripple=shipRainRing(vShipLightPosition.xz,0.)+
-        shipRainRing(vShipLightPosition.xz+vec2(.31,.43),.71)*.65;
+      vec2 ripple=shipFilmSlope(vShipLightPosition.xz);
       normal=normalize(mix(normal,nonPerturbedNormal,.65*wetFilm)+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*wet);
       #include <emissivemap_fragment>`);
   };
-  material.customProgramCacheKey=()=>previousKey+'-rain-damp-'+finish+(finish==='deck'?'-wet-film-2':'');
+  material.customProgramCacheKey=()=>previousKey+'-rain-damp-'+finish+(finish==='deck'?'-shared-film-1':'');
 }

@@ -304,6 +304,13 @@ const MAX_VOICES = 64;      // 普通音效并发上限；留出足够余量避�
 const KILL_VOICE_RESERVE = 16; // 击杀反馈专用余量，不被普通枪声/环境音占满
 const MUSIC_VOL = 0.5;      // 大厅 BGM 的干声电平（master 还有 0.6，所以实际约 0.3）
 const RATE_JITTER = 0.015;  // 默认 ±1.5% 变调；脚步 / 命中另给更大的抖动
+const SHIP_IMPACT = {
+  metal:{id:'knife_wall',vol:.66,rate:1.21,window:.23,lowpass:10500,wet:.26},
+  'wet-steel':{id:'knife_wall',vol:.52,rate:1.12,window:.12,lowpass:6400,wet:.12},
+  wood:{id:'impact_wall',vol:.63,rate:1.06,window:.073,lowpass:4400,wet:.10},
+  cloth:{id:'impact_wall',vol:.38,rate:.81,window:.052,lowpass:1800,wet:.06},
+  stone:{id:'impact_wall',vol:.69,rate:1,window:.20,lowpass:8200,wet:.17}
+};
 
 // decodeAudioData 有 promise 与回调两副面孔（老 Safari 只有回调）。
 // 两副都接上：重复 settle 是无害的 no-op。
@@ -1101,19 +1108,20 @@ export class SFX {
   // 脚步。**玩家与敌人必须分档**：玩家的不带坐标 ⇒ 绕过 panner、全声级抵达耳边；
   // 敌人走 panner（refDistance 6 / rolloff 1.1）。采样峰值统一归一到 0.95，同声级播放
   // 会让**玩家自己的脚步盖掉敌人脚步**，而脚步方向是关键的 FPS 信息。
-  shipStep(surface, weight, landing, x, y, z) {
+  shipStep(surface, weight, landing, x, y, z, blocked=false) {
     if (!this.ready() || this._voices>=this.maxVoices) return;
     const local=x==null, wood=surface==='wood', cloth=surface==='canvas';
     const id=cloth?'step':wood?'ship_wood':'ship_steel';
-    const level=(local?.54:.90)*(.42+.58*weight)*(landing?1.24:1);
-    const options={x,y,z,vol:level,rate:landing?.83:1,rateJitter:.055,
-      lowpass:cloth?1250:wood?3600:surface==='wet-steel'?8600:4300,
+    const level=(local?.54:.90)*(.42+.58*weight)*(landing?1.24:1)*(blocked?.58:1);
+    const cutoff=cloth?1250:wood?3600:surface==='wet-steel'?8600:4300;
+    const options={x,y,z,vol:level,rate:landing?.83:1,rateJitter:.055,hrtf:!local,
+      lowpass:blocked?Math.min(cutoff*.72,1250):cutoff,
       wet:wood?.10:surface==='dry-steel'?.30:.14};
     const body=this._sample(id,options) || this._sample('step',options);
     this._note(landing?'land':'footstep',{id,kind:local?'player':'enemy'},body?'sample':'missing',body?.dur||0);
     if (surface==='wet-steel' && this._voices<this.maxVoices) {
-      this._sample('ship_wet',{x,y,z,vol:level*(landing?.37:.22)*weight,
-        rate:1.14,window:.14,lowpass:5500,wet:.06,delay:.016});
+      this._sample('ship_wet',{x,y,z,vol:level*(landing?.37:.22)*weight,hrtf:!local,
+        rate:1.14,window:.14,lowpass:blocked?1000:5500,wet:.06,delay:.016});
     }
   }
 
@@ -1156,6 +1164,26 @@ export class SFX {
     this._note("flashbang", null, "synth", 0);
     this._playMapped('flashbang',{id:'cf_grenade_flash',x:position?.x,y:position?.y,z:position?.z,vol:.9,wet:0},()=>this._flashbangSynth(0,position));
     if(dur>0){this.tinnitus(dur,.075);this.muffle(dur*.9);}
+  }
+
+  shipImpact({point,surface,incidence}) {
+    if (!this.ready() || this._voices>=this.maxVoices) return;
+    const profile=SHIP_IMPACT[surface];
+    if(!profile)return this.impact(point,'wall');
+    const {x,y,z}=point;
+    const location={x,y,z,hrtf:true};
+    const body=this._sample(profile.id,{...profile,...location,rateJitter:.055});
+    if(!body)return this._playMapped('impact',{id:'impact_wall',kind:surface,...location,
+      vol:profile.vol,window:profile.window,lowpass:profile.lowpass,wet:profile.wet});
+    if(this._voices<this.maxVoices){
+      if(surface==='wet-steel')this._sample('ship_wet',{...location,vol:.42,rate:1.8,
+        window:.12,wet:.06,delay:.005});
+      if(surface==='wood')this._sample('ship_wood',{...location,vol:.48,rate:1.38,
+        window:.15,lowpass:3600,wet:.12,delay:.006});
+      if(surface==='metal' && incidence<.30)this._sample('ricochet',{...location,
+        vol:.29*(1-incidence),rate:1.03,window:.18,wet:.16,delay:.008});
+    }
+    this._note('impact',{id:profile.id,kind:surface},'sample',body.dur);
   }
 
   // 子弹打在掩体或人身上。`p` 给 { x, y, z }（THREE.Vector3 也行）。

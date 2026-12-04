@@ -151,7 +151,7 @@ function buildCompartment(room, atlas) {
     pipe([branch,1.015,.20],[branch+.08*Math.cos(a),1.015+.08*Math.sin(a),.20],.015,rim);
   }
   const shell=new THREE.MeshStandardMaterial({map:atlas,vertexColors:true,roughness:.72,metalness:.17});
-  const diffusers=new THREE.MeshBasicMaterial({vertexColors:true,color:new THREE.Color().setScalar(1.9)});
+  const diffusers=new THREE.MeshBasicMaterial({vertexColors:true,color:new THREE.Color().setScalar(3.2)});
   for(const [pieces,material,name] of [[parts,shell,'services'],[lenses,diffusers,'diffusers']]) {
     const mesh=new THREE.Mesh(mergeGeometries(pieces),material);
     mesh.name=roomGroup.name+'-'+name;
@@ -180,42 +180,130 @@ export function createTransportCompartments() {
 
 // Two RGB samples reconstruct one ambient cube, one for each normal sign.
 // The two source colours stay independent through the bake and interpolation.
-export function addCompartmentIrradiance(shader, atlas) {
+export function addCompartmentIrradiance(shader, atlas, character = false) {
   const { width, depth, layers, cell, left, front }=lightGrid;
   const numbers=v=>Number(v).toFixed(3);
   shader.uniforms.uTweenDeckLight={value:atlas};
-  shader.fragmentShader=`
+  shader.fragmentShader=shader.fragmentShader.replace('void main() {',`
     uniform sampler2D uTweenDeckLight;
-    vec3 tweenFlux(vec2 uv, float tile, float heightBlend) {
+    void tweenSamples(vec2 uv, float tile, out vec3 lo, out vec3 hi) {
       vec2 stepUV=vec2(0.,${numbers(depth)} / ${numbers(2*depth*layers)});
-      vec2 origin=uv+vec2(tile*.25,0.);
-      vec3 lo=texture2D(uTweenDeckLight,origin).rgb;
-      vec3 hi=texture2D(uTweenDeckLight,origin+stepUV).rgb;
+      vec2 origin=uv+vec2(tile/6.,0.);
+      lo=texture2D(uTweenDeckLight,origin).rgb;
+      hi=texture2D(uTweenDeckLight,origin+stepUV).rgb;
+    }
+    vec3 tweenFlux(vec2 uv, float tile, float heightBlend) {
+      vec3 lo,hi;
+      tweenSamples(uv,tile,lo,hi);
       return 8.*mix(lo*lo,hi*hi,heightBlend);
     }
-    vec3 tweenLight(vec3 world, vec3 normal) {
+    // Approximate a finite area emitter with its nearest point to the local
+    // reflection ray. Broadening the GGX lobe by its angular size keeps the
+    // integrated highlight bounded when a smooth surface faces the diffuser.
+    vec3 tweenAreaGloss(vec3 toCentre, vec3 spanV, vec2 halfSize, vec3 axis,
+                        vec3 N, vec3 V, vec3 R, vec3 f0, float rough, float visible) {
+      float d2=max(dot(toCentre,toCentre),.0225);
+      float facing=dot(-toCentre,axis);
+      if(visible<.004 || facing<=0.) return vec3(0.);
+      float invD=inversesqrt(d2);
+      vec3 offset=R*max(dot(R,toCentre),0.)-toCentre;
+      vec2 rect=clamp(vec2(offset.x,dot(offset,spanV)),-halfSize,halfSize);
+      vec3 L=normalize(toCentre+vec3(rect.x,0.,0.)+spanV*rect.y);
+      float nl=dot(N,L);
+      if(nl<=0.) return vec3(0.);
+      vec3 halfDirection=L+V;
+      vec3 H=halfDirection*inversesqrt(max(1e-8,dot(halfDirection,halfDirection)));
+      float nv=max(dot(N,V),.001), nh=max(0.,dot(N,H));
+      float alpha=min(1.,rough*rough+.27*(halfSize.x+halfSize.y)*invD);
+      float a2=max(.0004,alpha*alpha);
+      float nh2=nh*nh;
+      float denom=(1.-nh2)+a2*nh2;
+      float distribution=RECIPROCAL_PI*a2/(denom*denom);
+      float masking=.5/max(.001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+      float solidAngle=min(2.*PI,4.*halfSize.x*halfSize.y*facing*invD/d2);
+      float schlick=pow(1.-clamp(dot(V,H),0.,1.),5.);
+      return mix(f0,vec3(1.),schlick)*visible*min(1.,solidAngle*nl*distribution*masking);
+    }
+    void applyTweenDeckLight(vec3 world, vec3 normal, vec3 glossNormal, vec3 viewDir,
+                             PhysicalMaterial surface, float skyAccess, float daylightVisibility,
+                             inout ReflectedLight light) {
+      vec3 albedo=surface.diffuseColor;
       float side=world.z>0.?1.:-1.;
       float wall=side>0.?${numbers(compartments[0].wall)}:${numbers(compartments[1].wall)};
       float top=side>0.?${numbers(compartments[0].height)}:${numbers(compartments[1].height)};
       vec3 point=vec3(world.x*side,world.y,(world.z-wall)*side);
-      if(point.z<-.24 || point.z>8.65 || abs(point.x)>15.35 || point.y<-.12 || point.y>top+.03) return vec3(0.);
+      if(point.z< -9.) return;
+      if(point.z<-.24) {
+        // Overcast daylight in the open approach, fading into the existing
+        // deck lighting beyond the door. The sky probe respects overhead cover.
+        float approach=smoothstep(-9.,-1.4,point.z)*(1.-smoothstep(-.58,-.24,point.z));
+        float floorFacing=smoothstep(.70,.98,normal.y);
+        float deckLevel=1.-smoothstep(.16,.45,abs(point.y));
+        float floorLight=floorFacing*deckLevel*mix(.43,1.,skyAccess);
+        float wallLight=.12*(1.-floorFacing)*skyAccess*(1.-smoothstep(3.5,5.5,point.y));
+        light.indirectDiffuse+=albedo*vec3(1.57,1.82,2.18)*approach*(floorLight*daylightVisibility+wallLight);
+        return;
+      }
+      if(point.z>8.65 || abs(point.x)>15.35 || point.y<-.12 || point.y>top+.03) return;
       vec3 n=normal*vec3(side,1.,side);
       vec3 cell=clamp((point+.095*n-vec3(${numbers(left)},0.,${numbers(front)}))/${numbers(cell)},
         vec3(0.),vec3(${numbers(width-1)},${numbers(layers-1)}-.001,${numbers(depth-1)}));
       float base=side>0.?0.:${numbers(layers*depth)};
       vec2 uv=(vec2(cell.x,base+floor(cell.y)*${numbers(depth)}+cell.z)+.5) /
-        vec2(${numbers(width*4)},${numbers(2*depth*layers)});
+        vec2(${numbers(width*6)},${numbers(2*depth*layers)});
       vec3 pos=max(n,0.), neg=max(-n,0.);
       // Squared normal weights sum to one and turn continuously around edges.
       vec3 wPos=pos*pos, wNeg=neg*neg;
+      ${character ? `// A moving character has no baked secondary bounce. Use the
+      // local cube's mean for a small fraction of the diffuse response.
+      wPos=mix(wPos,vec3(1./6.),.20);
+      wNeg=mix(wNeg,vec3(1./6.),.20);` : ''}
       float fy=fract(cell.y);
       float lamp=dot(tweenFlux(uv,0.,fy),wPos)+dot(tweenFlux(uv,1.,fy),wNeg);
       float sky=dot(tweenFlux(uv,2.,fy),wPos)+dot(tweenFlux(uv,3.,fy),wNeg);
       float edge=smoothstep(-.24,.14,point.z)*(1.-smoothstep(8.44,8.65,point.z));
-      return edge*(lamp*vec3(3.45,2.94,2.32)+sky*vec3(1.58,1.86,2.15));
+      // Reuse the directional bake for the warm pools and the cool
+      // doorway spill. Lower the broad ambient floor under the deckhead.
+      light.indirectDiffuse*=mix(1.,.07,edge);
+      light.indirectSpecular*=mix(1.,.20,edge);
+      light.directDiffuse*=mix(1.,.50,edge);
+      light.directSpecular*=mix(1.,.65,edge);
+      float practical=lamp*mix(.24,1.,smoothstep(.055,.29,lamp));
+      practical*=mix(1.,.87,max(normal.y,0.))*(1.+.07*smoothstep(.24,.64,lamp));
+      float doorway=sky*mix(1.46,.37,max(-normal.y,0.));
+      // Strengthen the blue-grey spill on the floor where the baked doorway
+      // is visible. Fade it out before the light reaches the back of the cabin.
+      float threshold=smoothstep(.02,.30,point.z)*(1.-smoothstep(1.7,3.3,point.z))
+        *smoothstep(.75,.98,normal.y)*(1.-smoothstep(.15,.40,abs(point.y)))
+        *smoothstep(.12,.37,sky);
+      vec3 doorwayColor=mix(vec3(.52,.67,.86),vec3(1.20,1.02,.91),threshold);
+      light.indirectDiffuse+=edge*albedo*
+        (practical*vec3(3.64,2.98,2.01)+doorway*doorwayColor*daylightVisibility)*RECIPROCAL_PI;
+      if(edge>.001) {
+        vec3 lo,hi;
+        tweenSamples(uv,4.,lo,hi);
+        vec3 first=mix(lo,hi,fy);
+        tweenSamples(uv,5.,lo,hi);
+        vec3 last=mix(lo,hi,fy);
+        vec3 axes=vec3(side,1.,side);
+        vec3 N=inverseTransformDirection(glossNormal,viewMatrix)*axes;
+        vec3 V=inverseTransformDirection(viewDir,viewMatrix)*axes, R=reflect(-V,N);
+        vec3 tubes=vec3(0.), portals=vec3(0.);
+        ${luminaires.map(([x,z],i)=>`tubes+=tweenAreaGloss(vec3(${numbers(x)},top-.239,${numbers(z)})-point,
+          vec3(0.,0.,1.),vec2(.67,.0975),vec3(0.,-1.,0.),N,V,R,surface.specularColor,surface.roughness,${['first.r','first.g','first.b','last.r'][i]});`).join('\n')}
+        ${compartments[0].doors.map(([x,w],i)=>`portals+=tweenAreaGloss(vec3(side>0.?${numbers(x)}:${numbers(compartments[1].doors[i][0])},1.435,-.12)-point,
+          vec3(0.,1.,0.),vec2(${numbers(w)},1.41),vec3(0.,0.,1.),N,V,R,surface.specularColor,surface.roughness,${['last.g','last.b'][i]});`).join('\n')}
+        light.directSpecular+=edge*(vec3(17.,14.3,10.7)*tubes+vec3(1.35,1.67,2.05)*portals);
+      }
     }
-  `+shader.fragmentShader.replace('#include <lights_fragment_end>',
-    'irradiance+=tweenLight(vShipLightPosition,inverseTransformDirection(normal,viewMatrix));\n#include <lights_fragment_end>');
+    void main() {
+  `).replace('vec3 totalDiffuse =',
+    `float daylightVisibility=1.;
+    #ifdef SHIP_LIVE_DOOR_IRRADIANCE
+      daylightVisibility-=doorIrradiance.a*doorBlend;
+    #endif
+    applyTweenDeckLight(vShipLightPosition,outward,normal,geometryViewDir,material,sky,daylightVisibility,reflectedLight);
+    vec3 totalDiffuse =`);
 }
 
 export function paintCompartmentWalls(shader) {
@@ -238,7 +326,7 @@ export function paintCompartmentWalls(shader) {
 export function createCompartmentLightProbe(atlas) {
   const { width, depth, layers, cell, left, front }=lightGrid;
   const canvas=document.createElement('canvas');
-  canvas.width=atlas.image.width/2;canvas.height=atlas.image.height;
+  canvas.width=width*2;canvas.height=atlas.image.height;
   const ctx=canvas.getContext('2d');
   ctx.drawImage(atlas.image,0,0);
   const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;

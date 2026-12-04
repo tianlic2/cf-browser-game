@@ -43,23 +43,27 @@ export function createVentFans(mounts) {
 // Local +Z points out of the buckle. A curled free end can lift and settle
 // without swinging back through the underlying crate or its taut webbing.
 export function createBuckleTail(clipPose) {
-  const pos=[],colors=[],indices=[];
+  const pos=[],colors=[],indices=[],uv=[];
   const rows=12;
+  const crossSection=[-.029,-.025,0,.025,.029];
   for(let i=0;i<=rows;i++){
     const u=i/rows;
-    for(let side=0;side<3;side++){
-      pos.push(.094*u+(side-1)*.029,-.34*u,.009+.10*u+.026*Math.sin(Math.PI*u));
-      const k=side===1?.82:1.16;
+    for(let side=0;side<crossSection.length;side++){
+      const across=crossSection[side],edge=Math.abs(across)/.029;
+      pos.push(.094*u+across,-.34*u,.009+.10*u+.026*Math.sin(Math.PI*u)+.0025*edge*edge);
+      const k=edge>.95?.79:edge>.8?1.12:.96;
       colors.push(k,k,k);
+      uv.push(.5+across/.058,8*u);
     }
-    if(i<rows)for(let side=0;side<2;side++){
-      const j=3*i+side;
-      indices.push(j,j+3,j+1,j+1,j+3,j+4);
+    if(i<rows)for(let side=0;side<crossSection.length-1;side++){
+      const index=crossSection.length*i+side,below=index+crossSection.length;
+      indices.push(index,below,index+1,index+1,below,below+1);
     }
   }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geo.setIndex(indices);geo.computeVertexNormals();
   const tail=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
     color:0x81735a,roughness:.93,side:THREE.DoubleSide,vertexColors:true,

@@ -71,7 +71,7 @@ function treadTexture() {
   const map=new THREE.CanvasTexture(canvas);map.anisotropy=4;return map;
 }
 
-export function createDeckTracks(contact) {
+export function createDeckTracks(contact,footSurface,wetFootfall) {
   const capacity=24;
   const geometry=new THREE.PlaneGeometry(.18,.32);
   geometry.rotateX(-Math.PI/2);
@@ -92,6 +92,7 @@ export function createDeckTracks(contact) {
   const {data,width,height}=contact.image;
   const born=new Float64Array(capacity),strength=new Float32Array(capacity);
   const placement=new THREE.Object3D();
+  const stepPoint=new THREE.Vector3();
   const residue=[0,0];
   let next=0,stride=0,foot=0;
   function dust(x,z){
@@ -99,34 +100,35 @@ export function createDeckTracks(contact) {
     if(col<0 || col>=width || row<0 || row>=height)return 0;
     return Math.max(0,(128-data[(row*width+col)*4+3])/127);
   }
-  function walk(pos,dx,dz,yaw,t){
+  function walk(pos,dx,dz,yaw,t,stepLength){
     const distance=Math.hypot(dx,dz);
-    if(distance<.0001 || distance>.7 || Math.abs(pos.y-.0254)>.025 || Math.abs(pos.z)>35){
-      stride=0;residue.fill(0);return;
-    }
+    if(distance>.7){stride=0;residue.fill(0);return;}
+    stride+=distance/stepLength;
+    if(stride<1 || distance<.0001)return;
+    stride%=1;foot=1-foot;
     const rightX=Math.cos(yaw),rightZ=-Math.sin(yaw);
-    for(let i=0;i<2;i++){
-      const side=i===0?-1:1;
-      const pickup=Math.max(dust(pos.x+.10*side*rightX,pos.z+.10*side*rightZ),
-        dust(pos.x+.18*side*rightX,pos.z+.18*side*rightZ));
-      residue[i]=Math.max(residue[i],pickup);
-    }
-    stride+=distance;
-    if(stride<.82)return;
-    stride%=.82;foot=1-foot;
-    if(residue[foot]<.065)return;
     const side=foot===0?-1:1;
-    placement.position.set(pos.x+side*.10*rightX,pos.y+.002,pos.z+side*.10*rightZ);
+    const remainder=stride*stepLength/distance;
+    stepPoint.set(pos.x-dx*remainder+side*.10*rightX,pos.y,pos.z-dz*remainder+side*.10*rightZ);
+    const surface=footSurface(stepPoint.x,stepPoint.y,stepPoint.z);
+    if(surface==='wet-steel'){
+      residue[foot]=0;
+      wetFootfall(stepPoint,THREE.MathUtils.clamp(stepLength-.52,.18,.65));
+    }
+    if(surface!=='dry-steel' || Math.abs(pos.y-.0254)>.025 || Math.abs(stepPoint.z)>35)return surface;
+    residue[foot]=Math.max(residue[foot],dust(stepPoint.x,stepPoint.z));
+    if(residue[foot]<.065)return surface;
+    placement.position.copy(stepPoint);placement.position.y+=.002;
     placement.rotation.y=yaw-side*.07;
     placement.updateMatrix();
     mesh.setMatrixAt(next,placement.matrix);mesh.instanceMatrix.needsUpdate=true;
     born[next]=t;strength[next]=.53*residue[foot];
     alpha.setX(next,strength[next]);alpha.needsUpdate=true;
     mesh.count=Math.max(mesh.count,next+1);next=(next+1)%capacity;
-    mesh.visible=true;residue[foot]*=.54;
+    mesh.visible=true;residue[foot]*=.54;return surface;
   }
   mesh.visible=false;
-  return {mesh,walk,update(t){
+  return {mesh,walk,resetStride(){stride=0;},update(t){
     if(!mesh.visible)return;
     let live=false;
     for(let i=0;i<mesh.count;i++){

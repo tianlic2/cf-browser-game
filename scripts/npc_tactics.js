@@ -83,6 +83,22 @@ export function chooseCombatPosition(self, threat, profile, valid, reserved = []
   return best;
 }
 
+// A firing position owns a short hold followed by one committed relocation.
+// This goal stays fixed while the soldier moves, avoiding per-frame ADAD.
+export function chooseCombatAdjustment(self, threat, seed, serial, valid, reserved = []) {
+  const dx = threat.x - self.x, dz = threat.z - self.z;
+  const length = Math.hypot(dx, dz);
+  if (length < 3) return null;
+  const side = Math.sin(seed * 7.9 + serial * 2.41) < 0 ? -1 : 1;
+  const stride = 1.15 + .85 * (.5 + .5 * Math.sin(seed * 11.3 + serial));
+  for (const direction of [side, -side]) {
+    const x = self.x - dz / length * stride * direction;
+    const z = self.z + dx / length * stride * direction;
+    if (valid(x,z) && apartFromReservations(x,z,reserved,1.7)) return {x,y:self.y,z};
+  }
+  return null;
+}
+
 export function makeAwareness(x, y, z, seed = 0) {
   return { x, y, z, homeX: x, homeY: y, homeZ: z, memory: 0,
     visible: false, reaction: 0, mode: 'patrol', searchT: 0,

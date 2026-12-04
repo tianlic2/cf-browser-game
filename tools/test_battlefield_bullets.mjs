@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
+const marks = fs.readFileSync(new URL('../scripts/impact_marks.js', import.meta.url),'utf8');
 const vfx = fs.readFileSync(new URL('../scripts/impact_vfx.js', import.meta.url), 'utf8');
 
 assert.match(main, /const terminalImpact = impacts\[impacts\.length - 1\]/,
@@ -10,7 +11,7 @@ assert.match(main, /impactVfx\.tracer\(_playerTraceStart,_playerTraceEnd,"player
   'player shots must emit a tracer from the first-person muzzle area');
 assert.match(main, /emitEnemyRound\(coverHit && !hitAheadOfMuzzle \? from : mz, coverHit \|\| eye, e\.gunId/,
   'enemy hits trace from muzzle or from eyeline when cover blocks behind the muzzle');
-assert.match(main,/raycaster\.set\(from,_enemyMissDir\)[\s\S]*?surfaceAtArrival/,
+assert.match(main,/raycaster\.set\(from,_enemyMissDir\)[\s\S]*?queueEnemyImpact\(missHit,_enemyMissDir,tracer\)/,
   'misses are clipped from the shooter capsule and impacts arrive with their visual projectile');
 
 assert.match(vfx, /this\.markLimit = 144/,
@@ -21,12 +22,12 @@ assert.match(vfx, /this\.markFade = 2/,
   'bullet marks must fade before being removed');
 assert.match(vfx, /mark\.t = Math\.min\(mark\.life, mark\.t \+ dt\)[\s\S]*?this\._syncMarks\(\)/,
   'the frame update must expire and compact old bullet marks');
-assert.match(vfx, /diffuseColor\.a \*= vInstanceOpacity/,
+assert.match(marks, /diffuseColor\.a \*= vInstanceOpacity/,
   'pooled bullet marks must fade independently without adding draw calls');
 assert.match(vfx, /this\.markMesh\.raycast = \(\) => \{\}/,
   'visual bullet marks must never become raycast targets');
-assert.match(vfx, /new THREE\.MeshBasicMaterial\([\s\S]*?side: THREE\.DoubleSide, toneMapped: false/,
-  'decals stay visible on baked-light, mirrored and double-sided imported map surfaces');
+assert.match(marks,/new THREE\.MeshStandardMaterial\([\s\S]*?side:THREE\.DoubleSide,forceSinglePass:true,depthWrite:false/,
+  'receiver-clipped decals share one lit double-sided draw');
 assert.match(vfx, /normal\.dot\(incomingDirection\) > 0\) normal\.multiplyScalar\(-1\)/,
   'impact normals must face the shooter instead of pushing decals inside mirrored geometry');
 assert.match(vfx, /for \(let i = 0; i < 40; i\+\+\)/,

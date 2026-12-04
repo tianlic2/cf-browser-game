@@ -1,18 +1,22 @@
 import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js';
+import { stepLandingView, steerAirMovement } from './player_jump_motion.js';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
 import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_hud.js';
 // ===== CrossFire FPS - 主游戏（运输船 · 团队竞技 · CF 手感）=====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
-import { SFX } from "./audio.js?v=enemy-flyby-1";
+import { SFX } from "./audio.js?v=transport-footstep-cover-1";
+import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
-import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=visit-skeleton-1";
+import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=npc-natural-2";
+import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
+import { setTransportHandSurfaces } from './transport_hand_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
-import { ClassicView } from "./classic_view.js?v=scar-scope-smooth-1";
+import { ClassicView } from "./classic_view.js?v=kukri-unified-hands-2";
 import { loadScarLightView, SCAR_LIGHT_SELECT_DURATION,
-  SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=scar-scope-smooth-1';
-import { ADMITTED_GAMEBANANA, loadAdmittedGameBananaView } from './admitted_gamebanana.js?v=public-ordinary-1';
+  SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=transport-hand-surfaces-1';
+import { ADMITTED_GAMEBANANA, loadAdmittedGameBananaView } from './admitted_gamebanana.js?v=transport-hand-surfaces-1';
 import { CF_VANILLA } from './cf_vanilla_catalog.js?v=cfv-awp-name-2';
 import { CF_VANILLA_POSES } from './cf_vanilla_visuals.js?v=approved-m4-1';
 import { AWM_DRAW_TIME_SPLIT, awmDrawSourcePhase, awmDrawTimePhase } from './awm_nature_draw.js?v=draw-6';
@@ -21,14 +25,14 @@ import { loadAuthoredViews } from "./authored_view.js?v=orient3";
 import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
-import { BioMode } from "./bio_mode.js?v=visit-skeleton-1";
+import { BioMode } from "./bio_mode.js?v=jump-feel-1";
 import { Zone13Presentation } from "./zone13_presentation.js?v=initial-eight-1";
 import { BIO_INITIAL_ZOMBIES, BIO_NPC_COUNT, refillTwoMagazines, bioDamageBadges } from "./bio_rules.js?v=initial-eight-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
-import { ImpactVfx } from "./impact_vfx.js?v=enemy-flyby-1";
+import { ImpactVfx } from "./impact_vfx.js?v=combat-surfaces-2";
 import { BrowseCharacter } from "./browse_character.js";
 import { BrowseCamera } from "./browse_camera.js";
-import { loadFoxSoldier, cloneFoxForVisit } from "./fox_soldier.js?v=visit-skeleton-1";
+import { loadFoxSoldier, cloneFoxForVisit } from "./fox_soldier.js?v=npc-natural-2";
 import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?v=kn57-bob-1";
 import { createLookInertiaState, lookInertiaScreenScale,
   pushLookInertia, resetLookInertia, stepLookInertia } from "./viewmodel_look_inertia.js?v=akgold-screen-sway-1";
@@ -55,7 +59,8 @@ import { Minimap, mmVisible } from "./minimap.js";
 import { Lobby } from "./lobby.js?v=map-browse-1";
 import { weaponPreview } from "./weapon_preview.js?v=cf-vanilla-side-1";
 import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
-import { movementSpreadTangent, sampleShotOffset } from "./shot_spread.js";
+import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
+import { applyShotRecoil, stepShotRecoil, resetShotRecoil } from "./shot_recoil.js?v=firing-range-1";
 import { isHeadshotIntersection } from "./head_hit.js?v=zombie-head-height-1";
 import { createShotShakeState, resetShotShake, triggerShotShake, stepShotShake } from "./shot_feedback.js?v=gamebanana-admitted-1";
 import { createNpcNamePool } from './npc_names.js';
@@ -347,7 +352,7 @@ const CROUCH_SPEED = 3.0;
 const GRAVITY = 21;
 const JUMP_VEL = 7.5;
 const ACCEL_GROUND = 14; // 地面加速度
-const ACCEL_AIR = 4;     // 空中极低 —— 保留水平动量才有连跳
+const ACCEL_AIR = 4;     // 空中转向加速度，单位 m/s²
 const COYOTE_TIME = 0.1;
 const JUMP_BUFFER = 0.12;
 
@@ -580,7 +585,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: () => import('./classic_map.js?v=ship-only-2').then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=stable-capture-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
@@ -588,38 +593,45 @@ async function ensureMapLoaded(id, onProgress = () => {}) {
   if (!loaders[id]) throw new Error('未知地图：' + id);
   onProgress(.06);
   const beforeMap = new Set(scene.children);
-  try {
-    const build = await loaders[id]();
-    onProgress(.12);
-    const result = await build(scene, fraction => onProgress(.12 + fraction * .83));
-    if (id === 'bio' && result.bio) {
-      const requestedRules = new URLSearchParams(location.search).get('bioRules');
-      if (['zone13zm', 'lczm', 'resortzm'].includes(requestedRules)) result.bio.ruleVariant = requestedRules;
+  const originalBackground = scene.background, originalEnvironment = scene.environment;
+  const originalFog = scene.fog;
+  for (let attempt = 0; attempt < (id === 'transport' ? 2 : 1); attempt++) {
+    try {
+      const build = await loaders[id](attempt);
+      onProgress(.12);
+      const result = await build(scene, fraction => onProgress(.12 + fraction * .83));
+      if (id === 'bio' && result.bio) {
+        const requestedRules = new URLSearchParams(location.search).get('bioRules');
+        if (['zone13zm', 'lczm', 'resortzm'].includes(requestedRules)) result.bio.ruleVariant = requestedRules;
+      }
+      if (id === 'transport') {
+        result.name = MAP_META.transport.name;
+        result.background = scene.background;
+      }
+      mapCatalog[id] = result;
+      onProgress(1);
+      return result;
+    } catch (error) {
+      for (const child of scene.children) if (!beforeMap.has(child)) scene.remove(child);
+      scene.background = originalBackground;
+      scene.environment = originalEnvironment;
+      scene.fog = originalFog;
+      if (id !== 'transport') throw error;
+      if (attempt === 0) {
+        console.warn('运输船资源加载失败，正在重试完整地图。', error);
+        onProgress(.06);
+        continue;
+      }
+      throw new Error('运输船资源加载失败，请重试加载地图。', { cause: error });
     }
-    if (id === 'transport') {
-      result.name = MAP_META.transport.name;
-      result.background = scene.background;
-    }
-    mapCatalog[id] = result;
-    onProgress(1);
-    return result;
-  } catch (error) {
-    for (const child of scene.children) if (!beforeMap.has(child)) scene.remove(child);
-    if (id !== 'transport') throw error;
-    console.warn('经典地图加载失败，使用内置场景：', error);
-    const { buildMap } = await import('./map.js?v=wood-penetration-1');
-    const result = await buildMap(scene);
-    result.visuals = scene.children.filter(child => !beforeMap.has(child));
-    result.name = MAP_META.transport.name;
-    result.background = scene.background;
-    mapCatalog[id] = result;
-    onProgress(1);
-    return result;
   }
 }
 async function prepareSelectedMap(id, report = () => {}) {
   await ensureMapLoaded(id, id === 'lingyin' ? value => report(value * .94) : report);
-  if (id==='transport' && mapCatalog[id]?.footSurface) await sfx.preloadShipSteps();
+  if (id==='transport') await Promise.all([
+    mapCatalog[id]?.footSurface && sfx.preloadShipSteps(),
+    loadTransportCharacterSurfaces().catch(error=>console.warn('运输船人物表面贴图未就绪，使用原材质。',error)),
+  ]);
   if (bioMatch()) await sfx.preloadBioExtras();
   if (bioMatch() && bioMode && !bioMode.loaded) {
     await bioMode.load();
@@ -630,6 +642,7 @@ async function prepareSelectedMap(id, report = () => {}) {
     bioMode.loaded = true;
   }
   if (!activateMap(id)) throw new Error('地图无法启用：' + MAP_META[id].name);
+  if (id==='transport') await setTransportHandSurfaces(true);
   vmScene.environment = scene.environment;
   tameWorldEnv(scene);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -757,16 +770,8 @@ function mmFeedEnemies() {
 // ---------- 武器系统（多槽位） ----------
 // ---------- 基于 CS2 的弹道表（逐发累积抬枪偏移，度；x 右+ / y 上+）----------
 // 来源：counter-strike-in-browser（MIT，Copyright (c) 2026 StarKnightt）src/gameplay/WeaponDefs.js。
-// 语义：第 i 发**沿着表里第 i 项**给出的偏移飞出去（第 1 发 `[0,0]` 打准星）；打完整张表就停在最后一项。
-// 索引在停火 `recoilReset` 秒后归零；恢复曲线由 `punchHold` + `punchDecay{exp,lin}` 决定
-// （先按 `e^(-dt·exp)` 指数衰减，再按 `lin·dt` 度/秒线性扣，两项都在 `sinceShot > punchHold` 之后才开始）。
-//
-// `viewTrack = 1.0` 让相机跟满逐发后坐，与 CS 的部分跟随不同。
-// CS 取 0.45~0.55：相机只跟着走一半、HUD 十字留在原地（那个十字是绘制上去的图元，所以「准星撒谎」在那边
-// 是设计）。我们的准星是屏幕中心的纯几何点；相机与子弹射线仍读同一组
-// `Euler(pitch+recoilPitch, yaw+recoilYaw)`，保证确定性后坐不会额外偏离所见瞄准方向。
-// 玩家现在要求移动/跳跃时真实散布：静止时仍沿镜头中心，移动附加随机偏角。
-// 准星与射线使用同一个移动散布半径；连发惩罚仍只负责准星反馈。
+// 曲线提供各枪的纵向上扬与横移轮廓。枪口在当发命中结算后才抬起；
+// 射线和镜头共享同一个后坐中心，准星开口显示围绕该中心的散点范围。
 function akPattern() {
   const dy = [0, 0.30, 0.40, 0.55, 0.65, 0.65, 0.55, 0.40, 0.28, 0.22, 0.07, 0.06, 0.05, 0.04, 0.03, 0.03, 0.03, 0.02, 0.02, 0.02, 0.02, 0.02, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01];
   const dx = [0, 0.03, -0.03, 0.03, 0.00, -0.03, 0.03, -0.03, -0.06, -0.11, -0.25, -0.28, -0.25, -0.19, -0.11, 0.14, 0.30, 0.39, 0.39, 0.33, 0.25, 0.11, -0.06, -0.22, -0.28, -0.25, -0.17, 0.06, 0.19, 0.22];
@@ -811,11 +816,7 @@ const BARRETT_LIVE_PATTERN = tunedPattern(SNIPER_PATTERN_BASE, 'barrett');
 const M200_LIVE_PATTERN = tunedPattern(SNIPER_PATTERN_BASE, 'm200');
 const AWM_NATURE_PATTERN = tunedPattern(SNIPER_PATTERN_BASE, 'awm_nature');
 
-// 准星张开的输入（CS 的 `inacc` 表，单位是「最大偏离角的正切」，见 PX_PER_DEG 一节）。
-//   · `stand` / `crouch` / `move` / `jumpInitial` / `jump` 是姿态与移动的散布锥；
-//   · `fire` 是每发的连发惩罚增量；`recoverStand` 是「掉到 1/10 所需秒数」。
-// AK 与 AWP 的输入值来自 CS（`WeaponDefs.js`）；M4 / USP 那边没有，按同一口径缩放：
-// M4 取 AK 的 0.92（更稳），USP 取 AK 的 1.6（手枪站定本来就散一档）。
+// Formal per-weapon cone coefficients are tangents. Recovery is measured in seconds.
 const tunedInacc = (id, jumpInitial) => {
   const src = WEAPON_TUNING[id].inacc;
   return { stand: src.stand, crouch: src.crouch, move: src.move, jumpInitial,
@@ -1093,105 +1094,49 @@ function bodyshotDamage(def, dist, randomValue = Math.random()) {
   return rolled ?? damageAt(def, dist);
 }
 
-// 推进一步弹道表：把 `aimPunch` 加到**下一发**要用的偏移上。
-// 必须在命中处理**之后**调用 —— 与 AGENTS.md「本枪后坐必须在命中处理之后才累加」同一条：
-// 首发的射线要用打表之前的偏移，否则第一枪就比准星所见提前抬了一枪的量。
-function advancePunch() {
-  const def = activeWeaponDef(currentId);
-  const st = cur().state;
-  const pat = def.pattern;
-  // 表长 1（刀 / 投掷物）时没有「下一发」可言，直接返回 —— 少了这个守卫，
-  // `pat[n + n - 2]` 会读到 `pat[-1]` 得 undefined，`nxt[0] - prv[0]` 当场抛异常。
-  if (!pat || pat.length < 2) return;
-  const n = pat.length;
-  const idx = Math.min(st.recoilIdx, n - 1);
-  const next = idx + 1 < n ? idx + 1 : n - 1; // 打满之后停在最后一项（CS 同）
-  const prev = idx + 1 < n ? idx : n - 2;
-  const recoilScale = (scoped && currentId === 'scar' ? SCAR_SCOPE_RECOIL_SCALE : 1) *
-    playerSkills.combatProfile().recoilScale;
-  st.aimPunch.x += (pat[next][0] - pat[prev][0]) * recoilScale;
-  st.aimPunch.y += (pat[next][1] - pat[prev][1]) * recoilScale;
-  st.recoilIdx = idx + 1;
-  syncRecoil();
+function resetFiringState(state) {
+  resetShotRecoil(state);
+  state.inaccPenalty = 0;
 }
 
-// 停火恢复。**对每一把枪都推进，不只手上这把** —— 与 `state.cooldown` 只递减当前武器不同：
-// cooldown 是 0.07s 的量级，冻结了无感；而「扫半梭子 → 切枪 → 切回来」时若后坐被冻结，
-// 那半梭子的抬枪会原封不动地等着你，而 `recoilPitch` 是即时同步的，切回来那一帧画面会跳。
+// Holstered weapons recover on the same simulation clock as the active one.
 function decayPunch(dt) {
-  for (const k in owned) {
-    const s = owned[k].state;
-    const def = activeWeaponDef(k);
-    s.sinceShot = Math.min(999, s.sinceShot + dt);
-    if (s.sinceShot > (def.recoilReset ?? 0.55)) s.recoilIdx = 0;
-    const ap = s.aimPunch;
-    if ((ap.x !== 0 || ap.y !== 0) && s.sinceShot > (def.punchHold ?? 0.15)) {
-      // 指数项 + 线性尾，两项都作用在**同一个**「衰减系数」上（CS 的写法）。
-      // 线性尾按当前**模长**扣，扣穿了就整体归零，避免过零反向。
-      const d = def.punchDecay ?? { exp: 6, lin: 10 };
-      const e = Math.exp(-dt * d.exp);
-      const len = Math.hypot(ap.x, ap.y);
-      const nl = Math.max(0, len * e - d.lin * dt);
-      const f = len > 1e-9 ? nl / len : 0;
-      ap.x *= f; ap.y *= f;
-      if (Math.abs(ap.x) < 1e-4) ap.x = 0;
-      if (Math.abs(ap.y) < 1e-4) ap.y = 0;
+  for (const id in owned) {
+    const st = owned[id].state;
+    const def = activeWeaponDef(id);
+    if (st.inaccPenalty > 0) {
+      st.inaccPenalty = recoverShotBloom(def, st.inaccPenalty, st.sinceShot, dt);
     }
-    // 准星张开的连发惩罚回落。CS 的 `recoverStand` 是「**掉到 1/10** 所需秒数」
-    // （`Weapons` 里用的是 `exp(-dt · LN10 / recover)`，即 `10^(-dt/recover)`），所以这里照抄那个底。
-    if (s.inaccPenalty > 0) {
-      const tau = def.inacc?.recoverStand ?? 0.4;
-      s.inaccPenalty *= Math.pow(10, -dt / tau);
-      if (s.inaccPenalty < 1e-5) s.inaccPenalty = 0;
-    }
+    stepShotRecoil(st, def, dt);
   }
   syncRecoil();
 }
 
-// ---------- 准星张开 ----------
-// 弹道表下一发增量和连发惩罚用于显示；姿态/移动散布也用于真实子弹。
-//   ① 弹道表**下一发的增量** `pattern[idx+1] − pattern[idx]`。这一项最有信息量，
-//      而且是真的：`viewTrack = 1.0` 时相机虽跟满后坐，准星中心也只代表「现在这一发」，
-//      下一发相对它会偏这么多。连发时准星往外张 = 「你现在再打一发会飘多少」。
-//   ② 站立/下蹲固有开口保持显示用途；移动/空中额外张开的部分会成为真实随机散布。
-// 角度 → 像素用的是真值：713px 高 / 75° 竖直 FOV 下 1° ≈ 9.5px。
-// `inacc` 里存的正是「最大偏离角的**正切**」（CS 注释原文就是 tangent），所以要过一次 atan。
-// 旧口径是 `4 + spread*480 + hSpeed*1.1` —— 一个无量纲的杂拌，且恒 ≥ 4px、站定不收紧。
-const PX_PER_DEG = 9.5;
-const inaccToPx = (v) => Math.atan(Math.max(0, v || 0)) * 57.29577951308232 * PX_PER_DEG;
+function spreadAimScale(id, combat) {
+  return (scoped && id === 'scar' ? SCAR_SCOPE_SPREAD_SCALE : 1) * combat.spreadScale;
+}
 
-// 移动/跳跃只缩放「比站定多张开的部分」，保持既有较收敛的视觉量级。
-const MOVE_SPREAD_SCALE = 0.125; // 旧值 0.5 的 25%
-const JUMP_SPREAD_SCALE = 0.25;
-
-function movementShotSpread(def) {
-  return movementSpreadTangent(def.inacc, {
+function nextShotSpread(def, combat = playerSkills.combatProfile()) {
+  const moving = movementSpreadTangent(def.inacc, {
     onGround: player.onGround, crouching: player.crouching, sneaking: player.sneaking,
     horizontalSpeed: Math.hypot(player.vel.x, player.vel.z), verticalSpeed: player.vel.y,
-    runSpeed: RUN_SPEED, jumpVelocity: JUMP_VEL,
-  }, MOVE_SPREAD_SCALE, JUMP_SPREAD_SCALE) * playerSkills.combatProfile().moveSpreadScale;
+    runSpeed: RUN_SPEED, jumpVelocity: JUMP_VEL, landingImpact: player.viewDip,
+  }) * combat.moveSpreadScale;
+  return shotSpreadTangent(def, moving, WEAPON_STATE.inaccPenalty, player.crouching,
+    spreadAimScale(currentId, combat));
 }
 
-// 姿态 + 移动的散布锥（正切值，与射线使用同一个移动半径）。
-function baseInaccuracy(def) {
-  const ic = def.inacc;
-  if (!ic) return 0;
-  return (player.crouching ? ic.crouch : ic.stand) + movementShotSpread(def);
+function spreadOuterRadius(def) {
+  const hipRing = def.type === 'sniper' && !scoped ? SNIPER_HIP_SPREAD_MAX : 0;
+  return nextShotSpread(def) + hipRing;
 }
+
+const crosshairViewport = new THREE.Vector2();
 function crosshairGap() {
-  const def = activeWeaponDef(currentId);
-  const st = cur().state;
-  let px = 4; // 基线：站定不动时准星的固有开口
-  px += inaccToPx(baseInaccuracy(def));
-  px += inaccToPx(st.inaccPenalty);
-  const pat = def.pattern;
-  if (pat && pat.length >= 2) {
-    const n = pat.length, idx = Math.min(st.recoilIdx, n - 1);
-    const next = idx + 1 < n ? idx + 1 : n - 1;
-    const prev = idx + 1 < n ? idx : n - 2;
-    px += Math.hypot(pat[next][0] - pat[prev][0], pat[next][1] - pat[prev][1]) * PX_PER_DEG;
-  }
-  return Math.max(4, Math.min(240, px));
+  // The vertical focal length projects a tangent radius directly to CSS pixels,
+  // including FOV interpolation, window resizing and render-scale changes.
+  const focalLength = .5 * renderer.getSize(crosshairViewport).y * camera.projectionMatrix.elements[5];
+  return Math.max(4, spreadOuterRadius(activeWeaponDef(currentId)) * focalLength);
 }
 
 // 栓动狙击枪的循环：拉栓计时 −dt，归零时若「开火前在镜里」且没有换弹就自动回镜。
@@ -1401,10 +1346,10 @@ async function loadWeapon(def) {
     // 间隔卡住，与「切枪即时生效、切枪后立即可开火」的约定相反。
     nextFireAt: 0,
     // ---- CS 后坐（每把枪一份，语义见 WEAPON_DEFS 上方的「CS2 弹道表」）----
-    recoilIdx: 0,             // 下一发取弹道表的第几项
-    aimPunch: { x: 0, y: 0 }, // 累积抬枪偏移（度，x 右+ / y 上+）；打满表就停在最后一项
+    recoilIdx: 0, recoilPhase: 0, recoilKickX: 0, recoilKickY: 0,
+    aimPunch: { x: 0, y: 0 }, // 游戏瞄准中心偏移，单位为度
     sinceShot: 99,            // 距上一发的秒数，驱动 punchHold / recoilReset 两条时序
-    inaccPenalty: 0,          // 准星张开的连发惩罚（度）—— **纯视觉，绝不喂子弹**
+    inaccPenalty: 0,          // 上一发留下的散布，单位为偏角正切
     boltT: 0,                 // 栓动狙拉栓剩余秒数（0 = 可以开火/可以开镜）
     reScope: false,           // 开火前在镜里 → 拉完自动回镜（CS 的栓动循环）
     ks: makeKickSpring(), // 视模后坐的位移/速度状态（见 makeKickSpring 注释）
@@ -1605,6 +1550,8 @@ const player = {
   crouching: false,
   eyeH: EYE,
   viewDip: 0,   // 落地缓冲：独立于 eyeH，否则会破坏蹲伏过渡
+  landingView: 0,
+  landingViewVelocity: 0,
   stepLift: 0,  // 上台阶的相机滞后（负值），同样独立于 eyeH
   coyote: 0,
   jumpBuf: 0,
@@ -1613,6 +1560,9 @@ const player = {
   lastSafeGround: null,
 };
 const keys = {};
+// The first-person hands render in a separate scene. Indirect rays need the
+// player's body at the feet, including when the camera views it from behind.
+const localBounceBody={x:0,y:0,z:0,height:PLAYER_TOP,yaw:0};
 const IS_SNEAK = "Sneak";
 const IS_CROUCH = "Crouch";
 const playerSkills = new PlayerSkillSystem(scene, hud);
@@ -1742,17 +1692,32 @@ let flashT = 0, flashDur = 0, flashIntensity = 0;
 
 const sfx = new SFX();
 const enemyManager = new EnemyManager(scene, 60);
+const enemyFootSource=new THREE.Vector3();
+let footSoundMap=null, footSoundSolids=[];
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
   if (mapData?.footSurface) {
+    if (!sfx.ready() || sfx.muted) return;
     const landing=landingStrength!==undefined;
     const weight=landing?landingStrength:Math.min(1,speed/6);
-    sfx.shipStep(mapData.footSurface(x,y,z),weight,landing,x,y+.14,z);
+    const ear=listenerEye();
+    enemyFootSource.set(x,y+.14,z);
+    let blocked=false;
+    if (ear.distanceToSquared(enemyFootSource)<=32*32) {
+      if (footSoundMap!==mapData) {
+        footSoundSolids=mapData.colliders.filter(brush=>brush.planes?.length &&
+          brush.textures?.some(name=>!name.startsWith('tools/')));
+        footSoundMap=mapData;
+      }
+      blocked=!hasDirectShipSoundPath(footSoundSolids,ear,enemyFootSource);
+    }
+    sfx.shipStep(mapData.footSurface(x,y,z),weight,landing,x,enemyFootSource.y,z,blocked);
   } else if (landingStrength===undefined) sfx.footstep(x,1.0,z);
 };
 
 // ---------- Public friend room (transport 1V1) ----------
 const multiplayer = new MultiplayerClient();
 let onlinePeer = null;
+const onlineShadowActors = [];
 let onlinePeerTarget = null;
 let onlineReady = false;
 let onlineUiBound = false;
@@ -1771,6 +1736,7 @@ function onlineScores(entries = multiplayer.players) {
 function clearOnlinePeer() {
   if (!onlinePeer) return;
   enemyManager.release(onlinePeer);
+  onlineShadowActors.length = 0;
   onlinePeer = null;
   onlinePeerTarget = null;
 }
@@ -1787,6 +1753,7 @@ function ensureOnlinePeer(info = onlinePlayer(multiplayer.players.find(p => p.id
   const spawn = multiplayer.team === 'a' ? mapData?.spawns?.enemy?.[0] : mapData?.spawns?.player?.[0];
   const x = spawn?.[0] || 0, z = spawn?.[2] || -27;
   onlinePeer = enemyManager.acquire(x, z);
+  onlineShadowActors[0] = onlinePeer;
   onlinePeer.reset(x, z, { ...onlineLoadout('ak'), name: info?.name || '好友' });
   onlinePeer.group.position.y = spawn?.[1] || 0;
   onlinePeer.onlineRemote = true;
@@ -1814,8 +1781,12 @@ function beginOnlineRound() {
   onlinePeer.group.position.fromArray(peerSpawn);
   onlinePeer.group.visible = true;
   onlinePeer.dead = false;
+  onlinePeer.crouching = onlinePeerTarget.crouching = false;
   onlinePeer.health = 100;
   onlinePeerTarget.pos.copy(onlinePeer.group.position);
+  const peerCameraYaw = multiplayer.team === 'a'
+    ? (mapData.spawnYaws?.enemy?.[0] ?? 0) : (mapData.spawnYaws?.player?.[0] ?? Math.PI);
+  onlinePeerTarget.yaw = onlinePeer.group.rotation.y = peerCameraYaw + Math.PI;
   multiplayer.sendState({ pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch,
     weapon: currentId, moving: false, crouching: false }, performance.now());
 }
@@ -1828,12 +1799,23 @@ function updateOnlineRound(dt) {
   const beforeX = peer.group.position.x, beforeZ = peer.group.position.z;
   const alpha = 1 - Math.exp(-14 * dt);
   peer.group.position.lerp(onlinePeerTarget.pos, alpha);
-  peer.group.rotation.y += normAngle(onlinePeerTarget.yaw - peer.group.rotation.y) * alpha;
+  const yawStep = normAngle(onlinePeerTarget.yaw - peer.group.rotation.y) * alpha;
+  peer.group.rotation.y += yawStep;
   const moved = Math.hypot(peer.group.position.x - beforeX, peer.group.position.z - beforeZ);
   const speed = moved / Math.max(dt, 1e-4);
-  peer.rig.animate(dt, { moved, speed, moveSide: 0, moveForward: 1, aim: 1,
+  peer.motionSpeed = speed;
+  peer.turnRate = yawStep / Math.max(dt, 1e-4);
+  const dx = peer.group.position.x - beforeX, dz = peer.group.position.z - beforeZ;
+  const yaw = peer.group.rotation.y;
+  const directional = peer.rig.transportMotion && moved > 1e-4;
+  peer.crouching = !!onlinePeerTarget.crouching;
+  peer.rig.animate(dt, { moved, speed,
+    moveSide: directional ? (dx*Math.cos(yaw)-dz*Math.sin(yaw))/moved : 0,
+    moveForward: directional ? (dx*Math.sin(yaw)+dz*Math.cos(yaw))/moved : 1,
+    crouching: peer.rig.transportMotion && peer.crouching, aim: 1,
     aimPitch: onlinePeerTarget.pitch || 0, blind: 0, flinch: peer.flinch, dead: false, scan: 0 });
-  peer.eyeline.copy(peer.group.position).add(new THREE.Vector3(0, 1.68, 0));
+  peer.eyeline.copy(peer.group.position);
+  peer.eyeline.y += peer.crouching ? 1.22 : 1.68;
   peer.applyFlash(dt);
 }
 function setOnlineUi(status, message = '') {
@@ -1901,20 +1883,31 @@ function bindOnlineRoomUi() {
     if (event.detail.id === multiplayer.id || state !== 'playing' || !onlineMatch()) return;
     const peer = ensureOnlinePeer(onlinePlayer(event.detail.id));
     onlinePeerTarget.pos.fromArray(event.detail.pos);
-    onlinePeerTarget.yaw = event.detail.yaw || 0; onlinePeerTarget.pitch = event.detail.pitch || 0;
+    onlinePeerTarget.crouching = !!event.detail.crouching;
+    // Player cameras look down -Z, while Fox carries the rifle toward local +Z.
+    onlinePeerTarget.yaw = (event.detail.yaw || 0) + Math.PI;
+    onlinePeerTarget.pitch = event.detail.pitch || 0;
     const weapon = WEAPON_DEFS[event.detail.weapon] ? event.detail.weapon : 'ak';
     if (weapon !== peer.gunId) { const load = onlineLoadout(weapon); peer.rig.setRifle(load.rifle, weapon); peer.gunId = weapon; peer.weaponName = load.weaponName; }
   });
   multiplayer.addEventListener('peer-shot', event => {
-    if (state !== 'playing' || !onlinePeer) return;
+    if (state !== 'playing' || !onlineMatch() || !onlinePeer) return;
     const origin = new THREE.Vector3().fromArray(event.detail.origin);
     const direction = new THREE.Vector3().fromArray(event.detail.dir);
     sfx.enemyShoot(origin.x, origin.y, origin.z, event.detail.weapon);
     const path=new THREE.Raycaster(origin,direction,0,140);
     const hit=path.intersectObjects(obstacleFlat,false)[0];
-    const end=hit?.point || origin.clone().addScaledVector(direction,90);
-    emitEnemyRound(origin,end,event.detail.weapon);
+    const targetDistance=event.detail.targetDistance;
+    const hitPlayer=Number.isFinite(targetDistance) && (!hit || targetDistance<=hit.distance+.02);
+    const end=hitPlayer ? origin.clone().addScaledVector(direction,targetDistance) :
+      hit?.point || origin.clone().addScaledVector(direction,90);
     onlinePeer.recoil();
+    const muzzle=onlinePeer.muzzleWorld(_mz);
+    const ahead=(end.x-muzzle.x)*direction.x+(end.y-muzzle.y)*direction.y+(end.z-muzzle.z)*direction.z>0;
+    const tracer=emitEnemyRound(ahead?muzzle:origin,end,event.detail.weapon,{hit:hitPlayer});
+    // Old room servers don't say whether the opposing player stopped this
+    // shot. Leave their wall untouched until the endpoint is unambiguous.
+    if(hit && targetDistance===null)queueEnemyImpact(hit,direction,tracer);
   });
   multiplayer.addEventListener('damage', event => {
     const hit = event.detail;
@@ -1940,7 +1933,9 @@ function bindOnlineRoomUi() {
     if (msg.id === multiplayer.id) { respawnPlayer(); player.pos.fromArray(msg.pos); player.yaw = msg.yaw; player.invuln = msg.invulnMs / 1000; }
     else {
       clearOnlinePeer(); const peer = ensureOnlinePeer(onlinePlayer(msg.id));
-      peer.group.position.fromArray(msg.pos); peer.group.rotation.y = msg.yaw; onlinePeerTarget.pos.copy(peer.group.position);
+      peer.group.position.fromArray(msg.pos);
+      onlinePeerTarget.yaw = peer.group.rotation.y = msg.yaw + Math.PI;
+      onlinePeerTarget.pos.copy(peer.group.position);
     }
   });
   multiplayer.addEventListener('peer-left', () => {
@@ -3860,6 +3855,7 @@ let previewBp = 0;
 let backpackUnlockPending = false;
 let backpackResumePending = false;
 function clearBackpackInput() {
+  player.jumpBuf = 0;
   for (const k in keys) keys[k] = false;
   fireEnabled = false;
   cancelMelee(); cancelGrenade(); showScoreboard(false); chat.cancel();
@@ -4249,10 +4245,7 @@ function pickUpItem(it, idx) {
   st.reloadT = 0;
   st.boltT = 0;
   st.nextFireAt = 0;
-  st.recoilIdx = 0;
-  st.aimPunch.x = 0;
-  st.aimPunch.y = 0;
-  st.sinceShot = 99;
+  resetFiringState(st);
   groundItems.splice(idx, 1);
   scene.remove(it.root); // 只移出场景，不 dispose（共享材质，见 spawnGroundGun）
   // force=true 必须传：currentId 恰好就是这把枪时（同型号同皮肤再捡一把的情况）
@@ -4456,7 +4449,13 @@ function activateMap(id) {
   if (mapData && mapData !== mapCatalog[id]) mapData.setActive?.(false);
   mapData = mapCatalog[id];
   impactVfx.transportCombat = id === "transport";
+  impactVfx.markLighting = impactVfx.transportCombat ? mapData : null;
+  if (id!=='transport') setTransportHandSurfaces(false);
+  enemyManager.transportMotion = id === 'transport';
+  enemyManager.lightCharacterMaterial = mapData.lightCharacterMaterial;
   mapData.setActive?.(true);
+  mapData.setRayReflections?.(rayReflectionEnabled);
+  mapData.setRayLighting?.(rayLightingEnabled);
   for (const [key, entry] of Object.entries(mapCatalog))
     for (const visual of entry.visuals || []) visual.visible = key === id;
   renderer.shadowMap.needsUpdate = true;
@@ -4470,6 +4469,9 @@ function activateMap(id) {
   vmSun.color.setHex(0xfff4e0);
   vmSun.intensity=2.6;
   vmRoomLight=vmRoomLightTarget=0;
+  vmCargoBounce.setRGB(0,0,0);
+  vmCargoBounceTarget.setRGB(0,0,0);
+  vmHemi.groundColor.copy(vmGroundColor);
   vmHemi.color.copy(vmSkyColor);
   vmHemi.intensity=1.1;
   vmFill.intensity=.55;
@@ -4477,6 +4479,13 @@ function activateMap(id) {
   // Fit the cached directional shadow to the hull and both raised crane platforms.
   const shadowCamera = sun.shadow.camera;
   const shipShadows = id === 'transport';
+  const shadowSize = shipShadows ? Math.min(4096, renderer.capabilities.maxTextureSize) : 2048;
+  if (sun.shadow.mapSize.x !== shadowSize) {
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    sun.shadow.mapSize.set(shadowSize, shadowSize);
+    renderer.shadowMap.needsUpdate = true;
+  }
   shadowCamera.left = shipShadows ? -53 : -90;
   shadowCamera.right = shipShadows ? 53 : 90;
   shadowCamera.top = shipShadows ? 49 : 90;
@@ -5520,13 +5529,6 @@ function fire() {
   }
   if(currentId==='barrett')barrettFireT=0;
   if(currentId==='deagle'){deagleFireT=0;deagleShotN=(deagleShotN+1)%3;}
-  triggerKick(currentId);
-  // 连发惩罚（**只喂准星张开**）。上限对齐 CS 的 `_baseInaccuracy` 在做完整梭时的量级。
-  const scarScopeScale = (scoped && currentId === 'scar' ? SCAR_SCOPE_SPREAD_SCALE : 1) *
-    skillCombat.spreadScale;
-  WEAPON_STATE.inaccPenalty = Math.min(
-    WEAPON_STATE.inaccPenalty + (def.inacc?.fire ?? 0.008) * scarScopeScale, 0.09);
-
   // 枪口焰：只在这里「触发」，涨消由 animateWeapon 每帧推进（见 updateMuzzleFlash）。
   // 旧写法是 `setTimeout(..., 55)` —— 既不受 pause() 影响、又与帧率脱钩：60fps 下正好
   // 一帧多就没了，掉一帧就整发不显示；连发时多个定时器还会互相踩着关灯。
@@ -5537,8 +5539,9 @@ function fire() {
   // 而 `aimPunch` 可能刚被这一帧的 `decayPunch()` 改过 —— 保证相机与射线读的是同一份。
   syncRecoil();
   const hipShot = def.type === "sniper" && !scoped;
+  const spreadRadius = nextShotSpread(def, skillCombat);
   for (let pellet = 0; pellet < (def.pellets || 1); pellet++) {
-  const offset = sampleShotOffset((movementShotSpread(def) + (def.pellets > 1 ? Math.tan(2.4*Math.PI/180) : 0)) * scarScopeScale,
+  const offset = sampleShotOffset(spreadRadius,
     hipShot ? SNIPER_HIP_SPREAD_MIN : 0, hipShot ? SNIPER_HIP_SPREAD_MAX : 0);
   const localShotDir = new THREE.Vector3(offset.x, offset.y, -1).normalize();
   _playerShotEuler.set(player.pitch + recoilPitch, player.yaw + recoilYaw, 0);
@@ -5633,25 +5636,23 @@ function fire() {
         }
       }
     } else {
-      impactVfx.surface(h,true,dir);
-      // 打在掩体上的实心撞击；`impact()` 内部有 30% 概率把这段换成跳弹（`ricochet`）。
-      // 位置给 `h.point` 而不是玩家：撞击声来自子弹落点，`out3d` 会按玩家朝向给它方向。
-      sfx.impact(h.point, "wall");
+      const contact=impactVfx.surface(h,true,dir);
+      if(contact) sfx.shipImpact(contact);
+      else sfx.impact(h.point,'wall');
     }
   }
   }
 
-  // 当前子弹已经用 player.pitch/yaw + recoilPitch/yaw 完成命中结算；现在才触发纯视觉震动，
-  // 因此画面有枪口冲击，而本发落点与原后坐规则完全不变。
+  // Commit once per trigger pull, after all pellets and hit events have used
+  // the pre-shot state. Even a miss produces the same kick and bloom.
+  WEAPON_STATE.inaccPenalty = bloomAfterShot(def, WEAPON_STATE.inaccPenalty);
+  const supportScale = !player.onGround ? 1.10 : player.crouching ? .88 : 1;
+  const scopeScale = scoped && currentId === 'scar' ? SCAR_SCOPE_RECOIL_SCALE : 1;
+  const recoilScale = supportScale * scopeScale * skillCombat.recoilScale;
+  const lateral = applyShotRecoil(WEAPON_STATE, def, recoilScale);
+  syncRecoil();
+  triggerKick(currentId, -Math.tanh(lateral / .32), recoilScale);
   triggerShotShake(shotShake, currentId, scoped, shotShakeSequence++);
-
-  // 本枪后坐按确定性的弹道表推进；移动随机散布只作用于本发射线，不污染后坐表。
-  // `advancePunch()` 内部会 `syncRecoil()`，
-  // 所以相机与**下一发**的射线立刻跟上这一发的抬升。
-  // 位置在命中处理**之后**：与 AGENTS.md「本枪后坐必须在命中处理之后才累加」一致，
-  // 首发射线用的是打表之前的偏移，不会比准星所见提前抬一枪。
-  WEAPON_STATE.sinceShot = 0;
-  advancePunch();
 
   // 栓动狙：退镜 → 完整播放拉栓循环 → 自动回镜。巴雷特直接读取导入的
   // fire.smd 时长，不能把第 50 帧的拉栓声音事件误当成动作终点。
@@ -5899,7 +5900,7 @@ const enemyFlybyRay=new THREE.Raycaster(),enemyEar=new THREE.Vector3();
 const enemyPassPoint=new THREE.Vector3(),enemyPassDirection=new THREE.Vector3();
 let enemyFlybyBlocked=0,enemyFlybyPlayed=0;
 function listenerEye(){return enemyEar.set(player.pos.x,
-  player.pos.y+player.eyeH-player.viewDip*.11+player.stepLift,player.pos.z);}
+  player.pos.y+player.eyeH+player.landingView+player.stepLift,player.pos.z);}
 function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   const profile=enemyRoundProfile(weaponId);
   const tracer=impactVfx.tracer(start,end,'enemy',{weaponId,speed:profile.speed});
@@ -5915,6 +5916,10 @@ function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   }
   if(sfx.bulletFlyby(pass))enemyFlybyPlayed++;
   return tracer;
+}
+function queueEnemyImpact(hit,direction,tracer){
+  impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
+    contact=>contact ? sfx.shipImpact(contact) : sfx.impact(hit.point,'wall'));
 }
 
 // ---------- 敌人感知与开火 ----------
@@ -6012,12 +6017,11 @@ function enemiesShoot() {
       const coverHit=playerSkills.interceptEnemyShot(mz,_enemyTraceEnd,e.damage,from);
       const end=coverHit || _enemyTraceEnd;
       const ahead=(end.x-mz.x)*_enemyMissDir.x+(end.y-mz.y)*_enemyMissDir.y+(end.z-mz.z)*_enemyMissDir.z>0;
-      emitEnemyRound(ahead?mz:from,end,e.gunId);
+      const tracer=emitEnemyRound(ahead?mz:from,end,e.gunId);
       if(coverHit){
         sfx.skill(playerSkills.lastInterceptKind==='cage'?'cageHit':'coverHit',coverHit);
       }else if(missHit){
-        const delay=from.distanceTo(missHit.point)/enemyRoundProfile(e.gunId).speed;
-        impactVfx.surfaceAtArrival(missHit,true,_enemyMissDir,delay,()=>sfx.impact(missHit.point,'wall'));
+        queueEnemyImpact(missHit,_enemyMissDir,tracer);
       }
     }
   }
@@ -6218,6 +6222,7 @@ function respawnPlayer() {
   recoilYaw = 0;
   resetShotShake(shotShake);
   player.viewDip = 0;
+  player.landingView = player.landingViewVelocity = 0;
   player.stepLift = 0;
   // groundY 必须一起清零：它现在由 supportAt() 每帧重算，若上一帧死在集装箱顶
   // （groundY=2.43）而不清，复活到 y=0 的甲板上会被 `pos.y <= groundY` 直接弹回箱顶。
@@ -6239,11 +6244,7 @@ function respawnPlayer() {
     owned[k].state.nextFireAt = 0;
     owned[k].state.throwCd = 0;
     // CS 后坐/准星的每把枪状态一并归零（含 AWM 的拉栓）。
-    owned[k].state.recoilIdx = 0;
-    owned[k].state.aimPunch.x = 0;
-    owned[k].state.aimPunch.y = 0;
-    owned[k].state.sinceShot = 99;   // 99 = 早已停火，下一发从表头起
-    owned[k].state.inaccPenalty = 0;
+    resetFiringState(owned[k].state);
     owned[k].state.boltT = 0;
     owned[k].state.reScope = false;
   }
@@ -6320,6 +6321,8 @@ document.addEventListener("keydown", (e) => {
   if (chat.handleKey(e)) return;
   if (e.repeat && /^Digit[1234]$/.test(e.code)) return;
   if (state === "playing" && !locked) return;
+  if (e.code === 'Space' && !keys.Space && !e.repeat && state === 'playing' &&
+      !dead && !browseMatch() && !playerSkills.flight.active) player.jumpBuf = JUMP_BUFFER;
   keys[e.code] = true;
   // Tab 是浏览器的焦点切换键，不管在不在游戏里都要挡掉，否则按住会把焦点移走
   if (e.code === "Tab") {
@@ -6430,11 +6433,73 @@ function updateGameMenu() {
   if (status.textContent !== message) status.textContent = message;
   document.getElementById("gameMenuPause").textContent = matchPaused ? "继续游戏" : "暂停游戏";
   document.getElementById("gameMenuReset").disabled = dead;
+  if (!document.getElementById("gameMenuSettings").classList.contains("hidden")) {
+    syncRayReflectionSetting();
+    syncRayLightingSetting();
+  }
 }
+const rayReflectionToggle=document.getElementById('rayReflectionToggle');
+const rayReflectionStatus=document.getElementById('rayReflectionStatus');
+let rayReflectionEnabled=false;
+try { rayReflectionEnabled=localStorage.getItem('cf.transportRayReflections')==='true'; }
+catch { /* Keep the default when storage is unavailable. */ }
+function syncRayReflectionSetting() {
+  const effect=mapData?.rayReflectionStatus?.();
+  const label=!rayReflectionEnabled?'关闭':effect?.reason?'已回退':'开启';
+  const message=!rayReflectionEnabled?'湿甲板使用平面反射。':
+    !effect?'进入运输船后生效。':
+    effect.reason==='performance'?'性能不足，已切回平面反射。':
+    effect.reason?'设备不支持，已切回平面反射。':
+    effect.active?(effect.reduced?'运输船湿甲板正在使用低分辨率光追，仅反射船体和货物。':
+      '运输船湿甲板正在使用光追，可反射船体、货物和近处角色。'):'在运输船湿甲板视角使用光追。';
+  rayReflectionToggle.setAttribute('aria-pressed',String(rayReflectionEnabled));
+  const indicator=rayReflectionToggle.querySelector('strong');
+  if(indicator.textContent!==label)indicator.textContent=label;
+  if(rayReflectionStatus.textContent!==message)rayReflectionStatus.textContent=message;
+}
+rayReflectionToggle.addEventListener('click',()=>{
+  rayReflectionEnabled=!rayReflectionEnabled;
+  try { localStorage.setItem('cf.transportRayReflections',String(rayReflectionEnabled)); }
+  catch { /* Keep the selection for this session. */ }
+  mapData?.setRayReflections?.(rayReflectionEnabled);
+  syncRayReflectionSetting();
+});
+const rayLightingToggle=document.getElementById('rayLightingToggle');
+const rayLightingStatus=document.getElementById('rayLightingStatus');
+let rayLightingEnabled=false;
+try { rayLightingEnabled=localStorage.getItem('cf.transportRayLighting')==='true'; }
+catch { /* Keep the default when storage is unavailable. */ }
+function syncRayLightingSetting() {
+  const effect=mapData?.rayLightingStatus?.();
+  const bounce=effect?.active ? mapData.dynamicBounceStatus?.() : null;
+  const label=!rayLightingEnabled?'关闭':effect?.reason?'已回退':'开启';
+  const message=!rayLightingEnabled?'使用常规阴影和预计算间接光。':
+    !effect?'进入运输船后生效。':
+    effect.reason==='performance'?'性能不足，已恢复常规阴影和预计算间接光。':
+    effect.reason?'设备不支持，已恢复常规阴影和预计算间接光。':
+    !effect.active?'等待光追光照启动。':
+    bounce?.reason==='performance'?'舱门间接光计算超出预算，已恢复预计算回光。光追阳光仍然开启。':
+    bounce?.reason?'光追阳光已开启，舱门使用预计算间接光。':
+    bounce?.active?'光追阳光已开启，附近舱门和甲板正在追踪漫反射回光。':
+    '光追阳光已开启，靠近舱门时追踪漫反射回光。';
+  rayLightingToggle.setAttribute('aria-pressed',String(rayLightingEnabled));
+  const indicator=rayLightingToggle.querySelector('strong');
+  if (indicator.textContent!==label) indicator.textContent=label;
+  if (rayLightingStatus.textContent!==message) rayLightingStatus.textContent=message;
+}
+rayLightingToggle.addEventListener('click',()=>{
+  rayLightingEnabled=!rayLightingEnabled;
+  try { localStorage.setItem('cf.transportRayLighting',String(rayLightingEnabled)); }
+  catch { /* Keep the selection for this session. */ }
+  mapData?.setRayLighting?.(rayLightingEnabled);
+  syncRayLightingSetting();
+});
 function showGameMenuSettings() {
   document.getElementById("gameMenuHome").classList.add("hidden");
   document.getElementById("gameMenuSettings").classList.remove("hidden");
-  document.getElementById('skillSettingToggle')?.focus();
+  syncRayReflectionSetting();
+  syncRayLightingSetting();
+  rayReflectionToggle.focus();
 }
 function showGameMenuHome() {
   document.getElementById("gameMenuSettings").classList.add("hidden");
@@ -6491,7 +6556,8 @@ function refreshPlayerPosition() {
   rememberPlayerSpawn(spawnIndex);
   player.vel.set(0, 0, 0);
   player.yaw = mapData.spawnYaws?.player?.[spawnIndex] ?? 0; player.pitch = 0;
-  player.viewDip = 0; player.stepLift = 0; player.groundY = player.pos.y;
+  player.viewDip = 0;
+  player.landingView = player.landingViewVelocity = 0; player.stepLift = 0; player.groundY = player.pos.y;
   player.lastSafeGround = null;
   // This is relocation, not respawn: preserve HP, ammo, score and actedThisLife.
   setScoped(false);
@@ -6903,6 +6969,7 @@ function gameStart() {
   player.yaw = mapData.spawnYaws?.player?.[initialSpawnIndex] ?? 0;
   player.pitch = 0;
   player.viewDip = 0;
+  player.landingView = player.landingViewVelocity = 0;
   player.stepLift = 0;
   player.groundY = 0;   // 同 respawnPlayer：动态 groundY 不清会把玩家弹回上一局的箱顶
   player.lastSafeGround = null;
@@ -6946,11 +7013,7 @@ function gameStart() {
     owned[k].state.nextFireAt = 0;
     owned[k].state.throwCd = 0;
     // CS 后坐/准星的每把枪状态一并归零（含 AWM 的拉栓）。
-    owned[k].state.recoilIdx = 0;
-    owned[k].state.aimPunch.x = 0;
-    owned[k].state.aimPunch.y = 0;
-    owned[k].state.sinceShot = 99;   // 99 = 早已停火，下一发从表头起
-    owned[k].state.inaccPenalty = 0;
+    resetFiringState(owned[k].state);
     owned[k].state.boltT = 0;
     owned[k].state.reScope = false;
   }
@@ -6965,6 +7028,7 @@ function gameStart() {
       browseVisitor = new BrowseCharacter(cloneFoxForVisit());
       scene.add(browseVisitor.root);
     }
+    browseVisitor.root.traverse(mesh=>setTransportFoxSurface(mesh,selectedMapId==='transport',mapData.lightCharacterMaterial));
     browseCamera.reset(mapData, obstacleFlat);
     browseVisitor.reset(player);
     resetBrowseWalk();
@@ -7370,6 +7434,7 @@ function togglePlayerFlight() {
   const active=playerSkills.toggleFlight(player.onGround);
   player.vel.set(0,0,0);
   player.jumpBuf=player.coyote=player.stepLift=player.viewDip=0;
+  player.landingView=player.landingViewVelocity=0;
   if(active){player.onGround=false;sfx.skill('dash');}
   showToast(active?'飞行已开启 · 空格上升 · Ctrl下降 · Shift加速 · Z关闭':'飞行已关闭 · 正常下落');
   return true;
@@ -7545,6 +7610,7 @@ function resetBrowseWalk() {
   browseVelocity.set(0, 0, 0);
   player.crouching = player.sneaking = false;
   player.jumpBuf = player.coyote = player.stepLift = player.viewDip = 0;
+  player.landingView = player.landingViewVelocity = 0;
   player.eyeH = EYE;
   player.onGround = true;
   player.vel.set(0, 0, 0);
@@ -7561,6 +7627,7 @@ function toggleBrowseFlight() {
   browseAnchor.copy(player.pos);
   player.vel.set(0, 0, 0);
   player.stepLift = player.viewDip = 0;
+  player.landingView = player.landingViewVelocity = 0;
   document.getElementById('browseHint').textContent = 'WASD 飞行 · 空格上升 · Ctrl 下降 · Shift 加速 · F 返回起飞处';
 }
 function updateBrowsePlayer(dt) {
@@ -7627,12 +7694,18 @@ function movePlayer(dt) {
   if (scoped && currentId !== 'scar') speed *= 0.42; // 栓动狙开镜时明显拖慢；白虎不额外改移动规则
 
   if (browseMatch()) speed = 3;
+  const hasMoveInput = move.lengthSq() > 0;
   const target = move.multiplyScalar(speed);
-  // 地面加速度高、空中极低 —— 落地时不做速度归一，水平动量才能保下来，连跳才成立
-  const k = Math.min(1, (player.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
+  // Ground input converges quickly. Air input can steer by a bounded amount;
+  // releasing a direction retains the takeoff momentum.
+  const k = 1 - Math.exp(-(player.onGround ? ACCEL_GROUND : ACCEL_AIR) * dt);
   if(!flying){
-    player.vel.x += (target.x - player.vel.x) * k;
-    player.vel.z += (target.z - player.vel.z) * k;
+    if (player.onGround || !canAct) {
+      player.vel.x += (target.x - player.vel.x) * k;
+      player.vel.z += (target.z - player.vel.z) * k;
+    } else if (hasMoveInput) {
+      steerAirMovement(player.vel, target, dt, ACCEL_AIR);
+    }
   }
   if(flying){
     const flight=playerSkills.flight,r=PLAYER_SKILL_RULES.flight;
@@ -7646,10 +7719,10 @@ function movePlayer(dt) {
     }else player.vel.set(0,0,0);
   }
 
-  // 跳跃缓冲 + coyote time：dt 被 clamp 到 0.05，严格同帧判定会漏掉落地帧。
-  // 死亡期间连这一段也要挡住：只挡水平移动的话，尸体按空格会自己蹦起来（还带起跳音效）。
-  if (canAct && !flying && !browseMatch() && keys["Space"]) player.jumpBuf = JUMP_BUFFER;
-  else player.jumpBuf = Math.max(0, player.jumpBuf - dt);
+  // Each fresh key press queues one jump. Holding Space cannot replenish the
+  // buffer after landing; a late airborne press can still queue the next jump.
+  player.jumpBuf = canAct && !flying && !browseMatch()
+    ? Math.max(0, player.jumpBuf - dt) : 0;
   player.coyote = player.onGround ? COYOTE_TIME : Math.max(0, player.coyote - dt);
 
   if(!flying)player.vel.y -= GRAVITY * dt;
@@ -7775,10 +7848,11 @@ function movePlayer(dt) {
     if (wasAir) {
       const impact = Math.min(1, Math.abs(vyBefore) / 9);
       player.viewDip = impact;     // 落地缓冲，独立于 eyeH
+      player.landingViewVelocity = -.9 * impact;
       if(impact>.25)mapData?.deckImpulse?.(player.pos,4.8,.9*impact,time);
       if (mapData?.footSurface) {
         if (impact>.17) sfx.shipStep(mapData.footSurface(player.pos.x,player.pos.y,player.pos.z),impact,true);
-        strideAcc=0;
+        mapData.resetDeckStride?.();
       } else sfx.land(impact);
     }
     player.vel.y = 0;
@@ -7807,19 +7881,14 @@ function movePlayer(dt) {
 
   // 脚步声：静步 / 空中都不出声，否则按步频触发
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-  if(canAct && startedGrounded && player.onGround && hSpeed>.1)
-    mapData?.deckWalk?.(player.pos,player.pos.x-startX,player.pos.z-startZ,player.yaw,time);
-  if (mapData?.footSurface) {
-    if (canAct && startedGrounded && player.onGround && !player.sneaking && hSpeed>1.4) {
-      const travelled=Math.hypot(player.pos.x-startX,player.pos.z-startZ);
-      const length=player.crouching?1.55:2.35;
-      strideAcc+=travelled;
-      if (strideAcc>=length) {
-        strideAcc%=length;
-        sfx.shipStep(mapData.footSurface(player.pos.x,player.pos.y,player.pos.z),
-          Math.min(1,travelled/(dt*6 || 1)),false);
-      }
-    } else strideAcc=0;
+  if (mapData?.deckWalk) {
+    if (canAct && startedGrounded && player.onGround && hSpeed>.1) {
+      const dx=player.pos.x-startX,dz=player.pos.z-startZ;
+      const weight=Math.min(1,Math.hypot(dx,dz)/Math.max(.001,dt*6));
+      const length=player.crouching ? .72 : player.sneaking ? .82 : .90+.45*weight;
+      const surface=mapData.deckWalk(player.pos,dx,dz,player.yaw,time,length);
+      if(surface && !player.sneaking && hSpeed>1.4)sfx.shipStep(surface,weight,false);
+    }
   } else if (player.onGround && !player.sneaking && hSpeed > 1.4) {
     strideAcc += hSpeed * dt;
     if (strideAcc >= 2.7) { strideAcc = 0; sfx.footstep(); }
@@ -7863,21 +7932,18 @@ function resetKick(st) {
   if (!st || !st.ks) return;
   for (const a of KICK_AXES) { const k = st.ks[a]; k.p = 0; k.v = 0; }
 }
-// 开火时调用：给各轴一个冲量。seed 只在 -1..1 间选横向方向，不参与其它轴。
-function triggerKick(id, seed) {
+// Gunfire follows the signed recoil step. Thrown items supply no aim impulse.
+function triggerKick(id, lateral = Math.random() * 2 - 1, recoilScale = playerSkills.combatProfile().recoilScale) {
   const st = owned[id] && owned[id].state;
   if (!st || !st.ks) return;
   const kk = KICK[WEAPON_DEFS[id].type] || KICK.rifle;
-  const s = seed == null ? Math.random() * 2 - 1 : seed;
-  const recoilScale = (scoped && id === 'scar' ? SCAR_SCOPE_RECOIL_SCALE : 1) *
-    playerSkills.combatProfile().recoilScale;
   const imp = (amp) => amp * recoilScale * kk.rate * Math.E; // 峰值 = v0/(rate·e)
   const add = (key, amp, dir) => { const a = st.ks[key]; a.amp = amp; a.v += imp(amp) * dir; };
   add("back", kk.back, 1);
   add("up", kk.up, 1);
   add("pitch", kk.pitch, 1);
-  add("roll", kk.roll, s);
-  add("yaw", kk.yaw, s);
+  add("roll", kk.roll, lateral);
+  add("yaw", kk.yaw, lateral);
 }
 
 let bobT = 0;
@@ -8174,7 +8240,8 @@ function animateWeapon(dt) {
   // 在共用 bob 处处理，使经典视模与加载失败后的回退手臂保持一致 ——
   // 下面 `classicNades[vid]` 那条路也是读同一对 bobX/bobY，所以一处改动两边同时生效。
   const bobX = Math.sin(bobT * 2) * VIEWMODEL_BOB_DISTANCE * bob.amplitude;
-  const bobY = Math.sin(bobT) * VIEWMODEL_BOB_DISTANCE * bob.amplitude;
+  const bobY = Math.sin(bobT) * VIEWMODEL_BOB_DISTANCE * bob.amplitude +
+    player.landingView * .35;
 
   // 位移：+z 是朝玩家（后坐把枪推向肩膀），+y 向上
   const kBack = ekBack;
@@ -8659,9 +8726,6 @@ function update(dt, rawDt) {
     updateTimerHud();
   }
 
-  // 后坐恢复（CS 模型：`punchHold` 之后 exp+lin 衰减，`recoilReset` 之后弹道表索引归零）。
-  // **逐把枪推进**，不只手上这把 —— 理由见 decayPunch 的注释。
-  // `syncRecoil()` 在 decayPunch 末尾调，所以相机与射线的偏移是这一帧刚算出来的。
   decayPunch(dt);
   updateBolt(dt);
 
@@ -8707,7 +8771,7 @@ function update(dt, rawDt) {
     sfx.skill('coverBreak', removed ? new THREE.Vector3(...removed.position) : undefined);
   }
 
-  // 开镜 FOV 插值（只改 fov 与灵敏度，射线方向仍由 pitch/yaw 决定，准星所指必中）
+  // Interpolate the displayed FOV. The firing cone is projected using this frame's camera.
   const skillCamera = playerSkills.cameraProfile(player.yaw);
   const baseTargetFov = scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
     : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : BASE_FOV;
@@ -8726,6 +8790,7 @@ function update(dt, rawDt) {
   updateDeathKillerMarker();
 
   movePlayer(dt);
+  stepLandingView(player, dt);
   updateKukriTrainingTargets();
   player.viewDip = Math.max(0, player.viewDip - dt * 5.5);
   // 台阶滞后从正负两侧都向 0 收。黑色城镇连续阶梯的下降速度更高，正偏移
@@ -8757,7 +8822,7 @@ function update(dt, rawDt) {
   // update() 的死亡分支是往下穿透的（不会提前 return），不挡的话尸体飘过去也能捡枪。
   updateGroundItems(dt);
 
-  // 准星张开与移动落点共用 movementShotSpread()；这里仍只负责画 CSS。
+  // 以当前镜头投影显示下一发的散布范围。
   cross.style.setProperty("--gap", crosshairGap().toFixed(1) + "px");
 
   // 战绩面板开着的时候每 0.2s 刷一次（按住 Tab 期间别人还在打）
@@ -8833,7 +8898,7 @@ function loop(now) {
   if (state !== "menu" && !browseMatch()) {
     camera.position.set(
       player.pos.x,
-      player.pos.y + player.eyeH - player.viewDip * 0.11 + player.stepLift,
+      player.pos.y + player.eyeH + player.landingView + player.stepLift,
       player.pos.z
     );
   }
@@ -8852,6 +8917,10 @@ function loop(now) {
   // window.onerror 之外唯一能看见它的地方就是 loopErrors，测试契约恰恰断言
   // `loopErrors() === 0`：异常直接冒出去反而「看起来零报错」，是最难查的假绿。
   try {
+    if (state !== "menu" && !browseMatch()) {
+      camera.position.set(player.pos.x,
+        player.pos.y + player.eyeH + player.landingView + player.stepLift, player.pos.z);
+    }
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderBioHealth();
@@ -8882,7 +8951,18 @@ function loop(now) {
     // 把这一帧挡住，画面看起来是凝固的。
     const lobbyCover = !!(menu && !menu.classList.contains("hidden"));
     if (!lobbyCover && !mapLoading) {
-      mapData?.beforeRender?.(renderer,scene,camera);
+      const hasLocalBody=rayLightingEnabled && mapData?.dynamicBounceStatus && !dead && state==='playing';
+      if (hasLocalBody) {
+        localBounceBody.x=player.pos.x;
+        localBounceBody.y=player.pos.y;
+        localBounceBody.z=player.pos.z;
+        localBounceBody.height=THREE.MathUtils.mapLinear(player.eyeH,CROUCH_EYE,EYE,CROUCH_TOP,PLAYER_TOP);
+        localBounceBody.yaw=player.yaw;
+      }
+      mapData?.beforeRender?.(renderer,scene,camera,false,
+        state==='playing'&&locked&&!matchPaused&&!document.hidden?rawDt*1000:undefined,
+        onlineMatch() ? onlineShadowActors : trainingMatch() ? trainingTargets : enemyManager.enemies,
+        hasLocalBody ? localBounceBody : null);
       renderer.clear();
       renderer.render(scene, camera);
     }
@@ -8935,6 +9015,9 @@ const _qc = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
 let vmSunVisibility=1,vmAmbientVisibility=1,vmAmbientTarget=1;
 let vmRoomLight=0,vmRoomLightTarget=0;
+const vmGroundColor=vmHemi.groundColor.clone();
+const vmBounceTint=new THREE.Color();
+const vmCargoBounce=new THREE.Color(0), vmCargoBounceTarget=new THREE.Color(0);
 const vmSkyColor=vmHemi.color.clone(), vmTubeColor=new THREE.Color(0xffe6bd);
 let vmLightProbeTime=0;
 let vmLightTarget=1;
@@ -8946,6 +9029,7 @@ function syncVmLighting(dt) {
       vmLightTarget=mapData.sunVisibilityAt(camera.position.x,camera.position.y,camera.position.z);
       vmAmbientTarget=mapData.skyVisibilityAt?.(camera.position.x,camera.position.y,camera.position.z) ?? 1;
       vmRoomLightTarget=mapData.compartmentLightAt?.(camera.position.x,camera.position.y,camera.position.z) ?? 0;
+      mapData.skyVisibilityAt?.bounceAt?.(camera.position.x,camera.position.y,camera.position.z,vmCargoBounceTarget);
       vmLastProbePosition.copy(camera.position);
       vmLightProbeTime=.07;
     }
@@ -8955,6 +9039,12 @@ function syncVmLighting(dt) {
     vmAmbientVisibility=THREE.MathUtils.damp(vmAmbientVisibility,vmAmbientTarget,10,dt);
     vmRoomLight=THREE.MathUtils.damp(vmRoomLight,vmRoomLightTarget,10,dt);
     vmHemi.color.copy(vmSkyColor).lerp(vmTubeColor,vmRoomLight*.72);
+    // Reuse the same diffuse bounce that illuminates the hull and moving Fox rigs.
+    // Split the probe between the ground and sky hemispheres so the hands pick
+    // up cargo colour smoothly without colouring the directional sun.
+    vmCargoBounce.lerp(vmCargoBounceTarget,1.-Math.exp(-10.*dt));
+    vmHemi.groundColor.copy(vmGroundColor).add(vmBounceTint.copy(vmCargoBounce).multiplyScalar(.62));
+    vmHemi.color.add(vmBounceTint.copy(vmCargoBounce).multiplyScalar(.20));
     vmHemi.intensity=.68+.60*vmAmbientVisibility+.75*vmRoomLight;
     vmFill.intensity=.25+.20*vmAmbientVisibility;
     vmRim.intensity=.24+.15*vmSunVisibility;
@@ -9084,6 +9174,7 @@ async function init() {
       console.warn(`${WEAPON_DEFS[id]?.name || id} 背包/HUD 将使用专属 SVG 回退`);
   };
   await Promise.all([
+    impactVfx.markSurface.ready,
     ...(!PUBLIC_DEPLOY ? [trackAsset(loadAuthoredViews(vmCamera).then((views)=>{authoredViews=views;}).catch((error)=>{
       console.warn('动作视模加载失败，使用原有动作：',error);
     }))] : []),
@@ -9287,7 +9378,8 @@ async function init() {
 
   if (new URLSearchParams(location.search).has("debug")) {
     window.__tactical = {
-      chat, enemyManager, bioMode, player, fire, WEAPON_STATE, camera, obstacleMeshes, THREE, scene,
+      chat, enemyManager, bioMode, player, fire, get WEAPON_STATE() { return WEAPON_STATE; },
+      camera, obstacleMeshes, THREE, scene,
       renderer, owned, cur, WEAPON_DEFS, smokes, grenadePool,
       grenadeVfx: () => grenadeVfx.stats(),
       previewGrenadeBlast: (x, y, z) => grenadeVfx.explode(new THREE.Vector3(x, y, z)),
@@ -9736,7 +9828,7 @@ async function init() {
       // 复位要**连 `aimPunch` 一起清**（它是权威，`recoilPitch/Yaw` 只是派生量）——
       // 只清派生量的话下一次 `decayPunch`/`syncRecoil` 会立刻把它算回来。
       resetRecoil: () => {
-        for (const k in owned) { owned[k].state.aimPunch.x = 0; owned[k].state.aimPunch.y = 0; owned[k].state.recoilIdx = 0; owned[k].state.inaccPenalty = 0; }
+        for (const k in owned) resetFiringState(owned[k].state);
         syncRecoil();
       },
       // 手动**摆**一个后坐状态（度、表下标、距上一发的秒数）。与 `resetRecoil` 同一族：
@@ -9745,22 +9837,25 @@ async function init() {
       // `aimPunch`（实测差 3~5%），断言会被测试自己的噪声糊掉。有了这个读口，起点是精确的。
       setPunch: (x = 0, y = 0, idx = 0, sinceShot = 0) => {
         const s = WEAPON_STATE;
+        resetFiringState(s);
+        s.recoilPhase = idx;
         s.aimPunch.x = x; s.aimPunch.y = y;
         s.recoilIdx = idx; s.sinceShot = sinceShot; s.inaccPenalty = 0;
         syncRecoil();
         return { x: s.aimPunch.x, y: s.aimPunch.y };
       },
-      // CS 后坐的可观测面：`aimPunch`（度）、弹道表下标、距上一发的秒数、准星开口（px）。
-      // 这一组就是「弹道表真的生效了吗」那条断言的读口 —— 逐发记录它、与表里逐项比对。
+      // Degrees of sight displacement, tangent of the next shot's cone, and its HUD gap in CSS pixels.
       punch: (id) => {
         const k = id || currentId;
         if (!owned[k]) return null;
         const s = owned[k].state;
         return { weapon: k, x: s.aimPunch.x, y: s.aimPunch.y, idx: s.recoilIdx, sinceShot: s.sinceShot,
-          pitch: recoilPitch, yaw: recoilYaw, penalty: s.inaccPenalty, gap: crosshairGap(),
-          viewTrack: WEAPON_DEFS[k].viewTrack ?? 1.0 };
+          pitch: recoilPitch, yaw: recoilYaw,
+          penalty: s.inaccPenalty * spreadAimScale(k, playerSkills.combatProfile()), gap: crosshairGap(),
+          spreadRadius: k === currentId ? spreadOuterRadius(activeWeaponDef(k)) : null,
+          viewTrack: activeWeaponDef(k).viewTrack ?? 1.0 };
       },
-      punchTable: (id) => (WEAPON_DEFS[id || currentId].pattern || []).map((p) => p.slice()),
+      punchTable: (id) => (activeWeaponDef(id || currentId).pattern || []).map((p) => p.slice()),
       // 手动推进后坐恢复（= `update()` 每帧调的那个 `decayPunch`，**同一个函数**）。
       // 存在的唯一理由是**帧率无关性**这条断言：`pause()` 停掉 rAF 之后自己定步长喂 dt，
       // 144/60/30fps 三种步长在同一**时刻**必须给出同一个 `aimPunch`。
@@ -9850,6 +9945,9 @@ async function init() {
         aimFocus: e.aimFocus, fireRange: e.fireRange,
         wantShoot: !!e.wantShoot,
         motionSpeed: e.motionSpeed, travelPauseT: e.travelPauseT,
+        intent: e.intent, adjustmentT: e.adjustmentT,
+        adjustmentGoal: e.adjustmentGoal ? {...e.adjustmentGoal} : null,
+        coverT: e.coverT, coverGoal: e.coverGoal ? {...e.coverGoal} : null,
         travelRunT: e.travelRunT, travelPace: e.travelPace,
         crouching: !!e.crouching, airborne: !!e.airborne,
         jumpPhase: e.jumpPhase, jumpCooldown: e.jumpCooldown,

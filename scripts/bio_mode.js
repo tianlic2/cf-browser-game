@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { cloneSkinned } from './skinned_clone.js';
 import { makeGLTFLoader } from './gltf.js';
-import { FoxSoldierRig } from './fox_soldier.js?v=visit-skeleton-1';
+import { FoxSoldierRig } from './fox_soldier.js?v=npc-natural-2';
 import { intersectsBrush } from './brush_collision.js?v=zone13-collision-alignment-1';
 import { enemyModel } from './guncatalog.js?v=enemy-eight-guns-1';
 import { HUMAN_RUN_SPEED } from './move_speed.js?v=bio-arena-1';

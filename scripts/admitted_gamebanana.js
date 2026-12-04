@@ -30,7 +30,7 @@ export async function loadAdmittedGameBananaView(id) {
   const spec = ADMITTED_GAMEBANANA[id];
   if (!spec) throw Error('未知的本地枪械：' + id);
   const [{ ClassicView }, THREE] = await Promise.all([
-    import('./classic_view.js?v=awm-source-1'), import('three'),
+    import('./classic_view.js?v=transport-hand-surfaces-1'), import('three'),
   ]);
   const base = new URL('../' + spec.base.replace(/^\.\//, ''), import.meta.url);
   const url = name => new URL(name + '?v=kn57-source-4', base).href;

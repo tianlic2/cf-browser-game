@@ -16,7 +16,7 @@ def files():
     result={p for p in tracked if p and publish(p) and (ROOT/p).is_file()}
     for folder,glob in [('scripts','*.js'),('styles','*.css'),('lingyin-map/src','**/*'),
         ('assets/classic/m4a1_conv','**/*'),('assets/classic/deagle_conv','**/*'),('assets/transport-materials','**/*'),('assets/lingyin','**/*'),
-        ('assets/hud','**/*'),('assets/ui','**/*'),('audio/footsteps/transport','**/*'),
+        ('assets/hud','**/*'),('assets/ui','**/*'),('assets/impact-marks','*.png'),('audio/footsteps/transport','**/*'),
         ('audio/weather','**/*'),('audio/impacts/flyby','**/*')]:
         for p in (ROOT/folder).glob(glob):
             if p.is_file() and publish(p.relative_to(ROOT).as_posix()):result.add(p.relative_to(ROOT).as_posix())

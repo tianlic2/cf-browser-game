@@ -1,7 +1,51 @@
 import * as THREE from 'three';
 import { containerFrameEnvelopes } from './transport_stack_paint.js?v=freight-steel-1';
-import { createBuckleTail } from './transport_motion.js?v=harbour-swell-1';
-import { cornerCastingGeometry, installCastingLod } from './transport_precision.js';
+import { createBuckleTail } from './transport_motion.js?v=woven-tail-1';
+import { cornerCastingGeometry, installCastingLod } from './transport_precision.js?v=freight-doors-1';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+function cargoBuckleGeometry() {
+  const frame = new THREE.Shape();
+  frame.moveTo(-39,-40);
+  frame.lineTo(-31,-49); frame.lineTo(31,-49); frame.lineTo(39,-40);
+  frame.lineTo(39,40); frame.lineTo(31,49); frame.lineTo(-31,49);
+  frame.lineTo(-39,40); frame.closePath();
+  const opening = new THREE.Path();
+  opening.moveTo(-28,-34); opening.lineTo(-28,34);
+  opening.lineTo(28,34); opening.lineTo(28,-34); opening.closePath();
+  frame.holes.push(opening);
+  const rim = new THREE.ExtrudeGeometry(frame, {
+    depth: 6, bevelEnabled: true, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 1
+  }).translate(0,0,-4);
+  const roller = new THREE.CylinderGeometry(6,6,70,10).rotateZ(Math.PI/2)
+    .translate(0,-8,3).toNonIndexed();
+  const pawl = new THREE.BoxGeometry(43,12,5).rotateX(-.23)
+    .translate(0,24,5).toNonIndexed();
+  const parts = [rim,roller,pawl];
+  const geometry = mergeGeometries(parts).scale(.001,.001,.001);
+  parts.forEach(part=>part.dispose());
+  return geometry;
+}
+
+function webbingWeave() {
+  const size=64, pixels=new Uint8Array(size*size*4);
+  for(let row=0;row<size;row++)for(let column=0;column<size;column++){
+    const warp=Math.cos(column*Math.PI/2);
+    const weft=Math.cos(row*Math.PI/2);
+    const over=(Math.floor(column/4)+Math.floor(row/4))%2===0;
+    const shade=Math.round(215+(over?warp:weft)*23+(over?weft:warp)*5);
+    const offset=(row*size+column)*4;
+    pixels.set([shade,shade,shade,255],offset);
+  }
+  const texture=new THREE.DataTexture(pixels,size,size);
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.magFilter=THREE.LinearFilter;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps=true;
+  texture.anisotropy=4;
+  texture.needsUpdate=true;
+  return texture;
+}
 
 // The imported cargo is a set of flat, painted boxes. These inset steel
 // members give the repeated 3.17 m modules real silhouettes at walking
@@ -21,14 +65,24 @@ export function createTransportCargoDetail(colliders) {
     roughness:.62,envMapIntensity:.38});
   const casting=new THREE.MeshStandardMaterial({color:0x65635c,metalness:.48,
     roughness:.56,envMapIntensity:.44});
-  const webbing=new THREE.MeshStandardMaterial({color:0x172721,roughness:.94,
+  const weave=webbingWeave();
+  const webbing=new THREE.MeshStandardMaterial({map:weave,color:0x5b6151,roughness:.91,
     metalness:0,envMapIntensity:.08});
+  webbing.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vec2 bandSize=vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      vMapUv*=bandSize/.044;`);
+  };
+  webbing.customProgramCacheKey=()=>'transport-webbing-weave';
   const frame=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),steel,frameEnvelopes.length*12);
   const castMetal=casting.clone();castMetal.vertexColors=true;
   const corners=new THREE.InstancedMesh(cornerCastingGeometry(),castMetal,frameEnvelopes.length*8);
   const locks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.018,.018,1,8),casting,doors.length*4);
   const tarpBands=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),webbing,tarps.length*8);
-  const tarpClips=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),casting,tarps.length*4);
+  const buckleMetal=new THREE.MeshStandardMaterial({color:0x90938c,roughness:.46,
+    metalness:.68,envMapIntensity:.68});
+  const tarpClips=new THREE.InstancedMesh(cargoBuckleGeometry(),buckleMetal,tarps.length*4);
   frame.name='transport-cargo-frames';corners.name='transport-cargo-castings';locks.name='transport-cargo-door-rods';
   tarpBands.name='transport-tarp-webbing';tarpClips.name='transport-tarp-clips';
   const dummy=new THREE.Object3D();
@@ -76,13 +130,16 @@ export function createTransportCargoDetail(colliders) {
         dummy.updateMatrix();
         tarpBands.setMatrixAt(bi++,dummy.matrix);
       }
-      dummy.scale.set(.083,.095,.021);
+      dummy.position.addScaledVector(new THREE.Vector3(nx,0,nz),.011);
+      dummy.scale.set(1,1,1);
       dummy.updateMatrix();
       // One exposed main-lane buckle, on the opposite face from its loose flysheet.
       if(Math.abs(x-7.56)<.03 && Math.abs(z+3.64)<.03 && nx<-.85 && nz<-.49){
-        dummy.position.addScaledVector(new THREE.Vector3(nx,0,nz),.019);
+        dummy.position.addScaledVector(new THREE.Vector3(nx,0,nz),.008);
         dummy.updateMatrix();
-        root.add(createBuckleTail(dummy));
+        const tail=createBuckleTail(dummy);
+        tail.material.map=weave;
+        root.add(tail);
       }
       tarpClips.setMatrixAt(ti++,dummy.matrix);
     }

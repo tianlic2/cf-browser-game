@@ -60,6 +60,31 @@ export function formTimberBoards(mesh) {
   mesh.userData.precisionKind='sawn-board-joints';
 }
 
+export function formPressedFreightDoors(mesh) {
+  // The five broad pressed pockets follow the centres and rounded ends in the
+  // door atlas. Recessing the sheet leaves the straight rod datum unobstructed.
+  const rows=[.075,.285,.495,.705,.915];
+  const us=[0,.5].flatMap(leaf=>[.064,.079,.116,.384,.421,.436].map(u=>u+leaf));
+  const vs=rows.flatMap(row=>[-.051,-.036,0,.036,.051].map(d=>row+d));
+  formUvRelief(mesh,us,vs,(u,v)=>{
+    const x=fraction(u*2)*.5,y=fraction(v);
+    const end=Math.max(0,Math.abs(x-.25)-.13);
+    const dy=Math.min(...rows.map(row=>Math.abs(y-row)));
+    return -.034*(1-smooth(Math.hypot(end,dy),.032,.050));
+  },(n,[a,b,c])=>{
+    if(Math.abs(n.y)>.02)return false;
+    // The same image also skins narrow edges and 1.5 m interior panels.
+    // Only the full 3.17 m cargo-door UV basis has pressed steel leaves.
+    const du1=b[3]-a[3],du2=c[3]-a[3],dv1=b[4]-a[4],dv2=c[4]-a[4];
+    const det=du1*dv2-du2*dv1;
+    if(Math.abs(det)<1e-6)return false;
+    const ux=((b[0]-a[0])*dv2-(c[0]-a[0])*dv1)/det;
+    const uz=((b[2]-a[2])*dv2-(c[2]-a[2])*dv1)/det;
+    return Math.hypot(ux,uz)>2.1;
+  });
+  mesh.userData.precisionKind='pressed-freight-doors';
+}
+
 export function formCabinetSteel(mesh) {
   const us=[];
   for(const half of [0,.5])for(const u of [.019,.025,.092,.098,.25,.402,.408,.475,.481])
@@ -198,6 +223,7 @@ export function installCastingLod(root,near,material) {
   near.userData.total=matrices.length;
   root.userData.updateDetailLod=(eye,time=0,force=false)=>{
     if(!force&&time-last<.2&&lastEye.distanceToSquared(eye)<9)return;
+    root.userData.updateDoorLod?.(eye);
     last=time;lastEye.copy(eye);let a=0,b=0;
     for(let i=0;i<matrices.length;i++){
       const distance=centres[i].distanceToSquared(eye);

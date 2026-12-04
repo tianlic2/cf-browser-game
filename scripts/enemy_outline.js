@@ -18,6 +18,23 @@ material.onBeforeCompile = shader => {
 };
 material.customProgramCacheKey = () => 'enemy-outline-normal-extrusion-v1';
 
+const shipMaterial = material.clone();
+shipMaterial.onBeforeCompile = shader => {
+  // Cap expansion by angular size after skinning. A 12 mm shell otherwise
+  // covers facial features when the camera is within arm's reach.
+  shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vec3 outward = normalMatrix * objectNormal;
+    float width = min(.012, max(0., -mvPosition.z) * .0036 / projectionMatrix[1][1]);
+    vec3 viewRay = mvPosition.xyz / max(.001, -mvPosition.z);
+    mvPosition.xyz += width * (outward * inversesqrt(max(dot(outward,outward),1e-10)) + 1.6 * viewRay);
+    gl_Position = projectionMatrix * mvPosition;`);
+};
+shipMaterial.customProgramCacheKey = () => 'ship-outline-near-silhouette-v1';
+
+export function setTransportOutline(shells, active) {
+  for (const shell of shells) shell.material = active ? shipMaterial : material;
+}
+
 export function addEnemyOutline(meshes) {
   const shells = [];
   for (const mesh of meshes) {
@@ -35,6 +52,7 @@ export function addEnemyOutline(meshes) {
     shell.raycast = () => {};
     shell.renderOrder = 1;
     shell.onBeforeRender = () => {
+      if (shell.material === shipMaterial) return;
       // FBX parts can have radically different local units. Keep thickness in
       // world space rather than assuming the exported vertices are metres.
       shell.getWorldScale(worldScale);

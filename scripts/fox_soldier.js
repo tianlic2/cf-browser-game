@@ -272,7 +272,7 @@ export async function loadFoxSoldier() {
       const clip = clips.get(raw);
       if (clip) clips.set(key, upperClip(clip, key));
     }
-    for (const name of ['idle1', 'run.001', 'jump', 'crouch_idle', 'crouchrun',
+    for (const name of ['idle1', 'walk', 'run.001', 'jump', 'crouch_idle', 'crouchrun',
       'ref_reload_ak47', 'crouch_reload_ak47', 'crouch_reload_rifle',
       'gutshot', 'head', 'death1', 'forward', 'back', 'left', 'right'])
       if (!clips.has(name)) throw new Error('Fox 缺少原生动作 ' + name);
@@ -341,6 +341,8 @@ export class FoxSoldierRig extends ClassicSoldierRig {
     this.foxHolder.add(this.fox);
     this.foxRestPosition = this.fox.position.clone();
     this.headBone = this.fox.getObjectByName('Bip01_Head');
+    this.thighs = ['Bip01_L_Thigh', 'Bip01_R_Thigh'].map(name => this.fox.getObjectByName(name));
+    this.thighPose = this.thighs.map(() => new THREE.Quaternion());
     this.fox.traverse(node => {
       if (!node.isSkinnedMesh || !node.userData.part) return;
       node.userData.headRegion = {
@@ -375,6 +377,7 @@ export class FoxSoldierRig extends ClassicSoldierRig {
 
   reset() {
     if (!this.fox) return super.reset();
+    if (this.steeredPose) this._restoreStride();
     this.mount.visible = true;
     this.flashLife = 0;
     this.kick = 0;
@@ -388,6 +391,10 @@ export class FoxSoldierRig extends ClassicSoldierRig {
     this.wasReloading = false;
     this.wasHit = false;
     this.wasAirborne = false;
+    this.strideYaw = 0;
+    this.lastStridePhase = null;
+    this.reverseStride = false;
+    this.steeredPose = false;
     this.crouchBlend = 0;
     this.crouchFloorOffset = 0;
     this.crouchTransition = null;
@@ -437,6 +444,8 @@ export class FoxSoldierRig extends ClassicSoldierRig {
     const next = this.actions.get(name) || this.actions.get('idle-calm');
     if (!next || this.baseAction === next) return;
     const previous = this.baseAction;
+    if (previous && this._isStride(this.baseName))
+      this.lastStridePhase = previous.time / previous.getClip().duration;
     const wasCrouching = this.baseName.startsWith('crouch');
     const willCrouch = name.startsWith('crouch');
     if (wasCrouching !== willCrouch) this.crouchTransition = {
@@ -444,11 +453,45 @@ export class FoxSoldierRig extends ClassicSoldierRig {
       elapsed: 0, duration: Math.max(fade, 1e-4),
     };
     next.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+    if (this.transportMotion && this._isStride(this.baseName) && this._isStride(name))
+      next.time = (previous.time / previous.getClip().duration) * next.getClip().duration;
+    else if (this.transportMotion && this._isStride(name) && this.lastStridePhase !== null)
+      next.time = this.lastStridePhase * next.getClip().duration;
     next.enabled = true;
     next.setEffectiveWeight(1);
     if (previous) previous.crossFadeTo(next, fade, false);
     this.baseAction = next;
     this.baseName = name;
+  }
+
+  _isStride(name) {
+    return name === 'walk' || name === 'run.001' || name === 'crouchrun';
+  }
+
+  _restoreStride() {
+    for (let index = 0; index < this.thighs.length; index++)
+      this.thighs[index].quaternion.copy(this.thighPose[index]);
+    this.steeredPose = false;
+  }
+
+  _steerStride(dt, state) {
+    const moving = !state.airborne && this._isStride(this.baseName);
+    const side = state.moveSide || 0;
+    const forward = state.moveForward ?? 1;
+    const direction = this.reverseStride ? -1 : 1;
+    const target = moving ? THREE.MathUtils.clamp(
+      Math.atan2(side * direction, Math.max(.16, Math.abs(forward))), -1.0, 1.0) : 0;
+    this.strideYaw += (target - this.strideYaw) * -Math.expm1(-Math.max(dt, 0) * 12);
+    if (Math.abs(this.strideYaw) < .001) return;
+    this.thighs[0].parent.getWorldQuaternion(Q).invert();
+    V.set(0, 1, 0).applyQuaternion(Q);
+    Q.setFromAxisAngle(V, this.strideYaw);
+    for (let index = 0; index < this.thighs.length; index++) {
+      const thigh = this.thighs[index];
+      this.thighPose[index].copy(thigh.quaternion);
+      thigh.quaternion.premultiply(Q);
+    }
+    this.steeredPose = true;
   }
 
   _poseWeapon() {
@@ -469,6 +512,7 @@ export class FoxSoldierRig extends ClassicSoldierRig {
 
   animate(dt, state) {
     if (!this.fox) return super.animate(dt, state);
+    if (this.steeredPose) this._restoreStride();
     this._lastPose = state;
     const dead = !!state.dead;
     if (dead && !this.deadStarted) {
@@ -496,11 +540,10 @@ export class FoxSoldierRig extends ClassicSoldierRig {
       const speed = Math.max(0, state.speed || 0);
       const airborne = !!state.airborne;
       const crouching = !!state.crouching && !airborne;
-      // left/right/back in this FBX are directional hit/fall clips, not locomotion.
-      // Let the AI turn the actor while the same authored run drives every direction.
+      const walking = this.transportMotion && speed < (this.baseName === 'walk' ? 2.05 : 1.65);
       const move = airborne ? 'jump' : crouching
         ? (speed > .3 ? 'crouchrun' : 'crouch-calm')
-        : (speed > .3 ? 'run.001' : 'idle-calm');
+        : (speed > .3 ? (walking ? 'walk' : 'run.001') : 'idle-calm');
       this._switchBase(move, airborne || this.wasAirborne ? .08 : .15);
       if (airborne) {
         // Zone 13 owns the actual ballistic motion. Sample the native jump by
@@ -517,9 +560,14 @@ export class FoxSoldierRig extends ClassicSoldierRig {
         // source run is deliberately slow, so use a higher playback ceiling
         // at combat speeds; tying it to displacement keeps acceleration,
         // deceleration and observation pauses free of foot sliding.
-        this.baseAction.timeScale = move === 'run.001'
+        const forward = state.moveForward ?? 1;
+        this.reverseStride = !!this.transportMotion && this._isStride(move) &&
+          forward < (this.reverseStride ? -.15 : -.38);
+        const rate = move === 'run.001'
           ? Math.max(.8, Math.min(3.6, speed / 1.35))
+          : move === 'walk' ? THREE.MathUtils.clamp(speed / .56, .65, 3.2)
           : move === 'crouchrun' ? Math.max(.8, Math.min(2.8, speed / 1.12)) : 1;
+        this.baseAction.timeScale = this.reverseStride ? -rate : rate;
       }
       this.wasAirborne = airborne;
       const reloading = state.reload > 0 && state.reload < 1;
@@ -579,6 +627,7 @@ export class FoxSoldierRig extends ClassicSoldierRig {
       // current crouch-run phase, while crouchBlend mirrors the cross-fade so
       // standing legs are never pushed through the floor on entry or exit.
       this.foxHolder.position.y = source.offset.y + this.crouchFloorOffset * this.crouchBlend;
+      if (this.transportMotion) this._steerStride(dt, state);
     }
     if (dead) {
       const progress = this.baseAction.time / this.baseAction.getClip().duration;

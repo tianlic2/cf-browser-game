@@ -101,12 +101,12 @@ function shot(player,msg){
   const eye=[player.state.pos[0],player.state.pos[1]+1.55,player.state.pos[2]];
   if(Math.hypot(...sub(origin,eye))>1.6)return;
   player.lastShotAt=now;
-  broadcast(room,{type:'peer-shot',id:player.id,weapon,origin,dir},player.ws);
   const target=[...room.players.values()].find(p=>p!==player&&!p.dead);
-  if(!target||now<target.invulnUntil)return;
-  const hit=rayHit(origin,dir,target);
+  const hit=target && now>=target.invulnUntil ? rayHit(origin,dir,target) : null;
   const maxDistance=Math.max(0,Math.min(300,Number(msg.maxDistance)||0));
-  if(!hit||hit.distance>maxDistance+.2)return;
+  const targetDistance=hit && hit.distance<=maxDistance+.2 ? hit.distance : null;
+  broadcast(room,{type:'peer-shot',id:player.id,weapon,origin,dir,targetDistance},player.ws);
+  if(targetDistance===null)return;
   const pair=DAMAGE[weapon]||DAMAGE.ak;const damage=hit.head?pair[1]:pair[0];
   target.hp=Math.max(0,target.hp-damage);
   broadcast(room,{type:'damage',target:target.id,attacker:player.id,damage,head:hit.head,hp:target.hp});

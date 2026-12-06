@@ -26,3 +26,22 @@ export function ballisticPeakRise(velocity,gravity,dt) {
   const riseTime=Math.min(dt,velocity/gravity);
   return ballisticDisplacement(velocity,gravity,riseTime);
 }
+
+// Air duck retracts the legs into the occupied standing hull. It changes the
+// pose, never vertical velocity. The inverse transition must be collision-tested
+// before application. The caller clears airDuckLift after a real landing.
+export function duckTransition(player,wantsDuck,airDuck,standHeight,duckHeight) {
+  if(wantsDuck===player.crouching)return null;
+  const airborne=airDuck&&!player.onGround;
+  const lift=airborne&&wantsDuck?standHeight-duckHeight:0;
+  const delta=airborne?(wantsDuck?lift:-(player.airDuckLift||0)):0;
+  return {feetY:player.pos.y+delta,delta,crouching:wantsDuck,lift};
+}
+export function applyDuckTransition(player,pose) {
+  player.pos.y=pose.feetY;
+  // Preserve the eye's world position at the instant of the hull change.
+  // The existing eye-height interpolation then blends to the crouched view.
+  player.eyeH-=pose.delta;
+  player.crouching=pose.crouching;
+  player.airDuckLift=pose.lift;
+}

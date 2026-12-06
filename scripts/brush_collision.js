@@ -245,13 +245,22 @@ export function brushTop(c, x, z) {
   return top>=bottom-1e-5 ? top : -Infinity;
 }
 
-// The original .396m stair spacing is shorter than the character radius.
-// A heel/toe contact patch lets the foot land on a tread before the torso hits
-// the next riser. Restrict this to imported stair flights, never box edges.
-export function brushSupport(c,x,z) {
+// Stair flights keep their authored heel/toe samples. Transport can opt into
+// a small circular foot patch on real cardinal top faces, narrower than the
+// torso collision radius. Never expand the side collider or invent a surface.
+export function brushSupport(c,x,z,footRadius=0,colliders=null) {
   if (c.active === false) return -Infinity;
   const center=brushTop(c,x,z);
-  return c.stair ? Math.max(center,brushTop(c,x,z-.12),brushTop(c,x,z+.12)) : center;
+  if(c.stair)return Math.max(center,brushTop(c,x,z-.12),brushTop(c,x,z+.12));
+  if(Number.isFinite(center)||footRadius<=0||!c.roundedFootprint)return center;
+  // Inset one micron: subtracting a BSP bound can round just outside its
+  // own AABB, which otherwise makes the exact top test return -Infinity.
+  const inset=1e-6;
+  const px=Math.max(c.x-c.hx+inset,Math.min(c.x+c.hx-inset,x));
+  const pz=Math.max(c.z-c.hz+inset,Math.min(c.z+c.hz-inset,z));
+  if(Math.hypot(px-x,pz-z)>footRadius)return -Infinity;
+  const top=brushTop(c,px,pz);
+  return brushSupportIsExposed(colliders,c,px,pz,top)?top:-Infinity;
 }
 
 // A descending cylinder can touch a real narrow tread with its toe/heel before

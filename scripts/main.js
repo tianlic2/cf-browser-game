@@ -3,7 +3,7 @@ import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-s
 import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
 import { consumeGraphicsRecovery, installGraphicsRecovery } from './graphics_recovery.js?v=edge-stability-1';
 import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js';
-import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise } from './player_jump_motion.js?v=jump-sensitivity-1';
+import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise, duckTransition, applyDuckTransition } from './player_jump_motion.js?v=cf-duck-jump-1';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
 import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_hud.js';
@@ -43,7 +43,7 @@ import { createLookInertiaState, lookInertiaScreenScale,
 import { GroundNavigation } from "./navigation.js?v=lingyin-game-update-1-npc-waypoint-1";
 import { intersectsBrush, brushSupport, brushSupportIsExposed, brushBottom, canMoveThroughBrushes,
   brushClusterEscape, jumpVelocityForHeightScale, shouldSnapDownToSupport,
-  preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=zone13-collision-alignment-1";
+  preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=cf-duck-jump-1";
 import { sweepActorAxis, overlapsActors, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { ViewArms, ARM_ANCHORS, ELBOWS, MAGWELL } from "./viewarms.js?v=orient5";
@@ -592,7 +592,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: attempt => import('./classic_map.js?v=jump-height-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=cf-duck-jump-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
@@ -1555,6 +1555,7 @@ const player = {
   onGround: true,
   sneaking: false,
   crouching: false,
+  airDuckLift: 0,
   eyeH: EYE,
   viewDip: 0,   // 落地缓冲：独立于 eyeH，否则会破坏蹲伏过渡
   landingView: 0,
@@ -7363,6 +7364,7 @@ function actorSupportAt(x, z, feetY, actors) {
 }
 
 function placePlayerAtClearSpawn() {
+  player.airDuckLift = 0;
   const bodies = liveActorBodies();
   if (!bodies.length) return;
   const distanceFromEnemies = (x,z) => Math.min(...bodies.map(actor=>{
@@ -7386,7 +7388,7 @@ function placePlayerAtClearSpawn() {
 }
 
 // 脚底落在哪 = 当前位置能站上去的最高台面，经典图也包括甲板以下的地道。
-// 普通表面不外扩；只有导入的窄踏面使用 0.12m 脚掌接触区，避免被下一阶卡住。
+// 默认只取中心支撑；运输船允许较窄的真实脚底接触区，窄楼梯保留既有脚掌采样。
 // 只取够得着的（c.h <= 脚底 + 一个台阶）—— 2.43m 高的集装箱顶不该在当前帧接住你。
 function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
   let top = mapData?.floorY ?? 0;
@@ -7405,7 +7407,7 @@ function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
     return Number.isFinite(top) ? top : (mapData?.floorY ?? 0);
   }
   for (const c of playerColliders) {
-    const surface=brushSupport(c,x,z);
+    const surface=brushSupport(c,x,z,mapData?.footSupportRadius??0,playerColliders);
     if (surface > feetY + stepHeight) continue;
     // 悬空物（y0 > 脚底 + 一个台阶）不可能被站在上面 —— 人在它下面，顶面够不着。
     if (c.y0 !== undefined && c.y0 > feetY + stepHeight) continue;
@@ -7630,6 +7632,7 @@ function resetBrowseWalk() {
   browseFlying = false;
   browseVelocity.set(0, 0, 0);
   player.crouching = player.sneaking = false;
+  player.airDuckLift = 0;
   player.jumpBuf = player.coyote = player.stepLift = player.viewDip = 0;
   player.landingView = player.landingViewVelocity = 0;
   player.eyeH = EYE;
@@ -7678,6 +7681,8 @@ function movePlayer(dt) {
   if(playerSkills.flight.active && (!playerSkillsRuntimeEnabled()||dead))playerSkills.cancelTransient(player);
   const flying=playerSkills.flight.active;
   if(flying)player.onGround=false;
+  if(player.onGround || flying || !mapData?.airDuck)player.airDuckLift=0;
+  const actors = dead || (bioMatch() && bioMode?.playerOut) ? [] : liveActorBodies();
   // 前 = player.yaw（与渲染、射击同源，保证 W 始终朝准星正前方）
   const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -7690,16 +7695,25 @@ function movePlayer(dt) {
     if (move.lengthSq() > 0) move.normalize();
 
     const wantsCrouch = !flying && !!keys[IS_CROUCH];
-    if (wantsCrouch) player.crouching = true;
-    else if (player.crouching) {
-      // Releasing Ctrl below a lintel must not expand the capsule through the
-      // ceiling. Stay crouched until the full standing hull is clear.
-      const brushesClear = !blockedBy(player.pos.x, player.pos.z, player.pos.y,
-        0, false, PLAYER_TOP);
-      const worldClear = !mapData?.hasVerticalClearance ||
-        mapData.hasVerticalClearance(player.pos.x, player.pos.z, player.pos.y,
-          PLAYER_TOP, PLAYER_RADIUS);
-      if (brushesClear && worldClear) player.crouching = false;
+    if(mapData?.airDuck&&!flying){
+      const duckPose=duckTransition(player,wantsCrouch,true,PLAYER_TOP,CROUCH_TOP);
+      if(duckPose?.crouching)applyDuckTransition(player,duckPose);
+      else if(duckPose){
+        // Airborne uncrouching extends the legs down. Do not extend them into
+        // a crate, floor or actor; after landing they can stand upwards.
+        const floorClear=duckPose.feetY>=supportAt(player.pos.x,player.pos.z,player.pos.y,0)-.001;
+        const brushesClear=!blockedBy(player.pos.x,player.pos.z,duckPose.feetY,0,false,PLAYER_TOP);
+        const worldClear=!mapData?.hasVerticalClearance||mapData.hasVerticalClearance(
+          player.pos.x,player.pos.z,duckPose.feetY,PLAYER_TOP,PLAYER_RADIUS);
+        const actorsClear=!overlapsActors(player.pos.x,duckPose.feetY,player.pos.z,actors);
+        if(floorClear&&brushesClear&&worldClear&&actorsClear)applyDuckTransition(player,duckPose);
+      }
+    }else if(wantsCrouch)player.crouching=true;
+    else if(player.crouching){
+      const brushesClear=!blockedBy(player.pos.x,player.pos.z,player.pos.y,0,false,PLAYER_TOP);
+      const worldClear=!mapData?.hasVerticalClearance||mapData.hasVerticalClearance(
+        player.pos.x,player.pos.z,player.pos.y,PLAYER_TOP,PLAYER_RADIUS);
+      if(brushesClear&&worldClear)player.crouching=false;
     }
     // CF 没有冲刺键：Shift 是静步潜行（更慢，但没有脚步声）
     player.sneaking = !flying && !!keys[IS_SNEAK] && !player.crouching;
@@ -7762,7 +7776,6 @@ function movePlayer(dt) {
   // 0.5m 当成“可迈上去”，跳跃擦到箱侧时会在脚底尚未越过箱顶前提前放行横移。
   const staticStepHeight = player.onGround ? (mapData?.stepHeight ?? STEP_H) : 0;
   const actorHeight = player.crouching ? CROUCH_TOP : PLAYER_TOP;
-  const actors = dead || (bioMatch() && bioMode?.playerOut) ? [] : liveActorBodies();
   const dx = sweepActorAxis(player.pos.x, player.vel.x * dt, player.pos.z,
     player.pos.y, actors, null, 'x');
   const nx = player.pos.x + dx;
@@ -7883,6 +7896,7 @@ function movePlayer(dt) {
     }
     player.vel.y = 0;
     player.onGround = true;
+    player.airDuckLift = 0;
     if (mapData?.voidY !== undefined)
       player.lastSafeGround = player.pos.clone();
   } else {
@@ -9434,6 +9448,7 @@ async function init() {
       grenadeExposure, detonateFlash, classicNades,
       ready: () => gameReady,
       mouseSensitivity:()=>mouseSensitivity.get(),
+      jumpProfile:()=>({gravity:GRAVITY,velocity:jumpVelocityForHeightScale(JUMP_VEL,mapData?.jumpHeightScale),airDuck:!!mapData?.airDuck,standHeight:PLAYER_TOP,duckHeight:CROUCH_TOP}),
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
       mapState: () => ({ id: selectedMapId, name: MAP_META[selectedMapId]?.name,

@@ -98,9 +98,11 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   for (const team of Object.values(data.spawns)) for (const p of team) p[0] = -p[0];
   for (const face of data.topdown) face.x = -face.x;
   data.floorY = Math.min(0, ...data.colliders.map(c => c.h));
-  // Keep a lower ordinary jump; taller cargo uses the adjacent lower boxes.
-  // Preserve exact integration so the apex stays identical at every frame rate.
-  data.jumpHeightScale = 2 * 21 * 1.90 / (7.5 * 7.5);
+  // Restore the pre-height-increase ordinary arc. Cargo clearance comes from
+  // the real airborne duck hull, not an oversized standing jump.
+  data.jumpHeightScale = 1.16;
+  data.airDuck = true;
+  data.footSupportRadius = .22; // Physical foot contact, inside the .45m torso radius.
   data.exactJumpMotion = true;
   data.strictAirborneSupport = true;
   const binary = await fetch(BASE+'transport/map.bin').then(r => { if (!r.ok) throw new Error('地图网格缺失'); return r.arrayBuffer(); });

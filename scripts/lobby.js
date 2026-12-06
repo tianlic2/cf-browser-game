@@ -109,6 +109,24 @@ export class Lobby {
     }
     for (const p of this._root.querySelectorAll("[data-pane]")) {
       this._panes.set(p.dataset.pane, p);
+      p.id = "room-panel-" + p.dataset.pane;
+      p.setAttribute("role", "tabpanel");
+      p.setAttribute("aria-labelledby", "room-tab-" + p.dataset.pane);
+    }
+    for (const [name, button] of this._tabs) {
+      button.id = "room-tab-" + name;
+      button.setAttribute("aria-controls", "room-panel-" + name);
+      button.addEventListener("keydown", event => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const names = [...this._tabs.keys()];
+        const index = names.indexOf(name);
+        const next = event.key === "Home" ? 0 : event.key === "End" ? names.length - 1 :
+          (index + (event.key === "ArrowRight" ? 1 : -1) + names.length) % names.length;
+        this.show(names[next]);
+        this._tabs.get(names[next]).focus();
+      });
     }
     if (!this._tabs.size || !this._panes.size) {
       this._ok = false;
@@ -149,6 +167,7 @@ export class Lobby {
       const on = name === tab;
       btn.classList.toggle("active", on);
       btn.setAttribute("aria-selected", on ? "true" : "false");
+      btn.tabIndex = on ? 0 : -1;
     }
     for (const [name, pane] of this._panes) {
       pane.classList.toggle("hidden", name !== tab);

@@ -17,9 +17,16 @@ for (const [id, expected] of Object.entries({knife:1,frag:1,flash:1,smoke:1,
 const main = readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
 const speedBlock = main.slice(main.indexOf('function movePlayer(dt)'), main.indexOf('const target = move.multiplyScalar(speed)'));
 
-assert.match(speedBlock,
-  /const playerMoveScale = bioMatch\(\) && bioMode\?\.playerZombie \? 1 : weaponMoveScale\(currentId\)/,
-  'bio zombie player uses the same unweighted movement scale as a normal-mode knife player');
+const expression = speedBlock.match(/const playerMoveScale = ([^;]+);/)?.[1];
+assert.ok(expression, 'production movement weight expression exists');
+const weightFor = new Function('browseMatch', 'bioMatch', 'bioMode', 'currentId', 'weaponMoveScale', `return (${expression});`);
+for (const [browse, bio, zombie, expected] of [
+  [false, false, false, .78], [false, true, false, .78],
+  [false, true, true, 1], [true, false, false, 1],
+]) {
+  assert.equal(weightFor(() => browse, () => bio, { playerZombie: zombie }, 'ak', weaponMoveScale), expected,
+    `production weight for browse=${browse}, bio=${bio}, zombie=${zombie}`);
+}
 assert.doesNotMatch(speedBlock, /playerZombie \? 1\.05/,
   'bio mode no longer grants the player a hidden five-percent speed multiplier');
 assert.match(speedBlock, /player\.crouching \? CROUCH_SPEED : player\.sneaking \? SNEAK_SPEED : RUN_SPEED/,

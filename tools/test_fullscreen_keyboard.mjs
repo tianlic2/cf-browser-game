@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createFullscreenKeyboardGuard,LOCKED_GAME_CODES} from '../scripts/fullscreen_keyboard.js';
+let entered=0,locked=0,unlocked=0,changed;
+const doc={fullscreenEnabled:true,fullscreenElement:null,documentElement:{requestFullscreen:async()=>{entered++;doc.fullscreenElement={};}},addEventListener:(n,fn)=>changed=fn,removeEventListener:()=>{}};
+const nav={userAgent:'Windows Edg/143.0',userActivation:{isActive:true},keyboard:{lock:async codes=>{locked++;assert(codes.includes('KeyW'));assert(!codes.includes('Escape'));},unlock:()=>unlocked++}};
+const g=createFullscreenKeyboardGuard(doc,nav);
+await g.prepare();assert.equal(entered,1);assert.equal(locked,1);assert(g.status().active);
+assert.equal(g.prepare(),null,'idempotent lock');doc.fullscreenElement=null;changed();assert(!g.status().active);assert(unlocked>0);
+nav.userActivation.isActive=false;await g.prepare();assert.equal(entered,1,'background recovery cannot force fullscreen');
+nav.userActivation.isActive=true;nav.keyboard.lock=async()=>{throw Error('denied');};await g.prepare();assert.equal(g.status().reason,'denied');assert(!g.status().active);
+g.dispose();assert(LOCKED_GAME_CODES.includes('KeyD'));
+console.log('PASS: Windows Edge fullscreen keyboard preparation, reserved W, Escape exit, denied permission and cleanup');

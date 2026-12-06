@@ -6,8 +6,10 @@ const budget=new RenderBudget();
 assert.equal(budget.setViewport(1280,720,2),1.75);
 assert.ok(1920*1080*budget.setViewport(1920,1080,2)**2<=3000001,'bounded pixel cost on Retina');
 assert.equal(budget.setViewport(1280,720,1),1,'ordinary screens retain native rendering');
-for(let t=0;t<15000;t+=30)assert.equal(budget.sample(30,t,true),null,'native 1x must not become a blurry sub-native image');
-assert.equal(budget.scale,1,'unapplied quality changes cannot leak into a future resize');
+let nativeReduced=null;
+for(let t=0;t<15000;t+=30){const value=budget.sample(30,t,true);if(value!==null)nativeReduced=value;}
+assert.ok(nativeReduced<1&&nativeReduced>=.64,'sustained slow native screens can now actually reduce GPU pixel cost');
+assert.ok(budget.scale<1&&budget.scale>=.64,'bounded quality reduction is applied');
 budget.setViewport(1280,720,2);
 budget.sample(16,15001,false);
 for(let t=15002;t<17990;t+=30)assert.equal(budget.sample(30,t,true),null,'ignore loading/entry settling');
@@ -25,4 +27,4 @@ const main=await readFile(new URL('../scripts/main.js',import.meta.url),'utf8');
 assert.match(main,/renderBudget\.sample\(rawDt\*1000/);
 assert.match(main,/!document\.hidden&&!matchPaused/);
 assert.doesNotMatch(source,/camera|player\.|damage|collider|pitch|yaw/,'budget cannot change aiming, movement or simulation');
-console.log('render budget passed: Retina pixel cap, native floor, settling/cooldown, hidden-tab immunity, gradual recovery');
+console.log('render budget passed: pixel cap, native start, working sub-native fallback, cooldown, hidden-tab immunity, recovery');

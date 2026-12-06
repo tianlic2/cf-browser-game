@@ -1,0 +1,8 @@
+.graphics-recovery {position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#071015f5;color:#e6ecec;font:15px/1.7 "PingFang SC","Microsoft YaHei",sans-serif;}
+.graphics-recovery>div {width:min(480px,100%);padding:30px;border:1px solid #617678;border-radius:8px;background:#132126;box-shadow:0 20px 90px #0009;}
+.graphics-recovery span {color:#b6c8c9;font-size:12px;letter-spacing:2px;}
+.graphics-recovery h2 {margin:10px 0;font-size:24px;}
+.graphics-recovery p {color:#b9c9ce;}
+.graphics-recovery button {width:100%;min-height:46px;margin:12px 0;padding:10px;background:#dec18a;color:#162125;border:0;border-radius:4px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;}
+.graphics-recovery button:focus-visible {outline:2px solid white;outline-offset:4px;}
+.graphics-recovery small {display:block;color:#96a9ae;font-size:12px;}

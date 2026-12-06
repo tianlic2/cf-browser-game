@@ -1,5 +1,5 @@
 // Resolution is a visual budget only: CSS/HUD, FOV, input, simulation and rays
-// never use it. Retain native resolution where possible; cap Retina fill cost.
+// never use it. Start at native where possible, then reduce sustained GPU load.
 export class RenderBudget {
   constructor({maxPixels=3000000,maxDpr=1.75}={}) {
     this.maxPixels=maxPixels;this.maxDpr=maxDpr;this.scale=1;this.base=1;
@@ -9,7 +9,7 @@ export class RenderBudget {
     this.base=Math.min(Math.max(.5,dpr||1),this.maxDpr,Math.sqrt(this.maxPixels/Math.max(1,width*height)));
     this.ratio=this.target();this.samples.length=0;return this.ratio;
   }
-  target(){return Math.min(this.base,Math.max(Math.min(1,this.base),this.base*this.scale));}
+  target(){return this.base*this.scale;}
   sample(ms,now,active) {
     if(!active){this.samples.length=0;this.activeSince=null;this.fastSince=null;return null;}
     if(this.activeSince===null)this.activeSince=now;

@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="./styles/game.css?v=hbr7-1" />
     <link rel="stylesheet" href="./styles/match-hud.css?v=field-hud-2" />
     <link rel="stylesheet" href="./styles/boot.css?v=map-entry-pointer-lock-1" />
+    <link rel="stylesheet" href="./styles/room.css?v=room-1" />
+    <link rel="stylesheet" href="./styles/graphics-recovery.css?v=edge-stability-1" />
     <link rel="preload" as="image" href="./assets/ui/headshot_solo.png" />
     <link rel="preload" as="image" href="./assets/ui/streak_eagle.png" />
   </head>
@@ -401,27 +403,27 @@
       </section>
     </div>
 
-    <div id="menu" class="menu lobby lobby-classic-a" inert>
+    <div id="menu" class="menu lobby lobby-classic-a room-refined" inert>
       <div class="lobby-shell">
         <header class="lobby-top">
-          <div class="lobby-id"><span class="lobby-logo" aria-hidden="true">CF</span><div><h1 class="lobby-title">CrossFire</h1><span class="lobby-brand">经典房间 · CLASSIC ROOM</span></div></div>
-          <div class="classic-a-channel"><i aria-hidden="true"></i><span><b>华东一区</b>　频道 3</span></div>
+          <div class="lobby-id"><span class="lobby-logo" aria-hidden="true">CF</span><div><h1 class="lobby-title">CrossFire</h1><span class="lobby-brand">战术行动</span></div></div>
+          <div class="classic-a-channel">自定义对局</div>
           <nav class="lobby-rail" id="lobbyTabs" role="tablist" aria-label="大厅导航">
             <button type="button" class="lobby-tab active" data-tab="play" role="tab" aria-selected="true">游戏大厅</button>
             <button type="button" class="lobby-tab" data-tab="storage" role="tab" aria-selected="false">我的仓库</button>
             <button type="button" class="lobby-tab" data-tab="manual" role="tab" aria-selected="false">作战手册</button>
             <button type="button" class="lobby-tab" data-tab="arsenal" role="tab" aria-selected="false">武器图鉴</button>
           </nav>
-          <div class="lobby-profile"><span class="lobby-credit">CF点 <b>20,000</b></span><span class="lobby-rank" aria-hidden="true">R</span><span id="lobbyNickname">新兵</span><button id="renameNicknameBtn" class="lobby-rename" type="button">改名</button></div>
+          <div class="lobby-profile"><span class="lobby-rank" aria-hidden="true">R</span><span id="lobbyNickname">新兵</span><button id="renameNicknameBtn" class="lobby-rename" type="button">改名</button></div>
         </header>
         <div class="lobby-body">
           <section class="lobby-content">
             <div class="lobby-pane" data-pane="play">
               <div class="classic-a-workspace">
                 <aside class="classic-a-panel classic-a-intel">
-                  <header class="classic-a-panel-title"><b>房间情报</b><span>ROOM INFO</span></header>
+                  <header class="classic-a-panel-title"><b>作战区域</b></header>
                   <section class="classic-a-room-meta">
-                    <strong>004 号房间</strong>
+                    <strong>自定义房间</strong>
                     <b id="lobbyMapChip">运输船 · 团队竞技</b>
                     <dl><dt>房主</dt><dd id="classicRoomHost">新兵</dd><dt>人数</dt><dd id="classicRoomPopulation">9 / 16</dd><dt>状态</dt><dd id="classicRoomStatus" class="is-ready">等待开始</dd></dl>
                     <span id="lobbyMatchChip">8 名电脑 · 普通</span>
@@ -461,37 +463,35 @@
                   <div class="classic-a-lower">
                     <footer class="room-chat">
                       <div class="room-chat-log" id="roomChatLog" role="log" aria-label="房间消息">
-                        <p class="room-message-system">[系统] 欢迎进入 004 号房间。</p>
-                        <p class="room-message-hint">[系统] 选择地图和难度后，点击「开始游戏」。</p>
+                        <p class="room-message-system">房间已就绪。</p>
+                        
                         <p class="room-message-system" id="lobbyTicker"></p>
                       </div>
                       <form class="room-chat-compose" id="roomChatForm"><label for="roomChatInput">房间</label><span class="room-chat-caret" aria-hidden="true">▶</span><input id="roomChatInput" type="text" maxlength="100" autocomplete="off" placeholder="输入房间消息，按 Enter 发送" /><button type="submit">发送</button></form>
                     </footer>
-                    <section class="classic-a-loadout" aria-label="当前背包概览"><span>当前背包 · LOADOUT</span><strong id="classicLoadoutName">AK-47</strong><small id="classicLoadoutSkin">原厂配装</small><div id="classicLoadoutTabs" class="classic-a-bag-tabs" aria-hidden="true"></div></section>
+
                   </div>
                   <div class="room-actions">
-                    <div class="menu-setup">
-                      <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
-                      <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
-                    </div>
                     <button class="menu-btn" id="startBtn">开始游戏</button>
                   </div>
                 </section>
 
                 <aside class="modern-room-side classic-a-side">
-                  <header class="classic-a-panel-title"><b>房间列表</b><span>LOCAL ROOMS</span></header>
-                  <div class="classic-a-room-list" aria-label="本地房间预览">
-                    <div><span>001</span><b>黑色城镇练枪</b><em>12/16</em></div><div><span>002</span><b>灵隐寺参观</b><em>单人</em></div><div><span>003</span><b>经典生化</b><em>14/16</em></div><div class="active"><span>004</span><b>运输船 · 团队竞技</b><em id="classicRoomListPopulation">9/16</em></div><div><span>005</span><b>13号地区防守</b><em>10/16</em></div>
-                  </div>
+                  <header class="classic-a-panel-title"><b>对局设置</b></header>
+                    <div class="menu-setup">
+                      <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
+                      <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
+                    </div>
+                    <section class="classic-a-loadout" aria-label="当前背包概览"><span>当前背包 · LOADOUT</span><strong id="classicLoadoutName">AK-47</strong><small id="classicLoadoutSkin">原厂配装</small><div id="classicLoadoutTabs" class="classic-a-bag-tabs" aria-hidden="true"></div></section>
                   <div class="modern-player-card"><span class="modern-avatar">R</span><div><b id="modernPlayerName">新兵</b><small>房主 · 准备</small></div><button id="renameNicknameCardBtn" class="modern-rename" type="button">修改昵称</button></div>
                   <p id="onlineRoomHint">本地单人模式可直接开始；也可以创建公网房间邀请一位好友。</p>
                   <div class="modern-room-state"><span>服务器</span><b id="onlineServerLabel">LOCAL</b><span>状态</span><b id="onlineRoomStatus" class="is-ready">READY</b></div>
-                  <section class="online-room" aria-label="公网好友房间">
+                  <details class="online-room" aria-label="公网好友房间"><summary>邀请好友联机</summary>
                     <header><b>公网 1V1</b><span id="onlineRoomCode">未连接</span></header>
                     <label>房间服务器<input id="onlineServerUrl" type="url" spellcheck="false" placeholder="wss://服务器/ws"></label>
-                    <div class="online-room-join"><input id="onlineJoinCode" maxlength="6" autocomplete="off" spellcheck="false" placeholder="输入 6 位房间码"><button id="onlineJoinBtn" type="button">加入</button></div>
+                    <div class="online-room-join"><input id="onlineJoinCode" maxlength="6" autocomplete="off" spellcheck="false" aria-label="六位房间码" placeholder="输入 6 位房间码"><button id="onlineJoinBtn" type="button">加入</button></div>
                     <div class="online-room-actions"><button id="onlineCreateBtn" type="button">创建房间</button><button id="onlineLeaveBtn" type="button" disabled>离开</button></div>
-                  </section>
+                  </details>
                 </aside>
               </div>
             </div>
@@ -500,7 +500,7 @@
             <div class="lobby-pane hidden" data-pane="storage"></div>
           </section>
         </div>
-        <footer class="classic-a-statusbar"><span><b>提示</b>　选择地图和难度后开始游戏</span><span>服务器：LOCAL</span><span>延迟：18ms</span><span>[Enter] 聊天　[Esc] 返回　[B] 背包</span></footer>
+        <footer class="classic-a-statusbar"><span>选择地图、模式与难度，开始你的下一场对局</span><span>进入游戏后　Esc 菜单　·　B 背包　·　Tab 战绩</span></footer>
       </div>
     </div>
 
@@ -593,6 +593,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=jump-feel-1"></script>
+  <script type="module" src="./scripts/main.js?v=edge-stability-1"></script>
   </body>
 </html>

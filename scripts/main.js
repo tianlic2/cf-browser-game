@@ -1,3 +1,6 @@
+import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
+import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
+import { consumeGraphicsRecovery, installGraphicsRecovery } from './graphics_recovery.js?v=edge-stability-1';
 import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js';
 import { stepLandingView, steerAirMovement } from './player_jump_motion.js';
 import { flightMotion } from './player_flight.js';
@@ -44,7 +47,7 @@ import { sweepActorAxis, overlapsActors, findActorSpawn } from "./actor_collisio
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { ViewArms, ARM_ANCHORS, ELBOWS, MAGWELL } from "./viewarms.js?v=orient5";
 import { prepareMapMaterials, prepareMapTextures } from "./map_material_warmup.js?v=2";
-import { RenderBudget } from './render_budget.js?v=1';
+import { RenderBudget } from './render_budget.js?v=edge-stability-1';
 import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
   skinsFor, findSkin, isSkinned, skinLabel, paintSkin, modelOf, allModelSkins,
@@ -56,7 +59,7 @@ import { makeBlobShadow } from "./blobshadow.js";
 import { tameEnvIntensity as tameWorldEnv } from "./envtame.js";
 import { weaponIconSvg, headshotBadgeSvg, killMedalSvg } from "./icons.js?v=hbr7-1";
 import { Minimap, mmVisible } from "./minimap.js";
-import { Lobby } from "./lobby.js?v=map-browse-1";
+import { Lobby } from "./lobby.js?v=room-ui-1";
 import { weaponPreview } from "./weapon_preview.js?v=cf-vanilla-side-1";
 import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
 import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
@@ -381,7 +384,9 @@ const SCAR_SCOPE_VIEW_POSE = Object.freeze({ x: -.133, y: .034, z: .04, pitch: 0
 
 // ---------- 渲染器 / 场景 / 相机 ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-const renderBudget=new RenderBudget();
+const graphicsStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
+const graphicsRecoveryBoot=consumeGraphicsRecovery(graphicsStorage);
+const renderBudget=new RenderBudget(graphicsRecoveryBoot?{maxPixels:1800000,maxDpr:1}:{});
 renderer.setPixelRatio(renderBudget.setViewport(window.innerWidth,window.innerHeight,window.devicePixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -585,7 +590,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: attempt => import('./classic_map.js?v=stable-capture-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=match-stability-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
@@ -6271,6 +6276,9 @@ function respawnPlayer() {
 // `if (e.code === …)` 分支，同一个物理键在不同状态下语义不同（`Digit1` 在背包面板开着时
 // 是「选第几个背包」、否则是「切到主武器」；`Space` 与方向键
 // 在死亡态被吞掉），照代码生成出来的必然是一张会撒谎的表。
+const fullscreenKeyboard=createFullscreenKeyboardGuard(document,navigator);
+const browserShortcutGuard=installBrowserShortcutGuard(window,
+  ()=>state==='playing'&&locked&&!gameMenuOpen()&&!backpackOpen(),()=>chat.isTyping());
 document.addEventListener("keydown", (e) => {
   // Chrome normally delivers Escape before pointerlockchange. Record it at the first possible
   // point so an explicit request to show the cursor is never mistaken for a browser lock glitch.
@@ -6441,7 +6449,7 @@ function updateGameMenu() {
 const rayReflectionToggle=document.getElementById('rayReflectionToggle');
 const rayReflectionStatus=document.getElementById('rayReflectionStatus');
 let rayReflectionEnabled=false;
-try { rayReflectionEnabled=localStorage.getItem('cf.transportRayReflections')==='true'; }
+try { rayReflectionEnabled=!graphicsRecoveryBoot && localStorage.getItem('cf.transportRayReflections')==='true'; }
 catch { /* Keep the default when storage is unavailable. */ }
 function syncRayReflectionSetting() {
   const effect=mapData?.rayReflectionStatus?.();
@@ -6467,7 +6475,7 @@ rayReflectionToggle.addEventListener('click',()=>{
 const rayLightingToggle=document.getElementById('rayLightingToggle');
 const rayLightingStatus=document.getElementById('rayLightingStatus');
 let rayLightingEnabled=false;
-try { rayLightingEnabled=localStorage.getItem('cf.transportRayLighting')==='true'; }
+try { rayLightingEnabled=!graphicsRecoveryBoot && localStorage.getItem('cf.transportRayLighting')==='true'; }
 catch { /* Keep the default when storage is unavailable. */ }
 function syncRayLightingSetting() {
   const effect=mapData?.rayLightingStatus?.();
@@ -6604,6 +6612,7 @@ document.getElementById("gameMenuSettingsOpen").addEventListener("click", showGa
 document.getElementById("gameMenuSettingsBack").addEventListener("click", showGameMenuHome);
 
 function releasePointerLock(reason) {
+  fullscreenKeyboard.release();
   if (document.pointerLockElement !== viewport) return false;
   pointerUnlockIntent = reason || 'intentional';
   pointerRecoveryPending = false;
@@ -6616,6 +6625,12 @@ function failPointerRecovery() {
 }
 function requestLock() {
   lockRequestCancelled = false;
+  const protection=fullscreenKeyboard.prepare();
+  if(protection){protection.then(()=>{if(!lockRequestCancelled)requestLockDirect();});return;}
+  requestLockDirect();
+}
+function requestLockDirect() {
+  if(lockRequestCancelled)return;
   try {
     const request = viewport.requestPointerLock();
     request?.catch(() => {
@@ -6644,9 +6659,10 @@ document.addEventListener("pointerlockerror", () => {
   if (pointerRecoveryPending) { failPointerRecovery(); return; }
   if (!locked && !backpackOpen()) showUnlockedMenu();
 });
-document.getElementById("startBtn").addEventListener("click", () => {
+document.getElementById("startBtn").addEventListener("click", async () => {
   sfx.ensure(); sfx.ui("click");
   if (selectedModeId === 'online' && !onlineReady) { showToast('等待好友加入房间', true); return; }
+  await fullscreenKeyboard.prepare();
   if (mapData === mapCatalog[selectedMapId] && mapData) {
     viewport.style.visibility = 'visible';
     mapData.resumeAudio?.();
@@ -6751,6 +6767,7 @@ document.addEventListener("pointerlockchange", () => {
     if (lobby) lobby.setResume(false);
     return;
   }
+  fullscreenKeyboard.release();
   const unlockIntent = pointerUnlockIntent;
   pointerUnlockIntent = null;
   pointerLockClientX = null;
@@ -7873,11 +7890,16 @@ function movePlayer(dt) {
   // 台阶视觉平滑：上台阶用负偏移，下台阶用正偏移，抵消脚底的一帧高度跳变，
   // 再在后续帧追到真实眼高。下行只给显式开启的地图，避免改变其他地图手感。
   const rise = player.pos.y - prevY;
-  if (rise > 0.02 && mapData?.smoothGroundTransitions)
-    player.stepLift = preserveCameraAcrossGroundStep(player.stepLift, rise);
-  else if (rise > 0.02) player.stepLift = Math.max(-0.5, -rise);
-  else if (rise < -0.02 && mapData?.smoothGroundTransitions)
-    player.stepLift = preserveCameraAcrossGroundStep(player.stepLift, rise);
+  // Only consecutive grounded contacts are steps. Jumping, falling and flight
+  // already move the camera with the feet; applying step lag there suppresses
+  // takeoff and adds a frame-rate-dependent second landing movement.
+  if (startedGrounded && player.onGround && !flying) {
+    if (rise > 0.02 && mapData?.smoothGroundTransitions)
+      player.stepLift = preserveCameraAcrossGroundStep(player.stepLift, rise);
+    else if (rise > 0.02) player.stepLift = Math.max(-0.5, -rise);
+    else if (rise < -0.02 && mapData?.smoothGroundTransitions)
+      player.stepLift = preserveCameraAcrossGroundStep(player.stepLift, rise);
+  }
 
   // 脚步声：静步 / 空中都不出声，否则按步频触发
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
@@ -8870,6 +8892,19 @@ let frameCount = 0;
 // （每帧 update 两遍）。这个闸门把两个方向都关死：pause 之后连排队的那一帧也不续链，
 // resume 只在真的停着时才起步（幂等）。
 let loopPaused = false;
+const graphicsRecovery=installGraphicsRecovery({canvas:renderer.domElement,storage:graphicsStorage,
+  diagnostics:()=>({build:'edge-stability-1',map:selectedMapId,state,frame:frameCount,
+    drawingBuffer:[renderer.domElement.width,renderer.domElement.height],
+    resources:{...renderer.info.memory},budget:renderBudget.stats(),
+    rayReflectionEnabled,rayLightingEnabled,userAgent:navigator.userAgent}),
+  onLost:()=>{
+    loopPaused=true;cancelAnimationFrame(rid);
+    clearBackpackInput();cancelAllSkillPreviews();
+    matchPaused=true;releasePointerLock('graphics-lost');
+    sfx.setMusic(false);sfx.cancelFlybys();
+    mapData?.weatherAudio?.(sfx,camera.position,false);
+  },
+});
 // 视模通道真正画了几遍。**不能用 frameCount 或绘制调用数代替**：frameCount 在 loop 的
 // 第一行就自增（哪怕后面每帧都抛异常它也照涨），绘制调用数则被世界通道撑满 ——
 // 只有这个计数能证明「第二遍渲染确实在跑」（见 AGENTS.md 里「判卡死要看绘制」那条）。
@@ -8882,7 +8917,7 @@ let anisoCountTotal = 0;
 function loop(now) {
   // 必须在这两行**之前**：`pause()` 之后若有已经派发的帧跑进来，这一句拦住它、
   // 不让 `rid` 被重新赋值，链子才算真的断掉。
-  if (loopPaused) return;
+  if (loopPaused || graphicsRecovery.blocked()) return;
   rid = requestAnimationFrame(loop);
   frameCount++;
   // rawDt = 真实帧间隔；dt 被 clamp 到 0.05 是给物理/碰撞用的（低帧率下单帧位移不失控）。
@@ -9389,6 +9424,8 @@ async function init() {
       flashState:()=>({intensity:flashIntensity,duration:flashDur}),clearFlash,
       grenadeExposure, detonateFlash, classicNades,
       ready: () => gameReady,
+      browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
+      graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
       mapState: () => ({ id: selectedMapId, name: MAP_META[selectedMapId]?.name,
         available: Object.keys(MAP_META), loaded: Object.keys(mapCatalog), bounds: { ...bounds },
         colliders: colliders.length, obstacles: obstacleFlat.length,
@@ -10418,7 +10455,7 @@ async function init() {
       // 见 `loopPaused` 那处注释：只 cancel 是不够的（排队中的那一帧会把链子接回来），
       // 而重复 `resume()` 会接出第二条链、每帧 update 两遍。
       pause: () => { loopPaused = true; cancelAnimationFrame(rid); },
-      resume: () => { if (!loopPaused) return; loopPaused = false; lastT = performance.now(); rid = requestAnimationFrame(loop); },
+      resume: () => { if (!loopPaused || graphicsRecovery.blocked()) return; loopPaused = false; lastT = performance.now(); rid = requestAnimationFrame(loop); },
       EYE,
     };
   }

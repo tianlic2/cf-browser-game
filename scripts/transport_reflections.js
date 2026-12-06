@@ -56,6 +56,7 @@ export function createTransportReflections(proxies,background,environment,rainCo
   const ray=createTransportRayReflections(proxies,background,rainCover,filmUniforms,lighting.uniforms,renderLook,environment);
   let rayRequested=false, lastRenderer;
   let last=-Infinity,plane=0,frames=0,calls=0,triangles=0,enabled=true;
+  let captureFailures=0,lastCaptureError='',failureReported=false;
 
   function attach(material,kind) {
     const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
@@ -158,6 +159,18 @@ export function createTransportReflections(proxies,background,environment,rainCo
       texture.value=output.texture;texel.value.set(1/output.width,1/output.height);
       plane=mode;last=now;lastEye.copy(camera.position);lastDirection.copy(forward);
       active.value=mode;frames++;calls=renderer.info.render.calls-beforeCalls;triangles=renderer.info.render.triangles-beforeTriangles;
+      lastCaptureError='';failureReported=false;
+    }catch(error){
+      // capturePlanar already changed the projection before drawing. An old
+      // texture paired with that new projection is no longer a valid cache.
+      // Keep the base surface until a complete capture can be published.
+      active.value=0;last=-Infinity;
+      captureFailures++;lastCaptureError=String(error?.message || error);
+      if(!failureReported){
+        console.warn('Transport reflection capture failed; using the base surface.',error);
+        failureReported=true;
+      }
+      // Continue the normal world/viewmodel draw in the caller this frame.
     }finally{
       renderer.setRenderTarget(previousTarget);renderer.setViewport(oldViewport);renderer.setScissor(oldScissor);renderer.setScissorTest(previousScissor);
       renderer.clippingPlanes=previousClip;renderer.shadowMap.enabled=previousShadow;
@@ -206,7 +219,7 @@ export function createTransportReflections(proxies,background,environment,rainCo
   }
   const rayStatus=()=>({requested:rayRequested,active:active.value===3,reduced:ray.reduced,reason:ray.reason});
   const stats=()=>({frames,mode:active.value,width:texture.value.image.width,height:texture.value.image.height,
-    calls,triangles,actors:actors.size,proxies:proxies.children.length,enabled,ray:{...ray.stats(),...rayStatus()}});
+    calls,triangles,actors:actors.size,proxies:proxies.children.length,enabled,captureFailures,lastCaptureError,ray:{...ray.stats(),...rayStatus()}});
   root.userData.capture=capture;root.userData.stats=stats;
   root.userData.setEnabled=value=>{enabled=!!value;if(!enabled)active.value=0;last=-Infinity;};
   return {root,attach,capture,stats,rayStatus,

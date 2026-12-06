@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { createOverheadQueries } from './transport_overhead.js';
+
 import { compartments, luminaires, lightGrid } from './transport_compartment_layout.js';
 
 // The rack shares an atlas with the painted steelwork. The circular panel
@@ -45,7 +47,7 @@ function stationAtlas() {
   return map;
 }
 
-function buildCompartment(room, atlas) {
+function buildCompartment(room, atlas, overhead) {
   const parts=[], lenses=[];
   const { height:h, facing, wall }=room;
   const roomGroup=new THREE.Group();
@@ -66,12 +68,23 @@ function buildCompartment(room, atlas) {
       uv.setXY(i,(region[0]+region[2]*uv.getX(i))/512,1-(region[1]+region[3]*(1-uv.getY(i)))/512);
     (emissive?lenses:parts).push(g);
   }
+  function registerOverhead(x,y,z,w,b,d) {
+    if(y-b*.5<h-.4)return;
+    overhead.push({x:x*facing,z:wall+z*facing,hx:w*.5,hz:d*.5,bottom:y-b*.5,top:y+b*.5});
+  }
   function box(x,y,z,w,b,d,tint,emissive=false) {
+    registerOverhead(x,y,z,w,b,d);
     position.set(x,y,z); scale.set(w,b,d); rotation.identity();
     piece(cube,tint,emissive);
   }
   function pipe(start,end,diameter,tint,capped=false) {
     const a=new THREE.Vector3(...start), b=new THREE.Vector3(...end);
+    // Exact oriented-cylinder AABB: radial extent vanishes along its axis,
+    // so a capped pipe never gains an invisible extension past an endpoint.
+    const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,length=Math.hypot(dx,dy,dz);
+    const radial=d=>diameter*Math.sqrt(Math.max(0,1-(d/Math.max(length,1e-9))**2));
+    registerOverhead((a.x+b.x)*.5,(a.y+b.y)*.5,(a.z+b.z)*.5,
+      Math.abs(dx)+radial(dx),Math.abs(dy)+radial(dy),Math.abs(dz)+radial(dz));
     position.copy(a).lerp(b,.5); b.sub(a);
     scale.set(diameter,b.length(),diameter); rotation.setFromUnitVectors(up,b.normalize());
     piece(capped?round:sleeve,tint);
@@ -173,8 +186,9 @@ function buildCompartment(room, atlas) {
 export function createTransportCompartments() {
   const root=new THREE.Group();
   root.name='transport-tween-decks';
-  const atlas=stationAtlas();
-  for(const room of compartments)root.add(buildCompartment(room,atlas));
+  const atlas=stationAtlas(), overhead=[];
+  for(const room of compartments)root.add(buildCompartment(room,atlas,overhead));
+  Object.assign(root.userData,createOverheadQueries(overhead),{overheadBounds:overhead});
   return root;
 }
 

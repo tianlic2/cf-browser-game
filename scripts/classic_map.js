@@ -1,4 +1,4 @@
-import { createTransportCompartments, createCompartmentLightProbe, paintCompartmentWalls } from './transport_compartments.js?v=transport-area-2';
+import { createTransportCompartments, createCompartmentLightProbe, paintCompartmentWalls } from './transport_compartments.js?v=deckhead-clearance-1';
 import { createDeckhouseWindowFrames, createDeckhouseGlass } from './transport_pilothouse.js';
 import { createTransportSuperstructure } from './transport_superstructure.js';
 import { dampenTransportMaterial } from './transport_damp.js?v=shared-film-1';
@@ -6,7 +6,7 @@ import { createTransportDynamics, harbourWaterGeometry } from './transport_dynam
 import { formTimberBoards, formCabinetSteel, formPressedFreightDoors, precisionHatchGeometry, addBattenFasteners, createCaseCornerPlates } from './transport_precision.js?v=freight-doors-1';
 import { createTransportRayLighting } from './transport_ray_lighting.js?v=stable-capture-2';
 import { createTransportDynamicBounce } from './transport_dynamic_bounce.js?v=door-gi-2';
-import { createTransportReflections } from './transport_reflections.js?v=stable-capture-2-ship-daylight-1';
+import { createTransportReflections } from './transport_reflections.js?v=match-stability-1';
 import { transportPlacard,orientTransportPlacard } from './transport_placards.js';
 import * as THREE from 'three';
 import { indexImpactReceiver } from './impact_geometry.js';
@@ -434,7 +434,8 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   const tail=cargoRelief.getObjectByName('transport-loose-buckle-tail');
   const receipt=createFreightNote(data.colliders);
   const tracks=createDeckTracks(deckContact,footSurface,(point,strength)=>steelDeck.material.userData.addWetImpact(point,strength));
-  fittings.add(receipt,tracks.mesh,createTransportCompartments());
+  const compartments=createTransportCompartments();
+  fittings.add(receipt,tracks.mesh,compartments);
   const braces = fittings.getObjectByName('transport-timber-braces');
   const casePlates=createCaseCornerPlates(data.colliders,caseMarks);
   indexImpactReceiver(casePlates);
@@ -573,6 +574,9 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     return 'dry-steel';
   }
   return {...data, obstacles, visuals:[group,cargoRelief,sea,fittings,booms,rain.root,dynamics,reflections.root], background:sky, environment, fog,
+    ceilingSurfaceAt:compartments.userData.ceilingSurfaceAt,
+    hasVerticalClearance:compartments.userData.hasVerticalClearance,
+    canMoveSegment:compartments.userData.canMoveSegment,
     beforeRender(renderer,scene,camera,force,frameMs,enemies,localBody) {
       reflections.capture(renderer,scene,camera,force,frameMs,enemies);
       rayLighting.capture(renderer,camera,frameMs,enemies ?? []);

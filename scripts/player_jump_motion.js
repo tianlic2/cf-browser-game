@@ -16,3 +16,13 @@ export function steerAirMovement(velocity, target, dt, acceleration) {
   velocity.x += dx * fraction;
   velocity.z += dz * fraction;
 }
+
+// Analytic vertical motion avoids frame-dependent apex gain/loss.
+export function ballisticDisplacement(velocity,gravity,dt) {
+  return velocity*dt-.5*gravity*dt*dt;
+}
+export function ballisticPeakRise(velocity,gravity,dt) {
+  if(velocity<=0)return 0;
+  const riseTime=Math.min(dt,velocity/gravity);
+  return ballisticDisplacement(velocity,gravity,riseTime);
+}

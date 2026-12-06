@@ -1,8 +1,9 @@
+import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivity.js?v=jump-sensitivity-1';
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
 import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
 import { consumeGraphicsRecovery, installGraphicsRecovery } from './graphics_recovery.js?v=edge-stability-1';
 import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js';
-import { stepLandingView, steerAirMovement } from './player_jump_motion.js';
+import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise } from './player_jump_motion.js?v=jump-sensitivity-1';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
 import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_hud.js';
@@ -386,6 +387,7 @@ const SCAR_SCOPE_VIEW_POSE = Object.freeze({ x: -.133, y: .034, z: .04, pitch: 0
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 const graphicsStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
 const graphicsRecoveryBoot=consumeGraphicsRecovery(graphicsStorage);
+const mouseSensitivity=createMouseSensitivity(graphicsStorage);
 const renderBudget=new RenderBudget(graphicsRecoveryBoot?{maxPixels:1800000,maxDpr:1}:{});
 renderer.setPixelRatio(renderBudget.setViewport(window.innerWidth,window.innerHeight,window.devicePixelRatio));
 renderer.shadowMap.enabled = true;
@@ -590,7 +592,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: attempt => import('./classic_map.js?v=match-stability-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=jump-sensitivity-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
@@ -6301,7 +6303,7 @@ document.addEventListener("keydown", (e) => {
     }
     if (e.code === "Tab") {
       e.preventDefault();
-      const buttons = [...document.querySelectorAll("#gameMenu button")]
+      const buttons = [...document.querySelectorAll("#gameMenu button, #gameMenu input, #gameMenu select")]
         .filter(button => !button.disabled && button.getClientRects().length > 0);
       const index = buttons.indexOf(document.activeElement);
       buttons[(index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length].focus();
@@ -6446,6 +6448,7 @@ function updateGameMenu() {
     syncRayLightingSetting();
   }
 }
+bindMouseSensitivity(document.getElementById('gameMenuSettings'),mouseSensitivity);
 const rayReflectionToggle=document.getElementById('rayReflectionToggle');
 const rayReflectionStatus=document.getElementById('rayReflectionStatus');
 let rayReflectionEnabled=false;
@@ -6507,7 +6510,7 @@ function showGameMenuSettings() {
   document.getElementById("gameMenuSettings").classList.remove("hidden");
   syncRayReflectionSetting();
   syncRayLightingSetting();
-  rayReflectionToggle.focus();
+  document.getElementById("mouseSensitivityNormal").focus();
 }
 function showGameMenuHome() {
   document.getElementById("gameMenuSettings").classList.add("hidden");
@@ -6857,9 +6860,10 @@ document.addEventListener("mousemove", (e) => {
   const moveY = Math.max(-160, Math.min(160, rawY));
   // 开镜灵敏度照抄 CS 的 `zoomSens: [40/90, 10/90]`（CS 的 zoom_sensitivity_ratio = 1），
   // 即按 FOV 等比缩放：一级 0.444、二级 0.111（原值 0.35 / 0.22 是拍脑袋定的）。
-  const sens = 0.0022 * (scopeStage === 2 ? 10 / 90
+  const zoomScale = scopeStage === 2 ? 10 / 90
     : scoped && currentId === 'scar' ? SCAR_SCOPE_FOV / BASE_FOV
-    : scoped ? 40 / 90 : 1);
+    : scoped ? 40 / 90 : 1;
+  const sens = mouseSensitivity.radiansPerPixel(scoped && WEAPON_DEFS[currentId]?.type==='sniper',zoomScale);
   player.yaw -= moveX * sens;
   player.pitch -= moveY * sens;
   // CF 风格的轻量视模惯性只作用于手和枪；开镜时视模不可见，不积累退镜跳动。
@@ -7742,7 +7746,8 @@ function movePlayer(dt) {
     ? Math.max(0, player.jumpBuf - dt) : 0;
   player.coyote = player.onGround ? COYOTE_TIME : Math.max(0, player.coyote - dt);
 
-  if(!flying)player.vel.y -= GRAVITY * dt;
+  const exactVertical=!flying && !!mapData?.exactJumpMotion;
+  if(!flying && !exactVertical)player.vel.y -= GRAVITY * dt;
   if (canAct && !flying && player.jumpBuf > 0 && player.coyote > 0) {
     // 黑色城镇的三轴几何整体放大了 1.2 倍；速度乘 sqrt(1.2) 才会让跳跃高度
     // 同步放大 1.2 倍，保住原地图里能从地面跳上的 48-unit 木箱路线。
@@ -7807,14 +7812,18 @@ function movePlayer(dt) {
     .001 : (mapData?.stepHeight ?? STEP_H);
   player.groundY = supportAt(player.pos.x, player.pos.z, player.pos.y, supportStep);
   const vyBefore = player.vel.y;
-  player.pos.y += player.vel.y * dt;
-  if(vyBefore<=0&&mapData?.landingSurfaceAt){
+  const verticalDelta=exactVertical?ballisticDisplacement(vyBefore,GRAVITY,dt):vyBefore*dt;
+  const peakRise=exactVertical?ballisticPeakRise(vyBefore,GRAVITY,dt):Math.max(0,verticalDelta);
+  const verticalDescending=verticalDelta<=0;
+  player.pos.y += verticalDelta;
+  if(exactVertical)player.vel.y -= GRAVITY*dt;
+  if(verticalDescending&&mapData?.landingSurfaceAt){
     const tread=mapData.landingSurfaceAt(player.pos.x,player.pos.z,prevY,PLAYER_RADIUS);
     if(Number.isFinite(tread))player.groundY=Math.max(player.groundY,tread);
   }
   // Landing on a live character is vertical contact, not permission to fall
   // through their torso from an upper deck.
-  if (vyBefore <= 0) {
+  if (verticalDescending) {
     for (const actor of actors) {
       const p = actor.group.position;
       const top = p.y + PLAYER_TOP;
@@ -7828,27 +7837,27 @@ function movePlayer(dt) {
     const head = prevY + actorHeight;
     for (const c of playerColliders) {
       const ceiling = brushBottom(c, player.pos.x, player.pos.z, PLAYER_RADIUS);
-      if (ceiling >= head - .001 && ceiling < player.pos.y + actorHeight) {
-        player.pos.y = ceiling - actorHeight;
-        player.vel.y = 0;
+      if (ceiling >= head - .001 && ceiling < prevY + peakRise + actorHeight) {
+        player.pos.y = Math.min(player.pos.y,ceiling - actorHeight);
+        player.vel.y = Math.min(0,player.vel.y);
       }
     }
     const worldCeiling = mapData?.ceilingSurfaceAt?.(player.pos.x, player.pos.z,
-      head, player.pos.y + actorHeight, PLAYER_RADIUS);
+      head, prevY + peakRise + actorHeight, PLAYER_RADIUS);
     if (Number.isFinite(worldCeiling)) {
       player.pos.y = Math.min(player.pos.y, worldCeiling - actorHeight);
-      player.vel.y = 0;
+      player.vel.y = Math.min(0,player.vel.y);
     }
   }
   if(flying && playerSkills.flight.takeoffRemaining>0){
     playerSkills.flight.takeoffRemaining=Math.max(0,playerSkills.flight.takeoffRemaining-Math.max(0,player.pos.y-prevY));
     if(player.vel.y===0)playerSkills.flight.takeoffRemaining=0;
   }
-  const landingOnSupport = vyBefore <= 0 && prevY >= player.groundY - .001 &&
+  const landingOnSupport = verticalDescending && prevY >= player.groundY - .001 &&
     player.pos.y <= player.groundY;
   // Rising vertically cannot create a new horizontal overlap. Correcting it
   // here erased the forward momentum needed to clear a jumpable crate.
-  if (!player.onGround && vyBefore <= 0 && !landingOnSupport &&
+  if (!player.onGround && verticalDescending && !landingOnSupport &&
       depenetratePlayerFromBrushes(0)) {
     player.pos.x = Math.max(-bounds.hw, Math.min(bounds.hw, player.pos.x));
     player.pos.z = Math.max(-bounds.hl, Math.min(bounds.hl, player.pos.z));
@@ -9424,6 +9433,7 @@ async function init() {
       flashState:()=>({intensity:flashIntensity,duration:flashDur}),clearFlash,
       grenadeExposure, detonateFlash, classicNades,
       ready: () => gameReady,
+      mouseSensitivity:()=>mouseSensitivity.get(),
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
       mapState: () => ({ id: selectedMapId, name: MAP_META[selectedMapId]?.name,

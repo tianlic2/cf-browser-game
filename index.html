@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="./styles/boot.css?v=map-entry-pointer-lock-1" />
     <link rel="stylesheet" href="./styles/room.css?v=room-1" />
     <link rel="stylesheet" href="./styles/graphics-recovery.css?v=edge-stability-1" />
+    <link rel="stylesheet" href="./styles/mouse-sensitivity.css?v=jump-sensitivity-1" />
     <link rel="preload" as="image" href="./assets/ui/headshot_solo.png" />
     <link rel="preload" as="image" href="./assets/ui/streak_eagle.png" />
   </head>
@@ -332,6 +333,12 @@
         <p class="game-menu-tip">Esc 返回游戏 · 暂停后可继续当前对局</p>
         </div>
         <div id="gameMenuSettings" class="game-menu-settings hidden" aria-label="游戏设置">
+          <section class="mouse-sensitivity-settings" aria-labelledby="mouseSensitivityTitle">
+            <header><h3 id="mouseSensitivityTitle">鼠标灵敏度</h3><button id="mouseSensitivityReset" type="button" aria-label="恢复鼠标灵敏度默认值">恢复默认</button></header>
+            <div class="mouse-sensitivity-row"><label for="mouseSensitivityNormal">普通视角</label><output id="mouseSensitivityNormalValue" for="mouseSensitivityNormal">1.00×</output><input id="mouseSensitivityNormal" type="range" min="0.10" max="3" step="0.01" value="1" aria-describedby="mouseSensitivityHint"></div>
+            <div class="mouse-sensitivity-row"><label for="mouseSensitivitySniper">狙击开镜</label><output id="mouseSensitivitySniperValue" for="mouseSensitivitySniper">1.00×</output><input id="mouseSensitivitySniper" type="range" min="0.10" max="3" step="0.01" value="1" aria-describedby="mouseSensitivityHint"></div>
+            <p id="mouseSensitivityHint">独立调节，自动保存。1.00× 为原有手感；狙击一级、二级镜保留各自倍率差异。</p>
+          </section>
           <h3>画质</h3>
           <button id="rayReflectionToggle" class="skill-setting-toggle" type="button"
               aria-pressed="false" aria-describedby="rayReflectionStatus">
@@ -593,6 +600,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=edge-stability-1"></script>
+  <script type="module" src="./scripts/main.js?v=jump-sensitivity-1"></script>
   </body>
 </html>

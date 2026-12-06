@@ -1,0 +1,11 @@
+/* Mouse settings share the existing game-menu scroll area and focus order. */
+.mouse-sensitivity-settings {padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid #73816c55;}
+.game-menu-panel .mouse-sensitivity-settings header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 8px;border:0;}
+.mouse-sensitivity-settings header h3 {margin:0;}
+.mouse-sensitivity-settings header button {min-height:32px;padding:5px 9px;border:1px solid #657462;background:#26332c;color:#cbd5ce;font-size:11px;cursor:pointer;}
+.mouse-sensitivity-row {display:grid;grid-template-columns:1fr auto;gap:6px 10px;padding:10px 0;}
+.mouse-sensitivity-row label {font-size:13px;color:#dce3d5;}
+.mouse-sensitivity-row output {min-width:54px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px;color:#e2c991;}
+.mouse-sensitivity-row input {grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:#dec18a;cursor:pointer;}
+.mouse-sensitivity-row input:focus-visible,.mouse-sensitivity-settings button:focus-visible {outline:2px solid #c6d9d8;outline-offset:3px;}
+.mouse-sensitivity-settings p {margin:6px 0 0;color:#9da99b;font-size:11px;line-height:1.6;}

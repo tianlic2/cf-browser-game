@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {createMouseSensitivity} from '../scripts/mouse_sensitivity.js';
+const data=new Map(),storage={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+const s=createMouseSensitivity(storage);
+assert.equal(s.radiansPerPixel(false),.0022);assert.equal(s.radiansPerPixel(true,40/90),.0022*(40/90));
+s.set('normal',2);assert.equal(s.radiansPerPixel(false),.0044);assert.equal(s.radiansPerPixel(true,10/90),.0022*(10/90));
+s.set('sniper',.5);assert.equal(s.radiansPerPixel(true,40/90),.0011*(40/90));assert.equal(s.radiansPerPixel(false),.0044);
+assert(!s.set('normal',NaN));assert(!s.set('sniper',Infinity));assert(!s.set('normal',0));assert(!s.set('normal',9));
+assert.deepEqual(createMouseSensitivity(storage).get(),{normal:2,sniper:.5});
+s.reset();assert.deepEqual(s.get(),{normal:1,sniper:1});
+assert.deepEqual(createMouseSensitivity({getItem:()=>'{bad'}).get(),{normal:1,sniper:1});
+console.log('PASS: independent normal/sniper sensitivity, exact old defaults, zoom ratios, persistence, reset and invalid storage');

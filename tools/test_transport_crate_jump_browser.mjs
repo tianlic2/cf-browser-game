@@ -4,7 +4,7 @@ import {readFile,mkdir,writeFile,stat} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('..',import.meta.url)).replace(/\/$/,'');
-const out=root+'/artifacts/transport-crate-jump';
+const out=root+'/artifacts/transport-jump-height-2';
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
@@ -34,7 +34,14 @@ try{
    for(let i=1;i<=steps;i++){const px=x+(c.x-x)*i/steps,pz=z+(c.z-z)*i/steps;if(others.some(b=>intersectsBrush(b,px,pz,floor,.45,0,1.78,all))){clear=false;break;}}
    if(!clear)continue;
    out.push({id,box:{x:c.x,z:c.z,h:c.h,hx:c.hx,hz:c.hz},axis,side,approach,x,z,floor,yaw:axis==='x'?(side>0?Math.PI/2:-Math.PI/2):(side>0?0:Math.PI)});
-  }}return out;
+  }}
+  // Taller adjacent cargo must remain reachable from the actual lower crate,
+  // rather than granting an oversized ordinary jump from the deck.
+  for(const [from,id] of [[139,140],[236,340]]){
+   const start=all[from],c=all[id],dx=c.x-start.x,dz=c.z-start.z;
+   out.push({id,from,box:{x:c.x,z:c.z,h:c.h,hx:c.hx,hz:c.hz},axis:'adjacent',side:0,approach:'near',x:start.x,z:start.z,floor:start.h,yaw:Math.atan2(-dx,-dz)});
+  }
+  return out;
  });
  assert(cases.length>10,'multiple real open approaches');const runs=[];
  for(const fps of [30,120,240])for(const item of cases){
@@ -48,12 +55,14 @@ try{
     if(landed&&i-landFrame>fps*.4)break;
    }
    const finite=frames.every(f=>[f.x,f.y,f.z,f.vx,f.vz].every(Number.isFinite));
-   return {landed,stable:landed&&a.onGround&&Math.abs(a.pos.y-item.box.h)<.015,finite,peak:Math.max(...frames.map(f=>f.y)),end:frames.at(-1),frames};
+   return {landed,stable:landed&&a.onGround&&Math.abs(a.pos.y-item.box.h)<.015,expectedReachable:item.box.h-item.floor<=1.86?true:item.box.h-item.floor>1.90?false:null,finite,peak:Math.max(...frames.map(f=>f.y)),end:frames.at(-1),frames};
   },{item,fps});
   await p.keyboard.up('w');await p.keyboard.up('Space');runs.push({...item,fps,...run});
  }
- const baseline=process.argv.includes('--baseline');const summary={cases:cases.length,boxes:[...new Set(cases.map(c=>c.id))],attempts:runs.length,landed:runs.filter(r=>r.landed).length,stable:runs.filter(r=>r.stable).length,failed:runs.filter(r=>!r.stable).map(({frames,...r})=>r),errors:await p.evaluate(()=>__tactical.loopErrors())};
+ // A top within 4cm of the apex is a timing-sensitive edge jump, not a
+ // guaranteed route. Its higher crate is also tested from the adjacent low box.
+ const baseline=process.argv.includes('--baseline');const summary={cases:cases.length,boxes:[...new Set(cases.map(c=>c.id))],attempts:runs.length,landed:runs.filter(r=>r.landed).length,stable:runs.filter(r=>r.stable).length,reachable:runs.filter(r=>r.expectedReachable===true).length,nearApex:runs.filter(r=>r.expectedReachable===null).map(({frames,...r})=>({id:r.id,fps:r.fps,landed:r.landed})),blockedHigh:runs.filter(r=>r.expectedReachable===false&&!r.landed).length,failed:runs.filter(r=>r.expectedReachable!==null&&r.stable!==r.expectedReachable).map(({frames,...r})=>r),errors:await p.evaluate(()=>__tactical.loopErrors())};
  assert(runs.every(r=>r.finite));assert.equal(summary.errors,0);
  await writeFile(out+'/'+(baseline?'before':'after')+'.json',JSON.stringify({summary,runs},null,2));console.log(JSON.stringify({...summary,failed:summary.failed.map(r=>({id:r.id,axis:r.axis,side:r.side,approach:r.approach,fps:r.fps,peak:r.peak,end:r.end}))}));
- if(!baseline)assert.equal(summary.failed.length,0,'all clear crate approaches remain reachable and stable');
+ if(!baseline)assert.equal(summary.failed.length,0,'lower crates and adjacent steps reachable; higher deck crates stay blocked');
 }finally{await browser.close()}

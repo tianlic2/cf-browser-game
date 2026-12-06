@@ -32,7 +32,7 @@ try{
  for(const f of held){if(grounded&&!f.ground)takeoffs++;grounded=f.ground;}
  assert.equal(takeoffs,1,'holding Space produces one jump');
  const maxHeight=Math.max(...held.map(f=>f.y))-.0254;
- console.log('measured free peak',maxHeight);assert(maxHeight>2.08&&maxHeight<2.12);assert(held.at(-1).ground);
+ console.log('measured free peak',maxHeight);assert(maxHeight>1.88&&maxHeight<1.92);assert(held.at(-1).ground);
  assert(held.every(f=>Math.abs(f.step)<1e-6),'a flat-ground jump never uses stair camera lag');
  assert(Math.min(...held.map(f=>f.dip))<-.005);assert(Math.min(...held.map(f=>f.dip))>-.05);
  await p.keyboard.down('Space');const again=await step(.1);await p.keyboard.up('Space');

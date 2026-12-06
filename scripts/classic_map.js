@@ -98,10 +98,9 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   for (const team of Object.values(data.spawns)) for (const p of team) p[0] = -p[0];
   for (const face of data.topdown) face.x = -face.x;
   data.floorY = Math.min(0, ...data.colliders.map(c => c.h));
-  // Reach the existing 1.83–2.032m deck cargo with a real ballistic jump.
-  // A 2.10m rise leaves a small landing margin, without reaching 2.43m
-  // containers directly. Exact integration keeps 30/120/240Hz equivalent.
-  data.jumpHeightScale = 1.568; // 2 * 21 * 2.10 / 7.5²
+  // Keep a lower ordinary jump; taller cargo uses the adjacent lower boxes.
+  // Preserve exact integration so the apex stays identical at every frame rate.
+  data.jumpHeightScale = 2 * 21 * 1.90 / (7.5 * 7.5);
   data.exactJumpMotion = true;
   data.strictAirborneSupport = true;
   const binary = await fetch(BASE+'transport/map.bin').then(r => { if (!r.ok) throw new Error('地图网格缺失'); return r.arrayBuffer(); });

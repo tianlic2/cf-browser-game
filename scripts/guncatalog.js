@@ -20,7 +20,7 @@ import * as THREE from "three";
 import { CF_VANILLA } from './cf_vanilla_catalog.js';
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RIFLE_LEN } from "./enemy_model.js";
-import { paintSkin, skinsFor, findSkin, DEFAULT_SKIN } from "./skins.js?v=public-ordinary-1";
+import { paintSkin, skinsFor, findSkin, DEFAULT_SKIN } from "./skins.js?v=editions-1";
 
 // 会出现在世界里的枪。团队竞技按玩家八个背包的主武器配置抽取；
 // M4A1 与炫金雷神共用 gunId，但 skin 不同，所以抽取单位必须是 id+skin。
@@ -190,7 +190,7 @@ export function buildGunCatalog(guns, models = {}) {
     const enemy = {};
     for (const skin of skinsFor(id)) {
       // Classic loadouts use the same geometry in hand, on enemies and on deck.
-      const model=models[id]?.[skin.id] || src;
+      const model=models[id]?.[skin.id] || (skin.finish && models[id]?.classic) || src;
       const modelYaw=model===src ? yaw : model.rotation.y;
       const w = makeVariant(model, modelYaw, 0);
       paintSkin(w, id, skin.id);

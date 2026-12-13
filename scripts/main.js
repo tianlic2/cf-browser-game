@@ -1,3 +1,4 @@
+import {editionPacks} from './editions/catalog.js';
 import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivity.js?v=jump-sensitivity-1';
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
 import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
@@ -52,8 +53,8 @@ import { RenderBudget } from './render_budget.js?v=edge-stability-1';
 import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
   skinsFor, findSkin, isSkinned, skinLabel, paintSkin, modelOf, allModelSkins,
-} from "./skins.js?v=public-ordinary-1";
-import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=public-ordinary-1";
+} from "./skins.js?v=editions-1";
+import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=editions-1";
 import { Chat } from "./chat.js";
 import { makeBlobShadow } from "./blobshadow.js";
 // IBL 去蓝的唯一实现（规则、推导与**实测的剂量–反应**都在 envtame.js 的文件头）
@@ -1699,6 +1700,9 @@ let deathWatchdog = 0;
 let flashT = 0, flashDur = 0, flashIntensity = 0;
 
 const sfx = new SFX();
+const editions = PUBLIC_DEPLOY
+  ? (await import('./editions/public.js')).publicEditions(scene,sfx)
+  : null;
 const enemyManager = new EnemyManager(scene, 60);
 const enemyFootSource=new THREE.Vector3();
 let footSoundMap=null, footSoundSolids=[];
@@ -1933,6 +1937,8 @@ function bindOnlineRoomUi() {
       const direction = onlinePeer.group.position.clone().sub(player.pos).normalize();
       onlinePeer.takeDamage(10000, hit.head, direction);
     }
+    if (hit.killer===multiplayer.id && onlinePeer && WEAPON_DEFS[hit.weapon])
+      editions?.award(hit.weapon,activeSkinId(hit.weapon),onlinePeer.group.position,time,hit.head);
     if (hit.killer === multiplayer.id) onKill(hit.head, onlinePeer?.name || '好友', gunDisplayName(hit.weapon), false);
     onlineScores(hit.scores);
   });
@@ -2331,6 +2337,7 @@ function bindRoster(e) {
 // 必须**当场解开绑定**：敌人对象是池化的，下一条命会复用同一个对象，
 // 若旧条目还攥着它，就会出现两个条目指向同一具身体、战绩串号。
 function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
+  if(killDetails.sourceId)editions?.award(killDetails.sourceId,killDetails.sourceSkin,enemy.group.position,time,headshot);
   if (bioMatch()) {
     bioMode?.onZombieDeath(enemy);
     onKill(headshot, enemy.name, weaponName, golden, killDetails);
@@ -2667,7 +2674,7 @@ const BACKPACKS = [
   { primary: "ak", skin: DEFAULT_SKIN.ak, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: STOCK },
   { primary: PUBLIC_DEPLOY ? "cfv_m4a1" : "m4", skin: PUBLIC_DEPLOY ? STOCK : DEFAULT_SKIN.m4, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: STOCK },
   { primary: "barrett", skin: DEFAULT_SKIN.barrett, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: PUBLIC_DEPLOY ? STOCK : "dragon" },
-  ...(!PUBLIC_DEPLOY ? [
+  ...(PUBLIC_DEPLOY ? editionPacks : [
     { primary: "m4", skin: "ironbeastgold", secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: "dragon" },
     { primary: "scar", skin: DEFAULT_SKIN.scar, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: "dragon" },
     { primary: "m200", skin: DEFAULT_SKIN.m200, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: "dragon" },
@@ -2675,7 +2682,7 @@ const BACKPACKS = [
     { primary: "kn57", skin: DEFAULT_SKIN.kn57, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: "dragon" },
     { primary: "awm_nature", skin: DEFAULT_SKIN.awm_nature, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: "dragon" },
     { primary: "hbr7", skin: DEFAULT_SKIN.hbr7, secondary: PUBLIC_DEPLOY ? "cfv_deagle" : "deagle", meleeSkin: STOCK },
-  ] : []),
+  ]),
 ];
 let curBp = 0;
 
@@ -2695,14 +2702,14 @@ const LOADOUT_STORAGE_KEY = 'cf.backpackLoadouts.v1';
 const loadoutChoices = {
   primary: LOADOUT_DEFAULT.packs.map(({primary,skin})=>({id:primary,skin})),
   secondary: Object.values(WEAPON_DEFS).filter(d=>d.slot==='secondary' && (!PUBLIC_DEPLOY || d.id==='cfv_deagle'))
-    .map(d=>({id:d.id,skin:DEFAULT_SKIN[d.id] || STOCK})),
-  melee: [{id:'knife',skin:STOCK},...(!PUBLIC_DEPLOY ? [{id:'knife',skin:'dragon'}] : [])],
+    .flatMap(d=>PUBLIC_DEPLOY?skinsFor(d.id).map(s=>({id:d.id,skin:s.id})):[{id:d.id,skin:DEFAULT_SKIN[d.id] || STOCK}]),
+  melee: skinsFor('knife').map(s=>({id:'knife',skin:s.id})),
 };
 // All weapons currently admitted to the local game remain available even
 // after none of the backpacks happens to equip one of them.
 for (const id of PRIMARY_IDS) if (!loadoutChoices.primary.some(c=>c.id===id))
   loadoutChoices.primary.push({id,skin:DEFAULT_SKIN[id] || STOCK});
-let savedLoadouts = LOADOUT_DEFAULT.packs.map(b=>({...b, secondarySkin:STOCK}));
+let savedLoadouts = LOADOUT_DEFAULT.packs.map(b=>({secondarySkin:STOCK,...b}));
 function validLoadoutChoice(slot,id,skin) {
   return loadoutChoices[slot]?.some(c=>c.id===id && c.skin===skin) || false;
 }
@@ -2754,6 +2761,10 @@ let viewmodelTunerSkinOverride = null;
 
 // 某把武器此刻该用哪款皮肤。投掷物返回 null —— 它们靠 def.tint 区分三件套，
 // 不吃皮肤（applySkinTo 收到 null 会直接返回，不碰材质，从而保住那份 tint）。
+function usesClassicAk(){
+  const skin=activeSkinId('ak');
+  return skin==='classic'||(PUBLIC_DEPLOY && skin==='eclipse');
+}
 function activeSkinId(id) {
   const def = WEAPON_DEFS[id];
   if (!def) return null;
@@ -3478,7 +3489,7 @@ function barrettBoltCycleDuration() {
 function switchDeployDuration(id) {
   if (id === 'hbr7') return HARBOR_ACTION_SECONDS.draw;
   const type = WEAPON_DEFS[id]?.type ?? "rifle";
-  if (id === "ak" && activeSkinId(id) === "classic") return classicView?.duration('select') ?? .854286;
+  if (id === "ak" && usesClassicAk()) return classicView?.duration('select') ?? .854286;
   if (id === "m4" && activeSkinId(id) === "classic") return m4cView?.duration('select') ?? 1;
   if (id === "scar") return SCAR_LIGHT_SELECT_DURATION;
   if (ADMITTED_GAMEBANANA[id]) return ADMITTED_GAMEBANANA[id].selectDuration;
@@ -3718,7 +3729,7 @@ function switchWeapon(id, force, opts) {
   // Do not compress it with the generic spawn draw multiplier.
   const authoredDraw = id === "hbr7" || id === "barrett" || id === "knife" || id === "deagle" || id === "scar" ||
     !!ADMITTED_GAMEBANANA[id] ||
-    (id === "ak" && activeSkinId(id) === "classic");
+    (id === "ak" && usesClassicAk());
   const deploy = switchDeployDuration(id) * (draw && !authoredDraw ? SWITCH_DRAW_SCALE : 1) *
     playerSkills.combatProfile().switchScale;
   const holster = !draw && !force && from === 'hbr7' && from !== id ? HARBOR_ACTION_SECONDS.holster : 0;
@@ -3877,7 +3888,7 @@ function toggleBackpack() {
   clearBackpackInput();
   sfx.ui("open");
   updateBackpack();
-  showToast(canSwapBackpack() ? "悬停编号预览 · 点击或按 1 / 2 / 3 / 4 / 5 确认" : "");
+  showToast(canSwapBackpack() ? (PUBLIC_DEPLOY ? "悬停编号预览 · 点击或按 1–8 确认" : "悬停编号预览 · 点击或按对应快捷键确认") : "");
   backpackUnlockPending = true;
   releasePointerLock('backpack');
 }
@@ -4451,7 +4462,7 @@ document.addEventListener('visibilitychange',()=>{
 
 function activateMap(id) {
   if (state === "playing" || !mapCatalog[id] || !mapAvailableForMode(id)) return false;
-  impactVfx.clear(); sfx.cancelFlybys();
+  impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
   selectedMapId = id;
   if (!bioMatch() && !browseMatch()) lastArenaMapId = id;
   if (mapData && mapData !== mapCatalog[id]) mapData.setActive?.(false);
@@ -5331,7 +5342,7 @@ function resolveKnifeHit(h,dir,mode) {
     if(head&&!silentEnemyImpact)sfx.headshot();
     if(damageEnemyByPlayer(enemy,dmg,head,dir)){
       if(head)spawnHeadshotBurst(h.point,dir);
-      onEnemyDeath(enemy,head,gunDisplayName("knife"),golden);
+      onEnemyDeath(enemy,head,gunDisplayName("knife"),golden,{sourceId:'knife',sourceSkin:meleeSkin});
     }
     else {addHitMark(head?"head":"hit",{golden});if(!head&&!silentEnemyImpact)sfx.hit();enemy.setFlash();}
     if(!silentEnemyImpact)sfx.impact(h.point,"knife_flesh",meleeSkin);
@@ -5636,7 +5647,8 @@ function fire() {
         if(head)sfx.headshot();
         if (damageEnemyByPlayer(enemy,dmg,head,dir)) {
           if(head)spawnHeadshotBurst(h.point,dir);
-          onEnemyDeath(enemy, head, def.name, golden, { penetratedWood: h.penetratedWood });
+          onEnemyDeath(enemy, head, gunDisplayName(def.id), golden,
+            { penetratedWood:h.penetratedWood,sourceId:def.id,sourceSkin:activeSkinId(def.id) });
         }
         else {
           addHitMark(head ? "head" : "hit", { golden: golden });
@@ -5889,6 +5901,7 @@ function spawnImpact(p, solid) { emit(p, solid ? 0xffffff : 0xfff0b0, true); }
 
 function updatePool(dt) {
   impactVfx.update(dt);
+  editions?.update(time,camera);
   grenadeVfx.update(dt);
   for (const o of pool) {
     if (o.t >= o.life) continue;
@@ -6958,7 +6971,7 @@ function gameStart() {
   state = "playing";
   playerSkills.resetMatch();
   document.getElementById('skillHud').hidden = !playerSkillsRuntimeEnabled();
-  impactVfx.clear(); sfx.cancelFlybys();
+  impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
   updateMapChoiceUi();
   kills = 0;
   enemyScore = 0;
@@ -8019,7 +8032,7 @@ function viewmodelFovForWeapon(id) {
 function lookInertiaVisualRoot(id) {
   if (id === 'hbr7' && harborView) return harborView.root;
   if (classicNades[id]) return classicNades[id].root;
-  if (id === 'ak' && activeSkinId('ak') === 'classic' && classicView) return classicView.root;
+  if (id === 'ak' && usesClassicAk() && classicView) return classicView.root;
   if (id === 'scar' && scarLightView) return scarLightView.root;
   if (admittedViews[id]) return admittedViews[id].root;
   if (id === 'm4') {
@@ -8428,7 +8441,7 @@ function animateWeapon(dt) {
     muzzleLight.position.copy(_muzzleLocal);
   }
   classicFireT+=dt;
-  if(classicView&&vid==='ak'&&activeSkinId('ak')==='classic') {
+  if(classicView&&vid==='ak'&&usesClassicAk()) {
     c.gun.visible=false;viewArms.root.visible=false;
     classicView.root.visible=true;
     const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
@@ -8702,6 +8715,10 @@ function animateWeapon(dt) {
     if (calibration) lookInertiaCalibrations.set(inertiaRoot, calibration);
   }
   // 枪口焰的涨消。放在最后：它不改枪/手的位姿，但要用本帧的 dt。
+  if(editions){
+    const action=vid==='knife' && (meleeHold||meleeState);
+    editions.pose(vid,activeSkinId(vid),time,camera,action?KNIFE[action.kind].interval:0);
+  }
   updateMuzzleFlash(dt);
 }
 const _muzzleLocal = new THREE.Vector3();
@@ -9054,6 +9071,7 @@ function loop(now) {
         vmSun.shadow.needsUpdate = true;
         renderer.shadowMap.needsUpdate = true;
       }
+      if(!scoped)editions?.capture(renderer);
       renderer.render(vmScene, vmCamera);
       vmFrames++;
     }
@@ -9288,6 +9306,12 @@ async function init() {
     ...(!PUBLIC_DEPLOY ? CF_VANILLA_SECONDARY.map(s=>trackAsset(requiredWeapon(s.id))) : []),
     ...[PUBLIC_DEPLOY ? 'cfv_deagle' : 'deagle','knife','frag','flash','smoke'].map(id=>trackAsset(requiredWeapon(id))),
   ]);
+  if(editions){
+    editions.bind('ak',classicView);
+    editions.bind('knife',axeView);
+    editions.bind('barrett',barrettView);
+    for(const [id,v] of Object.entries(admittedViews))editions.bind(id,v);
+  }
   prepareAkgoldLookReference();
   // 手臂加载失败是**明确降级**（枪照常、只是没有手），所以必须让玩家看见，
   // 不能像别的失败路径那样静默 —— 那会变成「画面里手没了，控制台之外无提示」。

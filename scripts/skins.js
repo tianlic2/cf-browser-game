@@ -1,3 +1,4 @@
+import {editionSkins} from './editions/catalog.js';
 // ============ CF 风格武器皮肤表 ============
 import { CF_VANILLA } from './cf_vanilla_catalog.js';
 //
@@ -296,7 +297,7 @@ export function skinsFor(weaponId) {
   if (!publicDeploy)return list;
   const allowed={ak:['stock','classic'],m4:['stock','classic'],barrett:['stock'],
     deagle:['stock'],knife:['stock'],cfv_m4a1:['stock'],cfv_deagle:['stock']};
-  return list.filter(s=>allowed[weaponId]?.includes(s.id));
+  return list.filter(s=>allowed[weaponId]?.includes(s.id)).concat(editionSkins(weaponId));
 }
 
 // 这款皮肤是不是**模型皮肤**（自带一棵 GLB）。取不到皮肤返回 null，
@@ -359,7 +360,7 @@ export function paintSkin(root, weaponId, skinId) {
     if (base.envMapIntensity !== undefined) m.envMapIntensity = base.envMapIntensity;
     // 2) 皮肤覆盖项（按 GLB 原始材质名对号入座）。必须在下面判 map 之前取出来 ——
     // 有没有这一项决定了「丢不丢贴图」，见 want 的第四个来源。
-    const ov = slots[o.userData.matName];
+    const ov = skin.finish || slots[o.userData.matName];
     if (m.map !== undefined) {
       // material.color 是**乘在 map 上**的，所以带贴图的枪（AWM/USP）非原厂皮肤一律丢贴图；
       // 而「原厂」必须把迷彩贴图还原回来。切 map 的 null/非 null 会改变着色器的 USE_MAP

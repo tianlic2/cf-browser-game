@@ -1,0 +1,23 @@
+// The Pages build reuses only the models already shipped with that build.
+const finishes={
+  imperial:['帝冕',0xffce62,0xffac31],
+  eclipse:['永夜',0xac82ff,0x764bc6],
+  aurora:['极光',0x85faff,0x7fdcff],
+  thunder:['雷霆',0x699eff,0x638ce1],
+};
+const names={ak:'AK-47',cfv_m4a1:'M4A1',barrett:'巴雷特',cfv_deagle:'沙鹰',knife:'凤凰斧'};
+export const editionPacks=[
+  ['cfv_m4a1','imperial'],['ak','eclipse'],['cfv_m4a1','aurora'],
+  ['cfv_m4a1','thunder'],['barrett','imperial'],
+].map(([primary,skin])=>({primary,skin,secondary:'cfv_deagle',secondarySkin:skin,meleeSkin:skin}));
+export const editionIds=Object.keys(finishes);
+export function editionSkins(id){
+  const result=[];
+  for(const skin of editionIds){
+    if(!editionPacks.some(b=>b.skin===skin && [b.primary,b.secondary,'knife'].includes(id)))continue;
+    const [name,accent,tint]=finishes[skin];
+    result.push({id:skin,name,displayName:names[id]+' · '+name,accent,muzzle:accent,slots:{},
+      finish:{color:tint,metalness:.82,roughness:.22,emissive:accent,emissiveIntensity:skin==='eclipse'?.09:.19}});
+  }
+  return result;
+}

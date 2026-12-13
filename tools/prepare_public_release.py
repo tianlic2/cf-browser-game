@@ -5,7 +5,7 @@ import json, shutil, subprocess
 ROOT=Path(__file__).resolve().parents[1]
 OMIT=('audio/classic/m4c_', 'assets/classic/m4c/', 'assets/classic/m4c_view/', 'assets/classic/deagle/', 'assets/classic/deagle_festa/', 'audio/classic/deagle_festa/', 'assets/local/', 'assets/preview/', 'assets/classic/m4_ironbeast/',
       'assets/classic/kukri_dragon/', 'models/skins/', 'assets/classic/motions/', 'audio/classic/ironbeast/',
-      'audio/classic/kukri_dragon/', 'audio/weapons/hbr7/', 'scripts/harbor_', 'scripts/pyramid_map.js')
+      'audio/classic/kukri_dragon/', 'audio/weapons/hbr7/', 'scripts/harbor_', 'scripts/thunder', 'scripts/pyramid_map.js')
 # Fox is the already admitted shared character, not a local-only weapon.
 def publish(path):
     if path.startswith('assets/local/fox_npc/'):
@@ -14,13 +14,13 @@ def publish(path):
 def files():
     tracked=subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')
     result={p for p in tracked if p and publish(p) and (ROOT/p).is_file()}
-    for folder,glob in [('scripts','*.js'),('styles','*.css'),('lingyin-map/src','**/*'),
+    for folder,glob in [('scripts','*.js'),('scripts/editions','*.js'),('styles','*.css'),('lingyin-map/src','**/*'),
         ('assets/classic/m4a1_conv','**/*'),('assets/classic/deagle_conv','**/*'),('assets/transport-materials','**/*'),('assets/lingyin','**/*'),
         ('assets/hud','**/*'),('assets/ui','**/*'),('assets/impact-marks','*.png'),('audio/footsteps/transport','**/*'),
         ('audio/weather','**/*'),('audio/impacts/flyby','**/*')]:
         for p in (ROOT/folder).glob(glob):
             if p.is_file() and publish(p.relative_to(ROOT).as_posix()):result.add(p.relative_to(ROOT).as_posix())
-    for p in ['PUBLIC_RELEASE.md','assets/local/fox_npc/visit-surface.png','assets/map-posters/blacktown.png','.gitattributes','tools/prepare_public_release.py','tools/test_public_release_browser.mjs','tools/test_public_ordinary_browser.mjs','tools/test_player_flight_browser.mjs','tools/test_player_skills.mjs','tools/test_enemy_ballistics.mjs','tools/test_enemy_flyby_browser.mjs','tools/test_transport_dynamics_browser.mjs','tools/test_transport_precision_browser.mjs','tools/test_transport_cinematic_browser.mjs','TRANSPORT_VISUAL_REPORT.md','tools/build_bullet_flyby_audio.py']:
+    for p in ['PUBLIC_RELEASE.md','assets/local/fox_npc/visit-surface.png','assets/map-posters/blacktown.png','.gitattributes','tools/prepare_public_release.py','tools/test_public_release_browser.mjs','tools/test_public_editions_browser.mjs','tools/test_public_ordinary_browser.mjs','tools/test_player_flight_browser.mjs','tools/test_player_skills.mjs','tools/test_enemy_ballistics.mjs','tools/test_enemy_flyby_browser.mjs','tools/test_transport_dynamics_browser.mjs','tools/test_transport_precision_browser.mjs','tools/test_transport_cinematic_browser.mjs','TRANSPORT_VISUAL_REPORT.md','tools/build_bullet_flyby_audio.py']:
         if (ROOT/p).is_file():result.add(p)
     return sorted(result)
 if __name__=='__main__':

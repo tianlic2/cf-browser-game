@@ -53,7 +53,7 @@ try{
     const sample=t.sfx._sample.bind(t.sfx);t.sfx._sample=(id,o)=>{t.soundCalls.push(id);return sample(id,o)};});
   const selection=await page.evaluate(()=>({packs:__tactical.BACKPACKS,owned:Object.keys(__tactical.owned),
     loaded:__tactical.audioState().loaded,views:['cfv_m4a1','cfv_deagle'].map(id=>({id,loaded:!!__tactical.admittedView(id),world:__tactical.worldModels(id)}))}));
-  assert.deepEqual(selection.packs.map(p=>p.primary),['ak','cfv_m4a1','barrett']);
+  assert.deepEqual(selection.packs.map(p=>p.primary),['ak','cfv_m4a1','barrett','cfv_m4a1','ak','cfv_m4a1','cfv_m4a1','barrett']);
   assert(selection.packs.every(p=>p.secondary==='cfv_deagle'));
   assert(!selection.owned.includes('m4')&&!selection.owned.includes('deagle'),'old variants are not preloaded');
   assert(selection.views.every(v=>v.loaded&&v.world.some(w=>w.world)),'native view and world meshes');

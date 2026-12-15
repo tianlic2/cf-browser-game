@@ -14,7 +14,7 @@ import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=transport-footstep-cover-1";
 import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
-import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=npc-natural-2";
+import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ship-patrol-1";
 import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
 import { setTransportHandSurfaces } from './transport_hand_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
@@ -593,7 +593,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: attempt => import('./classic_map.js?v=cf-duck-jump-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=ship-voyage-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
@@ -1708,9 +1708,15 @@ const enemyFootSource=new THREE.Vector3();
 let footSoundMap=null, footSoundSolids=[];
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
   if (mapData?.footSurface) {
-    if (!sfx.ready() || sfx.muted) return;
+    const audible=sfx.ready() && !sfx.muted;
+    enemyFootSource.set(x,y,z);
+    const nearby=mapData.wetStep && camera.position.distanceToSquared(enemyFootSource)<13*13;
+    if (!audible && !nearby) return;
     const landing=landingStrength!==undefined;
     const weight=landing?landingStrength:Math.min(1,speed/6);
+    const surface=mapData.footSurface(x,y,z);
+    if (nearby && surface==='wet-steel') mapData.wetStep(enemyFootSource,weight);
+    if (!audible) return;
     const ear=listenerEye();
     enemyFootSource.set(x,y+.14,z);
     let blocked=false;
@@ -1722,7 +1728,7 @@ enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
       }
       blocked=!hasDirectShipSoundPath(footSoundSolids,ear,enemyFootSource);
     }
-    sfx.shipStep(mapData.footSurface(x,y,z),weight,landing,x,enemyFootSource.y,z,blocked);
+    sfx.shipStep(surface,weight,landing,x,enemyFootSource.y,z,blocked);
   } else if (landingStrength===undefined) sfx.footstep(x,1.0,z);
 };
 
@@ -4505,10 +4511,10 @@ function activateMap(id) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     renderer.shadowMap.needsUpdate = true;
   }
-  shadowCamera.left = shipShadows ? -53 : -90;
-  shadowCamera.right = shipShadows ? 53 : 90;
+  shadowCamera.left = shipShadows ? -55 : -90;
+  shadowCamera.right = shipShadows ? 55 : 90;
   shadowCamera.top = shipShadows ? 49 : 90;
-  shadowCamera.bottom = shipShadows ? -26 : -90;
+  shadowCamera.bottom = shipShadows ? -28 : -90;
   shadowCamera.updateProjectionMatrix();
   sun.shadow.normalBias = shipShadows ? .025 : 0;
   // At this low sun angle a PCF footprint spans several depths on the same plate.
@@ -4540,6 +4546,7 @@ function activateMap(id) {
   }
   bounds = mapData.bounds;
   enemyManager.spawnPoints = mapData.spawns?.enemy || null;
+  enemyManager.entryPatrols = mapData.entryPatrols || null;
   enemyManager.distributedSpawns = !!mapData.distributedSpawns;
   enemyManager.spawnSafeDistance = mapData.spawnSafeDistance;
   enemyManager.lastSpawnZone = null;

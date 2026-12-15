@@ -76,7 +76,7 @@ export function dampenTransportMaterial(material, mask, finish,clock={value:0}) 
       // Read just outside the formed canvas, so its own brush does not
       // shelter its side. Real overhead boxes still occlude the sky.
       vec2 outside=worldFace.xz*.36;
-      vec2 uvRain=(vShipLightPosition.xz+outside+vec2(18.,49.))/vec2(36.,98.);
+      vec2 uvRain=(vShipLightPosition.xz+outside+vec2(24.,76.))/vec2(48.,152.);
       float canopy=texture2D(uRainCover,uvRain).r*40.-4.;
       float open=1.-smoothstep(.16,.38,canopy-vShipLightPosition.y);
       float crown=clamp(worldFace.y,0.,1.);
@@ -88,16 +88,29 @@ export function dampenTransportMaterial(material, mask, finish,clock={value:0}) 
       diffuseColor.rgb*=1.-wet*.30;
       roughnessFactor=mix(roughnessFactor,min(roughnessFactor,max(.63,roughnessFactor-.16)),wet);
     ` : `
-      vec2 uvRain=(vShipLightPosition.xz+vec2(18.,49.))/vec2(36.,98.);
+      vec2 uvRain=(vShipLightPosition.xz+vec2(24.,76.))/vec2(48.,152.);
       vec2 rainCover=texture2D(uRainCover,uvRain).rg;
       float canopy=rainCover.r*40.-4.;
       float open=1.-smoothstep(.14,.36,canopy-vShipLightPosition.y);
       float foot=smoothstep(.22,.78,rainCover.g*1.5);
       float wet=open*max(foot,smoothstep(.16,.5,vShipLightPosition.y))*smoothstep(.72,.98,worldFace.y);
       ${finish==='deck' ? 'wet*=mix(.54,.98,smoothstep(.42,.76,grain))*(1.-.43*dust);' : ''}
-      diffuseColor.rgb*=1.-.25*wet;
-      roughnessFactor=mix(roughnessFactor,min(roughnessFactor,max(.60,roughnessFactor-.17)),wet);
-      ${finish==='deck'?'float wetFilm=wet*smoothstep(.42,.74,shipFilmPatch(vShipLightPosition.xz*.43));\nroughnessFactor=mix(roughnessFactor,min(roughnessFactor,.27),wetFilm);':''}
+      ${finish==='deck' ? `
+        // One water level drives the dark damp margin, thin film and standing
+        // water. The existing steel grain breaks the shoreline at close range.
+        float basin=shipFilmPatch(vShipLightPosition.xz*.43);
+        float level=basin-.56+(grain-.5)*.17+(wear-.5)*.12;
+        float edgeAA=min(.07,fwidth(level));
+        float soaked=wet*smoothstep(-.23-edgeAA,.015+edgeAA,level);
+        float wetFilm=wet*smoothstep(-.035-edgeAA,.09+edgeAA,level);
+        diffuseColor.rgb*=1.-.13*wet-.19*soaked-.09*wetFilm;
+        roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.63),wet);
+        roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.35),soaked);
+        roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.17),wetFilm);
+      ` : `
+        diffuseColor.rgb*=1.-.25*wet;
+        roughnessFactor=mix(roughnessFactor,min(roughnessFactor,max(.60,roughnessFactor-.17)),wet);
+      `}
     `;
     shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',
       `vec3 worldFace=inverseTransformDirection(normalize(vNormal),viewMatrix);
@@ -107,8 +120,8 @@ export function dampenTransportMaterial(material, mask, finish,clock={value:0}) 
     if(finish==='deck')shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
       // Perturb the steel itself; roof and dry margins remain motionless.
       vec2 ripple=shipFilmSlope(vShipLightPosition.xz);
-      normal=normalize(mix(normal,nonPerturbedNormal,.65*wetFilm)+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*wet);
+      normal=normalize(mix(normal,nonPerturbedNormal,.16*soaked+.72*wetFilm)+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(.16*soaked+.84*wetFilm));
       #include <emissivemap_fragment>`);
   };
-  material.customProgramCacheKey=()=>previousKey+'-rain-damp-'+finish+(finish==='deck'?'-shared-film-1':'');
+  material.customProgramCacheKey=()=>previousKey+'-rain-damp-'+finish+(finish==='deck'?'-graded-film-2':'');
 }

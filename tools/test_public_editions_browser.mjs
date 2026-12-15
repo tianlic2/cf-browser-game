@@ -23,7 +23,7 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto('https://tianlic2.github.io/cf-browser-game/?debug&debugAutoStart=1&debugMap=transport&debugMode=tdm');
- await p.waitForFunction(()=>window.__tactical?.mapState().colliders===754&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);document.getElementById('viewport').requestPointerLock();});
  await p.waitForTimeout(900);
  await p.evaluate(()=>__tactical.pause());

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createWorklights, worklightOptics } from './transport_worklights.js';
 import { createVentFans } from './transport_motion.js';
 import { compartments, luminaires } from './transport_compartment_layout.js';
 
@@ -11,15 +12,19 @@ const exits = [
   { x: -6.66, z: -37.91, halfWidth: 1.68, sign: '04' },
 ];
 
+const optics = worklightOptics(exits);
+const lampPositions = optics.map(({pose})=>new THREE.Vector3().setFromMatrixPosition(pose));
+const lampAxes = optics.map(({pose})=>new THREE.Vector3(0,0,1).transformDirection(pose));
+
 // Soft scatter around the existing emitters, in one depth-tested batch.
 function createLampGlare() {
-  const lamps = exits.map(({x,z})=>{
-    const side=Math.sign(z);
-    return {x:x-side*.48,y:3.045,z:z+side*.152,rx:0,ry:side>0?0:Math.PI,w:.71,h:.085};
-  });
+  const lamps = [...optics];
   for(const {height,facing,wall} of compartments) {
-    for(const [x,depth] of luminaires)
-      lamps.push({x:facing*x,y:height-.259,z:wall+facing*depth,rx:Math.PI/2,ry:0,w:1.34,h:.195});
+    for(const [x,depth] of luminaires) {
+      const pose=new THREE.Matrix4().makeRotationX(Math.PI/2)
+        .setPosition(facing*x,height-.259,wall+facing*depth);
+      lamps.push({pose,w:1.34,h:.195});
+    }
   }
   const geometry=new THREE.PlaneGeometry(2,2);
   const lensSize=new Float32Array(lamps.length*2);
@@ -51,14 +56,14 @@ function createLampGlare() {
       }`
   });
   const mesh=new THREE.InstancedMesh(geometry,material,lamps.length);
-  const pose=new THREE.Object3D();
+  const halo=new THREE.Matrix4();
   for(const [i,lamp] of lamps.entries()) {
     const width=lamp.w+.43,height=lamp.h+.27;
-    pose.position.set(lamp.x,lamp.y,lamp.z);
-    pose.rotation.set(lamp.rx,lamp.ry,0);
-    pose.scale.set(width*.5,height*.5,1);
-    pose.updateMatrix();
-    mesh.setMatrixAt(i,pose.matrix);
+    // Offset along the tilted lens normal so the solid bezel still occludes
+    // the fringe when the fixture is seen edge-on.
+    halo.copy(lamp.pose).multiply(new THREE.Matrix4().makeTranslation(0,0,.004))
+      .scale(new THREE.Vector3(width*.5,height*.5,1));
+    mesh.setMatrixAt(i,halo);
     lensSize.set([lamp.w/width,lamp.h/height],i*2);
   }
   mesh.computeBoundingSphere();
@@ -236,7 +241,7 @@ export function createTransportOutfitting(colliders, pine) {
   const group = new THREE.Group();
   group.name = 'transport-outfitting';
   group.add(crateBracing(colliders, pine));
-  const steel = [], glass = [], fanMounts = [];
+  const steel = [], fanMounts = [];
   const box = new THREE.BoxGeometry(1, 1, 1);
   const signFace = new THREE.PlaneGeometry(.87, .218);
   for (const exit of exits) {
@@ -250,11 +255,6 @@ export function createTransportOutfitting(colliders, pine) {
       mount(steel, edge*(halfWidth+.10), .35, .028, .16, .48, .05, 0x787663);
     }
     mount(steel, 0, 2.89, .018, halfWidth*2+.19, .08, .06, 0x56615b);
-    // A compact caged strip light next to the enamel identification plate.
-    mount(steel, -.48, 3.044, .051, .86, .177, .105, 0x444c49);
-    mount(glass, -.48, 3.045, .112, .71, .085, .039, 0xffdfa9);
-    for (const u of [-.77, -.56, -.37, -.19])
-      mount(steel, u, 3.045, .139, .014, .123, .015, 0x77796d);
     mount(steel, .51, 3.047, .036, .93, .252, .07, 0x454941);
     const plate = new THREE.Mesh(signFace, new THREE.MeshStandardMaterial({
       map: exitSign(sign), roughness: .78, envMapIntensity: .25,
@@ -303,9 +303,7 @@ export function createTransportOutfitting(colliders, pine) {
   group.add(instancedParts('transport-bulkhead-frames', box, new THREE.MeshStandardMaterial({
     metalness: .32, roughness: .65,
   }), steel));
-  group.add(instancedParts('transport-bulkhead-lamps', box, new THREE.MeshStandardMaterial({
-    emissive: 0xffe8c2, emissiveIntensity: 3.85, roughness: .45,
-  }), glass));
+  group.add(createWorklights(exits));
   group.add(createLampGlare());
   return group;
 }
@@ -313,21 +311,27 @@ export function createTransportOutfitting(colliders, pine) {
 // Diffuse spill is fixed in ship space. Limit it to the interior side of the
 // bulkhead so an exterior surface never glows through the steel.
 export function addBulkheadLight(shader) {
-  shader.uniforms.uExitLamps = { value: exits.map(e =>
-    new THREE.Vector3(e.x - Math.sign(e.z)*.48, 3.045, e.z + Math.sign(e.z)*.18)) };
-  shader.fragmentShader = 'uniform vec3 uExitLamps[4];\n' + shader.fragmentShader.replace(
+  shader.uniforms.uExitLamps={value:lampPositions};
+  shader.uniforms.uExitAxes={value:lampAxes};
+  shader.fragmentShader = 'uniform vec3 uExitLamps[8];\nuniform vec3 uExitAxes[8];\n' + shader.fragmentShader.replace(
     '#include <aomap_fragment>', `#include <aomap_fragment>
-    if (abs(vTransportWorld.z) > 35.8) {
-      for (int i = 0; i < 4; ++i) {
-        vec3 toLamp = uExitLamps[i] - vTransportWorld;
-        float inside = smoothstep(-.24, -.11, -toLamp.z * sign(uExitLamps[i].z));
-        float radius = dot(toLamp, toLamp);
-        float incidence = max(0., dot(normalize(toLamp + vec3(0.,.0001,0.)), -normalize(vTransportNormal)));
-        float falloff = (1. - smoothstep(2., 13., radius)) / (.64 + radius);
-        // The fixture is inside this compartment. Outdoor sky occlusion
-        // must not extinguish its local contribution under the lintel.
-        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.38,.98,.55)
-          * inside * falloff * (.16 + .95 * incidence);
+    // Only one pair can reach a receiver. Constrain it to its own room
+    // and the forward hemisphere of each reflector.
+    if (abs(vTransportWorld.z)>36.5 && vTransportWorld.y<3.5) {
+      int pair=vTransportWorld.z>0. ? (vTransportWorld.x<0.?0:2) : (vTransportWorld.x>0.?4:6);
+      for(int head=0;head<2;head++){
+        int i=pair+head;
+        vec3 delta=vTransportWorld-uExitLamps[i];
+        float d2=dot(delta,delta);
+        vec3 ray=delta*inversesqrt(max(.001,d2));
+        float beam=smoothstep(.46,.88,dot(ray,uExitAxes[i]));
+        float interior=smoothstep(-.11,.02,delta.z*sign(uExitLamps[i].z));
+        float incidence=max(0.,dot(inverseTransformDirection(nonPerturbedNormal,viewMatrix),-ray));
+        float spill=beam*interior*incidence*(1.-smoothstep(14.,27.,d2))/(.56+d2);
+        reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(7.3,4.9,2.45)*spill;
+        // Diffuse light scattered back from the bezel onto the recess.
+        float recess=(1.-smoothstep(.015,1.15,d2))*smoothstep(-.23,-.13,delta.z*sign(uExitLamps[i].z));
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.39,.25,.12)*recess;
       }
     }`);
 }
@@ -337,7 +341,7 @@ export function addBulkheadLight(shader) {
 // its diagonal planes to recover the actual face axes.
 export function createDeckContactMap(colliders) {
   const canvas = document.createElement('canvas');
-  canvas.width = 384; canvas.height = 1152;
+  canvas.width = 576; canvas.height = 1824;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const footprints=[];
@@ -354,7 +358,7 @@ export function createDeckContactMap(colliders) {
       a = d - nx*c.x - nz*c.z;
       b = cross[3] - cross[0]*c.x - cross[2]*c.z;
     }
-    footprints.push({x:c.x,z:c.z,yaw,a,b,cargo:c.textures.some(t=>/texture_(78|80|83|234)$/.test(t))});
+    footprints.push({x:c.x,z:c.z,yaw,a,b,cargo:c.finish==="canvas"||c.finish==="wood"||c.textures.some(t=>/texture_(78|80|83|234)$/.test(t))});
   }
   for (const [blur,tone,cargoOnly] of [[6,'#a5a5a5',false],[2,'#686868',false],[.9,'#4f4f4f',true]]) {
     ctx.filter = 'blur(' + blur + 'px)';
@@ -362,7 +366,7 @@ export function createDeckContactMap(colliders) {
     for(const {x,z,yaw,a,b,cargo} of footprints){
       if(cargoOnly&&!cargo)continue;
       ctx.save();
-      ctx.translate(192 + x*12, 576 + z*12);
+      ctx.translate(288 + x*12, 912 + z*12);
       ctx.rotate(yaw);
       ctx.fillRect(-12*a,-12*b,24*a,24*b);
       ctx.restore();
@@ -372,7 +376,7 @@ export function createDeckContactMap(colliders) {
   // authored in metres and can cross UV islands without repeating per plate.
   const work = document.createElement('canvas');
   const ppm = 24;
-  work.width=32*ppm; work.height=96*ppm;
+  work.width=48*ppm; work.height=152*ppm;
   const paint=work.getContext('2d');
   paint.drawImage(canvas,0,0,work.width,work.height);
   const pixels=paint.getImageData(0,0,work.width,work.height);
@@ -382,9 +386,9 @@ export function createDeckContactMap(colliders) {
   function pack(channel) {
     const layer=paint.getImageData(0,0,work.width,work.height).data;
     for(let i=0;i<layer.length;i+=4) pixels.data[i+channel]=layer[i+3];
-    paint.clearRect(-16,-48,32,96);
+    paint.clearRect(-24,-76,48,152);
   }
-  paint.clearRect(-16,-48,32,96);
+  paint.clearRect(-24,-76,48,152);
   // The loaded trucks turn out of the two hatch areas in paired wheel tracks.
   for (const [x,z,bend,length] of [[7.35,-17,-2.2,9],[-7.9,18,2.6,-11],
     [8.9,-24,-1.3,12],[-6.7,-15,-1.2,8],[5.9,18,2,-8]]) {
@@ -438,7 +442,7 @@ export function createDeckContactMap(colliders) {
     paint.restore();
   }
   const walked=paint.getImageData(0,0,work.width,work.height).data;
-  paint.clearRect(-16,-48,32,96);
+  paint.clearRect(-24,-76,48,152);
   // Wind-blown grit collects at sheltered feet; nearby crates share one
   // deposit. Soft margins follow the real oblique edges rather than an AABB.
   for(const {x,z,yaw,a,b,cargo} of footprints){

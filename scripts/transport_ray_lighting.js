@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildTransportRayScene, transportRayBoundsGLSL } from './transport_ray_reflections.js?v=ship-daylight-1';
+import { buildTransportRayScene, transportRayBoundsGLSL } from './transport_ray_reflections.js?v=voyage-2';
 
 const ACTOR_LIMIT = 16;
 const POSED_ACTOR_LIMIT = 4;

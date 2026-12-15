@@ -18,7 +18,7 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto('http://127.0.0.1:8000/?debug&debugAutoStart=1&debugMap=transport&debugMode=training&debugNoEnemies=1');
- await p.waitForFunction(()=>window.__tactical?.mapState().colliders===754&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;document.getElementById('viewport').requestPointerLock();t.pause();t.freezeEnemies(true);});
  const result=await p.evaluate(()=>{
   const t=__tactical,a=t.player,fixtures=t.scene.getObjectByName('transport-tween-decks'),q=fixtures.userData;
@@ -34,6 +34,6 @@ try{
  await p.evaluate(y=>{const t=__tactical;t.player.pos.y=y;t.camera.position.set(t.player.pos.x,y+t.player.eyeH,t.player.pos.z);t.camera.rotation.set(0,0,0,'YXZ');t.camera.updateMatrixWorld(true);t.renderer.setRenderTarget(null);t.renderer.clear();t.renderer.render(t.scene,t.camera);},peak);
  const pixels=await p.evaluate(()=>{const t=__tactical;t.renderer.clear();t.renderer.render(t.scene,t.camera);return t.renderer.domElement.toDataURL('image/png').split(',')[1];});
  await writeFile(out+'/overhead-current-gl.png',Buffer.from(pixels,'base64'));
- const map=await p.evaluate(()=>__tactical.mapState());assert.equal(map.colliders,754);assert.equal(map.obstacles,54);assert.deepEqual(errors,[]);
+ const map=await p.evaluate(()=>__tactical.mapState());assert.equal(map.colliders,1521);assert.equal(map.obstacles,93);assert.deepEqual(errors,[]);
  await writeFile(out+'/overhead-clearance.json',JSON.stringify({result,peak,frames,errors},null,2));console.log({result,peak});
 }finally{await browser.close()}

@@ -1,3 +1,4 @@
+import { well } from './transport_refit_layout.js';
 import * as THREE from 'three';
 import { freightGust } from './transport_wind.js';
 import { hasDirectRainPath } from './transport_rain_acoustics.js';
@@ -10,12 +11,16 @@ const windX = -.085;
 const windZ = .035;
 
 function rainStop(brushes, x, z, dx, dz) {
-  let highest = seaY;
+  // Below the open hatch, the lower deck is deeper than the outside water.
+  // Keep the wind parameter measured from the same maritime datum.
+  const inside=(x<-11.45&&x>-22.9&&z>1&&z<22.5)||x>well[0]&&x<well[1]&&z>well[4]&&z<well[5];
+  const base=inside?-5.15:seaY;
+  let highest=base;
   const travel = ceiling - seaY;
   for (const b of brushes) {
     if (b.h <= highest || Math.abs(x - b.x) > b.hx + Math.abs(dx)*travel ||
         Math.abs(z - b.z) > b.hz + Math.abs(dz)*travel) continue;
-    let enter = 0, leave = travel;
+    let enter = base-seaY, leave = travel;
     for (const [nx,ny,nz,d] of b.planes) {
       const slope = nx*dx + ny + nz*dz;
       const room = d - nx*x - ny*seaY - nz*z;
@@ -37,11 +42,12 @@ function rainReceivers(image) {
   ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,image.width,image.height).data;
   return (x,y,z)=>{
-    const col=Math.floor((x+18)/36*image.width);
-    const row=Math.floor((z+49)/98*image.height);
+    const col=Math.floor((x+24)/48*image.width);
+    const row=Math.floor((z+76)/152*image.height);
     if (col<0 || row<0 || col>=image.width || row>=image.height) return 0;
     const i=4*(row*image.width+col);
     const roof=pixels[i]/255*40-4;
+    if(y<-4 && roof<-3.95)return 1;
     if (Math.abs(roof-y)>.18) return -1;
     if (y<.16 && pixels[i+1]/255*1.5<.42) return -1;
     return pixels[i+2]===255 ? 2 : pixels[i+2]===128 ? 1 : 0;
@@ -60,8 +66,8 @@ export function createTransportRain(brushes, cover) {
     seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
     return seed/4294967296;
   }
-  for (let i=0; i<9500; i++) {
-    const x = (random()-.5)*48, z = (random()-.5)*106;
+  for (let i=0; i<13700; i++) {
+    const x = (random()-.5)*48, z = (random()-.5)*158;
     const floor = rainStop(physical,x,z,windX,windZ) + .016;
     if (floor >= ceiling-.5) continue;
     const phase = random(), speed = 9 + random()*4, length = .16 + random()*.22;
@@ -69,7 +75,7 @@ export function createTransportRain(brushes, cover) {
       positions.push(x,floor,z);
       drops.push(phase,speed,length,end);
     }
-    if (floor<=seaY+.03) continue;
+    if (Math.abs(floor-seaY)<.03) continue;
     const px=x+windX*(floor-seaY), pz=z+windZ*(floor-seaY);
     const kind=surfaceAt(px,floor-.016,pz);
     if (kind<0 || (kind===0 && i%3!==0) || (kind===1 && i%2!==0)) continue;
@@ -110,9 +116,10 @@ export function createTransportRain(brushes, cover) {
         // Bend the flight path around its real receiver. The head still
         // reaches the splash and its positional sound at the same instant.
         xz += gust*vec2(.34,-.08)*(y-position.y);
-        vec2 roofUv=(xz+vec2(18.,49.))/vec2(36.,98.);
+        vec2 roofUv=(xz+vec2(24.,76.))/vec2(48.,152.);
         float top=texture2D(roof,clamp(roofUv,0.,1.)).r*40.-4.;
         bool inHull=all(greaterThanEqual(roofUv,vec2(0.))) && all(lessThanEqual(roofUv,vec2(1.)));
+        if(top< -3.95)top=-5.15;
         float visible=inHull ? smoothstep(-.06,.16,y-top) : 1.;
         vec4 eye = modelViewMatrix*vec4(xz.x,y,xz.y,1.);
         alpha = (.17+.25*drop.x)*(1.-.82*drop.w)*smoothstep(.3,1.6,-eye.z)
@@ -320,9 +327,10 @@ export function createTransportStormAudio() {
     }
     const side=eye.z>=0 ? freightDoorways[0] : freightDoorways[1];
     const depth=(eye.z-side.z)*Math.sign(side.z);
-    const nearCabin=Math.abs(eye.x)<15.4 && eye.y<3.16 && depth> -2.8;
+    const nearCabin=Math.abs(eye.x)<15.4 && eye.y<3.16 && depth> -2.8 && depth<9.6;
     // At roof height an outdoor player still hears the open-deck mix.
-    const threshold=nearCabin ? THREE.MathUtils.smoothstep(depth,-2.8,1.7) : 0;
+    const threshold=nearCabin ? THREE.MathUtils.smoothstep(depth,-2.8,1.7)*
+      (1-THREE.MathUtils.smoothstep(depth,7.2,9.6)) : 0;
     let total=0;
     for(let i=0;i<2;i++) {
       const [x,width]=side.openings[i];

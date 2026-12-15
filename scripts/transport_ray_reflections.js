@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createTransportActorReflections } from './transport_actor_reflections.js?v=ship-daylight-1';
-import { deckFilmGLSL } from './transport_damp.js?v=shared-film-1';
+import { deckFilmGLSL } from './transport_damp.js?v=voyage-2';
 import { reflectedLightGLSL } from './transport_reflected_light.js?v=ship-daylight-1';
 
 const DECK_Y = .0254;
@@ -264,7 +264,7 @@ void main() {
   float distanceToDeck=(${DECK_Y}-uEye.y)/primary.y;
   if (distanceToDeck<=0. || distanceToDeck>55.) return;
   vec3 hitDeck=uEye+primary*distanceToDeck;
-  vec2 rainUV=(hitDeck.xz+vec2(18.,49.))/vec2(36.,98.);
+  vec2 rainUV=(hitDeck.xz+vec2(24.,76.))/vec2(48.,152.);
   if (any(lessThan(rainUV,vec2(0.))) || any(greaterThan(rainUV,vec2(1.)))) return;
   vec2 rain=texture(uRainCover,rainUV).rg;
   if (rain.r*40.-4.-hitDeck.y>.45 || rain.g<.13) return;

@@ -133,7 +133,9 @@ try{
   }
   let active=null,switching=null;
   if(!process.argv.includes('--before')){
-    const map=await page.evaluate(()=>__tactical.mapState());assert.equal(map.colliders,754);assert.equal(map.obstacles,54);
+    const {map,refit}=await page.evaluate(()=>({map:__tactical.mapState(),
+      refit:!!__tactical.scene.getObjectByName('transport-refit')}));
+    assert.deepEqual([map.id,map.colliders,map.obstacles],refit?['transport',1521,93]:['transport',754,54]);
     assert(!requests.some(p=>/transportship_texture_23[23]\.png/.test(p)),'new placards do not download the old adverts');
     await page.evaluate(()=>{const t=__tactical;t.player.pos.set(7,0,-15);t.player.vel.set(0,0,0);t.player.yaw=Math.PI;t.player.pitch=.06;t.player.invuln=999;t.resume();});
     await page.waitForTimeout(500);const start=await page.evaluate(()=>__tactical.player.pos.toArray());

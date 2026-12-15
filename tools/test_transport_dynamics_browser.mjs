@@ -67,15 +67,17 @@ try{
     });
     console.log('DYNAMICS',JSON.stringify({...audit,sources:audit.sources.length}));
     assert(audit.runoffSources>5&&audit.runoffSources<150);assert(audit.gulls===9&&audit.changed&&audit.finite&&!audit.collider);
-    assert(audit.waterVertices<15000&&audit.waterVertices>10000);assert.match(audit.deckShader,/wet-film-2/);
+    assert(audit.waterVertices<15000&&audit.waterVertices>10000);assert.match(audit.deckShader,/graded-film-2/);
     assert(audit.maxWave<.257&&audit.maxWave>.15);assert(audit.receiverError<.03,'drips terminate on actual support surfaces');
   }
 
   await page.evaluate(()=>{__tactical.freezeEnemies(true);__tactical.renderStats();});
   await page.waitForTimeout(3000);
-  const metrics=await page.evaluate(()=>({render:__tactical.renderStats(),map:__tactical.mapState()}));
+  const metrics=await page.evaluate(()=>({render:__tactical.renderStats(),map:__tactical.mapState(),
+    refit:!!__tactical.scene.getObjectByName('transport-refit')}));
   assert(metrics.render.callsPerFrame<300&&metrics.render.trisPerFrame<750000);
-  assert.equal(metrics.map.colliders,754);assert.equal(metrics.map.obstacles,54);
+  assert.deepEqual([metrics.map.id,metrics.map.colliders,metrics.map.obstacles],
+    metrics.refit?['transport',1521,93]:['transport',754,54]);
   console.log(JSON.stringify(metrics));
   await page.evaluate(()=>{const t=__tactical;t.player.pos.set(7,0,-15);t.player.vel.set(0,0,0);t.player.yaw=Math.PI;t.player.pitch=.07;t.player.invuln=999;});
   await page.waitForTimeout(500);

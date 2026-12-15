@@ -29,7 +29,7 @@ try{
  const boot=async()=>p.waitForSelector('#bootScreen',{state:'detached',timeout:150000});
  await p.addInitScript(()=>{window.fullscreenEvents=[];document.addEventListener('fullscreenchange',()=>window.fullscreenEvents.push({full:!!document.fullscreenElement,time:performance.now()}));});
  await p.goto('https://tianlic2.github.io/cf-browser-game/?debug=edge-stability');await boot();
- report.fullscreenBefore=await p.evaluate(()=>({enabled:document.fullscreenEnabled,activation:navigator.userActivation?.isActive}));await p.locator('#startBtn').click();await p.waitForFunction(()=>__tactical.gameMenuState().state==='playing'&&__tactical.mapState().colliders===754,null,{timeout:180000});
+ report.fullscreenBefore=await p.evaluate(()=>({enabled:document.fullscreenEnabled,activation:navigator.userActivation?.isActive}));await p.locator('#startBtn').click();await p.waitForFunction(()=>__tactical.gameMenuState().state==='playing'&&__tactical.mapState().id==='transport' && __tactical.mapState().navNodes>0,null,{timeout:180000});
  console.log('map playing');report.keyboardLock=await p.evaluate(()=>({...__tactical.browserShortcuts().keyboardLock,fullscreen:!!document.fullscreenElement,enabled:document.fullscreenEnabled,events:window.fullscreenEvents}));console.log(JSON.stringify(report.keyboardLock));assert(report.keyboardLock.active,'application Keyboard Lock state is active in API fullscreen');
  await p.evaluate(()=>{const t=__tactical;t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);t.player.yaw=Math.PI;t.player.invuln=999;});
  await p.keyboard.down('ControlLeft');await p.waitForTimeout(200);const from=await p.evaluate(()=>__tactical.player.pos.x);

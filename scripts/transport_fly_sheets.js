@@ -17,15 +17,17 @@ const sheets=[
 // the hem later, then reaches the sheltered sheet across the lane.
 export function updateFreightWind(mesh,time) {
   const weights=mesh.morphTargetInfluences;
-  for(let i=0;i<4;i++){
+  for(let i=0;i<weights.length;i++){
     const arrival=.65+Math.floor(i/2)*.76+(i%2)*.34;
-    weights[i]=freightGust(time-arrival);
+    const phase=time-arrival;
+    const breeze=.22+.10*Math.sin(phase*3.3+i*.5)+.07*Math.sin(phase*7.6);
+    weights[i]=breeze+(.98-breeze)*freightGust(phase);
   }
 }
 
 export function createFreightFlySheets(colliders,colourMap,normalMap) {
   const position=[],uv=[],color=[];
-  const folds=Array.from({length:4},()=>[]);
+  const folds=Array.from({length:8},()=>[]);
   for(const sheet of sheets) {
     const c=colliders.find(c=>Math.hypot(c.x-sheet.x,c.z-sheet.z)<.03 && Math.abs(c.h-sheet.top)<.025);
     if(!c)continue;
@@ -37,21 +39,22 @@ export function createFreightFlySheets(colliders,colourMap,normalMap) {
     // the open face, leaving space between its end and the neighbouring load.
     const edge=sheet.frontOnly?side-.18:side;
     const cornerX=c.x+nx*front+tx*edge,cornerZ=c.z+nz*front+tz*edge;
-    const moving=sheet.windPair!==undefined;
-    const lip=moving?.018:0;
+    const formed=sheet.windPair!==undefined;
+    const pair=sheet.windPair??(sheet.x>0?2:3);
+    const lip=formed?.018:.007;
     const tint=new THREE.Color(sheet.tint);
     function quad(a,b,d,e,hem=false) {
       for(const p of [a,b,d,b,e,d]) {
         if(p.length>5){
           const index=position.length;
           const [u,v,dx,dz]=p.slice(3);
-          const slack=v*v*(sheet.windPair===0?1:.62);
+          const slack=v*v*Math.min(1,sheet.drop*.86)*(sheet.frontOnly?.75:1);
           const split=THREE.MathUtils.smoothstep(u,.10,.83);
-          const depth=slack*(.115+.023*Math.sin(3*Math.PI*u));
-          const lift=slack*(.060+.018*Math.cos(Math.PI*u));
+          const depth=slack*(.242+.045*Math.sin(3*Math.PI*u));
+          const lift=slack*(.103+.025*Math.cos(Math.PI*u));
           for(let band=0;band<2;band++){
             const w=band===0?1-split:split;
-            folds[sheet.windPair*2+band].push([index,dx*depth*w,lift*w,dz*depth*w]);
+            folds[pair*2+band].push([index,dx*depth*w,lift*w,dz*depth*w]);
           }
         }
         position.push(...p.slice(0,3));
@@ -87,12 +90,12 @@ export function createFreightFlySheets(colliders,colourMap,normalMap) {
         const fall=sheet.drop*(1-(frontFace?.72:.48)*u+.12*Math.sin(u*Math.PI*2));
         // The visible formed cloth bows outside the brush. Follow the shoulder
         // before letting the loose panel hang clear of the deepest folds.
-        const clearance=moving?lip+.086*Math.min(1,v/.34):.007;
+        const clearance=formed?lip+.086*Math.min(1,v/.34):.007;
         const lift=clearance+v*(.012+.024*Math.sin(u*Math.PI*3)**2)*Math.sin(Math.PI*u);
         const run=length*u-(sheet.frontOnly?0:clearance)*(1-u);
         const p=point(frontFace?run:-lift,frontFace?-lift:run,c.h+.013-v*fall);
         p[3]=u;p[4]=v;
-        if(moving && v>0){
+        if(v>0){
           // The two hanging faces turn the corner together; further out each
           // billows away from its own box face. The upper seam stays pinned.
           const wrap=sheet.frontOnly?0:1-THREE.MathUtils.smoothstep(u,0,.25);
@@ -105,7 +108,7 @@ export function createFreightFlySheets(colliders,colourMap,normalMap) {
       }
       for(let i=0;i<12;i++) {
         const a=i/12,b=(i+1)/12;
-        const rows=moving?[0,.16,.34,.65,.965,1]:[0,.45,.965,1];
+        const rows=formed?[0,.16,.34,.65,.965,1]:[0,.45,.965,1];
         for(let j=1;j<rows.length;j++){
           const v=rows[j-1],w=rows[j];
           quad(clothPoint(a,v),clothPoint(b,v),clothPoint(a,w),clothPoint(b,w),v>.9);

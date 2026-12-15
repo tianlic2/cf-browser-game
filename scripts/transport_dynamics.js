@@ -50,7 +50,7 @@ function runoffAtlas(cover) {
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(cover.image,0,0);
   const a=ctx.getImageData(0,0,width,height).data;
   return (x,z)=>{
-    const u=Math.floor((x+18)/36*width),v=Math.floor((z+49)/98*height);
+    const u=Math.floor((x+24)/48*width),v=Math.floor((z+76)/152*height);
     if(u<0||u>=width||v<0||v>=height)return null;
     const i=4*(v*width+u);return {y:a[i]/255*40-4,wet:a[i+1]/255,kind:a[i+2]};
   };

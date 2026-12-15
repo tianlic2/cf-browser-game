@@ -96,7 +96,7 @@ export function createDeckTracks(contact,footSurface,wetFootfall) {
   const residue=[0,0];
   let next=0,stride=0,foot=0;
   function dust(x,z){
-    const col=Math.floor((x/32+.5)*width),row=Math.floor((z/96+.5)*height);
+    const col=Math.floor((x/48+.5)*width),row=Math.floor((z/152+.5)*height);
     if(col<0 || col>=width || row<0 || row>=height)return 0;
     return Math.max(0,(128-data[(row*width+col)*4+3])/127);
   }

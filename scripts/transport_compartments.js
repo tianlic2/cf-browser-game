@@ -291,6 +291,15 @@ export function addCompartmentIrradiance(shader, atlas, character = false) {
         *smoothstep(.75,.98,normal.y)*(1.-smoothstep(.15,.40,abs(point.y)))
         *smoothstep(.12,.37,sky);
       vec3 doorwayColor=mix(vec3(.52,.67,.86),vec3(1.20,1.02,.91),threshold);
+      // The aft-facing exits open through what used to be the end of the
+      // baked volume. Let the cooler sky spill in only through the new bays.
+      float offset=abs(abs(point.x)-9.);
+      float entry=smoothstep(4.35,8.5,point.z)*(1.-smoothstep(1.12,2.42,offset));
+      vec3 fromGate=normalize(vec3(sign(point.x)*9.-point.x,1.62-point.y,8.96-point.z));
+      float gateFacing=.21+.79*max(dot(n,fromGate),0.);
+      float lip=1.-smoothstep(.13,1.92,length(vec2(point.y-2.59,point.z-8.25)));
+      light.indirectDiffuse+=albedo*edge*entry*RECIPROCAL_PI*
+        (vec3(2.94,3.65,4.32)*gateFacing+vec3(1.65,1.36,.85)*lip);
       light.indirectDiffuse+=edge*albedo*
         (practical*vec3(3.64,2.98,2.01)+doorway*doorwayColor*daylightVisibility)*RECIPROCAL_PI;
       if(edge>.001) {

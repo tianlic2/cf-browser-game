@@ -1269,6 +1269,10 @@ export class EnemyManager {
       setTransportFoxSurface(mesh,e.rig.transportMotion,this.lightCharacterMaterial);
     }
     const tacticalSlot = this.tacticalSerial++;
+    // Reset on acquisition too, so a pooled actor cannot carry a patrol
+    // across maps or into a different slot.
+    const path = this.entryPatrols?.[tacticalSlot % 8];
+    e.entryPatrol = path ? {path, index:0, elapsed:0} : null;
     const travelProfile = makeTacticalProfile(e.seed, tacticalSlot);
     if (e.sniperCadence) {
       // A sniper keeps the squad slot's route/angle identity while inheriting
@@ -1435,6 +1439,7 @@ export class EnemyManager {
       }
       for (const e of this.enemies) {
         if (!targetAlive) {
+          e.entryPatrol = null;
           e.postKillT = Math.max(0, (e.postKillT || 0) - dt);
           e.postKillDelay = Math.max(0, (e.postKillDelay || 0) - dt);
           const reached = e.postKillGoal && Math.hypot(
@@ -1468,8 +1473,23 @@ export class EnemyManager {
         const radio = this.callout && this.senseClock >= this.callout.deliverAt &&
           this.senseClock - this.callout.deliverAt < .25 ? this.callout : null;
         updateAwareness(e.awareness, dt, visible ? player.pos : null, noise || radio);
+        const patrol = e.entryPatrol;
+        if (patrol) {
+          const pt = patrol.path[patrol.index];
+          patrol.elapsed += dt;
+          if (Math.hypot(pt.x-p.x,pt.z-p.z)<.88 && Math.abs(pt.y-p.y)<.5) {
+            patrol.index++;
+            patrol.elapsed = 0;
+            e.lastDist = -1;
+            e.noProgT = 0;
+          }
+          if (e.awareness.mode !== 'patrol' || patrol.index >= patrol.path.length ||
+              patrol.elapsed > 16 || (patrol.elapsed > 3 && e.stuckT > .9)) e.entryPatrol = null;
+        }
         e.awareness.homeY = p.y;
-        const remembered = awarenessGoal(e.awareness, p);
+        // Monitor progress toward the *current* deck waypoint. Monitoring
+        // distance to the home lane instead would reverse an outbound walk.
+        const remembered = e.entryPatrol?.path[e.entryPatrol.index] || awarenessGoal(e.awareness, p);
         let moveGoal = null;
         if (e.reloadT > 0 && !e.reloadCover) {
           e.reloadCover = true;
@@ -1556,6 +1576,9 @@ export class EnemyManager {
               }
             }
           }
+        } else if (e.entryPatrol) {
+          e.intent = 'patrol';
+          moveGoal = remembered;
         } else {
           e.flankGoal = null; e.flankGoalT = 0;
           e.adjustmentGoal = null;

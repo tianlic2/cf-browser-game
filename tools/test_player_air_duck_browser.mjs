@@ -20,7 +20,7 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto((publicQA?'https://tianlic2.github.io/cf-browser-game/':'http://127.0.0.1:8000/')+'?debug&debugAutoStart=1&debugMap=transport&debugMode=training&debugNoEnemies=1');
- await p.waitForFunction(()=>window.__tactical?.mapState().colliders===754&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;t.pause();t.freezeEnemies(true);t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);t.player.onGround=true;t.player.coyote=t.player.jumpBuf=0;t.player.yaw=Math.PI;document.getElementById('viewport').requestPointerLock();});
 
  const results=[];
@@ -56,7 +56,7 @@ try{
  // If a standing jump lands with the legs tucked, releasing Ctrl may not
  // expand those legs down through the real crate. First land, then stand up.
  await setup();
- const box=await p.evaluate(()=>{const c=__tactical.colliders()[340],a=__tactical.player;a.pos.set(c.x,c.h+.12,c.z);a.vel.set(0,-1,0);a.onGround=false;a.crouching=true;a.airDuckLift=.66;a.eyeH=1.02;return {x:c.x,z:c.z,h:c.h};});
+ const box=await p.evaluate(()=>{const c=__tactical.colliders().find(b=>b.sourceBrush===340),a=__tactical.player;a.pos.set(c.x,c.h+.12,c.z);a.vel.set(0,-1,0);a.onGround=false;a.crouching=true;a.airDuckLift=.66;a.eyeH=1.02;return {x:c.x,z:c.z,h:c.h};});
  const blocked=await p.evaluate(()=>{const a=__tactical.player,__before=a.pos.y;__tactical.movementStep(0);return {before:__before,y:a.pos.y,crouching:a.crouching,lift:a.airDuckLift};});
  assert(blocked.crouching&&blocked.lift>.65&&Math.abs(blocked.before-blocked.y)<1e-10);
  const landing=await step(120,60);
@@ -78,6 +78,6 @@ try{
  runtime.maxViewRise=Math.max(...runtime.frames.map(f=>f.cameraY))-(.0254+1.62);
  assert(runtime.maxViewRise<1.64,'rendered view follows the ordinary arc, not the retracted feet');
  const report={publicQA,results,blocked,landing:landing.at(-1),runtime,beamMaxTop:Math.max(...beam.map(f=>f.y+(f.crouching?1.12:1.78))),map:await p.evaluate(()=>__tactical.mapState()),errors,loop:await p.evaluate(()=>__tactical.loopErrors())};
- assert.equal(report.map.colliders,754);assert.equal(report.map.obstacles,54);assert.deepEqual(errors,[]);assert.equal(report.loop,0);
+ assert.equal(report.map.colliders,1521);assert.equal(report.map.obstacles,93);assert.deepEqual(errors,[]);assert.equal(report.loop,0);
  await writeFile(out+'/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify({...report,runtime:{...runtime,frames:runtime.frames.length},map:{id:report.map.id,colliders:report.map.colliders,obstacles:report.map.obstacles}}));
 }finally{await browser.close()}

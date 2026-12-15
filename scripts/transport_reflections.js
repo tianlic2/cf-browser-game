@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { createTransportRayReflections } from './transport_ray_reflections.js?v=ship-daylight-1';
+import {outerEnd,sheerAt} from './transport_refit_layout.js';
+import { createTransportRayReflections } from './transport_ray_reflections.js?v=voyage-2';
 import { createReflectedLight, reflectedLightGLSL } from './transport_reflected_light.js?v=ship-daylight-1';
 
 // One small, linear-HDR cache serves whichever horizontal surface the camera
@@ -128,8 +129,8 @@ export function createTransportReflections(proxies,background,environment,rainCo
     if(width!==target.width||height!==target.height){target.setSize(width,height);texel.value.set(1/width,1/height);last=-Infinity;}
     const now=performance.now()/1000;camera.getWorldDirection(forward);
     // An aft-facing camera on the cargo apron can still see a wet deck.
-    const seaView=camera.position.y>1.6&&((Math.abs(camera.position.x)>12&&forward.x*Math.sign(camera.position.x)>.35)||
-      (Math.abs(camera.position.z)>44&&forward.z*Math.sign(camera.position.z)>.25));
+    const seaView=camera.position.y>1.6&&((Math.abs(camera.position.x)>(sheerAt(camera.position.z)-3.18)&&forward.x*Math.sign(camera.position.x)>.35)||
+      (Math.abs(camera.position.z)>outerEnd-3&&forward.z*Math.sign(camera.position.z)>.25));
     let mode=seaView?2:rayRequested&&!ray.reason?3:1;
     const y=seaView?-3.42:.0254;
     const changed=mode!==plane||lastEye.distanceToSquared(camera.position)>.04||lastDirection.dot(forward)<.998||

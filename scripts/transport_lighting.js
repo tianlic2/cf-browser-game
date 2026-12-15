@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { addCompartmentIrradiance } from './transport_compartments.js?v=transport-area-2';
+import { addCompartmentIrradiance } from './transport_compartments.js?v=voyage-2';
 import { shipDaylightGLSL } from './transport_bounce_field.js';
 import { addTransportAir } from './transport_sun_air.js';
 
@@ -8,7 +8,7 @@ export const transportSunPosition=[-40.28,27.56,87.28];
 
 // Atlas of sky visibility at 0.6 m intervals. Red integrates the entire
 // upper hemisphere; green weights rays toward the bright break in the clouds.
-export function lightTransportSurfaces(roots,atlas,roomLight) {
+export function lightTransportSurfaces(roots,atlas,roomLight,cloudClock) {
   const materials=new Set(), interiorMaterials=new Set();
   const box=new THREE.Box3();
   for(const root of roots) {
@@ -24,14 +24,15 @@ export function lightTransportSurfaces(roots,atlas,roomLight) {
     });
   }
   for(const material of materials)
-    lightTransportMaterial(material,atlas,roomLight,{ interior:interiorMaterials.has(material) });
+    lightTransportMaterial(material,atlas,roomLight,{ cloudClock, interior:interiorMaterials.has(material) });
 }
 
-export function lightTransportMaterial(material,atlas,roomLight,{ interior = false, character = false }) {
+export function lightTransportMaterial(material,atlas,roomLight,{ cloudClock, interior = false, character = false }) {
   const compile=material.onBeforeCompile, key=material.customProgramCacheKey();
   const deck=material.name==='transportship/texture_95';
   material.onBeforeCompile=function(shader,renderer){
     compile.call(this,shader,renderer);
+    shader.uniforms.uShipCloudClock=cloudClock;
     shader.uniforms.uShipSkyAccess={value:atlas};
     shader.vertexShader='varying vec3 vShipLightPosition;\n'+shader.vertexShader.replace(
       '#include <worldpos_vertex>',`#include <worldpos_vertex>
@@ -41,6 +42,7 @@ export function lightTransportMaterial(material,atlas,roomLight,{ interior = fal
       #endif
       vShipLightPosition=(modelMatrix*samplePos).xyz;`);
     shader.fragmentShader=`varying vec3 vShipLightPosition;
+      uniform float uShipCloudClock;
       ${shipDaylightGLSL}
       `+shader.fragmentShader.replace('#include <lights_fragment_maps>',`
       #include <lights_fragment_maps>
@@ -49,12 +51,26 @@ export function lightTransportMaterial(material,atlas,roomLight,{ interior = fal
                        vec3(0.),vec3(60.,34.,160.));
       float layer=floor(probe.y);
       vec2 access=mix(skyLayer(probe.xz,layer),skyLayer(probe.xz,min(34.,layer+1.)),fract(probe.y));
+      // Beyond the old capture volume use the open-sky hemisphere, never
+      // the edge texels baked through the old closed end walls.
+      float outsideAtlas=smoothstep(44.4,47.5,abs(vShipLightPosition.z));
+      outsideAtlas=max(outsideAtlas,smoothstep(15.6,18.3,abs(vShipLightPosition.x)));
+      access=mix(access,vec2(.83,.60),outsideAtlas*smoothstep(-.6,-.08,vShipLightPosition.y));
       float sky=smoothstep(0.,.85,access.r);
       float facing=max(0.,dot(outward,vec3(-.4028,.2756,.8728)));
+      // Project to the deck along the sunlight so a cloud crosses a stack
+      // and its surroundings together. Cabin fixtures retain their own light.
+      vec2 cloud=vShipLightPosition.xz-vec2(-.4028,.8728)*vShipLightPosition.y/.2756
+                 +vec2(2.4,-.97)*uShipCloudClock;
+      float cover=.54*sin(dot(cloud,vec2(.21,.09)))+.32*sin(dot(cloud,vec2(.16,-.28)))
+                 +.14*sin(dot(cloud,vec2(.57,.32)));
+      float shade=smoothstep(-.15,.77,cover);
+      reflectedLight.directDiffuse*=1.-.32*shade;
+      reflectedLight.directSpecular*=1.-.32*shade;
       // Interior bounce provides a floor. The warm sky lobe is visible only
       // where the surface faces the opening and rays can escape towards it.
       irradiance*=mix(vec3(.45,.46,.47),vec3(.96,1.0,1.07),sky);
-      irradiance+=vec3(.72,.45,.22)*access.g*(.23+.77*facing);
+      irradiance+=vec3(.72,.45,.22)*access.g*(.23+.77*facing)*(1.-.24*shade);
       // Sample skylight 1.2 m above the deck surface, where the probe
       // clears the low surface voxels. Existing cargo contact blocks it.
       float betweenStacks=1.-smoothstep(28.,30.5,abs(vShipLightPosition.z));
@@ -74,7 +90,7 @@ export function lightTransportMaterial(material,atlas,roomLight,{ interior = fal
     if(interior || character)addCompartmentIrradiance(shader,roomLight,character);
     addTransportAir(shader);
   };
-  material.customProgramCacheKey=()=>key+'-ship-daylight-bounce'+(deck?'-deck':'')+
+  material.customProgramCacheKey=()=>key+'-ship-daylight-clouds'+(deck?'-deck':'')+
     (interior?'-tween-deck-lighting-3':'')+(character?'-character-bounce':'');
 }
 
@@ -98,7 +114,10 @@ export function createTransportSkyProbe(atlas) {
     const mix=THREE.MathUtils.lerp;
     const plane=k=>mix(mix(red(x0,k,z0),red(x1,k,z0),x-x0),
                        mix(red(x0,k,z1),red(x1,k,z1),x-x0),z-z0);
-    return mix(plane(y0),plane(Math.min(34,y0+1)),y-y0);
+    const outer=Math.max(THREE.MathUtils.smoothstep(Math.abs(wz),44.4,47.5),
+      THREE.MathUtils.smoothstep(Math.abs(wx),15.6,18.3));
+    return mix(mix(plane(y0),plane(Math.min(34,y0+1)),y-y0),.83,
+      outer*THREE.MathUtils.smoothstep(wy,-.6,-.08));
   };
   // Viewmodels receive low-frequency fill from all six probe directions.
   // Read the same packed texels as the world without a GPU readback.
@@ -147,7 +166,7 @@ export function softenTransportCargoShadow(shader) {
       vec2 slope = abs(det)>1e-10
         ? vec2(dx.z*dy.y-dx.y*dy.z,dx.x*dy.z-dx.z*dy.x)/safeDet : vec2(0.);
       if(any(lessThan(p,vec3(0.))) || any(greaterThan(p,vec3(1.)))) return 1.;
-      // The ship's orthographic shadow camera covers 106 x 75 metres and
+      // The ship's orthographic shadow camera covers 110 x 77 metres and
       // 239.5 metres in depth. Compare against the receiving plane at each tap.
       vec2 slopePerTexel = clamp(slope/size,vec2(-.0015),vec2(.0015));
       vec2 uv = p.xy*size-.5;
@@ -166,7 +185,7 @@ export function softenTransportCargoShadow(shader) {
       for(int i=0;i<24;i++){
         float angle=float(i)*2.39996323;
         float r=sqrt((float(i)+.5)/24.);
-        vec2 offset=vec2(cos(angle),sin(angle))*r*.55/vec2(106.,75.);
+        vec2 offset=vec2(cos(angle),sin(angle))*r*.55/vec2(110.,77.);
         float depth=unpackRGBAToDepth(texture2D(depths,p.xy+offset));
         float gap=(p.z+bias+dot(slopePerTexel,offset*size)-depth)*239.5;
         float w=1.-.85*r*r;

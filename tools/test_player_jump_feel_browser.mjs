@@ -18,7 +18,7 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto('http://127.0.0.1:8000/?debug&debugAutoStart=1&debugMap=transport&debugMode=training&debugNoEnemies=1');
- await p.waitForFunction(()=>window.__tactical?.mapState().colliders===754&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;t.pause();t.freezeEnemies(true);t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);t.player.onGround=true;t.player.coyote=t.player.jumpBuf=0;t.player.yaw=Math.PI;document.getElementById('viewport').requestPointerLock();});
  const step=seconds=>p.evaluate(seconds=>{
   const t=__tactical,frames=[];

@@ -5,7 +5,7 @@ import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
 const root=process.env.CF_PUBLIC_ROOT||fileURLToPath(new URL('..',import.meta.url)).replace(/\/$/,'');
 const publicQA=!!process.env.CF_PUBLIC_ROOT;
-const out=fileURLToPath(new URL('../artifacts/transport-cf-jump',import.meta.url));
+const out=process.env.CF_REFIT_OUT||fileURLToPath(new URL('../artifacts/transport-cf-jump',import.meta.url));
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
@@ -20,16 +20,17 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto((publicQA?'https://tianlic2.github.io/cf-browser-game/':'http://127.0.0.1:8000/')+'?debug&debugAutoStart=1&debugMap=transport&debugMode=training&debugNoEnemies=1');
- await p.waitForFunction(()=>window.__tactical?.mapState().colliders===754&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;t.pause();t.freezeEnemies(true);t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);t.player.onGround=true;t.player.coyote=t.player.jumpBuf=0;t.player.yaw=Math.PI;document.getElementById('viewport').requestPointerLock();});
  const cases=await p.evaluate(async()=>{
   const t=__tactical,all=t.colliders(),{intersectsBrush,canMoveThroughBrushes}=await import('./scripts/brush_collision.js');
   const chosen=[139,140,141,144,145,169,173,236,340,341,142,158],out=[];
-  for(const id of chosen){const c=all[id];for(const axis of ['x','z'])for(const side of [-1,1])for(const approach of (c.h<1.3?['near']:['run'])){
+  const byId=id=>all[0].sourceBrush===undefined?all[id]:all.find(c=>c.sourceBrush===id);
+  for(const id of chosen){const c=byId(id);for(const axis of ['x','z'])for(const side of [-1,1])for(const approach of (c.h<1.3?['near']:['run'])){
    const gap=approach==='run'?3:.04,half=axis==='x'?c.hx:c.hz;
    const x=c.x+(axis==='x'?side*(half+.45+gap):0),z=c.z+(axis==='z'?side*(half+.45+gap):0),floor=t.supportAt(x,z,.4,0);
    if(Math.abs(x)>t.bounds().hw-.45||Math.abs(z)>t.bounds().hl-.45||!Number.isFinite(floor)||Math.abs(floor-.0254)>.08)continue;
-   const others=all.filter((_,i)=>i!==id);
+   const others=all.filter(b=>b!==c);
    if(all.some(b=>intersectsBrush(b,x,z,floor,.45,0,1.78,all)))continue;
    let clear=true;const steps=Math.ceil(Math.hypot(c.x-x,c.z-z)/.10);
    for(let i=1;i<=steps;i++){const px=x+(c.x-x)*i/steps,pz=z+(c.z-z)*i/steps;if(others.some(b=>intersectsBrush(b,px,pz,floor,.45,0,1.78,all))){clear=false;break;}}
@@ -39,7 +40,7 @@ try{
   // Taller adjacent cargo must remain reachable from the actual lower crate,
   // rather than granting an oversized ordinary jump from the deck.
   for(const [from,id] of [[139,140],[236,340]]){
-   const start=all[from],c=all[id],dx=c.x-start.x,dz=c.z-start.z;
+   const start=byId(from),c=byId(id),dx=c.x-start.x,dz=c.z-start.z;
    out.push({id,from,box:{x:c.x,z:c.z,h:c.h,hx:c.hx,hz:c.hz},axis:'adjacent',side:0,approach:'near',x:start.x,z:start.z,floor:start.h,yaw:Math.atan2(-dx,-dz)});
   }
   return out;

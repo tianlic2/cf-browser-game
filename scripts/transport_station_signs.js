@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import {endDecks,gates} from './transport_refit_layout.js';
+import {endDecks,gates} from './transport_refit_layout.js?v=xuanhai-theatre-glass-1';
 
 // Single baked sheet for legible wayfinding. Draw the signs only on the
 // outward face of the plate. Reversing a portal's normal must not mirror type.
 export function stationSigns(){
   const canvas=document.createElement('canvas');
-  canvas.width=1024;canvas.height=1024;
-  const c=canvas.getContext('2d');
   const rows=[
     ['01','FLIGHT DECK','#365969'],['02','DIVE DECK','#22625f'],
-    ['04','CARGO DECK','#3d534f'],['02','MOON POOL','#225257'],
+    ['04','CARGO DECK','#3d534f'],
     ['01','AIR OPERATIONS','#365969'],['02','DIVE CONTROL','#22625f'],
-    ['04','CARGO HOLD','#3d534f'],['01','RESCUE BAY','#365969']
+    ['01','RESCUE BAY','#365969']
   ];
+  canvas.width=1024;canvas.height=rows.length*128;
+  const c=canvas.getContext('2d');
   let seed=427;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   for(let i=0;i<rows.length;i++){
@@ -36,7 +36,7 @@ export function stationSigns(){
   function sign(id,x,y,z,nx,nz,w,h){
     for(const [u,v] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       positions.push(x+nz*w*(u-.5),y+h*(v-.5),z-nx*w*(u-.5));
-      uv.push(.002+.996*u,1-(id+.988-.976*v)/8);
+      uv.push(.002+.996*u,1-(id+.988-.976*v)/rows.length);
     }
   }
   for(const {sign:s,room,wall} of endDecks){
@@ -44,14 +44,9 @@ export function stationSigns(){
       sign(s>0?1:0,x,2.893,s*(room-.179),0,-s,2.78,.409);
       sign(2,x,2.893,s*(wall+.35),0,s,2.78,.409);
     }
-    sign(s>0?5:4,s*18.18,5.55,s*(s<0?52.495:53.308),0,-s,3.61,.504);
-    sign(s>0?5:7,-s*18.66,3.28,s*51.091,0,-s,3.42,.36);
+    sign(s>0?4:3,s*18.18,5.55,s*(s<0?52.495:53.308),0,-s,3.61,.504);
+    sign(s>0?4:5,-s*18.66,3.28,s*51.091,0,-s,3.42,.36);
   }
-  sign(3,-11.324,-3.034,11.815,1,0,1.877,.235);
-  sign(6,-11.562,-3.034,11.815,-1,0,1.877,.235);
-  sign(3,-20.105,.812,11.816,0,-1,2.49,.317);
-  sign(3,-20.105,.812,11.984,0,1,2.49,.317);
-  sign(3,-18.426,.797,16.37,1,0,2.49,.317);
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));

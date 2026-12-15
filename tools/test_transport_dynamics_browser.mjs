@@ -77,7 +77,7 @@ try{
     refit:!!__tactical.scene.getObjectByName('transport-refit')}));
   assert(metrics.render.callsPerFrame<300&&metrics.render.trisPerFrame<750000);
   assert.deepEqual([metrics.map.id,metrics.map.colliders,metrics.map.obstacles],
-    metrics.refit?['transport',1521,93]:['transport',754,54]);
+    metrics.refit?['transport',2345,102]:['transport',754,54]);
   console.log(JSON.stringify(metrics));
   await page.evaluate(()=>{const t=__tactical;t.player.pos.set(7,0,-15);t.player.vel.set(0,0,0);t.player.yaw=Math.PI;t.player.pitch=.07;t.player.invuln=999;});
   await page.waitForTimeout(500);

@@ -58,7 +58,17 @@ async function record(){
       for(const name of ['transport-distant-quay','transport-bulk-terminal','transport-quay-fenders','transport-boiler-vapour']){
         if(t.scene.getObjectByName(name))throw Error('unexpected shore scenery '+name);
       }
-      let triangles=0,meshes=0;
+      for(const name of ['palace-signage','xuanhai-enamel']){
+        if(root.getObjectByName(name))throw Error('unexpected interior sign '+name);
+      }
+      for(const name of ['palace-panorama','xuanhai-sunset-panorama']){
+        if(root.getObjectByName(name))throw Error('unexpected ocean inside theatre wall '+name);
+      }
+      const lettering=root.getObjectByName('transport-station-enamel').geometry.attributes.position;
+      for(let i=0;i<lettering.count;i++)if(lettering.getY(i)<2)throw Error('unexpected hold or hatch sign');
+      let triangles=0,meshes=0,interiorTriangles=0,interiorMeshes=0,wingTriangles=0,wingMeshes=0;
+      const wings=['library','ascent','skydeck','theatre'];
+      const wingDetail=Object.fromEntries(wings.map(name=>[name,0]));
       root.traverse(m=>{
         if(!m.isMesh)return;
         meshes++;
@@ -66,7 +76,21 @@ async function record(){
         for(const a of Object.values(g.attributes))if(!a.array.every(Number.isFinite))throw Error(m.name);
         triangles+=(g.index?.count??g.attributes.position.count)*(m.count??1)/3;
       });
+      root.getObjectByName('transport-palace').traverse(m=>{
+        if(!m.isMesh)return;
+        const count=(m.geometry.index?.count??m.geometry.attributes.position.count)*(m.count??1)/3;
+        interiorMeshes++;interiorTriangles+=count;
+        const part=m.parent.name.slice('palace-'.length);
+        if(wings.includes(part))wingDetail[part]+=count;
+        if(wings.some(name=>m.parent.name==='palace-'+name||m.name==='xuanhai-structure-'+name)){
+          wingMeshes++;wingTriangles+=count;
+        }
+      });
       const state=t.mapState(),points=[
+        [10.1,-7.70,41],[20.59,-7.70,41],[-10.1,-7.7,51.63],[-13.5,-11.15,41],
+        [-13.5,-15.65,41],[0,-11.15,55],[0,-14.75,67.42],[15.4,-15.65,66.36],
+        [20.75,-6.55,25.87],[10,-11.15,25.87],[-10,-11.15,27.42],[0,-15.65,27.42],
+        [0,-15.65,41],[20.5,-15.65,41],[-10,-11.15,51.45],[10,-11.15,51.45],
         [-19,.0254,2],[-20.7,1.1054,-10],[-5.3,-2.4384,6.1],[-10.4,-5.15,11.1],
         [13.98,3.58,11.78],[13.98,.0254,11.78],[18.6,.0254,-16],[0,.0254,0],
         [-18.18,3.19,-56],[18.18,3.19,56],[-21.91,-3.76,4.84],[-20.10,-5.15,11.35],
@@ -81,13 +105,25 @@ async function record(){
           return nav.distance[id];
         });
       });
-      return {colliders:state.colliders,obstacles:state.obstacles,nodes:state.navNodes,triangles,meshes,distances,
+      const light=root.getObjectByName('palace-suite-surface').material.uniforms;
+      const atlas=light.lightAtlas.value?.image;
+      return {visibility:[light.baked.value,atlas?.width,atlas?.height,light.rowStart.value],
+        colliders:state.colliders,obstacles:state.obstacles,nodes:state.navNodes,triangles,meshes,interiorTriangles,interiorMeshes,wingTriangles,wingMeshes,wingDetail,distances,
         connected:nav.distance.filter(d=>d>=0).length,columns:nav.xs.length};
     });
     console.log(result);
-    assert.deepEqual([result.colliders,result.obstacles],[1521,93]);
-    assert(result.triangles<230000 && result.meshes<58);
+    assert.deepEqual([result.colliders,result.obstacles],[2345,102]);
+    assert(result.triangles-result.interiorTriangles<230000 && result.meshes-result.interiorMeshes<58);
+    assert(result.interiorTriangles-result.wingTriangles<400000 && result.interiorMeshes-result.wingMeshes<34);
+    // Separate per-room limits for the profiled seats, planters, coffered
+    // ceiling and stair lamps. No new draws or additional collision meshes.
+    for(const [room,budget] of Object.entries({theatre:83000,library:49000,skydeck:39000,ascent:21500})){
+      assert(result.wingDetail[room]>0&&result.wingDetail[room]<=budget,room);
+    }
+    assert(result.wingTriangles<195000 && result.wingMeshes<=19);
     assert(result.distances.flat().every(n=>n>0));
+    const [baked,atlasWidth,atlasHeight,offset]=result.visibility;
+    assert(baked&&atlasWidth===1536&&atlasHeight>2496&&offset>0);
     const paths={
       gallery:[[13.98,.0254,-1],[13.98,3.58,11.78],[13.98,.0254,24.69]],
       beneath:[[9,.0254,11.75],[20,.0254,11.75]],
@@ -116,6 +152,36 @@ async function record(){
       paths[prefix+'Below']=[at(12,56.3),at(21.6,56.3)];
     }
     paths.submersible=[station(0,52.4),station(0,70.6)];
+    const marble=(x,z)=>station(x,z,-15.65),gallery=(x,z)=>station(x,z,-11.15);
+    paths.starboard=[station(20.75,11.63),station(20.75,25.87,-6.55),gallery(10,25.87),gallery(10,51.45)];
+    paths.rose=[lower(-10,11.51),gallery(-10,27.42),marble(0,27.42),marble(0,41),marble(20.8,41)];
+    paths.stateroom=[marble(20.65,41),marble(20.65,43.32),marble(16.95,43.32)];
+    paths.portico=[gallery(-10,27.42),gallery(-10,51.45)];
+    paths.bridge=[gallery(-10,51.45),gallery(10,51.45)];
+    paths.balcony=[gallery(-10,30.38),gallery(10,30.38)];
+    for(const s of [-1,1])paths['sweep'+s]=[gallery(s*3.76,51.45),marble(s*3.76,41),marble(0,41)];
+    const floor=(x,z,h=0)=>[x,h-15.65,z+41];
+    const middle=(x,z)=>floor(x,z,4.5),garden=(x,z)=>floor(x,z,7.95);
+    paths.dawn=[middle(10.1,0),garden(20.59,0)];
+    for(const s of [-1,1]){
+      paths['return'+s]=[garden(20.59,0),garden(20.59,5.6*s),garden(10.1,5.6*s)];
+      paths['skySide'+s]=[garden(s*10.1,-10.63),garden(s*10.1,10.63)];
+      paths['skyEnd'+s]=[garden(-10.1,s*10.63),garden(10.1,s*10.63)];
+      paths['theatre'+s]=[floor(s*8.79,9.9),floor(s*8.79,23.33),floor(0,23.33),floor(0,26.42,.9)];
+      paths['box'+s]=[middle(s*8.79,10.59),middle(s*8.79,14.03)];
+    }
+    paths.reader=[floor(-10.08,0),floor(-13.5,0),floor(-13.5,2.5),floor(-20.38,2.5),middle(-20.38,-9.68),middle(-13.5,-9.68),middle(-13.5,10.6),middle(-17,10.6),middle(-17,14.03)];
+    paths.stacks=[floor(-13.5,0),floor(-13.5,10.6),floor(-17,10.6),floor(-17,14.03)];
+    paths.readingRoom=[middle(-10,0),middle(-13.5,0)];
+    paths.circle=[middle(-17,14.03),middle(15.4,14.03),floor(15.4,25.36)];
+    paths.skyApproach=[middle(10.04,-10.64),middle(10.04,10.71)];
+    // A continuous walk from the cargo hold, up the grand stair and
+    // around all four sides, returning to the landing through the other door.
+    paths.skyTour=[lower(-10,11.51),gallery(-10,27.42),marble(0,27.42),floor(0,0),
+      floor(3.76,0),middle(3.76,10.45),middle(10.1,10.45),middle(10.1,0),garden(20.59,0),
+      garden(20.59,5.6),garden(10.1,5.6),garden(10.1,10.63),garden(-10.1,10.63),
+      garden(-10.1,-10.63),garden(10.1,-10.63),garden(10.1,-5.6),garden(20.59,-5.6),garden(20.59,0)];
+
     const walks=[];
     for(const [name,route] of Object.entries(paths))for(const stations of [route,[...route].reverse()]){
       const start=stations[0];
@@ -146,6 +212,64 @@ async function record(){
       console.log(name,walk.map(v=>v.ok?'ok':v.at).join('/'));
     }
     await writeFile(resolve(out,'walks.json'),JSON.stringify({result,walks},null,2));
+    // Exercise the normal frame loop as well as deterministic movement.
+    // The sub-deck is hidden in exterior play and the marble target must
+    // never remain bound or keep refreshing when back on deck.
+    const stages=[];
+    for(const [label,x,y,z,yaw,pitch] of [
+      ['atrium',0,-15.65,30.91,Math.PI,.14],
+      ['gallery',.24,-11.15,30.37,Math.PI,-.14],
+      ['suite',10.92,-15.65,41,-Math.PI/2,-.023],
+      ['vanity',15,-15.65,45.32,2.02,.07],
+      ['ascent',9.95,-11.15,41,-Math.PI/2,.21],
+      ['skydeck',.22,-7.7,30.35,Math.PI,-.27],
+      ['garden',-10.15,-7.7,32.9,Math.PI,-.02],
+      ['library',-14.55,-15.65,48.5,.347,.146],
+      ['theatre',0,-11.15,56.16,Math.PI,-.177],
+      ['stage',0,-14.75,67.42,0,.13],
+      ['stalls-window',0,-15.65,51.38,Math.PI,.07],
+      ['turned-away',0,-15.65,51.38,0,.07],
+      ['lobby-window',0,-15.65,54.88,0,.23],
+      ['upper-window',1.4825,-7.70,51.45,Math.PI,-.20],
+      ['coaming',20.75,.0254,11.48,Math.PI,-.41],
+    ]){
+      const stage=await page.evaluate(async ([x,y,z,yaw,pitch])=>{
+        const t=__tactical,p=t.player;
+        p.pos.set(x,y,z);p.vel.set(0,0,0);p.yaw=yaw;p.pitch=pitch;p.onGround=true;p.groundY=y;
+        t.resume();for(let i=0;i<12;i++)await new Promise(requestAnimationFrame);t.pause();
+        const room=t.scene.getObjectByName('xuanhai-atrium');
+        const ship=t.scene.getObjectByName('classic-transport-ship');
+        const visible=room.children.filter(o=>o.isGroup&&o.visible).map(o=>o.name);
+        return {ship:ship.visible,room:room.visible,visible,stats:room.userData.mirrorStats(),
+          restored:t.renderer.getRenderTarget()===null,loopErrors:t.loopErrors(),y:p.pos.y};
+      },[x,y,z,yaw,pitch]);
+      stages.push({label,...stage});
+      assert.equal(stage.ship,label==='coaming');assert.equal(stage.room,!stage.ship);
+      assert(stage.restored&&stage.loopErrors===0&&Math.abs(y-stage.y)<.04);
+      const wing={vanity:'suite',garden:'skydeck',stage:'theatre','turned-away':'crown',
+        'stalls-window':'theatre','lobby-window':'crown','upper-window':'skydeck'}[label]||label;
+      if(label!=='coaming'&&label!=='atrium')assert(stage.visible.includes('palace-'+wing),label);
+      if(label.endsWith('-window')){
+        // The side entrances are outside the view from close to the glass.
+        // Both rooms must still be drawn after the reflection pass.
+        for(const part of ['theatre','crown','skydeck'])
+          assert(stage.visible.includes('palace-'+part),label+' missing '+part);
+      }
+      if(label==='turned-away')assert(!stage.visible.includes('palace-theatre'));
+      if(label==='theatre'){
+        // Looking at the stage from the boxes, the hall is entirely behind us.
+        assert(!stage.visible.includes('palace-crown'));
+        assert.equal(stage.stats.captures,stages.at(-2).stats.captures);
+      }
+      if(label!=='coaming')assert(stage.stats.captures>0&&stage.stats.width<=768);
+      await page.screenshot({path:resolve(out,label+'.png')});
+    }
+    console.log('Interior passes',stages.map(s=>s.stats.captures));
+    assert.equal(stages[1].stats.faces,12);
+    const lastInterior=stages.at(-2).stats;
+    assert(lastInterior.portraits>stages[2].stats.portraits);
+    assert.deepEqual(lastInterior,stages.at(-1).stats);
+    await writeFile(resolve(out,'palace.json'),JSON.stringify(stages,null,2));
     const report=await page.evaluate(async()=>{
       const t=__tactical,box=t.scene.getObjectByName('classic-transport-ship');
       t.player.pos.set(-7.7,.0254,-52.2);t.player.yaw=-.75;t.player.pitch=-.1;

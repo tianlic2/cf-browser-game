@@ -1,5 +1,6 @@
-import { openShip, openShipFaces, clearHoldWater } from './transport_refit_layout.js';
-import { createRefit, widenRainCover, reflectRefit } from './transport_refit.js';
+import { openShip, openShipFaces, clearHoldWater } from './transport_refit_layout.js?v=xuanhai-theatre-glass-1';
+import { palaceSurface } from './transport_palace.js';
+import { createRefit, widenRainCover, reflectRefit } from './transport_refit.js?v=xuanhai-theatre-glass-1';
 import { createTransportCompartments, createCompartmentLightProbe, paintCompartmentWalls } from './transport_compartments.js?v=voyage-2';
 import { createDeckhouseWindowFrames, createDeckhouseGlass } from './transport_pilothouse.js';
 import { createTransportSuperstructure } from './transport_superstructure.js';
@@ -141,7 +142,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     if(channel!=='color') map.colorSpace=THREE.NoColorSpace;
     return map;
   };
-  const [light,sky,textures,normalEntries,roughnessEntries,environment,occlusion,hatchPaint,hatchSurface,sheetColor,sheetNormal,skyAccess,rainCover,roomLight]=await Promise.all([
+  const [light,sky,textures,normalEntries,roughnessEntries,environment,occlusion,hatchPaint,hatchSurface,sheetColor,sheetNormal,skyAccess,rainCover,roomLight,palaceLight]=await Promise.all([
     texture('transport/lightmap.png'),
     new THREE.CubeTextureLoader().loadAsync(['px','nx','py','ny','pz','nz']
       .map(face=>new URL('sky/'+face+'.webp?v=cloudbreak-return-1',materialBase).href)).then(t=>{textureReady(6);return t;}),
@@ -175,6 +176,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     loader.loadAsync(new URL('sky/ship-daylight.png?v=cargo-bounce-1',materialBase).href),
     loader.loadAsync(new URL('rain-cover.png?v=surface-rain-1',materialBase).href),
     loader.loadAsync(new URL('tween-deck-light.png?v=transport-area-1',materialBase).href),
+    loader.loadAsync(new URL('xuanhai-light.png?v=theatre-glass-1',materialBase).href).catch(()=>null),
   ]);
   roomLight.name='transport-tween-deck-light';
   roomLight.flipY=false;
@@ -428,7 +430,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   // collision boxes. Keep those builders on the surviving imported brushes.
   const imported=data.colliders;
   data.colliders=imported.slice();
-  const refit=createRefit(data,group,detail);
+  const refit=createRefit(data,group,detail,palaceLight);
   for(const mesh of refit.obstacles)
     if(!mesh.isInstancedMesh && !mesh.isSkinnedMesh)indexImpactReceiver(mesh);
   const deckContact=createDeckContactMap(data.colliders);
@@ -551,7 +553,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   filterLaneFinish(coverMaterial);
   dampenTransportMaterial(sheet.material,rainCover,'sheet');
   dampenTransportMaterial(coverMaterial,rainCover,'hatch');
-  const exterior=[group,cargoRelief,fittings,booms,...refit.root.children.filter(o=>o.name!=='transport-hold'&&o.name!=='transport-moonpool')];
+  const exterior=[group,cargoRelief,fittings,booms,...refit.root.children.filter(o=>o.name!=='transport-hold'&&o.name!=='transport-moonpool'&&o.name!=='transport-palace')];
   lightTransportSurfaces(exterior,skyAccess,roomLight,cloudClock);
   scene.add(group,cargoRelief,fittings,booms,refit.root);scene.background=sky;scene.environment=environment;scene.fog=fog;
   const water=waterMaps();
@@ -579,6 +581,21 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     steelDeck.material.userData.filmUniforms,renderLook,scene.children.find(o=>o.isDirectionalLight && o.castShadow),skyAccess);
   reflections.attach(group.getObjectByName('transportship/texture_95').material,'deck');
   reflections.attach(sea.material,'sea');group.userData.reflectionStats=reflections.stats;
+  // Both entrances turn behind solid bulkheads. Once through them the entire
+  // weather deck is occluded. Ray queries continue using the same world meshes.
+  const topside=[group,cargoRelief,sea,fittings,booms,rain.root,dynamics,...refit.root.children.filter(o=>o.name!=='transport-palace')];
+  const suppressed=[];
+  let below=false;
+  function cabinView(hide){
+    if(below===hide)return;
+    below=hide;
+    if(hide){
+      for(const o of topside)if(o.visible){o.visible=false;suppressed.push(o);}
+    }else{
+      for(const o of suppressed)o.visible=true;
+      suppressed.length=0;
+    }
+  }
   const storm=createTransportStormAudio();
   scene.add(rain.root,dynamics,reflections.root);
   // Identify the visible face directly under a supported foot. A box brush
@@ -589,7 +606,10 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
   const footRay=new THREE.Raycaster();
   footRay.ray.direction.set(0,-1,0);footRay.far=.18;
   const woodFaces=[];
+  const navLight=createCompartmentLightProbe(roomLight);
   function footSurface(x,y,z) {
+    const inside=palaceSurface(x,y,z);
+    if(inside)return inside;
     footRay.ray.origin.set(x,y+.09,z);
     woodFaces.length=0;
     footRay.intersectObjects(timber,false,woodFaces);
@@ -604,6 +624,10 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     hasVerticalClearance:compartments.userData.hasVerticalClearance,
     canMoveSegment:compartments.userData.canMoveSegment,
     beforeRender(renderer,scene,camera,force,frameMs,enemies,localBody) {
+      const p=camera.position;
+      cabinView((p.y< -7.75&&p.z>24.05||p.y< -5.02&&p.z>28.7)&&Math.abs(p.x)<22.65);
+      refit.capture(renderer,camera,frameMs);
+      if(below)return;
       reflections.capture(renderer,scene,camera,force,frameMs,enemies);
       rayLighting.capture(renderer,camera,frameMs,enemies ?? []);
       if (rayLighting.active) doorBounce.update(camera,enemies,localBody,frameMs);
@@ -621,7 +645,10 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     renderLook,
     lightCharacterMaterial: material=>lightTransportMaterial(material,skyAccess,roomLight,{character:true,cloudClock}),
     skyVisibilityAt:createTransportSkyProbe(skyAccess),
-    compartmentLightAt:createCompartmentLightProbe(roomLight),
+    compartmentLightAt(x,y,z){
+      if(y< -5.25&&z>14)return THREE.MathUtils.smoothstep(-y,5.25,7.5)*(x>12?.61:.74);
+      return navLight(x,y,z);
+    },
     sunVisibilityAt:createTransportSunProbe(data.colliders),
     deckImpulse(point,radius,strength,t){
       tail.userData.impulse(point,radius,strength,t);
@@ -637,6 +664,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
       scene.backgroundIntensity=skyIntensity+.46*flash;
     },
     setActive(active) {
+      cabinView(false);
       tracks.reset();
       spray.reset();
       steelDeck.material.userData.clearWetImpacts?.();
@@ -645,7 +673,7 @@ export async function buildClassicMap(scene, onProgress = () => {}) {
     },
     source:'cf-transportship-source-port', update(t,dt,camera){
       if(camera)cargoRelief.userData.updateDetailLod(camera.position,t);
-      refit.update(t);
+      refit.update(t,camera);
       dynamics.userData.update(t);
       spray.update();
       rain.update(t);

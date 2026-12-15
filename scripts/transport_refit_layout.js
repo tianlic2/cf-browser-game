@@ -7,6 +7,7 @@ export const well = [-11.45,-4.20,-3.1,-2.35,0,13.8];
 export const shipEdge = 23.18;
 export const wingEnd = 29.4;
 export const outerEnd = 74;
+export const palaceStair = [19.45,22.05,13,21.06];
 export const poolStair = [-21.66,-18.55,11.90,20.92];
 // Aft and forward coamings share the same width and sill. Each side apron
 // stops at the actual outer face of its cabin, not the playable bounds.
@@ -28,7 +29,11 @@ export function extraPlates(rect,bevel) {
   rect(-shipEdge,ax,az,bz);
   rect(bx,-14.68,az,bz);
   rect(-shipEdge,-14.68,bz,wingEnd);
-  rect(15.1,shipEdge,-wingEnd,wingEnd);
+  const [left,right,front,back]=palaceStair;
+  rect(15.1,shipEdge,-wingEnd,front);
+  rect(15.1,left,front,back);
+  rect(right,shipEdge,front,back);
+  rect(15.1,shipEdge,back,wingEnd);
   for(const {sign:s,room,wall,taper,tip} of endDecks){
     const run=(a,b,c,d)=>rect(a,b,Math.min(s*c,s*d),Math.max(s*c,s*d));
     run(-shipEdge,-14.68,wingEnd,wall);
@@ -59,6 +64,12 @@ const fenceCuts = [
 ];
 // Leave the suspended platform and its operating cables above the new crossing.
 const cuts=[hatch,well,...bays,...fenceCuts,
+  // A rendering-only inner hull sheet passes through the new void at -9.37.
+  // Cut just the occupied volume, keeping all cargo floors and the outer skin.
+  [-12.25,22.65,-16.1,-4.03,13.8,53.25],
+  [-22.25,-12.25,-16.1,-5,29.18,53.25],
+  [-22.25,22.25,-16.1,-5,53.25,68.87],
+  [-20.17,20.17,-16.1,-5,68.87,72.18],
   ...endDecks.flatMap(({sign:s,room,wall})=>gates.map(x=>[
     x-gateRadius,x+gateRadius,.026,2.78,Math.min(s*room,s*wall)-.06,Math.max(s*room,s*wall)+.06
   ])),
@@ -112,7 +123,8 @@ export function openShip(data) {
     data.topdown.push({x:19.1*s,z:0,hx:4.1,hz:wingEnd,kind:'walk'});
     data.topdown.push({x:s*shipEdge,z:0,hx:.095,hz:wingEnd,kind:'hull'});
   }
-  data.topdown.push({x:-7,z:8.175,hx:2.65,hz:3.925,kind:'stairs'},
+  data.topdown.push({x:20.75,z:17.03,hx:1.3,hz:4.03,kind:'stairs'},
+    {x:-7,z:8.175,hx:2.65,hz:3.925,kind:'stairs'},
     {x:13.98,z:11.78,hx:1.46,hz:6.22,kind:'bridge'},
     ...[2.84,20.73].map(z=>({x:13.98,z,hx:1.46,hz:2.72,kind:'stairs'})));
   data.bounds.hl=outerEnd+.5;
@@ -151,6 +163,9 @@ export function openShip(data) {
        pt(-10.37,1.1,-2.4384),pt(-10.38,11.37,-5.15),pt(-20.12,11.32,-5.15),pt(-20.1,21.62)],
 
     1:[{x:-18.3,y:deckY,z:-16.8},{x:-18.55,y:deckY,z:1.52},{x:-9.5,y:deckY,z:1.52}],
+    5:[pt(17.73,-25.1),pt(17.54,-8.71),pt(17.56,11.64),pt(20.75,11.64),
+       pt(20.75,25.87,-6.55),pt(10,25.87,-11.15),pt(10,51.42,-11.15),
+       pt(3.76,51.42,-11.15),pt(3.76,41,-15.65),pt(15.38,41,-15.65)],
     4:[{x:13.98,y:deckY,z:-.87},{x:13.98,y:galleryY,z:11.78},{x:13.98,y:deckY,z:24.65}],
     6:[pt(17.7,-25),pt(17.5,-9.3),pt(17.5,4.26),pt(19.21,27.86),pt(18.18,44.6),
        pt(18.18,54.86,3.19),pt(18.18,66.45),pt(3.22,67.95),pt(3.12,53.7)]
@@ -237,7 +252,8 @@ export function clearHoldWater(g) {
   for(let i=0;i<index.count;i+=3) {
     const a=index.getX(i),b=index.getX(i+1),c=index.getX(i+2);
     const x=(p.getX(a)+p.getX(b)+p.getX(c))/3,z=-(p.getY(a)+p.getY(b)+p.getY(c))/3;
-    if((x>-14&&x< -2&&z> -2&&z<16)||(x>-24&&x< -10&&z>0&&z<24))continue;
+    if((x>18&&x<22&&z>12&&z<26)||(x>22&&x<23&&z>12&&z<26)||
+       (x>-14&&x< -7&&z>12&&z<20)||(x>-14&&x< -2&&z> -2&&z<16)||(x>-24&&x< -10&&z>0&&z<24))continue;
     keep.push(a,b,c);
   }
   return g.setIndex(keep);

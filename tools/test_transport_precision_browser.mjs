@@ -77,7 +77,7 @@ try{
     assert.equal(validation.close.near+validation.close.far,validation.close.total);
     assert(validation.finite&&validation.coverRange[0]>-.005&&validation.coverRange[1]<.01);
     assert.equal(validation.nails,validation.braces*2);assert(validation.plates>500);
-    assert.equal(audit.map.colliders,1521);assert.equal(audit.map.obstacles,93);
+    assert.equal(audit.map.colliders,2345);assert.equal(audit.map.obstacles,102);
   }
   const views=await page.evaluate(()=>{const t=__tactical,cs=t.colliders().filter(c=>c.roundedFootprint&&c.textures.includes('transportship/texture_234')&&Math.min(c.hx,c.hz)>.45&&c.h-c.y0>.85&&c.y0<.1).sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z));let choice;for(const c of cs){for(const s of [-1,1]){const eye=[c.x+s*(c.hx+1.4),c.y0+1.65,c.z+c.hz+1.8];if(t.skillPlayerMoveAllowed([eye[0],eye[2]],[eye[0]+.001,eye[2]],c.y0)){choice={name:'wood',eye,target:[c.x,(c.h+c.y0)*.5,c.z],box:c};break;}}if(choice)break;}return [choice,{name:'cabinet',eye:[9.4,1.7,-12],target:[12,1.5,-12]},{name:'lane',eye:[7,1.7,-15],target:[7,1,-2]},{name:'hatch',eye:[7,1.35,-12.8],target:[7,.025,-11]}].filter(Boolean);});
   console.log('VIEWS',JSON.stringify(views));const metrics=[];

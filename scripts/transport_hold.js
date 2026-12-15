@@ -95,8 +95,17 @@ function shell(kit) {
   for(const [z0,z1] of [[0,5.15],[7.05,end]])
     block(starboard,starboard+.075,low,-.20,z0,z1,0xffffff,true,'wall');
   block(starboard,starboard+.075,low,mid,5.15,7.05,0xffffff,true,'wall');
-  for(const [z0,z1] of [[-.08,0],[end,end+.08]])
-    block(port,starboard,low,-.20,z0,z1,0xffffff,true,'wall');
+  block(port,starboard,low,-.20,-.08,0,0xffffff,true,'wall');
+  // The former blind end opens between the pipe and the inspection hatch.
+  for(const [a,b] of [[port,-11.18],[-8.92,starboard]])
+    block(a,b,low,-.20,end,end+.08,0xffffff,true,'wall');
+  block(-11.18,-8.92,low+2.26,-.20,end,end+.08,0xffffff,true,'wall');
+  for(const x of [-11.18,-8.92]){
+    box(x,low+1.13,end,.106,2.26,.16,frame);
+    box(x,low+1.13,end-.088,.035,2.26,.027,ochre);
+  }
+  box(-10.05,low+2.24,end,2.34,.10,.22,flange);
+  box(-10.05,low+2.235,end-.112,1.52,.045,.04,0xffda8c,false,'glow');
 
   // Two-tone paint breaks at each sill; the portal remains clear above it.
   for(const y of [low,mid]) {
@@ -105,7 +114,8 @@ function shell(kit) {
       for(const [a,b] of (y===mid?[[0,5.15],[7.05,end]]:[[0,end]]))
         box(starboard-thick/2,y+height/2,(a+b)/2,thick,height,b-a,color);
       for(const z of [thick/2,end-thick/2])
-        box(-7.825,y+height/2,z,7.25,height,thick,color);
+        if(z>1&&y===low)box(-6.56,y+height/2,z,4.72,height,thick,color);
+        else box(-7.825,y+height/2,z,7.25,height,thick,color);
     }
   }
   for(const side of [port+.024,starboard-.024]) {
@@ -116,7 +126,7 @@ function shell(kit) {
     }
   }
   for(const z of [.026,end-.026]){
-    for(const x of [-11.30,-9.70,-6.83,-4.34]) box(x,-2.675,z,.105,4.95,.052,flange);
+    for(const x of (z>1?[-11.30,-6.83,-4.34]:[-11.30,-9.70,-6.83,-4.34])) box(x,-2.675,z,.105,4.95,.052,flange);
     box(-7.825,-.298,z,7.25,.185,.112,frame);
     box(-7.825,mid-.104,z,7.25,.205,.12,frame);
   }

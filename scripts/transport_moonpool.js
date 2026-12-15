@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {deckY} from './transport_refit_layout.js';
+import {deckY} from './transport_refit_layout.js?v=xuanhai-theatre-glass-1';
 
 const low=-5.15, bench=-3.76, tide=-3.42, left=-22.87, right=-11.45;
 const cx=-19.20,cz=4.86,radius=1.78;
@@ -155,8 +155,6 @@ function access(k){
     k.box(x,.075,16.41,.101,.027,9.02,amber);
     k.rail([x,.081,11.91],[x,.081,20.90],1.04,amber);
   }
-  k.box(-20.105,.812,11.90,2.56,.36,.127,black);
-  k.box(-18.51,.797,16.37,.124,.36,2.56,black);
   k.box(-20.105,-.085,11.9,3.11,.304,.094,steel);
   k.rail([-21.7,.064,11.9],[-18.51,.064,11.9],1.04,amber);
   // Leaning side skirt plates keep the tooth-shaped underside from catching light.

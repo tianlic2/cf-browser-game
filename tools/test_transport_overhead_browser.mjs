@@ -34,6 +34,6 @@ try{
  await p.evaluate(y=>{const t=__tactical;t.player.pos.y=y;t.camera.position.set(t.player.pos.x,y+t.player.eyeH,t.player.pos.z);t.camera.rotation.set(0,0,0,'YXZ');t.camera.updateMatrixWorld(true);t.renderer.setRenderTarget(null);t.renderer.clear();t.renderer.render(t.scene,t.camera);},peak);
  const pixels=await p.evaluate(()=>{const t=__tactical;t.renderer.clear();t.renderer.render(t.scene,t.camera);return t.renderer.domElement.toDataURL('image/png').split(',')[1];});
  await writeFile(out+'/overhead-current-gl.png',Buffer.from(pixels,'base64'));
- const map=await p.evaluate(()=>__tactical.mapState());assert.equal(map.colliders,1521);assert.equal(map.obstacles,93);assert.deepEqual(errors,[]);
+ const map=await p.evaluate(()=>__tactical.mapState());assert.equal(map.colliders,2345);assert.equal(map.obstacles,102);assert.deepEqual(errors,[]);
  await writeFile(out+'/overhead-clearance.json',JSON.stringify({result,peak,frames,errors},null,2));console.log({result,peak});
 }finally{await browser.close()}

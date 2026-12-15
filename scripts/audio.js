@@ -1111,12 +1111,15 @@ export class SFX {
   shipStep(surface, weight, landing, x, y, z, blocked=false) {
     if (!this.ready() || this._voices>=this.maxVoices) return;
     const local=x==null, wood=surface==='wood', cloth=surface==='canvas';
-    const id=cloth?'step':wood?'ship_wood':'ship_steel';
+    // Use the existing hard-floor takes without their steel resonance.
+    // A woven runner rolls off the sole transients and the room return.
+    const marble=surface==='marble', carpet=surface==='carpet';
+    const id=cloth||marble||carpet?'step':wood?'ship_wood':'ship_steel';
     const level=(local?.54:.90)*(.42+.58*weight)*(landing?1.24:1)*(blocked?.58:1);
-    const cutoff=cloth?1250:wood?3600:surface==='wet-steel'?8600:4300;
-    const options={x,y,z,vol:level,rate:landing?.83:1,rateJitter:.055,hrtf:!local,
+    const cutoff=carpet?960:marble?6700:cloth?1250:wood?3600:surface==='wet-steel'?8600:4300;
+    const options={x,y,z,vol:level*(carpet?.73:1),rate:landing?.83:1,rateJitter:.055,hrtf:!local,
       lowpass:blocked?Math.min(cutoff*.72,1250):cutoff,
-      wet:wood?.10:surface==='dry-steel'?.30:.14};
+      wet:marble?.37:carpet?.055:wood?.10:surface==='dry-steel'?.30:.14};
     const body=this._sample(id,options) || this._sample('step',options);
     this._note(landing?'land':'footstep',{id,kind:local?'player':'enemy'},body?'sample':'missing',body?.dur||0);
     if (surface==='wet-steel' && this._voices<this.maxVoices) {

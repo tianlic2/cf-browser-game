@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import {extraPlates,outerEnd,sheerAt,bays, boatZ, deckY as Y, hatch, shipEdge as edge, wingEnd as end} from './transport_refit_layout.js';
+import {extraPlates,outerEnd,sheerAt,bays, boatZ, deckY as Y, hatch, shipEdge as edge, wingEnd as end} from './transport_refit_layout.js?v=xuanhai-theatre-glass-1';
 import {createRefitKit} from './transport_refit_kit.js';
 import {createLifeboat} from './transport_lifeboat.js';
 import {buildGallery} from './transport_gallery.js';
-import {buildHold} from './transport_hold.js';
+import {createPalace} from './transport_palace.js';
+import {buildCoaming} from './transport_palace_access.js';
+import {buildHold} from './transport_hold.js?v=xuanhai-theatre-glass-1';
 import {buildSAR} from './transport_sar.js';
 import {buildResearch} from './transport_research.js';
-import {buildMoonpool} from './transport_moonpool.js';
-import {stationSigns} from './transport_station_signs.js';
+import {buildMoonpool} from './transport_moonpool.js?v=xuanhai-theatre-glass-1';
+import {stationSigns} from './transport_station_signs.js?v=xuanhai-theatre-glass-1';
 import {buildCape} from './transport_capes.js';
 
 const primer=0x384952, zinc=0x9a9d92, gold=0xc29645, railPaint=0xbbb9a6;
@@ -120,6 +122,7 @@ function closeStacks(k){
 
 function wings(k,radar) {
   closeStacks(k);
+  buildCoaming(k);
   extraPlates((a,b,c,d)=>k.collide(a,b,-.2,Y,c,d),(s,taper,tip)=>{
     const slope=(edge-tip)/(outerEnd-taper);
     const deck=k.collide(-edge,edge,-.2,Y,Math.min(s*taper,s*outerEnd),Math.max(s*taper,s*outerEnd));
@@ -186,7 +189,7 @@ function wings(k,radar) {
     [-16.52,16.85,2.83,4.06,2.67,0xbfc7bd],[-20.71,23.92,1.87,2.14,1.72,0xb4c3bd],
     [19.79,-22.36,3.7,2.47,2.87,0xa8b6bc],[16.88,-15.73,2.49,3.8,2.44,0xabb2a6],
     [19.92,-9.54,2.67,2.4,1.86,0xf4e3ca,true],[16.55,-5.51,2.41,2.9,2.24,0xd2c8b1],
-    [20.29,3.73,2.62,3.44,1.89,0xb6bcb2],[18.83,16.85,2.74,2.27,2.63,0xb0bbb5],
+    [20.29,3.73,2.62,3.44,1.89,0xb6bcb2],[20.89,8.72,2.74,2.27,2.63,0xb0bbb5],
     [20.3,23.32,1.83,2.07,1.55,0xe4d9c4,true]
   ]){
     pallet(k,x,z,w,d,h,col,timber);
@@ -294,7 +297,7 @@ function steelPaint(){
   return tex;
 }
 
-export function createRefit(data,original,detail) {
+export function createRefit(data,original,detail,palaceLight) {
   const source=id=>original.getObjectByName('transportship/texture_'+id).material;
   const materials={deck:source(95),wall:source(94),wood:source(234),canvas:source(83),steel:{map:steelPaint()},detail};
   const root=new THREE.Group();root.name='transport-refit';
@@ -312,12 +315,13 @@ export function createRefit(data,original,detail) {
   const boat=createLifeboat();
   boat.group.position.set(-edge,Y,boatZ);
   root.add(boat.group);
+  const palace=createPalace(data,palaceLight);
+  root.add(palace.root);
   root.updateMatrixWorld(true);
   const obstacles=[];
   root.traverse(m=>{
     if(m.isMesh&&!m.userData.decorative&&!m.material.transparent)obstacles.push(m);
   });
-  data.floorY=-5.15;
   root.userData.newBrushCount=data.colliders.length-start;
-  return {root,obstacles,update(t){boat.update(t);for(const tick of animate)tick(t);}};
+  return {root,obstacles,capture:palace.capture,update(t,camera){palace.update(t,camera);boat.update(t);for(const tick of animate)tick(t);}};
 }

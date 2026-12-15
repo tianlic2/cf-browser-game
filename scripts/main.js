@@ -11,7 +11,7 @@ import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_
 // ===== CrossFire FPS - 主游戏（运输船 · 团队竞技 · CF 手感）=====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
-import { SFX } from "./audio.js?v=transport-footstep-cover-1";
+import { SFX } from "./audio.js?v=xuanhai-theatre-glass-1";
 import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
 import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ship-patrol-1";
@@ -593,7 +593,7 @@ function waitForMapEntryLock() {
 async function ensureMapLoaded(id, onProgress = () => {}) {
   if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
   const loaders = {
-    transport: attempt => import('./classic_map.js?v=ship-voyage-2' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
+    transport: attempt => import('./classic_map.js?v=xuanhai-theatre-glass-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),

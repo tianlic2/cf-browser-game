@@ -78,6 +78,6 @@ try{
  runtime.maxViewRise=Math.max(...runtime.frames.map(f=>f.cameraY))-(.0254+1.62);
  assert(runtime.maxViewRise<1.64,'rendered view follows the ordinary arc, not the retracted feet');
  const report={publicQA,results,blocked,landing:landing.at(-1),runtime,beamMaxTop:Math.max(...beam.map(f=>f.y+(f.crouching?1.12:1.78))),map:await p.evaluate(()=>__tactical.mapState()),errors,loop:await p.evaluate(()=>__tactical.loopErrors())};
- assert.equal(report.map.colliders,1521);assert.equal(report.map.obstacles,93);assert.deepEqual(errors,[]);assert.equal(report.loop,0);
+ assert.equal(report.map.colliders,2345);assert.equal(report.map.obstacles,102);assert.deepEqual(errors,[]);assert.equal(report.loop,0);
  await writeFile(out+'/report.json',JSON.stringify(report,null,2));console.log(JSON.stringify({...report,runtime:{...runtime,frames:runtime.frames.length},map:{id:report.map.id,colliders:report.map.colliders,obstacles:report.map.obstacles}}));
 }finally{await browser.close()}

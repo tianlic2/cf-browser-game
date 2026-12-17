@@ -4,7 +4,7 @@ import { createNpcNamePool } from './npc_names.js';
 import { FoxSoldierRig as SoldierRig } from "./fox_soldier.js?v=npc-natural-2";
 import { addEnemyOutline, setTransportOutline } from './enemy_outline.js?v=transport-portrait-1';
 import { makeBlobShadow } from "./blobshadow.js";
-import { intersectsBrush, canMoveThroughBrushes } from "./brush_collision.js?v=zone13-collision-alignment-1";
+import { intersectsBrush, canMoveThroughBrushes, brushCandidates } from "./brush_collision.js?v=ruins-1";
 import { overlapsActors, sweepActorAxis, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { makeAwareness, updateAwareness, awarenessGoal, chooseCover,
@@ -767,7 +767,7 @@ export class Enemy {
     // A ceiling cancels only the upward component; the bot still falls and
     // lands through the same support query.
     const colliders = this.colliders || [];
-    const hitsCeiling = colliders.some(c => intersectsBrush(c, p.x, p.z, nextY,
+    const hitsCeiling = brushCandidates(colliders,p.x,p.z,.08).some(c => intersectsBrush(c, p.x, p.z, nextY,
       .08, 0, ENEMY_HEAD_ROOM, colliders, this.navigation?.surfaceAt,
       this.navigation?.blockerAt));
     if (this.jumpVelocity > 0 && hitsCeiling) {
@@ -927,7 +927,7 @@ export class Enemy {
     }
     const colliders = this.colliders;
     if (!colliders) return null;
-    for (const c of colliders) {
+    for (const c of brushCandidates(colliders,x,z,ENEMY_RADIUS)) {
       if (intersectsBrush(c,x,z,feetY,ENEMY_RADIUS,
         step,ENEMY_HEAD_ROOM,colliders,
         this.navigation?.surfaceAt,this.navigation?.blockerAt)) return c;

@@ -1,3 +1,11 @@
+# 霜林荒寺
+
+在房间的团队竞技、训练模式或浏览模式中选择「霜林荒寺」。穿过山门到达主殿，东侧藏经楼通往上层回廊，西侧钟楼下方的沉水石窟连通地下宫殿和舍利室。选择地图后加载海报，进入对局时再加载场景和造像。
+
+- 主殿坐像、卧佛及展示坐像的[地图海报](assets/map-posters/ruins.jpg)使用或展示了 Scan the World 的 [Clay Seated Buddha at The British Museum, London](https://zenodo.org/records/21377428) 衍生作品，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 署名、非商业使用、相同方式共享。详见[原始许可](assets/lingyin/BUDDHA-SCAN-LICENSE.md)、[坐像改动](assets/lingyin/hall-preview/ruins-icon.md)和[卧佛改动](assets/lingyin/hall-preview/ruins-nirvana.md)。
+- [地宫主佛](assets/lingyin/hall-preview/ruins-palace.md)为独立建模。运行时使用分级几何、分区可见性和静态碰撞索引。
+- 使用 Node.js 22.18 或更新版本，运行 `node tools/test_ruins_rendering.mjs`、`node tools/test_ruins_nirvana.mjs` 和 `node tools/test_ruins_palace_icon.mjs` 检查可见性、射线与造像。安装 Chrome 并执行 `npm ci --prefix lingyin-map` 后，运行 `node tools/test_ruins_routes_browser.mjs` 检查双向通行和场景互动。
+
 # 运输船 · 璇海中庭与潮汐剧院
 
 从右舷救生艇旁的楼梯，或从月池附近的下层货舱进入船内。首层可探访中庭、套房、藏书馆和剧院。沿双梯上二楼，可以前往剧院包厢。继续走花园楼梯，三楼能俯瞰舞台。一楼和三楼的内窗可以双向看见对面的房间，进入剧院请走两侧门洞。

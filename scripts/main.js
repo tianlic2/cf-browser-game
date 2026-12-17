@@ -14,7 +14,7 @@ import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=xuanhai-theatre-glass-1";
 import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
-import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ship-patrol-1";
+import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ruins-1";
 import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
 import { setTransportHandSurfaces } from './transport_hand_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
@@ -42,9 +42,9 @@ import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?
 import { createLookInertiaState, lookInertiaScreenScale,
   pushLookInertia, resetLookInertia, stepLookInertia } from "./viewmodel_look_inertia.js?v=akgold-screen-sway-1";
 import { GroundNavigation } from "./navigation.js?v=lingyin-game-update-1-npc-waypoint-1";
-import { intersectsBrush, brushSupport, brushSupportIsExposed, brushBottom, canMoveThroughBrushes,
+import { indexStaticBrushes, brushCandidates, intersectsBrush, brushSupport, brushSupportIsExposed, brushBottom, canMoveThroughBrushes,
   brushClusterEscape, jumpVelocityForHeightScale, shouldSnapDownToSupport,
-  preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=cf-duck-jump-1";
+  preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=ruins-1";
 import { sweepActorAxis, overlapsActors, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { ViewArms, ARM_ANCHORS, ELBOWS, MAGWELL } from "./viewarms.js?v=orient5";
@@ -531,6 +531,7 @@ const MAP_META = {
   transport: { name: '运输船', poster: './assets/map-posters/transport.jpg' },
   blacktown: { name: '黑色城镇', poster: './assets/map-posters/blacktown.png' },
   lingyin: { name: '灵隐寺', poster: './assets/map-posters/lingyin-layout-v2.jpg' },
+  ruins: { name: '霜林荒寺', poster: './assets/map-posters/ruins.jpg' },
   ...(!PUBLIC_DEPLOY ? {
     bio: { name: '13号地区', poster: './assets/local/cf_bio_candidates/zone13/loading-art-hospital.png' },
   } : {}),
@@ -595,6 +596,7 @@ async function ensureMapLoaded(id, onProgress = () => {}) {
   const loaders = {
     transport: attempt => import('./classic_map.js?v=xuanhai-theatre-glass-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
     blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
+    ruins: () => import('./ruins_map.js').then(m => (scene,progress) => m.buildRuinsMap(scene,progress,sfx)),
     bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
     lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
   };
@@ -635,7 +637,8 @@ async function ensureMapLoaded(id, onProgress = () => {}) {
   }
 }
 async function prepareSelectedMap(id, report = () => {}) {
-  await ensureMapLoaded(id, id === 'lingyin' ? value => report(value * .94) : report);
+  const warmSurfaces = id === 'lingyin' || id === 'ruins';
+  await ensureMapLoaded(id, warmSurfaces ? value => report(value * .94) : report);
   if (id==='transport') await Promise.all([
     mapCatalog[id]?.footSurface && sfx.preloadShipSteps(),
     loadTransportCharacterSurfaces().catch(error=>console.warn('运输船人物表面贴图未就绪，使用原材质。',error)),
@@ -667,13 +670,12 @@ async function prepareSelectedMap(id, report = () => {}) {
   renderer.shadowMap.needsUpdate = true;
   const selected = mapCatalog[id];
   selected.prepareRender?.(renderer,scene,camera);
-  if (id === 'lingyin') {
-    // Prepare Lingyin surface variants behind the loading page rather than
-    // on the first turn. Only this map, not cached maps, is compiled.
+  if (warmSurfaces) {
+    // Compile only the selected temple, including surfaces hidden at spawn.
     await prepareMapMaterials(selected, renderer, camera, scene);
     await prepareMapTextures(selected,renderer);
+    report(1);
   }
-  if (id === 'lingyin') report(1);
 }
 async function startSelectedMap() {
   if (mapLoading || state === 'playing') return;
@@ -1729,7 +1731,9 @@ enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
       blocked=!hasDirectShipSoundPath(footSoundSolids,ear,enemyFootSource);
     }
     sfx.shipStep(surface,weight,landing,x,enemyFootSource.y,z,blocked);
-  } else if (landingStrength===undefined) sfx.footstep(x,1.0,z);
+  } else if (landingStrength===undefined && !mapData?.siteEvents?.foot(x,y,z,false)) {
+    sfx.footstep(x,mapData?.siteEvents ? y+.14 : 1,z);
+  }
 };
 
 // ---------- Public friend room (transport 1V1) ----------
@@ -4504,7 +4508,8 @@ function activateMap(id) {
   // Fit the cached directional shadow to the hull and both raised crane platforms.
   const shadowCamera = sun.shadow.camera;
   const shipShadows = id === 'transport';
-  const shadowSize = shipShadows ? Math.min(4096, renderer.capabilities.maxTextureSize) : 2048;
+  const closeShadows = shipShadows || id === 'ruins';
+  const shadowSize = closeShadows ? Math.min(4096, renderer.capabilities.maxTextureSize) : 2048;
   if (sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
@@ -4515,8 +4520,9 @@ function activateMap(id) {
   shadowCamera.right = shipShadows ? 55 : 90;
   shadowCamera.top = shipShadows ? 49 : 90;
   shadowCamera.bottom = shipShadows ? -28 : -90;
+  if (id === 'ruins') Object.assign(shadowCamera, { left:-50, right:50, top:48, bottom:-38 });
   shadowCamera.updateProjectionMatrix();
-  sun.shadow.normalBias = shipShadows ? .025 : 0;
+  sun.shadow.normalBias = closeShadows ? .025 : 0;
   // At this low sun angle a PCF footprint spans several depths on the same plate.
   sun.shadow.bias = shipShadows ? -.0014 : -.0004;
   worldHemi.color.setHex(renderLook?.hemiSky ?? 0xe0dcd2);
@@ -4537,6 +4543,9 @@ function activateMap(id) {
     (mapData.background?.isTexture ? mapData.background : mapCatalog.transport?.environment);
   colliders = mapData.colliders;
   playerColliders = colliders.filter(collider => !collider.dynamicCover);
+  // Filtering creates a new array, so it cannot use the NPC grid keyed
+  // by the original list. Only the fixed temple opts in here.
+  if (mapData.source === 'ruins') indexStaticBrushes(playerColliders, mapData.bounds);
   playerSkills.bindColliders(colliders);
   obstacleMeshes = mapData.obstacles;
   obstacleFlat = [];
@@ -4977,6 +4986,7 @@ function updateGrenades(dt) {
 
     if (g.kind === "frag") {
       mapData?.deckImpulse?.(p,11,1.35,time);
+      mapData?.siteEvents?.blast(p,time);
       grenadeVfx.explode(p);
       spawnImpact(p, false);
       emit(new THREE.Vector3(p.x, p.y + 0.3, p.z), 0xffaa44, true);
@@ -5574,6 +5584,7 @@ function fire() {
   const dir = localShotDir.clone().applyEuler(_playerShotEuler);
   const origin = new THREE.Vector3();
   camera.getWorldPosition(origin);
+  if(!pellet)mapData?.siteEvents?.shot(origin,time);
   raycaster.set(origin, dir);
   raycaster.far = 300;
 
@@ -5663,6 +5674,7 @@ function fire() {
         }
       }
     } else {
+      mapData?.siteEvents?.hit(h,time);
       const contact=impactVfx.surface(h,true,dir);
       if(contact) sfx.shipImpact(contact);
       else sfx.impact(h.point,'wall');
@@ -5930,6 +5942,7 @@ let enemyFlybyBlocked=0,enemyFlybyPlayed=0;
 function listenerEye(){return enemyEar.set(player.pos.x,
   player.pos.y+player.eyeH+player.landingView+player.stepLift,player.pos.z);}
 function emitEnemyRound(start,end,weaponId,{hit=false}={}){
+  mapData?.siteEvents?.shot(start,time);
   const profile=enemyRoundProfile(weaponId);
   const tracer=impactVfx.tracer(start,end,'enemy',{weaponId,speed:profile.speed});
   if(hit || dead || state!=='playing')return tracer;
@@ -5947,7 +5960,11 @@ function emitEnemyRound(start,end,weaponId,{hit=false}={}){
 }
 function queueEnemyImpact(hit,direction,tracer){
   impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
-    contact=>contact ? sfx.shipImpact(contact) : sfx.impact(hit.point,'wall'));
+    contact=>{
+      mapData?.siteEvents?.hit(hit,time);
+      if(contact)sfx.shipImpact(contact);
+      else sfx.impact(hit.point,'wall');
+    });
 }
 
 // ---------- 敌人感知与开火 ----------
@@ -6604,6 +6621,7 @@ function quitMatchToLobby() {
   clearTrainingTargets(true);
   document.body.classList.remove('bio-playing', 'bio-mutant', 'training-playing', 'browse-playing');
   state = "menu";
+  mapData?.siteEvents?.reset();
   updateMapChoiceUi();
   lockRequestCancelled = true;
   matchPaused = false;
@@ -6954,6 +6972,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- 开始 / 结束 ----------
 function gameStart() {
+  mapData?.siteEvents?.reset(true);
   if (!mapAvailableForMode(selectedMapId)) throw new Error("当前模式不支持这张地图");
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
@@ -7126,6 +7145,7 @@ function endTDM(result) {
   if (result === false) result = "lose";
   if (result === "draw" && kills !== enemyScore) result = kills > enemyScore ? "win" : "lose";
   state = "over";
+  mapData?.siteEvents?.reset();
   cancelAllSkillPreviews();
   playerSkills.endMatch(player);
   matchPaused = false;
@@ -7336,7 +7356,7 @@ function updateTimerHud() {
 // 判据用「底面高过玩家头顶」而不是「高过脚底」：只要 y0 ≥ 脚底 + 身高，人就从底下过。
 function blockedBy(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H,
     ignoreRisingSteps = false, actorHeight = player.crouching ? CROUCH_TOP : PLAYER_TOP) {
-  for (const c of playerColliders) {
+  for (const c of brushCandidates(playerColliders,x,z,PLAYER_RADIUS)) {
     if(ignoreRisingSteps && c.stepSurface)continue;
     if (intersectsBrush(c,x,z,feetY,PLAYER_RADIUS,stepHeight,actorHeight,playerColliders,
       mapData?.surfaceAt,mapData?.blockerAt)) return c;
@@ -7426,7 +7446,7 @@ function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
     if(Number.isFinite(stairSurface))top=Math.max(top,stairSurface);
     return Number.isFinite(top) ? top : (mapData?.floorY ?? 0);
   }
-  for (const c of playerColliders) {
+  for (const c of brushCandidates(playerColliders,x,z,PLAYER_RADIUS)) {
     const surface=brushSupport(c,x,z,mapData?.footSupportRadius??0,playerColliders);
     if (surface > feetY + stepHeight) continue;
     // 悬空物（y0 > 脚底 + 一个台阶）不可能被站在上面 —— 人在它下面，顶面够不着。
@@ -7868,7 +7888,7 @@ function movePlayer(dt) {
   }
   if (vyBefore > 0) {
     const head = prevY + actorHeight;
-    for (const c of playerColliders) {
+    for (const c of brushCandidates(playerColliders,player.pos.x,player.pos.z,PLAYER_RADIUS)) {
       const ceiling = brushBottom(c, player.pos.x, player.pos.z, PLAYER_RADIUS);
       if (ceiling >= head - .001 && ceiling < prevY + peakRise + actorHeight) {
         player.pos.y = Math.min(player.pos.y,ceiling - actorHeight);
@@ -7912,7 +7932,10 @@ function movePlayer(dt) {
       if (mapData?.footSurface) {
         if (impact>.17) sfx.shipStep(mapData.footSurface(player.pos.x,player.pos.y,player.pos.z),impact,true);
         mapData.resetDeckStride?.();
-      } else sfx.land(impact);
+      } else {
+        if(impact>.17)mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true);
+        sfx.land(impact);
+      }
     }
     player.vel.y = 0;
     player.onGround = true;
@@ -7956,7 +7979,10 @@ function movePlayer(dt) {
     }
   } else if (player.onGround && !player.sneaking && hSpeed > 1.4) {
     strideAcc += hSpeed * dt;
-    if (strideAcc >= 2.7) { strideAcc = 0; sfx.footstep(); }
+    if (strideAcc >= 2.7) {
+      strideAcc = 0;
+      if(!mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true))sfx.footstep();
+    }
   } else if (!player.onGround) {
     strideAcc = 2.5; // 落地后尽快踏出第一步
   }

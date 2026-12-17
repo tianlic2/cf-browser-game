@@ -1,0 +1,211 @@
+import * as T from 'three';
+
+export async function templeFinish(){
+  const loader=new T.TextureLoader(),cache=new Map(),materials={};
+  const base=new URL('../assets/lingyin/temple-textures/',import.meta.url);
+  function texture(file,srgb=false){
+    if(!file)return;
+    if(!cache.has(file))cache.set(file,loader.loadAsync(new URL(file,base).href).then(t=>{
+      if(srgb)t.colorSpace=T.SRGBColorSpace;
+      t.wrapS=t.wrapT=T.RepeatWrapping;
+      return t;
+    }));
+    return cache.get(file);
+  }
+  const types={
+    court:['courtyard',0xb9b9b2,.99,.72],
+    paving:['courtyard',0xb9b8b0,.92,.61],
+    stone:['stone',0xbfbcb2,.98,.68],rock:['stone',0x858074,.96,1.1],
+    plaster:['plaster',0xfbf2da,.98,.69],brick:['courtyard',0x8d7867,1,.86],
+    wood:['wood',0xc7b49f,.89,.55],red:['wood-red',0xdeccb5,.82,.62],teal:['wood-teal',0xb8afa5,.93,.58],
+    ridge:['stone',0x777973,.88,.6],roof:['roof',0x909997,.9,.68],
+    bronze:['stone',0x837449,.6,.26,.49],gold:['stone',0xffc865,.51,.36,.53],
+    dark:['wood',0x63594e,.87,.42],moss:['forest-ground',0x728345,1,.6],soil:['forest-ground',0xab9574,1,.64]
+  };
+  await Promise.all(Object.entries(types).map(async([id,[src,color,roughness,strength,metalness=0]])=>{
+    const grain=src.startsWith('wood')?'wood':src,ext=src==='forest-ground'?'.jpg':'.webp';
+    const [map,normalMap,roughnessMap]=await Promise.all([texture(src+'-albedo'+ext,true),
+      texture(grain+'-normal'+ext),['roof','forest-ground'].includes(grain)?null:texture(grain+'-roughness.webp')]);
+    const m=new T.MeshStandardMaterial({color,map,normalMap,roughnessMap,metalness,roughness,vertexColors:true,side:T.DoubleSide,
+      normalScale:new T.Vector2(strength,strength)});
+    materials[id]=m;m.name=id;
+  }));
+  const maps={wear:{value:grainMap()},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
+  for(const [id,mat] of Object.entries(materials))ageMaterial(mat,id,maps);
+  return {materials,bake(brushes){maps.contact.value=groundMap(brushes);}};
+}
+
+// The walls, posts and floors share an octave texture. Channels contain
+// small irregular chips, broad areas of moisture and vertical wash marks.
+function grainMap(){
+  const n=512,a=new Uint8Array(n*n*4);
+  let seed=2741;
+  function noise(w,h){
+    const row=Float32Array.from({length:w*h},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296));
+    return (x,y)=>{
+      const u=x*w/n,v=y*h/n,dx=u%1,dy=v%1,s=u|0,t=v|0,l=(s+1)%w,m=(t+1)%h;
+      return (row[t*w+s]*(1-dx)+row[t*w+l]*dx)*(1-dy)+(row[m*w+s]*(1-dx)+row[m*w+l]*dx)*dy;
+    };
+  }
+  const detail=noise(n,n),a1=noise(6,6),a2=noise(19,19),a3=noise(72,72),a4=noise(156,7);
+  for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++){
+    const m=a1(x,y),f=a2(x,y),h=a3(x,y),d=detail(x,y);
+    a[i++]=255*(m*.19+f*.21+h*.34+d*.26);
+    a[i++]=255*(m*.63+f*.26+h*.11);
+    a[i++]=255*(a4(x,y)*.54+m*.46);
+    a[i++]=255*d;
+  }
+  const t=new T.DataTexture(a,n,n);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
+  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
+  return t;
+}
+
+// R and G are contact terms for the lower court and raised stone floor.
+// B encodes foot traffic from the temple gates, crossings and cloisters.
+// It controls the boundary between the flags and exposed woodland soil.
+function groundMap(brushes){
+  const w=768,h=1024,dx=60/w,dz=80/h;
+  const a=new Uint8Array(w*h*4);a.fill(255);
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const x=(i+.5)*dx-30,z=(j+.5)*dz-40;
+    const line=(u,v,lo,hi,width)=>Math.max(lo-v,v-hi,Math.abs(u)-width);
+    const path=Math.min(line(x,z,-38,39,3.7),line(x-19.5,z,-16,17,3.42),
+      line(x+18,z,-19,17,1.89),line(x-12.97,z,-28,20,1.06),
+      line(x+12.97,z,-28,19,1.04),line(z-3.45,x,-21,23,1.45),line(z-16.5,x,-20,22,1.53),
+      line(z+26.02,x,-18,20,1.14),line(z+32,x,-18,18,1.5),line(z+14,x,10,28,1.53),
+      line(z-13.765,x,20,28,1.27),line(z+20.46,x,-23,-13,1.1),line(x+15.67,z,-27,-18,.98),
+      line(x,z,19.3,29,7.6),line(z+2.95,x,-10,10,1.35));
+    a[(j*w+i)*4+2]=Math.min(255,Math.max(0,139-path*84));
+  }
+  for(const b of brushes)for(let level=0;level<2;level++){
+    const y=level?1.28:0;
+    if(b.h<y+.04||b.y0>y+.4)continue;
+    const r=Math.min(1.75,(b.h-y)*.62+.18);
+    const xmax=Math.min(w,Math.ceil((b.x+b.hx+30+r)/dx)),zmax=Math.min(h,Math.ceil((b.z+b.hz+40+r)/dz));
+    for(let j=Math.max(0,Math.floor((b.z-b.hz+40-r)/dz));j<zmax;j++){
+      for(let i=Math.max(0,Math.floor((b.x-b.hx+30-r)/dx));i<xmax;i++){
+        const x=(i+.5)*dx-30,z=(j+.5)*dz-40;
+        let d=Math.hypot(Math.max(0,Math.abs(x-b.x)-b.hx),Math.max(0,Math.abs(z-b.z)-b.hz),Math.max(0,b.y0-y));
+        if(b.planes)for(const p of b.planes)if(!p[1])d=Math.max(d,p[0]*x+p[2]*z-p[3]);
+        const idx=(j*w+i)*4+level;
+        a[idx]=Math.min(a[idx],255*(1-.54*Math.exp(-9*d)-.27*Math.max(0,1-d/r)**2));
+      }
+    }
+  }
+  const t=new T.DataTexture(a,w,h);
+  t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;
+  return t;
+}
+
+function ageMaterial(m,id,maps){
+  const timber=['wood','red','teal'].includes(id);
+  const ground=id==='court',floor=id==='paving',alloy=id==='bronze'||id==='gold';
+  const lime=id==='plaster'||id==='brick';
+  const kind=alloy?'alloy':timber||floor||ground||lime||id==='roof'?id:'mineral';
+  m.customProgramCacheKey=()=> 'ruins-'+kind;
+  m.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:maps.contact,
+      earthColor:maps.earth,earthDetail:maps.earthNormal});
+    shader.vertexShader='varying vec3 vGarden;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nvGarden=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader=`varying vec3 vGarden;
+      uniform sampler2D grainPattern,courtMask,earthColor,earthDetail;
+      `+shader.fragmentShader
+    .replace('#include <color_fragment>',`#include <color_fragment>
+      vec3 loc=vGarden;
+      vec2 surface=${ground||floor?'loc.xz':'vec2(loc.x+loc.z,loc.y+.27*loc.z)'};
+      ${timber?`
+        if(loc.x>27.9 && abs(loc.z)<16.2)
+          surface=loc.y<.025?vec2(loc.z,loc.x)*1.33:surface*1.6;
+      `:''}
+      vec4 grit=texture2D(grainPattern,surface*.38);
+      vec4 seep=texture2D(grainPattern,surface*.121);
+      float roughPatch=grit.r*.73+seep.g*.27;
+      float baseY=(abs(loc.x)<11.52 && abs(loc.z+14.)<7.02 && loc.y>=1.27)?1.28:0.;
+      float foot=1.-smoothstep(.02,.18+grit.g*.87,loc.y-baseY);
+      float algae=smoothstep(.59,.755,roughPatch+.132*foot);
+      float damp=0.;
+      ${timber?`
+        float stripped=smoothstep(.551,.668,roughPatch*.73+grit.b*.27+foot*.072);
+        vec3 oak=vec3(.098,.061,.034)*(.42+.87*grit.b);
+        diffuseColor.rgb=mix(diffuseColor.rgb*${id==='red'?'1.84':id==='teal'?'1.95':'1.45'},oak,stripped);
+        diffuseColor.rgb+=vec3(.013,.008,.005);
+        diffuseColor.rgb*=mix(.62,1.04,smoothstep(.08,.98,grit.b*.68+seep.r*.32));
+        diffuseColor.rgb*=.70+.43*grit.b+.29*seep.g-.26*foot;
+        `:alloy?`
+        diffuseColor.rgb=mix(diffuseColor.rgb*1.45,vec3(.054,.125,.092),smoothstep(.55,.75,roughPatch));
+        `:`
+        diffuseColor.rgb*=.54+grit.r*.42+.52*seep.g;
+        diffuseColor.rgb*=1.-.19*foot;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.084,.096,.031)*(.37+grit.a),algae*.86);
+      `}
+      ${lime?`
+        // Rising damp collects above the stone skirt, rain leaches narrow
+        // vertical streaks. Keep the direction upright on both wall axes.
+        float tide=1.-smoothstep(.23,1.84,loc.y-.35*seep.g+.56*(grit.r-.5));
+        float runnel=smoothstep(.41,.79,.61*grit.b+.39*seep.b);
+        float bloom=smoothstep(.51,.72,.43*grit.r+.26*seep.g+.19*runnel+.27*tide);
+        diffuseColor.rgb*=1.-.31*runnel-.33*tide;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.047,.065,.024)*(.42+grit.a),bloom*.77);
+        ${id==='brick'?`
+          if(loc.y<1.74 && (abs(loc.x)>27.32 || abs(loc.z)>38.32 || abs(loc.z-24.)<.31)){
+            vec2 bed=vec2((loc.x+loc.z)/.35,(loc.y-1.74)/.154);
+            bed.x+=.5*mod(floor(bed.y),2.);
+            vec2 grout=abs(fract(bed)-.5);
+            vec2 fade=max(vec2(.012),fwidth(bed));
+            vec2 joint=smoothstep(vec2(.481,.46)-fade,vec2(.481,.46)+fade,grout);
+            diffuseColor.rgb*=1.-.53*max(joint.x,joint.y)*(1.-smoothstep(.21,.53,fade.y));
+          }
+        `:''}
+      `:''}
+      ${id==='roof'?`
+        float lichen=smoothstep(.59,.744,.54*grit.r+.46*seep.g+.096*foot);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.068,.081,.028)*(.52+grit.a),lichen*.67);
+      `:''}
+      ${ground||floor?`
+        vec3 cover=texture2D(courtMask,loc.xz/vec2(60.,80.)+.5).rgb;
+        float shade=${ground?'cover.r':'mix(1.,cover.g,smoothstep(1.23,1.28,loc.y))'};
+        ${ground?`
+        float paving=smoothstep(.24,.66,cover.b+1.24*(roughPatch-.5)+.5*(seep.g-.5)-.29*(1.-shade));
+        vec2 dirtUV=loc.xz*.207;
+        vec3 soil=texture2D(earthColor,dirtUV).rgb;
+        soil*=mix(vec3(.47,.48,.28),vec3(1.08,.91,.66),grit.g);
+        // Disturbed soil and damp moss feather into the surviving flags.
+        float verge=1.-smoothstep(.18,.83,cover.b+.26*(grit.g-.5));
+        float bedMoss=smoothstep(.47,.72,roughPatch+.19*verge+.19*(1.-shade)-.094);
+        soil*=mix(vec3(.87,.79,.67),vec3(.33,.51,.21),bedMoss);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.54,.67,.36),bedMoss*verge);
+        diffuseColor.rgb=mix(soil,diffuseColor.rgb,paving);
+        damp=paving*smoothstep(.59,.7,seep.g*.51+grit.g*.36+grit.r*.13);
+        `:''}
+        diffuseColor.rgb*=shade*(1.-.3*damp);
+        ${floor?`
+          vec2 aisle=abs(loc.xz-vec2(0.,-14.));
+          float interior=(1.-smoothstep(4.9,7.,aisle.y))*(1.-smoothstep(9.,11.45,aisle.x));
+          float landing=1.-smoothstep(.02,.59,abs(loc.y-1.28));
+          float wetEdge=smoothstep(.46,.71,seep.g*.4+grit.r*.27+grit.g*.33-.24*shade+.13);
+          damp=wetEdge*interior*landing;
+          diffuseColor.rgb*=1.-.24*interior-.31*damp;
+        `:''}
+      `:''}
+    `)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+(grit.g-.45)*.15,.36,.98);
+      roughnessFactor=mix(roughnessFactor,.24+.13*grit.r,damp);`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      ${ground?`
+      vec3 soilN=texture2D(earthDetail,dirtUV).xyz*2.-1.;
+      normal=normalize(mix(normalize(tbn*vec3(soilN.xy*.72,soilN.z)),normal,paving));
+      normal=normalize(mix(normal,nonPerturbedNormal,damp*.81));`:''}
+    `)
+    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+      ${timber||alloy?`
+      // A warm floor bounce keeps the lower brackets readable in deep shade.
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.26,.2,.14)*(1.-smoothstep(1.,11.,loc.y));
+      float lanternWell=1.-smoothstep(1.7,5.,length(loc-vec3(0.,8.,-15.86)));
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.38,.28,.17)*lanternWell;
+      `:''}
+    `);
+  };
+}

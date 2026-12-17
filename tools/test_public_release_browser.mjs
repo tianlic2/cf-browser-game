@@ -10,7 +10,7 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report=[];
 try{
- for(const map of (process.argv[2]?.split(',') || ['transport','blacktown','lingyin'])){
+ for(const map of (process.argv[2]?.split(',') || ['transport','blacktown','lingyin','ruins'])){
   const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],requests=[];let bytes=0;
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
@@ -38,8 +38,8 @@ try{
   const bootMs=Date.now()-start,bootBytes=bytes;
   const lobby=await page.evaluate(()=>({packs:__tactical.lobbyData().inventory?.packs?.length,
    maps:[...document.querySelectorAll('[data-map]')].filter(n=>!n.hidden).map(n=>n.dataset.map)}));
-  assert.deepEqual(lobby.maps,['transport','blacktown']);
-  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['transport','blacktown','lingyin']);
+  assert.deepEqual(lobby.maps,['transport','blacktown','ruins']);
+  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['transport','blacktown','lingyin','ruins']);
   assert(!requests.some(p=>/harbor_|\/hbr7\/|\/m4_ironbeast\/|\/kukri_dragon\/|\/assets\/local\/(?!fox_npc)/.test(p)), 'no complex weapon downloads');
   if(map==='lingyin')await page.locator('[data-mode="browse"]').click();
   if(map!=='transport')await page.locator(`[data-map="${map}"]`).click();

@@ -1,4 +1,37 @@
 // Shared Source-brush collision. Coordinates and planes use metres, Y up.
+// Only opt in maps whose original brushes stay fixed. Skills append/remove
+// covers after the static prefix. Keep those live, even on same-size swaps.
+const brushGrids = new WeakMap();
+const CELL = 2, PAD = .5;
+export function indexStaticBrushes(colliders, {hw,hl}) {
+  const width = Math.ceil(2*hw/CELL), depth = Math.ceil(2*hl/CELL);
+  const cells = Array.from({length:width*depth}, () => []);
+  for (const c of colliders) {
+    const x0 = Math.max(0, Math.floor((c.x-c.hx-PAD+hw)/CELL));
+    const x1 = Math.min(width-1, Math.floor((c.x+c.hx+PAD+hw)/CELL));
+    const z0 = Math.max(0, Math.floor((c.z-c.hz-PAD+hl)/CELL));
+    const z1 = Math.min(depth-1, Math.floor((c.z+c.hz+PAD+hl)/CELL));
+    for (let z=z0; z<=z1; z++) for (let x=x0; x<=x1; x++) cells[z*width+x].push(c);
+  }
+  brushGrids.set(colliders, {hw,hl,width,depth,cells,length:colliders.length});
+}
+
+export function brushCandidates(colliders,x,z,radius) {
+  const grid = brushGrids.get(colliders);
+  if (!grid || radius>PAD || colliders.length<grid.length) return colliders;
+  const ix = Math.floor((x+grid.hw)/CELL), iz = Math.floor((z+grid.hl)/CELL);
+  if (!(ix>=0 && ix<grid.width && iz>=0 && iz<grid.depth)) return colliders;
+  const local = grid.cells[iz*grid.width+ix];
+  let result = local;
+  for (let i=grid.length; i<colliders.length; i++) {
+    const c = colliders[i];
+    if (Math.abs(x-c.x)>c.hx+PAD || Math.abs(z-c.z)>c.hz+PAD) continue;
+    if (result===local) result=local.slice();
+    result.push(c);
+  }
+  return result;
+}
+
 export function brushContainsPoint(c, x, y, z, epsilon = 1e-5) {
   if (Math.abs(x-c.x) > c.hx+epsilon || Math.abs(z-c.z) > c.hz+epsilon ||
       y < (c.y0 ?? 0)-epsilon || y > c.h+epsilon) return false;
@@ -131,13 +164,13 @@ export function canMoveThroughBrushes(colliders, fromX, fromZ, toX, toZ,
   feet = 0, radius = .45, step = .5, height = 1.78, surfaceAt = null,
   blockerAt = null) {
   let next = null;
-  for (const c of colliders) {
+  for (const c of brushCandidates(colliders,toX,toZ,radius)) {
     if (intersectsBrush(c, toX, toZ, feet, radius, step, height, colliders,
       surfaceAt,blockerAt)) (next ||= []).push(c);
   }
   if (!next?.length) return true;
   let current = null;
-  for (const c of colliders) {
+  for (const c of brushCandidates(colliders,fromX,fromZ,radius)) {
     if (intersectsBrush(c, fromX, fromZ, feet, radius, step, height, colliders,
       surfaceAt,blockerAt)) (current ||= []).push(c);
   }

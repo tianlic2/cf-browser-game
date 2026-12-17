@@ -1,6 +1,10 @@
 # CrossFire
 
-2026-11-17 GitHub Pages 精简版：三个主武器背包保留 AK-47、M4A1（普通）、巴雷特，配沙漠之鹰（普通）、近战与三种投掷物。复杂枪械、炫金雷神、屠龙及额外模型皮肤保留本地，不打包、不预载；运输船、黑色城镇和灵隐寺仍在进入地图时按需加载。公开版不包含 Zone 13。
+[在线游玩](https://tianlic2.github.io/cf-browser-game/) · [更新记录与资源说明](PUBLIC_RELEASE.md)
+
+在房间选择「霜林荒寺」可进入深秋山寺。沿西侧钟楼下行，经沉水石窟前往地下宫殿和舍利室。支持团队竞技、训练模式和浏览模式。运输船、黑色城镇和灵隐寺仍按需加载，灵隐寺仅供浏览。真人联机仍使用运输船。
+
+公开版保留八个背包。前三个使用 AK-47、M4A1（普通）、巴雷特，其他背包的皮肤使用公开模型。仅本地许可的武器及 Zone 13 不随公开版发布。
 
 运行 `python3 tools/prepare_public_release.py /private/tmp/cf-public-release` 生成独立公开目录，再运行 `node tools/test_public_release_browser.mjs` 验证。该目录不改变本地完整版；`public-release.json` 列出包体统计与排除项。
 

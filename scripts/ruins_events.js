@@ -4,15 +4,16 @@ import * as T from 'three';
 
 function acoustics(audio){
   const live=new Set(),sounds=new Map();
-  let ringAt=-10,stepAt=-10,drumAt=-10;
+  let ringAt=-10,stepAt=-10,drumAt=-10,chimeAt=-10;
   function buffer(kind){
     if(sounds.has(kind))return sounds.get(kind);
-    const rate=22050,length=kind==='bell'?4.7:kind==='drum'?2.4:kind==='drop'?.31:.38;
+    const rate=22050,length=kind==='bell'?4.7:kind==='drum'?2.4:kind==='chime'?1.4:kind==='drop'?.31:.38;
     const data=audio.ctx.createBuffer(1,Math.ceil(rate*length),rate),out=data.getChannelData(0);
     // An unequal pair of low partials gives the beating of cast bronze.
     const modes=kind==='bell'?[[99,.22,1.67],[101,.23,1.81],[203,.19,1.1],[265,.114,.77],
       [454,.17,.61],[672,.086,.45],[911,.059,.38],[1524,.041,.21]]:
       kind==='drum'?[[174,.34,.61],[278,.18,.37],[517,.14,.65],[798,.097,.33],[1435,.081,.104]]:
+      kind==='chime'?[[293.66,.30,.52],[440,.14,.39],[587.3,.20,.33],[590,.12,.35],[882,.09,.22]]:
       kind==='wood'?[[106,.29,.047],[179,.29,.051],[402,.065,.036]]:[];
     let low=0,prev=0;
     for(let i=0;i<out.length;i++){
@@ -54,13 +55,16 @@ function acoustics(audio){
     }else if(kind==='drum'){
       if(now-drumAt<.32)return;
       drumAt=now;
+    }else if(kind==='chime'){
+      if(now-chimeAt<.18)return;
+      chimeAt=now;
     }else if(!local){
       if(now-stepAt<.046)return;
       stepAt=now;
     }
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer(kind);
-    if(kind!=='bell'&&kind!=='drum')source.playbackRate.value=.93+Math.random()*.146;
+    if(kind!=='bell'&&kind!=='drum'&&kind!=='chime')source.playbackRate.value=.93+Math.random()*.146;
     gain.gain.value=volume;
     source.connect(gain);
     if(local)audio.send(gain,.12);
@@ -69,7 +73,7 @@ function acoustics(audio){
     live.add(source);source.start();
   }
   return {play,clear(){
-    ringAt=stepAt=drumAt=-10;
+    ringAt=stepAt=drumAt=chimeAt=-10;
     for(const s of live)s.stop();
     live.clear();
   }};
@@ -165,6 +169,7 @@ export function templeEvents(root,audio,wheel){
   let turned=-20,spin=0,phase=0;
   return {
     shot:birds.start,
+    chime(p){if(active)sound.play('chime',p.x,p.y,p.z,.30);},
     blast(p,t){birds.start(p,t);chips.start(p,t);},
     hit(hit,t){
       if(wheel&&hit.object?.parent===wheel){

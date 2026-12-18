@@ -18,10 +18,11 @@ import { memorial } from './ruins_memorial.js';
 import { buildLibrary } from './ruins_library.js';
 import { buildGrotto } from './ruins_grotto.js';
 import { reclining, loadCarving } from './ruins_reclining.js';
-import { templeEvents } from './ruins_events.js';
+import { templeEvents } from './ruins_events.js?v=ruins-wards-1';
 import { graveyard, buildHeights } from './ruins_heights.js';
 import { loadPalaceCarving } from './ruins_palace_icon.js';
 import { buildPalace } from './ruins_palace.js';
+import { templeWards } from './ruins_wards.js';
 
 const bounds={hw:36,hl:39};
 const sunPosition=[-46,65,33];
@@ -89,8 +90,9 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const player=[[0,0,35],[-3,0,34],[3,0,34],[-5.7,0,35],[5.7,0,35],[0,0,37]];
   const enemy=[-21,-16,-11,-6,-2,2,6,12,17,22].flatMap(x=>[[x,0,-33.5],[x,0,-36.7]]);
   const siteEvents=templeEvents(root,audio,updatePalace.wheel);
+  const wards=templeWards(root,world.getObjectByName('ruins-palace'),siteEvents.chime);
   world.updateMatrixWorld(true);scene.add(world);onProgress(1);
-  return {name:'霜林荒寺',source:'ruins',siteEvents,visuals:[world],colliders,obstacles,topdown,bounds,
+  return {name:'霜林荒寺',source:'ruins',siteEvents,wards,visuals:[world],colliders,obstacles,topdown,bounds,
     spawns:{player,enemy},spawnYaws:{player:player.map(([x])=>Math.atan2(x,17))},
     // Restore the last footing below the lowest actual slab (-16.2 m).
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,
@@ -109,6 +111,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       // Let the pool reset its crossing detector even when we leave the grotto.
       updatePool(t,dt,camera);
       updatePalace(t,camera);
+      wards.update(t,camera);
     },
     environment:sky,background:sky,fog:new T.FogExp2(0xd3d5ca,.016),
     renderLook:{sunPosition,sunIntensity:3.93,sunColor:0xffdfae,exposure:1.09,

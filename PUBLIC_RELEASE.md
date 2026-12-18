@@ -2,6 +2,10 @@
 
 在房间的团队竞技、训练模式或浏览模式中选择「霜林荒寺」。穿过山门到达主殿，东侧藏经楼通往上层回廊，西侧钟楼下方的沉水石窟连通地下宫殿和舍利室。选择地图后加载海报，进入对局时再加载场景和造像。
 
+全图 87 尊佛像各有独立护罩。平时看不见护罩，弹道、近战和爆炸伤害仍会被挡住。命中时，金色莲纹从接触点展开，伴随钟声。最后一次受击后，护罩保持 1.2 秒，再用 0.8 秒淡出。人物通行不受影响。
+
+可运行 `node tools/test_ruins_ward_layout.mjs` 和 `node tools/test_ruins_wards.mjs` 检查覆盖范围和拦截判定。安装下文所列浏览器依赖后，运行 `node tools/test_ruins_wards_browser.mjs` 检查六个机位的显隐、近战与手雷拦截，以及换图清理。
+
 - 主殿坐像、卧佛及展示坐像的[地图海报](assets/map-posters/ruins.jpg)使用或展示了 Scan the World 的 [Clay Seated Buddha at The British Museum, London](https://zenodo.org/records/21377428) 衍生作品，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 署名、非商业使用、相同方式共享。详见[原始许可](assets/lingyin/BUDDHA-SCAN-LICENSE.md)、[坐像改动](assets/lingyin/hall-preview/ruins-icon.md)和[卧佛改动](assets/lingyin/hall-preview/ruins-nirvana.md)。
 - [地宫主佛](assets/lingyin/hall-preview/ruins-palace.md)为独立建模。运行时使用分级几何、分区可见性和静态碰撞索引。
 - 使用 Node.js 22.18 或更新版本，运行 `node tools/test_ruins_rendering.mjs`、`node tools/test_ruins_nirvana.mjs` 和 `node tools/test_ruins_palace_icon.mjs` 检查可见性、射线与造像。安装 Chrome 并执行 `npm ci --prefix lingyin-map` 后，运行 `node tools/test_ruins_routes_browser.mjs` 检查双向通行和场景互动。

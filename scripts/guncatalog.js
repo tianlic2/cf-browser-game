@@ -1,3 +1,4 @@
+import {finishWorld} from './editions/world.js';
 // ===== 世界枪械目录（敌人手持 + 地面掉落物）=====
 //
 // 玩家那把枪是给**视模**定标的（最长边 def.targetLen、枪口朝本地 -z，见 main.js 的 loadWeapon）。
@@ -195,12 +196,14 @@ export function buildGunCatalog(guns, models = {}) {
       const w = makeVariant(model, modelYaw, 0);
       paintSkin(w, id, skin.id);
       mergeByMaterial(w); // 必须在 paintSkin **之后**：分组键 matName 与属性核验都要看上完漆的结果
+      if(skin.finish)finishWorld(w,id,skin.id,false);
       world[skin.id] = w;
 
       const e = makeVariant(model, modelYaw + Math.PI, RIFLE_LEN);
       paintSkin(e, id, skin.id);
       darkenForEnemy(e); // 必须在 paintSkin **之后**（上漆会覆盖颜色）
       mergeByMaterial(e); // 同上，且必须在 darkenForEnemy 之后（压暗是逐材质的）
+      if(skin.finish)finishWorld(e,id,skin.id,true);
       enemy[skin.id] = e;
     }
     cache[id] = { world, enemy };

@@ -54,7 +54,7 @@ import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
   skinsFor, findSkin, isSkinned, skinLabel, paintSkin, modelOf, allModelSkins,
 } from "./skins.js?v=editions-1";
-import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=editions-1";
+import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=atelier-1";
 import { Chat } from "./chat.js";
 import { makeBlobShadow } from "./blobshadow.js";
 // IBL 去蓝的唯一实现（规则、推导与**实测的剂量–反应**都在 envtame.js 的文件头）
@@ -62,7 +62,7 @@ import { tameEnvIntensity as tameWorldEnv } from "./envtame.js";
 import { weaponIconSvg, headshotBadgeSvg, killMedalSvg } from "./icons.js?v=hbr7-1";
 import { Minimap, mmVisible } from "./minimap.js";
 import { Lobby } from "./lobby.js?v=room-ui-1";
-import { weaponPreview } from "./weapon_preview.js?v=cf-vanilla-side-1";
+import { weaponPreview } from "./weapon_preview.js?v=atelier-1";
 import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
 import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
 import { applyShotRecoil, stepShotRecoil, resetShotRecoil } from "./shot_recoil.js?v=firing-range-1";
@@ -1705,7 +1705,7 @@ let flashT = 0, flashDur = 0, flashIntensity = 0;
 
 const sfx = new SFX();
 const editions = PUBLIC_DEPLOY
-  ? (await import('./editions/public.js')).publicEditions(scene,sfx)
+  ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx)
   : null;
 const enemyManager = new EnemyManager(scene, 60);
 const enemyFootSource=new THREE.Vector3();

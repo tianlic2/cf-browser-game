@@ -1,9 +1,21 @@
 import * as THREE from 'three';
+import {publicDeployment} from './public_weapons.js';
+import {editionPacks} from './editions/catalog.js';
+const cards=new Map();
+if(publicDeployment()){
+  for(const {primary,secondary,skin} of editionPacks){
+    for(const id of [primary,secondary,'knife']){
+      cards.set(id+':'+skin,'./assets/edition-cards/'+id+'-'+skin+'.webp?v=1');
+    }
+  }
+}
 
 // Inventory thumbnails from the actual loaded models. One render per variant,
 // using the existing WebGL context; never reparent/dispose a live weapon.
 const cache = new Map();
 export function weaponPreview(renderer, source, key, environment, compact = false, bind = null) {
+  const card=cards.get(key.split(':').slice(-2).join(':'));
+  if(card)return card;
   if (!source) return null;
   if (cache.has(key)) return cache.get(key);
   const width=compact?224:512,height=224;

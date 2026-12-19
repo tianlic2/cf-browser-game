@@ -14,13 +14,13 @@ def publish(path):
 def files():
     tracked=subprocess.check_output(['git','ls-files','-z'],cwd=ROOT).decode().split('\0')
     result={p for p in tracked if p and publish(p) and (ROOT/p).is_file()}
-    for folder,glob in [('scripts','*.js'),('scripts/editions','*.js'),('styles','*.css'),('lingyin-map/src','**/*'),
+    for folder,glob in [('scripts','*.js'),('scripts/editions','*.js'),('styles','*.css'),('assets/edition-cards','*.webp'),('lingyin-map/src','**/*'),
         ('assets/classic/m4a1_conv','**/*'),('assets/classic/deagle_conv','**/*'),('assets/transport-materials','**/*'),('assets/lingyin','**/*'),
         ('assets/hud','**/*'),('assets/ui','**/*'),('assets/impact-marks','*.png'),('audio/footsteps/transport','**/*'),
         ('audio/weather','**/*'),('audio/impacts/flyby','**/*')]:
         for p in (ROOT/folder).glob(glob):
             if p.is_file() and publish(p.relative_to(ROOT).as_posix()):result.add(p.relative_to(ROOT).as_posix())
-    for p in ['PUBLIC_RELEASE.md','assets/local/fox_npc/visit-surface.png','assets/map-posters/blacktown.png','.gitattributes','tools/prepare_public_release.py','tools/test_public_release_browser.mjs','tools/test_public_editions_browser.mjs','tools/test_public_ordinary_browser.mjs','tools/test_player_flight_browser.mjs','tools/test_player_skills.mjs','tools/test_enemy_ballistics.mjs','tools/test_enemy_flyby_browser.mjs','tools/test_transport_dynamics_browser.mjs','tools/test_transport_precision_browser.mjs','tools/test_transport_cinematic_browser.mjs','TRANSPORT_VISUAL_REPORT.md','tools/build_bullet_flyby_audio.py']:
+    for p in ['PUBLIC_RELEASE.md','assets/local/fox_npc/visit-surface.png','assets/map-posters/blacktown.png','.gitattributes','tools/prepare_public_release.py','tools/test_public_release_browser.mjs','tools/test_public_editions_browser.mjs','tools/render_public_edition_cards.mjs','tools/test_public_ordinary_browser.mjs','tools/test_player_flight_browser.mjs','tools/test_player_skills.mjs','tools/test_enemy_ballistics.mjs','tools/test_enemy_flyby_browser.mjs','tools/test_transport_dynamics_browser.mjs','tools/test_transport_precision_browser.mjs','tools/test_transport_cinematic_browser.mjs','TRANSPORT_VISUAL_REPORT.md','tools/build_bullet_flyby_audio.py']:
         if (ROOT/p).is_file():result.add(p)
     return sorted(result)
 if __name__=='__main__':

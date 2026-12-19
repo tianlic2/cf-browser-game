@@ -34,7 +34,9 @@
 | 7 | 雷霆 | M4A1 | 沙鹰 | 凤凰斧 |
 | 8 | 帝冕 | 巴雷特 | 沙鹰 | 凤凰斧 |
 
-所有新增效果由 scripts/editions 下的程序生成。公开包继续排除本地专用模型和相关贴图、音频。使用 tools/test_public_editions_browser.mjs 检查公开包的画面、击杀反馈、背包切换与请求边界。
+四个系列共 13 个独立外观。M4A1、AK、巴雷特、沙鹰和凤凰斧沿用公开版骨骼与动作。第一人称和掉落物按各自的模型坐标共享 `scripts/editions/engraving.js` 绘制的镶嵌纹样。公开包继续排除本地专用模型和相关贴图、音频。
+
+仓库、B 键背包及战斗图标使用 `assets/edition-cards/` 的透明 WebP。改过外观后，将 `CF_PUBLIC_ROOT` 指向独立的公开包目录，使用 `CF_RENDER_CARDS=1 CF_EDITION_OUT=artifacts/edition-cards node tools/test_public_editions_browser.mjs` 按实机网格重新出图。复核 13 张 WebP 后只复制这些图片到资源目录，重新打包，再用 `node tools/test_public_editions_browser.mjs` 检查背包、实机外观、掉落回收和近战击杀效果。
 
 # 2026-11-17 轻量公开版验收
 

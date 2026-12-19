@@ -2,6 +2,11 @@ import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {renderCard} from './render_public_edition_cards.mjs';
+// Bake to a staging directory first. Run again without this flag on the
+// assembled site to check the delivered images and all gameplay states.
+const baking=process.env.CF_RENDER_CARDS==='1';
+assert(!baking||!process.env.CF_LIVE);
 const root=resolve(process.env.CF_PUBLIC_ROOT||'/private/tmp/cf-public-release');
 const out=resolve(process.env.CF_EDITION_OUT||'artifacts/public-editions');
 await mkdir(out,{recursive:true});
@@ -18,6 +23,7 @@ try{
  });
  if(!process.env.CF_LIVE)await p.route('**/*',async r=>{
  const u=new URL(r.request().url()),relative=decodeURIComponent(u.pathname).replace(/^\/cf-browser-game\//,'/');let file=resolve(root,'.'+(relative==='/'?'/index.html':relative));
+ if(baking&&relative.startsWith('/assets/edition-cards/'))return r.fulfill({status:204});
  if(u.hostname!=='tianlic2.github.io'||!file.startsWith(root+'/'))return r.abort();
  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
@@ -30,27 +36,140 @@ try{
  const tick=n=>p.evaluate(n=>{for(let i=0;i<n;i++)__tactical.simulationStep(.025)},n);
  const checks={};
  const spawn=await p.evaluate(()=>__tactical.player.pos.toArray());
- async function frame(name){
-   const {image,...stat}=await p.evaluate(()=>{
+ const names=['classic','stock','stock','imperial','eclipse','aurora','thunder','imperial'];
+ const primaries=['ak','cfv_m4a1','barrett','cfv_m4a1','ak','cfv_m4a1','cfv_m4a1','barrett'];
+ const kit=n=>[primaries[n-1],'cfv_deagle','knife'];
+ const cards=new Set(),finishes=new Set();
+ async function backpack(n){
+   await p.locator('.bp-item[data-bp="'+(n-1)+'"]').hover({timeout:6000});
+   const pictures=await p.evaluate(async n=>{
+     const s=__tactical.backpackState();
+     if(!s.open||s.previewBp!==n-1)throw new Error('Backpack preview inactive: '+n);
+     return Promise.all(['primary','secondary','melee'].map(async slot=>{
+       const card=document.querySelector('#bpLoadout .bp-slot-'+slot),img=card?.querySelector('img');
+       if(!img)throw new Error('Missing image: '+n+' '+slot);
+       await img.decode();
+       if(!img.isConnected||!img.naturalWidth||!img.naturalHeight||!img.getClientRects().length)
+         throw new Error('Invalid card: '+n+' '+slot);
+       return {id:card.dataset.weapon,url:img.currentSrc,width:img.naturalWidth,height:img.naturalHeight};
+     }));
+   },n);
+   for(const [i,id] of kit(n).entries()){
+     const key=id+'-'+names[n-1];
+     assert.equal(pictures[i].id,id);
+     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=1',p.url()).href);
+     cards.add(key);
+   }
+   checks['backpack-'+n]=pictures;
+   await render();
+   await p.screenshot({path:resolve(out,'backpack-'+n+'.png'),animations:'disabled'});
+ }
+ // The loop is paused for deterministic animation frames. Refresh both passes
+ // explicitly, including before a browser screenshot of the DOM backpack.
+ function render(capture=false){
+   return p.evaluate(capture=>{
      const t=__tactical,{renderer:r,scene,camera,vmScene,vmCamera}=t;
      camera.updateMatrixWorld(true);r.info.reset();r.setRenderTarget(null);r.clear();r.render(scene,camera);r.clearDepth();r.render(vmScene,vmCamera);
-     const mats=[],awards=[];
+     if(!capture)return;
+     const mats=[],awards=[],atelier=[];
      scene.traverseVisible(o=>{if(/-award$|thunder-strike/.test(o.name))awards.push(o.name)});
-     vmScene.traverseVisible(o=>{if(o.material?.name)mats.push(o.material.name)});
-     return {bp:t.backpackState().curBp+1,id:t.curId(),skin:t.skinState().cur,mats,awards,
+     vmScene.traverseVisible(o=>{
+       const name=o.material?.name;
+       if(name)mats.push(name);
+       if(!name?.includes('-atelier-'))return;
+       const a=o.geometry?.attributes.atelierPos;
+       if(!a||a.itemSize!==3||a.count!==o.geometry.attributes.position.count||!a.array.every(Number.isFinite))
+         throw new Error('Invalid view projection: '+name);
+       atelier.push({name,count:a.count});
+     });
+     return {bp:t.backpackState().curBp+1,id:t.curId(),skin:t.skinState().cur,mats,awards,atelier,
        gl:r.getContext().getError(),image:r.domElement.toDataURL('image/jpeg',.94).split(',')[1]};
-   });
+   },capture);
+ }
+ async function frame(name,n,k){
+   const {image,...stat}=await render(true);
    console.log(name,stat.bp,stat.id,stat.skin,stat.mats.join(' '),stat.gl);
    await writeFile(resolve(out,name+'.jpg'),Buffer.from(image,'base64'));checks[name]=stat;
+   const id=kit(n)[k-1],skin=names[n-1];
+   assert.equal(stat.bp,n);assert.equal(stat.id,id);assert.equal(stat.skin,skin);
+   // Stock weapons retain baked vertex attributes. Only the visible material
+   // determines whether the premium finish is still mounted.
+   const visible=[...new Set(stat.atelier.map(m=>m.name))];
+   assert.deepEqual(visible,n===2?[]:[skin+'-atelier-'+id],name);
+   if(n!==2)finishes.add(id+'-'+skin);
    assert.equal(stat.gl,0);return stat;
  }
+ async function playFrames(){
+   // Use the production pass for the weapon FOV, view lighting and (for
+   // Aurora) the scene colour copied between the world and first-person pass.
+   await p.evaluate(async()=>{
+     const t=__tactical;
+     t.resume();
+     for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);
+     t.pause();
+     if(t.skinState().cur==='aurora'){
+       let captured=false;
+       t.vmScene.traverseVisible(o=>{
+         const u=o.material?.print;
+         if(u?.crystalFrame?.value&&u.crystalSize.value.x>0)captured=true;
+       });
+       if(!captured)throw Error('No current scene texture on crystal finish');
+     }
+   });
+ }
+ async function fireReload(n,k){
+   const current=()=>p.evaluate(()=>({...__tactical.getAmmo(),reloading:__tactical.isReloading()}));
+   const before=await current();
+   await p.mouse.down();await tick(1);await p.mouse.up();await tick(2);
+   const fired=await current();
+   assert.equal(fired.mag,before.mag-1);
+   await tick(69);
+   await p.keyboard.press('r');await tick(23);
+   assert.equal((await current()).reloading,true);
+   await frame(n+'-'+k+'-reload',n,k);
+   await tick(173);
+   const end=await current();
+   assert.equal(end.reloading,false);assert.equal(end.mag,before.mag);
+   checks[n+'-'+k+'-ammo']=[before.mag,fired.mag,end.mag];
+ }
+ async function dropAndRecover(){
+   await p.keyboard.press('g');await tick(27);
+   const dropped=await p.evaluate(()=>{
+     const t=__tactical,item=t.groundItems().find(it=>!it.enemyDrop&&it.slotKind==='primary');
+     if(!item||item.inFlight||!item.inScene||!t.emptySlotState().primary)throw new Error('Primary did not land');
+     // Locate this exact drop by its reported root position, excluding other
+     // guns with the same skin carried by enemies elsewhere in the scene.
+     const root=t.scene.children.find(o=>o.position.toArray().every((v,i)=>Math.abs(v-item.worldPosition[i])<.001));
+     const mats=[];
+     root?.traverseVisible(o=>{
+       if(o.material?.name?.includes('-atelier-')&&o.geometry.attributes.atelierPos?.count===o.geometry.attributes.position.count)
+         mats.push(o.material.name);
+     });
+     t.player.pitch=-.82;
+     return {item,mats};
+   });
+   checks.drop=dropped;
+   assert.equal(dropped.item.id,'cfv_m4a1');assert.equal(dropped.item.skin,'imperial');
+   assert.deepEqual(dropped.mats,['imperial-atelier-cfv_m4a1']);
+   await tick(4);await frame('4-dropped',4,2);
+   await p.keyboard.down('w');await tick(9);await p.keyboard.up('w');await tick(55);
+   const picked=await p.evaluate(()=>{
+     const t=__tactical;
+     t.player.pitch=-.081;
+     return {held:t.backpackState().life.primary,remaining:t.groundItems().filter(it=>!it.enemyDrop).length};
+   });
+   assert.deepEqual(picked,{held:{id:'cfv_m4a1',skin:'imperial'},remaining:0});
+   checks.pickup=picked;
+   await tick(4);await frame('4-picked-up',4,1);
+ }
  await tick(55);
- const names=['classic','stock','stock','imperial','eclipse','aurora','thunder','imperial'];
  assert.deepEqual(await p.evaluate(()=>__tactical.backpackState().skins),names);
  for(const n of [4,5,6,7,8,2]){
    await p.evaluate(pos=>{const t=__tactical;t.setActed(false);t.player.pos.fromArray(pos)},spawn);
    await tick(2);
-   await p.keyboard.press('b');await p.keyboard.press(String(n));await tick(65);
+   await p.keyboard.press('b');
+   if(n!==2&&!baking)await backpack(n);
+   await p.keyboard.press(String(n));await tick(65);
    await p.evaluate(()=>{
      const t=__tactical;t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);
      t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
@@ -59,31 +178,48 @@ try{
    await tick(24);
    for(const k of [1,2,3]){
      await p.keyboard.press(String(k));await tick(60);
-     const f=await frame(n+'-'+k);
-     assert.equal(f.bp,n);assert.equal(f.skin,names[n-1]);
+     if(!baking)await playFrames();
+     const f=await frame(n+'-'+k,n,k);
      const applied=f.mats.some(m=>m.startsWith(names[n-1]+'-'));
      assert.equal(applied,n!==2);
+     if(baking){
+       const key=f.id+'-'+f.skin;
+       if(n!==2&&!cards.has(key)){
+         const image=await p.evaluate(renderCard,{id:f.id,skin:f.skin});
+         await writeFile(resolve(out,key+'.webp'),Buffer.from(image,'base64'));
+         cards.add(key);
+       }
+       continue;
+     }
+     if(n===4&&k===1)await dropAndRecover();
+     if(k<3&&(n!==8||k===1))await fireReload(n,k);
      if(n!==2 && k===3){
        await p.evaluate(()=>{
          const t=__tactical;let e;
          t.scene.traverse(o=>{if(o.userData.enemy&&!o.userData.enemy.dead)e=o.userData.enemy});
          t.player.pos.set(7,.0254,-15);t.player.yaw=Math.PI;t.player.pitch=-.081;
+         // The pickup test moved the player. With RAF paused, the normal
+         // camera-follow pass won't run between placement and the sweep.
+         t.player.vel.set(0,0,0);
+         t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
          e.group.position.set(7,.0254,-13.75);e.group.rotation.y=Math.PI;e.group.updateMatrixWorld(true);
          e.health=1;window.actor=e;t.simulationStep(.025);t.camera.updateMatrixWorld(true);
        });
        await p.mouse.down();await tick(2);await p.mouse.up();await tick(6);
-       const hit=await frame(n+'-hit');
+       const hit=await frame(n+'-hit',n,k);
        assert(await p.evaluate(()=>actor.dead));
        assert(hit.mats.includes('thunder-sweep'));
        assert.equal(hit.awards.length,1);
        await tick(54);
-       const after=await frame(n+'-clear');
+       const after=await frame(n+'-clear',n,k);
        assert(!after.awards.length&&!after.mats.includes('thunder-sweep'));
      }
    }
  }
+ assert.equal(cards.size,13);assert.deepEqual(finishes,cards);
+ checks.combinations=[...cards].sort();
  assert.equal(await p.evaluate(()=>__tactical.loopErrors()),0);
  assert.deepEqual(errors,[]);
  await writeFile(resolve(out,'checks.json'),JSON.stringify(checks,null,2));
- console.log('PASS public editions');
+ console.log(baking?'Baked 13 edition cards':'PASS public editions');
 }finally{await browser.close()}

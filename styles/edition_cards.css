@@ -1,0 +1,245 @@
+/* Public weapon cards. Match the actual artwork so custom loadouts can freely
+   combine series. Ordinary, empty and throwable slots keep their original UI. */
+:is(.inventory-focus-stage,.inventory-slot,.inventory-item,.bp-weapon-card):has(img[src*="-imperial.webp"]) {
+  --alloy: 255, 214, 136;
+  --velvet: #2f231d;
+  --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 1l3.7 5.2L20 11l-3.7-4.8zM1 10l10 8 3-7 6 11 6-11 3 7 10-8-6 16H7zM8 28h24l-1 2H9zm4 4h16l-8 6z'/%3E%3C/svg%3E");
+}
+:is(.inventory-focus-stage,.inventory-slot,.inventory-item,.bp-weapon-card):has(img[src*="-eclipse.webp"]) {
+  --alloy: 206, 175, 255;
+  --velvet: #291d40;
+  --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M6 22A14 14 0 0 1 33 14L29 15A10 10 0 0 0 9 21ZM34 18A14 14 0 0 1 7 26L11 25A10 10 0 0 0 31 19Z'/%3E%3Cellipse cx='20' cy='20' rx='19' ry='4' transform='rotate(-19 20 20)' fill='none' stroke='black' stroke-width='2'/%3E%3C/svg%3E");
+}
+:is(.inventory-focus-stage,.inventory-slot,.inventory-item,.bp-weapon-card):has(img[src*="-aurora.webp"]) {
+  --alloy: 142, 247, 255;
+  --velvet: #10364a;
+  --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 1 23 6H17ZM10 8H30L26 15H14ZM13 17H27L20 39ZM8 9 2 15H11ZM32 9 38 15H29ZM3 17H10L17 35ZM37 17H30L23 35Z'/%3E%3C/svg%3E");
+}
+:is(.inventory-focus-stage,.inventory-slot,.inventory-item,.bp-weapon-card):has(img[src*="-thunder.webp"]) {
+  --alloy: 159, 197, 255;
+  --velvet: #192e55;
+  --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 2 30 1 22 16 31 15 10 39 17 24 10 25ZM30 6H32L39 16 34 26H29L35 16 29 9ZM10 34H8L1 24 6 14H11L5 24 11 31Z'/%3E%3C/svg%3E");
+}
+
+/* Recessed display metal with a soft, series-specific reflection. */
+:is(.inventory-focus-stage,.inventory-slot,.inventory-item):has(img[src*="edition-cards/"]),
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"]) {
+  --metal: rgb(var(--alloy));
+  --foil: linear-gradient(135deg, var(--metal), #fff 40%, var(--metal) 60%, rgba(var(--alloy),.55));
+  --display:
+    linear-gradient(119deg,transparent 20%,rgba(var(--alloy),.035) 20.2%,transparent 38%),
+    radial-gradient(ellipse at 48% 47%,rgba(var(--alloy),.19),transparent 71%),
+    linear-gradient(160deg,#091015,var(--velvet) 48%,#0b1014 87%);
+  position: relative;
+  background: var(--display);
+  border: 1px solid rgba(var(--alloy),.4);
+  box-shadow: inset 0 1px rgba(var(--alloy),.16),inset 0 -1px #070b10;
+  color: #f2f3f5;
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::before,
+.inventory-item:has(img[src*="edition-cards/"])::before,
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"])::before {
+  content: "";
+  pointer-events: none;
+  width: 20px;
+  height: 20px;
+  background: var(--foil);
+  -webkit-mask: var(--crest) center / contain no-repeat;
+  mask: var(--crest) center / contain no-repeat;
+}
+
+/* Inventory hero. Leave the model's studio lighting intact. */
+.inventory-layout .inventory-weapon-image:has(img[src*="edition-cards/"]) {
+  background: none;
+  overflow: visible;
+}
+.inventory-layout .inventory-weapon-image:has(img[src*="edition-cards/"])::after,
+.inventory-focus-stage:has(img[src*="edition-cards/"])::before {
+  content: none;
+}
+.inventory-layout .inventory-weapon-image img[src*="edition-cards/"] {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  filter: drop-shadow(0 6px 5px #010305b3);
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) {
+  min-height: clamp(172px,19vw,264px);
+  background: radial-gradient(ellipse at 29% 60%,rgba(var(--alloy),.14),transparent 51%),var(--display);
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-visual {
+  position: relative;
+  padding: 14px 4%;
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-visual::before {
+  content: "";
+  position: absolute;
+  inset: 5% 0;
+  background: var(--metal);
+  opacity: .065;
+  -webkit-mask: var(--crest) center / contain no-repeat;
+  mask: var(--crest) center / contain no-repeat;
+}
+.inventory-focus-stage .inventory-focus-visual img[src*="edition-cards/"] {
+  filter: drop-shadow(0 14px 10px #000b);
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy {
+  border-color: rgba(var(--alloy),.26);
+  padding: 16px 10%;
+  background: linear-gradient(110deg,rgba(9,14,19,.6),rgba(7,10,15,.92));
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::before {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 16px;
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::after {
+  top: 22%;
+  bottom: 22%;
+  width: 2px;
+  background: linear-gradient(transparent,var(--metal) 40%,var(--metal) 60%,transparent);
+  box-shadow: 0 0 12px rgba(var(--alloy),.35);
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy small {
+  color: var(--metal);
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy strong {
+  color: #faf7f3;
+  font-size: clamp(17px,1.9vw,28px);
+  word-break: keep-all;
+  line-height: 1.3;
+}
+.inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy span {
+  color: #c2c8cd;
+  font-size: 12px;
+}
+@media (max-width: 700px), (max-height: 720px) {
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) {
+    min-height: clamp(140px, 28vh, 190px);
+  }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy {
+    padding: 10px;
+  }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::before {
+    width: 24px;
+    height: 24px;
+    margin-bottom: 8px;
+  }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy small {
+    font-size: 9px;
+    letter-spacing: .05em;
+  }
+}
+/* At phone widths a side caption would leave less room for the model than
+   the small equipment slot. Give the title a single row below the gun. */
+@media (max-width: 520px) {
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) {
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: 144px auto;
+  }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr) auto;
+    align-items: center;
+    gap: 8px;
+    border-left: 0;
+    border-top: 1px solid rgba(var(--alloy),.26);
+  }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::before { margin: 0; }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy::after,
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy small { display: none; }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy strong { margin: 0; font-size: 15px; }
+  .inventory-focus-stage:has(img[src*="edition-cards/"]) .inventory-focus-copy span { margin: 0; font-size: 10px; letter-spacing: 0; }
+}
+
+/* In the collection the crest occupies the unused end of the action row. */
+.inventory-item:has(img[src*="edition-cards/"]) {
+  background: linear-gradient(transparent 38%,#0b1014c9 73%),var(--display);
+}
+.inventory-item:has(img[src*="edition-cards/"])::before {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  width: 17px;
+  height: 17px;
+}
+.inventory-item:has(img[src*="edition-cards/"]) > strong,
+.inventory-slot:has(img[src*="edition-cards/"]) .inventory-slot-info strong {
+  color: var(--metal);
+}
+.inventory-item:has(img[src*="edition-cards/"]) > small,
+.inventory-slot:has(img[src*="edition-cards/"]) .inventory-slot-info small {
+  color: #b8c3cd;
+}
+.inventory-slot:has(img[src*="edition-cards/"]) {
+  background: linear-gradient(105deg,transparent 28%,#0b1014b3 85%),var(--display);
+}
+:is(.inventory-item,.inventory-slot):has(img[src*="edition-cards/"]):not(:disabled):hover {
+  border-color: var(--metal);
+}
+:is(.inventory-item,.inventory-slot):has(img[src*="edition-cards/"]):not(:disabled):hover img {
+  filter: brightness(1.08) drop-shadow(0 6px 5px #010305b3);
+}
+:is(.inventory-item,.inventory-slot).active:has(img[src*="edition-cards/"]) {
+  border-color: #efd17a;
+  box-shadow: inset 3px 0 #efd17a,inset 0 0 0 1px #8b7439;
+}
+.inventory-item.active:has(img[src*="edition-cards/"]) > small { color: #efd17a; }
+
+/* Battle pack. One header line for long gun cards at desktop widths. */
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"])::before {
+  position: absolute;
+  right: 9px;
+  top: 8px;
+}
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"]) .bp-slot-label {
+  padding: 8px 10px 0;
+  color: #bdc9d0;
+  font-size: 11px;
+}
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"]) .bp-weapon-name {
+  color: var(--metal);
+  padding: 0 10px;
+  font-weight: bold;
+}
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"]) .bp-weapon-picture {
+  inset: 44px 10px 22px;
+}
+#backpack .bp-weapon-card img[src*="edition-cards/"] {
+  filter: drop-shadow(0 6px 5px #000b);
+}
+#backpack .bp-weapon-card:has(img[src*="edition-cards/"]) .bp-weapon-detail {
+  color: #d9e2e6;
+  font-weight: bold;
+  letter-spacing: .07em;
+}
+@media (min-width: 535px) {
+  #backpack :is(.bp-slot-primary,.bp-slot-secondary):has(img[src*="edition-cards/"]) .bp-weapon-name {
+    position: absolute;
+    left: 50px;
+    right: 34px;
+    top: 6px;
+    border-left: 1px solid rgba(var(--alloy),.35);
+  }
+  #backpack :is(.bp-slot-primary,.bp-slot-secondary):has(img[src*="edition-cards/"]) .bp-weapon-picture {
+    inset: 30px 12px 22px;
+  }
+}
+@media (max-width: 480px) {
+  /* Keep all eight public tabs visible, even while hovering between kits. */
+  #backpack .bp-list { padding-inline: 8px; gap: 4px; }
+  #backpack .bp-item { flex-shrink: 1; min-width: 28px; }
+  #backpack .bp-item.equipped::after { inset-inline: 25%; }
+  #backpack .bp-slot-melee:has(img[src*="edition-cards/"])::before { content: none; }
+  #backpack .bp-slot-melee:has(img[src*="edition-cards/"]) .bp-slot-label,
+  #backpack .bp-slot-melee:has(img[src*="edition-cards/"]) .bp-weapon-name {
+    padding-inline: 4%;
+    font-size: clamp(10px, 2.9vw, 12px);
+    white-space: normal;
+    word-break: keep-all;
+    text-wrap: balance;
+  }
+}
+

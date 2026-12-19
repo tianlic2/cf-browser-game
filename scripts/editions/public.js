@@ -1,12 +1,11 @@
 import * as T from 'three';
-import {ImperialGold,uniforms} from './gold.js';
+import {makeFinish} from './atelier.js';
+import {project} from './projection.js';
+import {installEditionCards} from './cards.js';
 import {createRegaliaFX} from './regalia.js';
 import {seriesEffects} from './series.js';
-import {night} from './eclipse.js';
-import {bindHorizon,setTide,createMark} from './horizon.js';
-import {sceneGlass,crystal,createCurtain} from './aurora.js';
-import {ThunderMetal} from './storm.js';
-import {facetDistances} from './thunder_finish.js';
+import {createMark} from './horizon.js';
+import {sceneGlass,createCurtain} from './aurora.js';
 import {createThunderArcs} from './thunder_arcs.js';
 import {createThunderStrike} from './thunder_strike.js';
 import {axeSweep} from './sweep.js';
@@ -29,47 +28,33 @@ function bind(id,view,glass){
   basis.setPosition(x,y,z);
   const mount=joint.matrixWorld.clone().invert().multiply(view.root.matrixWorld).multiply(basis);
   const parts=(id==='cfv_m4a1'?view.partMeshes.slice(0,2):[view.gun]).map(mesh=>{
-    const g=mesh.geometry,art=g.attributes.position.clone(),rest=art.clone(),p=new T.Vector3();
-    const inv=basis.clone().invert().multiply(view.root.matrixWorld.clone().invert()).multiply(mesh.matrixWorld);
-    for(let i=0;i<art.count;i++){
+    const g=mesh.geometry,p=new T.Vector3();
+    const coords=new Float32Array(g.attributes.position.count*3);
+    const inv=view.root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+    for(let i=0;i<coords.length/3;i++){
       mesh.getVertexPosition(i,p).applyMatrix4(inv);
-      rest.setXYZ(i,p.x,p.y,p.z);
-      art.setXYZ(i,p.x*48,26+48*p.z,p.y*48);
+      coords.set(project(id,p.x,p.y,p.z),3*i);
     }
-    g.setAttribute('artRest',art);
-    if(id!=='ak'&&id!=='barrett'){
-      g.setAttribute('thunderRest',rest);
-      g.setAttribute('facetDistance',facetDistances(rest));
-    }
+    g.setAttribute('atelierPos',new T.BufferAttribute(coords,3));
     return {mesh,stock:mesh.material};
   });
   const looks=new Map();
   for(const {id:skin} of editionSkins(id)){
-    const u=uniforms();
-    u.tide={value:new T.Vector2()};
-    const materials=parts.map(({stock})=>{
-      const map=stock.map;
-      if(skin==='aurora')return crystal(Object.assign(u,glass.uniforms),map,id);
-      if(skin==='eclipse'){
-        const m=night(u,map,id);
-        bindHorizon(m,u,new T.Vector2(blade?64:40,0),blade?7:3.5,blade);
-        return m;
-      }
-      if(skin==='imperial'){
-        const gold=new ImperialGold({name:'imperial-gold',map,metalness:.98,roughness:.29,
-          anisotropy:.24,envMapIntensity:1.58,side:T.DoubleSide});
-        gold.court=u;return gold;
-      }
-      const m=new ThunderMetal();
-      m.map=map;m.basis=u.royalBasis;
-      m.current.value.set(0,0,+blade,+(kind==='rifle'));
-      return m;
-    });
+    const u={royalBasis:{value:new T.Matrix3()},chronos:{value:0},
+      tide:{value:new T.Vector2()},laurel:{value:0}};
+    if(skin==='aurora')Object.assign(u,glass.uniforms);
+    const materials=parts.map(({stock})=>makeFinish(id,skin,stock,u));
     looks.set(skin,{u,materials});
   }
   let arcs=null,sweep=null;
   if(looks.has('thunder')){
-    arcs=createThunderArcs(kind,blade?[[0,.043,.058],[.68,.043,.061],[.84,.055,.212],[1,.025,.17]]:undefined);
+    // Discharge around the grip, axe poll and blade / rear sight and slide /
+    // M4 carry handle, tapered handguard and front sight.
+    const profile=blade?[[0,.043,.058],[.68,.043,.061],[.84,.055,.212],[1,.025,.17]]:
+      kind==='pistol'?[[0,.068,.117],[.14,.078,.127],[.36,.078,.105],[.78,.062,.096],[1,.053,.084]]:
+      [[0,.050,.051],[.32,.051,.06],[.36,.050,.111],[.62,.048,.094],
+       [.68,.052,.045],[.85,.049,.046],[.91,.032,.098],[1,.028,.017]];
+    arcs=createThunderArcs(kind,profile);
     arcs.root.matrixAutoUpdate=false;arcs.root.matrix.copy(mount);
     arcs.root.visible=false;joint.add(arcs.root);
     if(blade)sweep=axeSweep(view);
@@ -84,25 +69,20 @@ function bind(id,view,glass){
     }
     sweep?.(skin,view.clip,view.seconds/view.duration(view.clip),interval,time);
     if(!look)return;
-    const {u,materials}=look;
+    const {u}=look;
     const select=view.clip==='select',phase=select?T.MathUtils.clamp(view.seconds/view.duration('select'),0,1):0;
     const glow=Math.sin(Math.PI*phase);
     u.royalBasis.value.setFromMatrix4(rotation);
-    u.chronos.value=time;u.ceremony.value=glow;u.sweep.value=24+52*phase;u.laurel.value=pulse;
-    if(skin==='eclipse'){
-      setTide(u,phase,select,false);
-      if(!select)u.tide.value.set(.48+.025*Math.sin(time*1.6),.47+.08*Math.sin(time*2.1));
-    }
-    if(skin==='aurora')u.tide.value.set(phase,glow);
+    u.chronos.value=time;u.laurel.value=pulse;u.tide.value.set(phase,glow);
     if(skin==='thunder'){
       const charge=.14+.86*(interval?Math.sin(Math.PI*view.seconds/view.duration(view.clip)):glow);
-      for(const m of materials){m.current.value.x=time;m.current.value.y=charge;}
       arcs.update(time,charge);
     }
   };
 }
 
 export function publicEditions(scene,sound){
+  installEditionCards();
   const glass=sceneGlass(),rigs=new Map(),rotation=new T.Matrix4();
   const fx={
     imperial:createRegaliaFX(scene),solar:createRegaliaFX(scene,'solar'),

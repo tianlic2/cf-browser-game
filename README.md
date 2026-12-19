@@ -1,3 +1,5 @@
+> **当前版本请先看 [巡卫自制公开版](ORIGINAL_BUILD.md)。** 公开版已更新角色、动作、武器和声音。下方保留旧版本档案，涉及导入资源、打包和测试的旧说明不适用于当前版本。
+
 # CrossFire
 
 [在线游玩](https://tianlic2.github.io/cf-browser-game/) · [更新记录与资源说明](PUBLIC_RELEASE.md)

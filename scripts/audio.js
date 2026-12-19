@@ -1,302 +1,28 @@
-import { PUBLIC_CF_WEAPONS, publicDeployment } from './public_weapons.js';
-import { CF_VANILLA } from './cf_vanilla_catalog.js';
-// ===== 音效系统：采样 + 合成混合（Web Audio API）=====
-//
-// 架构（两句话）：
-//   ① **现实里存在的声音**（枪声 / 脚步 / 命中 / 爆炸 / 倒地 / 拉栓 /
-//      **空枪干击 / 开镜退镜 / 按钮与页签 / 面板开合**）走 `audio/`
-//      里的 CC0 与 CC BY 实录（逐文件署名见 `audio/CREDITS.txt`）；
-//   ② 命中标记保持合成；每杀确认音使用短金属采样，连杀使用 CF 经典英文男声采样。
-//      连杀是明确例外：固定的人声演绎才是还原目标，不使用系统 TTS 或电子音阶。
-//      announcer/ 的游戏语音不是 CC0，来源与归属单列在 audio/CREDITS.txt。
-//   ③ 切枪、换弹、近战攻击只播放对应武器素材包中的原声；没有原声就静音，绝不以
-//      振荡器、噪声、通用枪械录音或点击声补齐。
-//
-// 叙事内采样入口采用「采样优先、合成兜底」，兜底函数是 _playMapped() 的第三个参数：
-//
-//     this._playMapped("shoot", { id: "ak47_fire" }, () => this._shootSynth(kind));
-//
-// 把兜底做成**参数**而不是 `if (this.has(x))` 分支，是为了让「加了采样就忘了回退」在结构上
-// 不可能发生。动作原声与连杀人声是明确例外：缺失时静默降级，避免退回用户明确不要的
-// 合成或通用替代声。
-//
-// ---------------------------------------------------------------------------
-// 三条纪律，改动本文件前先读：
-//
-// ① **绝不用实例字段覆盖原型方法名。** 本类有 30+ 个原型方法（shoot / reload / hit / kill /
-//    hurt / footstep / muffle / send / empty / land / …）。历史上 `ensure()` 里写过
-//    `this.muffle = ctx.createBiquadFilter()`，把同名方法 `muffle()` 整个盖掉，于是
-//    `clearFlash()`（`beginDeath()` / `respawnPlayer()` 的第一行）每次调用都抛
-//    `TypeError: sfx.muffle is not a function` —— 玩家一死死亡面板就不出现，3 秒后
-//    `respawnPlayer` 每帧再抛一次、`update()` 走不完、`renderer.render` 永不执行：
-//    **画面彻底冻住且永远无法复活**（实测踩到，排查了两轮）。
-//    所以：信号链节点沿用 `master` / `hf` / `verb` / `wet` 这几个既有名字（都不是方法名），
-//    **其余新增字段一律加下划线前缀**（`_buffers` / `_voices` / `_scheduled` / `_music` …）。
-//
-// ② **路径必须是文档相对字符串 `"./audio/..."`**。`fetch` 按**文档 URL** 解析，对 GitHub
-//    Pages 的项目页（站点根在 `/<仓库名>/`）是对的。**绝不用
-//    `new URL("./audio/x.ogg", import.meta.url)`** —— 那会解析到 `scripts/audio/...`，
-//    静默 404（控制台只有一行 fetch 失败，游戏照跑）。
-//
-// ③ **排程一律用 Web Audio 的未来时刻 `start(t + delay)`，绝不用 `setTimeout`。**
-//    `__tactical.pause()` 只停 rAF，用 ctx 时间轴才能一起冻住；无头用例也才能定步长快进。
-//    代价是排出去的声音必须能被 `cancelReload()` / `cancelBolt()` 收回（换枪时旧枪的
-//    换弹声不能接着响）。
-//
-// 已知局限（如实记录，不要当成做完了）：
-//   · USP / AWM 当前没有自己的换弹原声，因此换弹保持静音；不会借用 AK 或合成点击声。
-//   · 脚步录音是**混凝土/石材**，而地图是钢甲板 —— 用叠加合成金属环来补偿，不是真钢面脚步。
-// =============================================================================
+import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
+import { SAMPLES, SHIP_STEPS, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
-// ---- 素材表：槽位 id → 一组 stem（每个 stem 展开成 .ogg + .m4a 两个候选 URL）----
-// 变体数 > 1 的槽位在每次播放时轮换（见 _pick），这是「同一段录音听不出在重复」的前提。
-const SAMPLES = {
-  awm_nature_fire: ['./assets/local/awm_nature/audio/awp1.wav'],
-  awm_nature_deploy: ['./assets/local/awm_nature/audio/awp_deploy_trimmed.wav'],
-  awm_nature_out: ['./assets/local/awm_nature/audio/awp_clipout.wav'],
-  awm_nature_in: ['./assets/local/awm_nature/audio/awp_clipin.wav'],
-  awm_nature_bolt: ['./assets/local/awm_nature/audio/awp_bolt.wav'],
-  awm_nature_forward: ['./assets/local/awm_nature/audio/awp_bolt_forward.wav'],
-  m200_fire: ["./assets/local/m200/audio/awp1.wav"],
-  m200_blowback: ["./assets/local/m200/audio/cheytac_blowback.wav"],
-  m200_clipin: ["./assets/local/m200/audio/cheytac_clipin.wav"],
-  m200_clipout: ["./assets/local/m200/audio/cheytac_clipout.wav"],
-  kn57_fire: ["./assets/local/kn57/ak47-1.wav"],
-  kn57_out: ["./assets/local/kn57/rifle_clip_out_1.wav"],
-  kn57_in: ["./assets/local/kn57/rifle_clip_in_1.wav"],
-  kn57_lock: ["./assets/local/kn57/rifle_clip_locked_1.wav"],
-  m200_reload: ["./assets/local/m200/audio/cheytac_dominator_pvp_reload.wav"],
-  m200_reload_tail: ["./assets/local/m200/audio/cheytac_reload.wav"],
-  m200_select: ["./assets/local/m200/audio/cheytac_select.wav"],
-  akgold_clipin: ["./assets/local/akgold/audio/ak47-beast_clipin.wav"],
-  akgold_reload: ["./assets/local/akgold/audio/ak47-beast_reload.wav"],
-  akgold_select: ["./assets/local/akgold/audio/ak47-beast_select.wav"],
-  akgold_fire: ["./assets/local/akgold/audio/ak47-beast_shoot_1.wav",
-    "./assets/local/akgold/audio/ak47-beast_shoot_2.wav"],
-  akgold_gas: ["./assets/local/akgold/audio/ak47ironbeast_gasejection.wav"],
-  scar_fire: ["./assets/local/scar_light/audio/galil-1.wav", "./assets/local/scar_light/audio/galil-2.wav"],
-  scar_select: ["./assets/local/scar_light/audio/scarlight-s-baihu_select.wav"],
-  scar_clipout: ["./assets/local/scar_light/audio/scarlight-s-baihu_r_clipout.wav"],
-  scar_clipin: ["./assets/local/scar_light/audio/scarlight-s-baihu_r_clipin.wav"],
-  axe_festa_attack_1: ["classic/axe_festa/attack_1.wav"],
-  axe_festa_attack_2: ["classic/axe_festa/attack_2.wav"],
-  axe_festa_attack_3: ["classic/axe_festa/attack_3.wav"],
-  axe_festa_put_up: ["classic/axe_festa/put_up.wav"],
-  kukri_dragon_deploy: ["classic/kukri_dragon/deploy.wav"],
-  kukri_dragon_slash1: ["classic/kukri_dragon/slash1.wav"],
-  kukri_dragon_slash2: ["classic/kukri_dragon/slash2.wav"],
-  kukri_dragon_stab: ["classic/kukri_dragon/stab.wav"],
-  kukri_dragon_hit: ["classic/kukri_dragon/hit1.wav", "classic/kukri_dragon/hit2.wav",
-    "classic/kukri_dragon/hit3.wav", "classic/kukri_dragon/hit4.wav"],
-  kukri_dragon_hitwall: ["classic/kukri_dragon/hitwall.wav"],
-  ironbeast_fire: ["classic/ironbeast/fire_1.wav", "classic/ironbeast/fire_2.wav"],
-  ironbeast_reload: ["classic/ironbeast/reload.wav"],
-  ironbeast_clipin_gold: ["classic/ironbeast/clipin_gold.wav"],
-  ironbeast_clipin: ["classic/ironbeast/clipin.wav"],
-  ironbeast_knife_attack: ["classic/ironbeast/knife_attack.wav"],
-  bio_attack: ["bio/attack.wav"],
-  bio_infect: ["./assets/local/cf_bio_candidates/zone13/pak/sound/zombie_infec1.wav",
-    "./assets/local/cf_bio_candidates/zone13/pak/sound/zombie_infec2.wav",
-    "./assets/local/cf_bio_candidates/zone13/pak/sound/zombie_infec3.wav"],
-  bio_mother: ["bio/mother.wav"],
-  bio_death: ["./assets/local/cf_bio_candidates/zone13/pak/sound/grandterminatordie.wav"],
-  bio_countdown: ["bio/countdown.ogg"],
-  bio_breath: ["./assets/local/cf_bio_candidates/zone13/pak/sound/nanoghostbreath5.wav"],
-  bio_supply: ["./assets/local/cf_bio_candidates/zone13/pak/sound/box.wav"],
-  bio_humanwin: ["./assets/local/cf_bio_candidates/zone13/pak/sound/win_human.wav"],
-  bio_zombiewin: ["./assets/local/cf_bio_candidates/zone13/pak/sound/win_zombie1.wav"],
-  bio_bgm: ["./assets/local/cf_bio_candidates/zone13/pak/sound/ok111.wav"],
-  cf_ak_fire: ["classic/ak47_fire.wav"],
-  cf_ak_out: ["classic/ak47_out.wav"],
-  cf_ak_in: ["classic/ak47_in.wav"],
-  cf_ak_bolt: ["classic/ak47_bolt.wav"],
-  cf_m4c_fire: ["classic/m4c_fire.wav"],
-  cf_m4c_out: ["classic/m4c_out.wav"],
-  cf_m4c_in: ["classic/m4c_in.wav"],
-  cf_m4c_bolt: ["classic/m4c_bolt.wav"],
-  deagle_festa_fire: ["classic/deagle_festa/fire_1.wav", "classic/deagle_festa/fire_2.wav"],
-  deagle_festa_select: ["classic/deagle_festa/select.wav"],
-  deagle_festa_blowback: ["classic/deagle_festa/blowback.wav"],
-  deagle_festa_clipout: ["classic/deagle_festa/clipout.wav"],
-  deagle_festa_clipin: ["classic/deagle_festa/clipin.wav"],
-  deagle_festa_del_blowback: ["classic/deagle_festa/del_blowback.wav"],
-  cf_grenade_pin: ["classic/grenade_pin.wav"],
-  cf_grenade_explode: ["classic/grenade_explode.wav"],
-  cf_grenade_flash: ["classic/grenade_flash.wav"],
-  cf_grenade_smoke: ["classic/grenade_smoke.wav"],
-  // 「Fire in the hole!」—— 玩家**丢出**投掷物那一下喊的一声（素材由用户提供，见 `vo/`
-  // 这一层目录的用意、以及下方 `fireInTheHole()` 与 CREDITS.txt 第七节）。
-  // 写成带扩展名的 stem ⇒ 走 `_loadOne` 那条「自带扩展名、原样用」的分支，只有一个候选
-  // URL（不产生 404），也因此不进 M4A_ONLY —— 与 `impacts/headshot_kill.mp3` 同一套处理：
-  // 素材是**用户给的原始 wav，原样入库、未转码**。
-  // ⚠️ 它与上面那四条 `cf_grenade_*` 不是一回事：那四条是 **CF 原声里投掷物的物音**
-  // （拉环 / 爆炸 / 闪爆 / 烟爆），这条是**玩家自己的人声台词**，两者来源不同（见 CREDITS）。
-  fireinthehole: ["vo/fireinthehole.wav"],
-  ak47_fire:    ["weapons/ak47_fire"],
-  ak47_distant: ["weapons/ak47_distant_a", "weapons/ak47_distant_b"],
-  awp_fire:     ["weapons/awp_fire"],
-  // CF M82A1 原枪声与拉栓声：见 audio/CREDITS.txt 第九节。
-  barrett_fire: ["classic/barrett_fire.wav"],
-  barrett_bolt: ["classic/barrett_bolt.wav"],
-  barrett_draw: ["classic/barrett_draw.wav"],
-  barrett_clipout: ["classic/barrett_clipout.wav"],
-  barrett_clipin: ["classic/barrett_clipin.wav"],
-  awp_bolt:     ["weapons/awp_bolt_1", "weapons/awp_bolt_2"],
-  step:         ["footsteps/step_concrete_1", "footsteps/step_concrete_2", "footsteps/step_concrete_3",
-                 "footsteps/step_concrete_4", "footsteps/step_concrete_5", "footsteps/step_concrete_6"],
-  impact_wall:  ["impacts/impact_concrete_1", "impacts/impact_concrete_2", "impacts/impact_concrete_3",
-                 "impacts/impact_concrete_4", "impacts/impact_concrete_5", "impacts/impact_concrete_6"],
-  impact_flesh: ["impacts/impact_flesh_1", "impacts/impact_flesh_2", "impacts/impact_flesh_3"],
-  ricochet:     ["impacts/ricochet_1", "impacts/ricochet_2"],
-  headshot:     ["impacts/headshot"],
-  kill_confirm: ["impacts/kill_confirm.wav"],
-  // 爆头**击杀**的确认音（用户提供的素材，见下面 headshotKill() 与 CREDITS.txt 第六节）。
-  // **与上面那条 `headshot` 是两个槽位、两件事**：那条是「打中了头」的命中标记音（含
-  // 没打死的那一枪），这条只在「爆头 + 这一杀没续上连杀」时播。写成带扩展名的 stem
-  // ⇒ 走 `_loadOne` 里那条「自带扩展名、原样用」的分支，只有一个候选 URL（不产生 404），
-  // 也因此不进 M4A_ONLY —— 素材是**原始 mp3 原样入库**，没有转码（见下条注释）。
-  headshot_kill: ["impacts/headshot_kill.mp3"],
-  hurt:         ["impacts/hurt"],
-  brass:        ["impacts/brass_1", "impacts/brass_2", "impacts/brass_3",
-                 "impacts/brass_4", "impacts/brass_5"],
-  // C3GD downrange recordings, CC BY 4.0. See impacts/flyby/CREDITS.md for attribution.
-  whiz: ['impacts/flyby/pass_1.wav','impacts/flyby/pass_2.wav','impacts/flyby/pass_3.wav'],
-  bullet_crack: ['impacts/flyby/crack_1.wav','impacts/flyby/crack_2.wav','impacts/flyby/crack_3.wav'],
-  bodyfall:     ["foley/bodyfall"],
-  explosion:    ["foley/c4_explode"],
-  knife_wall:   ["melee/knife_wall"],
-  knife_flesh:  ["melee/knife_flesh_1", "melee/knife_flesh_2", "melee/knife_flesh_3"],
-  // ---- 页面交互声：真实金属键（Kenney 合成 blip 已下线，见下）----
-  ui_click:     ["ui/ui_click"],
-  ui_switch:    ["ui/ui_switch"],
-  ui_open:      ["ui/ui_panel_open"],
-  ui_close:     ["ui/ui_panel_close"],
-  // ---- 手上动作 ----
-  // 通用切枪、收枪和换弹替代声已经下线：动作只使用武器素材包自己的原声。
-  //
-  // ⚠️ 这里曾经还有一个 `match_start`（船笛），由 `roundStart()` 在开局那一下播放。
-  // **已整个删除**（槽位 / 录音 / `roundStart()` / `_hornSynth()` 全没了）。照「现实里
-  // 存不存在」那条分界线它本来是对的，但那是一段 0.97s、基频 ≈150Hz 的持续低鸣 ——
-  // 用户实际听成「水牛的叫声」。**别再把它（或任何开局长鸣）加回来。**
-  sw_dryfire:        ["sw/dryfire"],
-  sw_scope_in:       ["sw/scope_in_click.wav"],
-  sw_scope_out:      ["sw/scope_out_click.wav"],
-  music:        ["ui/lobby_theme"],
-  // CF Global Risk 男声：2~8 杀七档；超过 8 杀只保留击杀确认音，计数与 HUD 不封顶。
-  cf_streak_2: ["announcer/cf_gr_2"],
-  cf_streak_3: ["announcer/cf_gr_3"],
-  cf_streak_4: ["announcer/cf_gr_4"],
-  cf_streak_5: ["announcer/cf_gr_5"],
-  cf_streak_6: ["announcer/cf_gr_6"],
-  cf_streak_7: ["announcer/cf_gr_7"],
-  cf_streak_8: ["announcer/cf_gr_8"],
-};
-
-// Zone13 原包里此前未使用的声音只属于该地图。它们不能加入上面的全局表，
-// 否则打开大厅就会提前下载本地受限素材。prepareSelectedMap('bio') 会在地图
-// 加载页内显式调用 preloadBioExtras()，让下载、解码和地图构建处于同一加载阶段。
-const BIO_EXTRA_SAMPLES = {
-  bio_countdown_1: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z1.wav"],
-  bio_countdown_2: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z2.wav"],
-  bio_countdown_3: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z3.wav"],
-  bio_countdown_4: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z4.wav"],
-  bio_countdown_5: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z5.wav"],
-  bio_countdown_6: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z6.wav"],
-  bio_countdown_7: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z7.wav"],
-  bio_countdown_8: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z8.wav"],
-  bio_countdown_9: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z9.wav"],
-  bio_countdown_10: ["./assets/local/cf_bio_candidates/zone13/pak/sound/z10.wav"],
-  bio_humanwin_alt: [
-    "./assets/local/cf_bio_candidates/zone13/pak/sound/win_humans1off.wav",
-    "./assets/local/cf_bio_candidates/zone13/pak/sound/win_humans2off.wav",
-  ],
-  bio_carstart: ["./assets/local/cf_bio_candidates/zone13/pak/sound/carstart.wav"],
-  bio_shutdown: ["./assets/local/cf_bio_candidates/zone13/pak/sound/232off.wav"],
-  bio_drop: ["./assets/local/cf_bio_candidates/zone13/pak/sound/hoho1.wav"],
-  bio_hoho: ["./assets/local/cf_bio_candidates/zone13/pak/sound/hoho2.wav"],
-  bio_laser: ["./assets/local/cf_bio_candidates/zone13/pak/sound/hoho3.wav"],
-  bio_container: ["./assets/local/cf_bio_candidates/zone13/pak/sound/hoho4.wav"],
-  bio_drop4: ["./assets/local/cf_bio_candidates/zone13/pak/sound/hoho5.wav"],
-};
-
-// 只有 .m4a、没有 .ogg 的 stem（**按 stem 路径写，不是槽位 id**）。
-// 原因：本机没有 Vorbis 编码器 —— macOS 的 afconvert 能解码 ogg、能写 AAC/m4a，但只写
-// m4af / WAVE / AIFF / AIFC / CAF / ADTS，**写不了 Ogg 容器**。而这些不是从参考项目搬来的，
-// 是我们自己从 wav / mp3 编的，所以只能出 m4a。列在这里是为了**不去请求不存在的 .ogg**
-// （否则每个 stem 白挨一次 404，`failed[]` 也会被污染 —— 那是「零加载失败」断言的污染）。
-const M4A_ONLY = new Set([
-  "ui/ui_click", "ui/ui_switch", "ui/ui_panel_open", "ui/ui_panel_close", "ui/lobby_theme",
-  "sw/dryfire",
-]);
-
-// 自动武器只播「初始爆裂声」，丢掉 1.7 s 的尾巴（不丢的话 0.09 s 的射击间隔会堆成一团糊音）。
-// window = 0 表示整段播完（巴雷特原声含较长的回响尾部）。
-// CC0 recorded firearm cues follow hand contact, seating and bolt travel.
-// Source excerpts and authors are documented in audio/weapons/hbr7/CREDITS.md.
-const HBR7_ATTACK_LEAD = {
-  unlock:.0213, extract:.0212, rear_stop:.0318, feed:.0276, lock:.0279,
-  release:.0235, mag_out:.0149, mag_in:.0260, seat:.0226,
-  shoulder:.0160, sling_stop:.0288, dry:.0239,
-};
-// These authored cues follow hand contact, magazine seating and bolt travel.
-// Times are seconds on the original clips. An adjusted clip duration changes
-// cue spacing while preserving the pitch of each mechanical impulse.
-const HBR7_ACTIONS = {
-  bolt: [[.27,'unlock'],[.362,'rearward'],[.52,'extract'],[.635,'forward'],[.78,'feed'],[.94,'lock']],
-  reload: [[.38,'release'],[.66,'mag_out'],[1.18,'spare'],[1.52,'mag_in'],[1.68,'seat']],
-  emptyRack: [[1.84,'unlock'],[1.907,'rearward'],[2.04,'rear_stop'],[2.105,'forward'],[2.22,'feed'],[2.37,'lock']],
-  deploy: [[.07,'draw'],[.44,'shoulder']],
-  holster: [[.05,'sling'],[.25,'sling_stop']],
-};
-for (const cue of new Set(['dry', ...Object.values(HBR7_ACTIONS).flat().map(event=>event[1])])) {
-  SAMPLES['hbr7_'+cue]=['weapons/hbr7/'+cue+'.wav'];
-}
-SAMPLES.hbr7_report=['weapons/hbr7/report_a.wav','weapons/hbr7/report_b.wav'];
-
+// Public sound sources are rendered by tools/build_original_audio.py. Live
+// effects, propagation, obstruction and voice cancellation run in Web Audio.
 const GUN = {
-  hbr7: {sample:'hbr7_report',rate:1,window:0,vol:1,crack:0},
-  awm_nature: {sample:'awm_nature_fire',rate:1,window:0,vol:1,crack:0},
-  kn57: { sample: "kn57_fire", rate: 1, window: 0, vol: 1, crack: 0 },
-  m200:   { sample: "m200_fire", rate: 1.00, window: 0, vol: 1.00, crack: 0 },
-  akgold: { sample: "akgold_fire", rate: 1.00, window: 0, vol: .92, crack: 0 },
-  scar:   { sample: "scar_fire", rate: 1.00, window: 0, vol: .92, crack: 0 },
-  ak:     { sample: "cf_ak_fire", rate: 1.00, window: 0.8, vol: 0.85, crack: 0 },
-  m4:     { sample: "cf_m4c_fire", rate: 1.00, window: 0, vol: 0.92, crack: 0 },
-  awm:    { sample: "awp_fire",  rate: 1.00, window: 0,    vol: 1.00, crack: 0 },
-  barrett:{ sample: "barrett_fire", rate: 1.00, window: 0, vol: 1.00, crack: 0 },
-  pistol: { sample: "ak47_fire", rate: 1.22, window: 0.22, vol: 0.78, crack: 0.25 },
-  deagle: { sample: "deagle_festa_fire", rate: 1.00, window: 0, vol: 0.95, crack: 0 },
+  ak: { sample:'cf_ak_fire', vol:.85, window:.8 },
+  barrett: { sample:'barrett_fire', vol:1, window:0 },
 };
-const GUN_BY_TYPE = { rifle: "ak", sniper: "awm", pistol: "pistol" };
-const DEDICATED_GUN_SAMPLES = new Set(["hbr7", "scar", "m200", "akgold", "kn57", "awm_nature"]);
-const cfSample = (spec, path) => `${spec.id}:${path}`;
-const cfSpec = id => CF_VANILLA.find(s => s.id === id);
-for (const spec of CF_VANILLA) {
-  const files = new Set([spec.fireSound,...[...spec.selectEvents,...spec.reloadEvents,...spec.fireEvents].map(e=>e.audio)].filter(Boolean));
-  for (const file of files) SAMPLES[cfSample(spec,file)] = [publicDeployment() && PUBLIC_CF_WEAPONS[spec.id] ? `./assets/classic/${PUBLIC_CF_WEAPONS[spec.id]}/${file}` : `./assets/local/cf_vanilla/${spec.sourceId}/${file}`];
-  GUN[spec.id] = {sample:cfSample(spec,spec.fireSound),rate:1,window:0,vol:1,crack:0};
-  DEDICATED_GUN_SAMPLES.add(spec.id);
+for (const id of ['cfv_m4a1','cfv_deagle']) {
+  const spec = cfSpec(id);
+  GUN[id] = { sample:cfSample(spec,spec.fireSound), vol:1, window:0 };
 }
 
-// Player and NPC shots resolve through this one table. NPC playback may add a
-// world-space panner and air absorption, but it must not silently substitute a
-// different recording (notably Iron Beast -> ordinary M4A1-C).
-function weaponShotProfile(kind, id, skin) {
-  const key = GUN[id] ? id : (GUN_BY_TYPE[kind] || "ak");
+// Player and NPC shots share one profile, including their playback speed.
+function weaponShotProfile(kind, id) {
+  const key = GUN[id] ? id : kind==='pistol' ? 'cfv_deagle' : kind==='sniper' ? 'barrett' : 'ak';
+  const dedicated = !!cfSpec(key);
   const gun = GUN[key];
-  const dedicated = DEDICATED_GUN_SAMPLES.has(id);
-  const exactM4C = id === "m4" && skin === "classic";
-  const ironbeast = id === "m4" && skin === "ironbeastgold";
   return {
-    key, dedicated, syntheticFallback: !dedicated, crack: gun.crack,
+    key, dedicated, syntheticFallback: !dedicated, crack:0,
     options: {
-      id: id || kind || "rifle",
-      sample: ironbeast ? "ironbeast_fire" : gun.sample,
-      kind: kind || "rifle",
-      rate: gun.rate, window: gun.window, vol: gun.vol,
-      volJitter: dedicated || exactM4C ? 0 : undefined,
-      rateJitter: dedicated || key === "ak" || key === "barrett" || exactM4C ? 0 : .012,
-      wet: dedicated || key === "ak" || key === "barrett" || exactM4C ? 0 : 1,
+      id:id || kind || 'rifle', sample:gun.sample, kind:kind || 'rifle',
+      rate:1, window:gun.window, vol:gun.vol, volJitter:dedicated ? 0 : undefined,
+      rateJitter:0, wet:0,
     },
   };
 }
@@ -379,23 +105,7 @@ export class SFX {
       const out = this.ctx.createGain();
       out.gain.value = this.muted ? 0 : 0.6;
 
-      // master 与 destination 之间插两级：
-      //   comp      —— 总线压缩。它的职责是兜住**病态并发**（同一帧十几声这种），
-      //               不是常态满梭的保险：开窗播放之后一次真实满梭（20 发 @83ms）旁路
-      //               峰值只有 0.788，本来就不削顶（见 DESIGN.md「音效设计」那节）。
-      //               注意 Chromium 的 comp 带一段**未写进规范的 makeup gain**，阈值以下
-      //               也抬 +1.97 dB —— 别拿「阈值以下透明」当调试前提。
-      //   muffleNode—— 闪光弹的「听力闷住」直接调它的截止频率。
-      // 顺序是 master → comp → muffleNode → destination：混响尾巴从 master 上游进来，
-      // 所以闷音会把混响一起闷住（这是想要的）。
-      //
-      // 字段名必须叫 muffleNode：叫 this.muffle 会**盖掉同名的 muffle() 方法**（原型方法被
-      // 实例属性遮蔽），ensure() 一跑 sfx.muffle 就变成 BiquadFilterNode，之后每次
-      // sfx.muffle(...) 都抛 "sfx.muffle is not a function"。clearFlash() 正是这么调的，
-      // 而它是 beginDeath()/respawnPlayer() 的第一行 —— 于是玩家一死，死亡面板不出现，
-      // 3 秒后 respawnPlayer 每帧抛异常、update() 走不完、renderer.render 永不执行：
-      // 画面彻底冻住且永远无法复活（实测踩到，且因为旧的无头用例从不点「进入战场」、
-      // sfx.ensure() 没跑过，这条路径一直没被覆盖）。
+      // The node must not shadow the muffle() method invoked during respawns.
       this.muffleNode = this.ctx.createBiquadFilter();
       this.muffleNode.type = "lowpass";
       this.muffleNode.frequency.value = 20000; // 常温即全通
@@ -416,7 +126,7 @@ export class SFX {
       this.hf.gain.value = this.muted ? 0 : 1;
       this.hf.connect(this.ctx.destination);
 
-      // 小型空间混响（仓库/金属货舱回声）。注意：**录音自带的尾音已经过了空间渲染**，
+      // 小型空间混响（仓库/金属货舱回声）。注意：**预渲染的尾音已经过了空间渲染**，
       // 所以 enemyShoot / explosion / whiz / UI 一律走 wet 0 或很小的 wet（见各处）。
       this.verb = this.ctx.createConvolver();
       const len = this.ctx.sampleRate * 1.1;
@@ -456,12 +166,7 @@ export class SFX {
     if (!dec) dec = this._decoder;
     if (!dec) { this._preloadDone = true; return this; }   // 浏览器连解码器都没有 —— 全部退回合成
     const jobs = [];
-    const publicDeploy = /\.github\.io$/i.test(globalThis.location?.hostname || '') ||
-      new URLSearchParams(globalThis.location?.search || '').has('publicDeploy');
     for (const [id, stems] of Object.entries(SAMPLES)) {
-      const publicOrdinary = Object.keys(PUBLIC_CF_WEAPONS).some(key=>id.startsWith(key+':'));
-      if (publicDeploy && !publicOrdinary && (/^(cfv_|awm_nature_|hbr7_|ironbeast_|kukri_dragon_|bio_|cf_m4c_|deagle_festa_)/.test(id) ||
-        stems.some(stem=>stem.includes('/assets/local/')))) continue;
       for (const stem of stems) { this._total++; jobs.push(this._loadOne(dec, id, stem)); }
     }
     await Promise.all(jobs);
@@ -475,10 +180,10 @@ export class SFX {
       const decoder=this.ctx || this._decoder;
       if (!decoder) {this._shipStepsPromise=null;return;}
       const jobs=[];
-      for (const material of ['steel','wood','wet']) {
-        for (let i=1;i<=3;i++) {
+      for (const [id, files] of Object.entries(SHIP_STEPS)) {
+        for (const file of files) {
           this._total++;
-          jobs.push(this._loadOne(decoder,'ship_'+material,'footsteps/transport/'+material+i+'.wav'));
+          jobs.push(this._loadOne(decoder,id,file));
         }
       }
       await Promise.all(jobs);
@@ -486,70 +191,27 @@ export class SFX {
     return this._shipStepsPromise;
   }
 
-  preloadBioExtras() {
-    if (this._bioExtrasPromise) return this._bioExtrasPromise;
-    this._bioExtrasPromise = this._doPreloadBioExtras();
-    return this._bioExtrasPromise;
-  }
+  // The public build does not ship the local-only bio mode.
+  preloadBioExtras() { return this.preload(); }
 
-  async _doPreloadBioExtras() {
-    await this.preload();
-    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    let dec = this.ctx;
-    if (!dec && !this._decoder) this._decoder = OAC ? new OAC(1, 1, 48000) : null;
-    if (!dec) dec = this._decoder;
-    if (!dec) return this;
-    const jobs = [];
-    for (const [id, stems] of Object.entries(BIO_EXTRA_SAMPLES)) {
-      if (this._buffers.has(id)) continue;
-      for (const stem of stems) {
-        this._total++;
-        jobs.push(this._loadOne(dec, id, stem));
-      }
+  async _loadOne(dec, id, file) {
+    const url = './audio/original/' + file;
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const buf = await decode(dec, await res.arrayBuffer());
+      if (!this._buffers.has(id)) this._buffers.set(id, []);
+      this._buffers.get(id).push(buf);
+      this._loaded.push(file);
+    } catch (error) {
+      this._failed.push({ id, url, err:String(error?.message || error) });
+      console.warn('audio: 素材加载失败', url, error);
+    } finally {
+      this._done++;
     }
-    await Promise.all(jobs);
-    this._bioExtrasLoaded = true;
-    return this;
   }
 
-  async _loadOne(dec, id, stem) {
-    // stem **自带扩展名**（`.wav` / `.mp3`）时原样用、不拼候选 —— 这叫「这条素材就这一个文件」：
-    // `classic/*.wav` 是 CF 原始 wav，`impacts/headshot_kill.mp3` 与 `vo/fireinthehole.wav`
-    // 是用户提供的原始素材（**不做转码**：mp3 / wav 三家浏览器都原生解，转一道只是白挨一次
-    // 有损转码；何况 wav 转出来的只能是没有 ogg 的 m4a，白白多一份 404）。
-    const cands = /\.(wav|mp3|ogg)$/i.test(stem) ? [""] : M4A_ONLY.has(stem) ? [".m4a"] : [".ogg", ".m4a"];
-    // Explicit document-relative local-only weapon paths retain their directory;
-    // all existing audio stems keep the original ./audio/ resolution unchanged.
-    const base = stem.startsWith('./') ? '' : './audio/';
-    let last = base + stem + cands[0];
-    let err = null;
-    for (const ext of cands) {
-      last = base + stem + ext;
-      try {
-        // These files were replaced in place. Version only their requests so
-        // an already-played local build cannot reuse the old decoded HTTP body.
-        const request = id.startsWith('hbr7_') ? last + "?v=hbr7-recordings-3"
-          : (id==='bullet_crack'||id==='whiz') ? last+'?v=pass-field-4'
-          : (id==="sw_scope_in"||id==="sw_scope_out") ? last+"?v=scope-210018-1" : last;
-        const res = await fetch(request);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const buf = await decode(dec, await res.arrayBuffer());
-        if (!this._buffers.has(id)) this._buffers.set(id, []);
-        this._buffers.get(id).push(buf);
-        this._loaded.push(stem + ext);
-        this._done++;
-        return;
-      } catch (e) { err = e; }
-    }
-    this._failed.push({ id, url: last, err: String((err && err.message) || err) });
-    this._done++;
-    // 只在开发时提示，不是错误：整条链路会退回合成，游戏照跑
-    if (typeof console !== "undefined") console.warn("audio: 素材加载失败", last, err);
-  }
-
-  // 同时送干声到主输出与踢入混响。`wet` 是**逐次播放**的混响量：
-  // ak47_distant_* / c4_explode / bodyfall / whiz 与全部 UI 声**自带尾音或不该有混响**，
-  // 一律传 0；枪声、命中、脚步这类「发生在货舱里」的才给 1。
+  // The pre-rendered shots, flybys, interface and explosions already have tails.
   send(node, wet = 1) {
     node.connect(this.master);
     if (!this.verb || wet <= 0) return;
@@ -654,7 +316,7 @@ export class SFX {
           }
         }
         // A nearby wall cuts the wake short. Keep the release continuous as
-        // the impact recedes beyond the end of the recorded tail.
+        // the impact recedes beyond the end of the rendered tail.
         if(after<8){
           const end=wakeTime(after);
           gain.gain.setValueAtTime(vol,end);
@@ -738,7 +400,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if ((h.hbr7 || h.method==='flyby' || h.method==='enemyReport') && h.at>this.ctx.currentTime) h.cancelPending();
+      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload'].includes(h.method)) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -751,17 +413,6 @@ export class SFX {
       delay:Math.max(0,e.time*scale), vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:lane,
     }));
     this._note(lane,{id,kind:id,events:events.map(e=>e.time*scale)},hits.every(Boolean)?'sample':'missing',0);
-  }
-  _hbr7Action(lane, events, scale=1) {
-    let complete=true;
-    for (const [seconds,cue] of events) {
-      if (this._voices >= this.maxVoices) { complete=false; break; }
-      const h=this._sample('hbr7_'+cue,{delay:Math.max(0,seconds*scale-(HBR7_ATTACK_LEAD[cue]||0)),vol:1,volJitter:0,
-        rate:1,rateJitter:0,wet:0,schedule:lane});
-      if (h) h.hbr7=true;
-      else complete=false;
-    }
-    this._note(lane,{id:'hbr7',kind:'hbr7'},complete?'sample':'missing',events.at(-1)[0]*scale);
   }
   cancelBolt() { this.cancelScheduled("bolt"); }
   cancelPendingDeploy() {
@@ -898,7 +549,6 @@ export class SFX {
       profile.syntheticFallback ? () => this._shootSynth(kind) : undefined);
     const spec = cfSpec(id);
     if (spec?.fireEvents.length) this.cfEvents(id, spec.fireEvents, 'bolt');
-    // 手枪仍由 AK 变调派生；M4A1-C 自带完整开火瞬态，无需合成爆音。
     if (profile.crack > 0) this._crackLayer(profile.crack);
     if (profile.dedicated) return;
     // 空弹壳：0.42s 后落地。**quiet** —— 这是子层，不该覆盖 lastAttempt
@@ -907,147 +557,37 @@ export class SFX {
     }, () => this.shellPing(this.ctx.currentTime + 0.055));
   }
 
-  // 拉栓：按武器选自己的采样。巴雷特的原声前 0.8s 很响，因此让拉栓
-  // 在原射击 SMD 的第 50/35 秒帧进入；AWM 保持原来的 0.20s。两段声都不变速。
-  // AWM 的两个 take 是独立录音、随机选一个；巴雷特只有原枪专用的一段。
-  bolt(id = "awm", options = {}) {
-    if (!this.ready()) return;
-    if (id==='hbr7') {
-      const cues = options.eject === false
-        ? HBR7_ACTIONS.bolt.map(([at, cue]) => [at, cue === 'extract' ? 'rear_stop' : cue])
-        : HBR7_ACTIONS.bolt;
-      this._hbr7Action('bolt',cues,(options.duration || 1.2)/1.2); return;
-    }
-    if (cfSpec(id)) return; // Source fire events were scheduled with the shot.
-    if(id==='awm_nature'){
-      const times=options.delays||[1.3,1.6],ids=['awm_nature_bolt','awm_nature_forward'];
-      const hits=ids.map((sample,i)=>this._sample(sample,{delay:times[i],vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:'bolt'}));
-      this._note('bolt',{id,kind:id,events:times},hits.every(Boolean)?'sample':'missing',times[1]);return;
-    }
-    const sample = id === "barrett" ? "barrett_bolt" : id === "m200" ? "m200_blowback" : "awp_bolt";
-    const sourceDelay = id === "barrett" ? 50 / 35 : id === "m200" ? 41 / 100 : 0.2;
-    const delay = Number.isFinite(options.delay) ? options.delay : sourceDelay;
-    this._playMapped("bolt", {
-      id: sample, delay, vol: 1.0, wet: id === "barrett" || id === "m200" ? 0 : 0.4,
-      rateJitter: id === "barrett" || id === "m200" ? 0 : 0.03, schedule: "bolt",
+  // The heavy rifle cycles after the report. Interruptions cancel the bolt lane.
+  bolt(id, options={}) {
+    if (!this.ready() || id!=='barrett') return;
+    const delay = Number.isFinite(options.delay) ? options.delay : .416;
+    this._playMapped('bolt', {
+      id:'barrett_bolt', delay, vol:1, wet:0, rate:1, rateJitter:0, volJitter:0, schedule:'bolt',
     });
   }
 
-  // 换弹。三段**按 reloadDur 的比例**排程（p = 0.16 / 0.58 / 0.80），
-  // **绝不拉伸采样**（0.7s 的 foley 拉到 2.4s 是 0.29× 慢放，会变成怪声）。
-  // 三段顺序由「三个不同的槽位」保证，不会被变体轮换打乱。
-  reload(o) {
-    if (!this.ready()) return;
-    const dur = (o && o.dur) || 2.43;
-    const wid = (o && o.id) || "reload";
-    if (wid==='hbr7') {
-      const cues=o.empty ? HBR7_ACTIONS.reload.concat(HBR7_ACTIONS.emptyRack) : HBR7_ACTIONS.reload;
-      this._hbr7Action('reload',cues,dur/2.65); return;
-    }
-    const spec = cfSpec(wid);
-    if (spec) { this.cfEvents(wid, spec.reloadEvents, 'reload', dur / spec.reloadDuration); return; }
-    if(wid==='awm_nature'){
-      const times=[14/30,37/30,67/30,79/30],ids=['awm_nature_out','awm_nature_in','awm_nature_bolt','awm_nature_forward'];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:times[i]/2.9*dur,vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:'reload'}));
-      this._note('reload',{id:wid,kind:wid,events:times},hits.every(Boolean)?'sample':'missing',times[3]/2.9*dur);return;
-    }
-    if (wid === "kn57") {
-      const times=[.216216,.756757,1.351351], ids=["kn57_out","kn57_in","kn57_lock"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:times[i]/(91/37)*dur,vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:times},hits.every(Boolean)?"sample":"missing",times[2]);return;
-    }
-    if (wid === "scar") {
-      // Native reload: 54 frames at 22 fps; sample time is frames 0..53.
-      const frames=[18,39],ids=["scar_clipout","scar_clipin"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/53*dur,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.every(Boolean)?"sample":"missing",frames[1]/53*dur);
-      return;
-    }
-    if (wid === "m200") {
-      const frames=[8,38,110,175];
-      const ids=["m200_clipout","m200_reload","m200_clipin","m200_reload_tail"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/100,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.every(Boolean)?"sample":"missing",frames.at(-1)/100);
-      return;
-    }
-    if (wid === "akgold") {
-      const frames=[9,19,25],ids=["akgold_gas","akgold_clipin","akgold_reload"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/34*dur,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.every(Boolean)?"sample":"missing",frames.at(-1)/34*dur);
-      return;
-    }
-    if (wid === "barrett") {
-      // Original Barrett QC: clip out frame 10, clip in frame 35, bolt frame 70
-      // of the 90-frame reload. Keep each source recording at its original rate.
-      const frames=[10,35,70],ids=["barrett_clipout","barrett_clipin","barrett_bolt"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/90*dur,
-        vol:i===2?0.95:0.9,wet:0.25,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.some(Boolean)?"sample":"missing",frames[2]/90*dur);
-      return;
-    }
-    if (wid === "deagle") {
-      // Exact MDL events from the supplied Festa CFS 2019 rig. The source
-      // reload has 270 samples (frames 0..269 at 125 fps); gameplay stretches
-      // the animation to reloadDur, so preserve each event's normalized phase.
-      const frames=[1,29,124,193];
-      const ids=["deagle_festa_blowback","deagle_festa_clipout",
-        "deagle_festa_clipin","deagle_festa_del_blowback"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/269*dur,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.some(Boolean)?"sample":"missing",
-        frames.at(-1)/269*dur);
-      return;
-    }
-    // AK's authored reload events are frames 39 / 102 / 202 of 299.
-    const ps = wid==='ak' ? [39/299,102/299,202/299] : [0.16, 0.58, 0.80];
-    const ironbeast = wid==='m4' && o?.skin === 'ironbeastgold';
-    if (ironbeast) {
-      // Exact QC events from reload.smd: gold insert at frame 115, then the
-      // M4 magazine seat at frame 206. Both 300-frame clips map across reloadDur.
-      const frames=[115,206],ids=["ironbeast_clipin_gold","ironbeast_clipin"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/299*dur,
-        vol:0.9,wet:0.5,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:wid,events:frames},hits.some(Boolean)?"sample":"missing",frames[1]/299*dur);
-      return;
-    }
-    if (wid === "m4" && o?.skin === "classic") {
-      // Source v44 sequence events from the supplied M4A1-C view model:
-      // clipout frame 10, clipin frame 38 and bolt frame 69 of frames 0..93.
-      // Gameplay maps the complete authored reload clip across reloadDur.
-      const frames=[10,38,69],ids=["cf_m4c_out","cf_m4c_in","cf_m4c_bolt"];
-      const hits=ids.map((id,i)=>this._sample(id,{delay:frames[i]/93*dur,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"reload"}));
-      this._note("reload",{id:wid,kind:"m4c",events:frames},hits.some(Boolean)?"sample":"missing",frames[2]/93*dur);
-      return;
-    }
-    const ids = wid==='ak' ? ["cf_ak_out", "cf_ak_in", "cf_ak_bolt"]
-      : wid==='m4' ? ["cf_m4c_out", "cf_m4c_in", "cf_m4c_bolt"]
-      : null;
-    if (!ids) {
-      this._note("reload", { id: wid, kind: wid }, "missing", 0);
-      return;
-    }
-    const hits = [];
-    for (let i = 0; i < 3; i++) {
-      const h = this._sample(ids[i], { delay: ps[i] * dur, vol: 0.9, wet: 0.5, schedule: "reload" });
-      hits.push(!!h);
-    }
-    this._note("reload", { id: wid, kind: wid }, hits.some(Boolean) ? "sample" : "missing", ps[2] * dur);
+  // Contacts are animation-relative. Within a sample the time to the
+  // contact is absolute, so recompute the offset after scaling the action.
+  reload({id, dur}={}) {
+    if (!this.ready() || !FIELD_TIMING[id]) return;
+    const spec = cfSpec(id);
+    const duration = dur ?? spec?.reloadDuration ?? (id==='barrett' ? 3.85 : 2.43);
+    const delays = reloadCueTimes(id,duration);
+    const ids = spec ? spec.reloadEvents.map(e=>cfSample(spec,e.audio))
+      : id==='barrett' ? ['barrett_clipout','barrett_clipin','barrett_bolt']
+      : ['cf_ak_out','cf_ak_in','cf_ak_bolt'];
+    const emittedAt = this.ctx.currentTime;
+    const hits = ids.map((sample,i) => this._sample(sample,{
+      emittedAt, delay:delays[i], vol:id==='ak' ? .9 : 1, wet:id==='ak' ? .5 : 0,
+      rate:1, rateJitter:0, volJitter:0, schedule:'reload',
+    }));
+    this._note('reload',{id,kind:id,events:delays},hits.every(Boolean)?'sample':'missing',delays.at(-1));
   }
 
-  // 空枪：真枪干击（`sw/dryfire` = 725402 那一下，后面全是静音，所以窗口够干净）。
-  // 这个声音出现得很频繁（空弹匣时按住左键每次都响），所以**故意压得比其它动作轻**、
-  // 且 rate 抖动略大 —— 连响十下要像「同一个动作重复」，不能像十种不同的声音。
-  empty(weaponId) {
+  empty() {
     if (!this.ready()) return;
-    if (weaponId==='hbr7') {
-      this._playMapped('empty',{id:'hbr7_dry',kind:weaponId,vol:.72,volJitter:0,rateJitter:0,wet:0}); return;
-    }
-    this._playMapped("empty", {
-      id: "sw_dryfire", vol: 0.5, rateJitter: 0.07, wet: 0.12,
+    this._playMapped('empty', {
+      id:'sw_dryfire', vol:.5, rateJitter:.07, wet:.12,
     }, () => this._emptySynth());
   }
 
@@ -1058,8 +598,7 @@ export class SFX {
     this._hitSynth();
   }
 
-  // 每次击杀都播放参考视频里的确认音，不依赖连杀状态。击杀之间不互相取消，
-  // 也不加入可被阵亡/连杀播报逻辑取消的排程组；爆头和连杀时压低一点让专属音/人声清楚。
+  // The kill cue remains separate from the headshot and streak callouts.
   kill(headshot = false, streak = false) {
     if (!this.ready()) return;
     this._playMapped("kill", {
@@ -1069,7 +608,7 @@ export class SFX {
     }, () => this._killSynth());
   }
 
-  // 生化模式每累计造成 1000 实际伤害的阶段奖励：直接复用击杀确认原声。
+  // 生化模式每累计造成 1000 实际伤害的阶段奖励：共用击杀确认音。
   // 单独的 method 名让调试可以区分击杀与千伤，但两者享有同一个不被战斗声挤掉的预留声道。
   damageMilestone() {
     if (!this.ready()) return;
@@ -1087,7 +626,6 @@ export class SFX {
   }
 
   // 敌人使用与玩家相同的枪型采样/变调/截窗；距离只改变空间听感，
-  // 不再把 M4/AWM（或远处的 AK）替换成统一的 AK 远景录音。
   // gunId 缺省为 AK，兼容原有的三坐标调用。
   enemyShoot(x, y, z, gunId = "ak", gunSkin = null) {
     if (!this.ready()) return;
@@ -1108,28 +646,19 @@ export class SFX {
       this._crackLayer(profile.crack, x, y, z, this._absorb(dist));
   }
 
-  // 爆头（奖励音调，但也换成了采样：那一声「叮」本来就是录音更好听）
-  // ⚠️ 这是**命中**音（打中头就打，哪怕没打死），与下面的 `headshotKill()` 不是一回事。
   headshot() {
     if (!this.ready()) return;
     this._playMapped("headshot", { id: "headshot", vol: 0.95, wet: 0.2 },
       () => this._headshotSynth());
   }
 
-  // 爆头**击杀**确认音。**只在「这一杀没有续上连杀」时由 onKill 调**（见 main.js 那条注释）：
-  // 一旦进了连杀，紧接着就是经典人声播报，再叠一声会抢开头。
-  // 素材是用户提供的原始 mp3（未转码，见 SAMPLES / CREDITS.txt 第六节），整段约 1.0s。
-  // 与 `headshot()` 同一次击杀里**前后各响一声**是有意的（CF 也是命中一声、确认一声），
-  // 所以这里不压 `headshot()` 的音量、也不把它挤掉。
   headshotKill() {
     if (!this.ready()) return;
     this._playMapped("headshotKill", { id: "headshot_kill", vol: 0.9, wet: 0.15 },
       () => this._headshotKillSynth());
   }
 
-  // 脚步。**玩家与敌人必须分档**：玩家的不带坐标 ⇒ 绕过 panner、全声级抵达耳边；
-  // 敌人走 panner（refDistance 6 / rolloff 1.1）。采样峰值统一归一到 0.95，同声级播放
-  // 会让**玩家自己的脚步盖掉敌人脚步**，而脚步方向是关键的 FPS 信息。
+  // Keep local steps quieter than spatialized opponent steps.
   shipStep(surface, weight, landing, x, y, z, blocked=false) {
     if (!this.ready() || this._voices>=this.maxVoices) return;
     const local=x==null, wood=surface==='wood', cloth=surface==='canvas';
@@ -1157,8 +686,6 @@ export class SFX {
       x, y, z, vol: local ? 0.5 : 0.95, rateJitter: 0.06, wet: 0.35,
     });
     this._note("footstep", { id: "step", kind: local ? "player" : "enemy" }, mapped ? "sample" : "synth", mapped ? mapped.dur : 0);
-    // 金属环层：**无损叠加**（不是回退）—— 录音是混凝土/石材，地图是钢甲板，
-    // 这一层是「脚下是船」的唯一线索。玩家侧给得比敌人侧轻，别盖过头。
     this._footstepRing(x, y, z, local);
   }
 
@@ -1217,9 +744,7 @@ export class SFX {
     if (!this.ready()) return;
     const x = p ? p.x : undefined, y = p ? p.y : 0, z = p ? p.z : undefined;
     let slot = "impact_wall", vol = 0.75;
-    if (meleeSkin === "dragon" && kind === "knife_flesh") slot = "kukri_dragon_hit";
-    else if (meleeSkin === "dragon" && kind === "knife_wall") slot = "kukri_dragon_hitwall";
-    else if (kind === "flesh") slot = "impact_flesh";
+    if (kind === "flesh") slot = "impact_flesh";
     else if (kind === "knife_flesh") slot = "knife_flesh";
     else if (kind === "knife_wall") slot = "knife_wall";
     else if (kind === "metal" || Math.random() < 0.3) slot = "ricochet";
@@ -1231,7 +756,7 @@ export class SFX {
   }
 
   // Prioritize the moving air even if only one voice remains for this pass.
-  // Pitch stays at the recorded speed. Missing recordings stay silent.
+  // The two rendered attacks have separate pre-roll lengths.
   bulletFlyby(pass) {
     if(!this.ready()||!pass||pass.distance<.12||pass.distance>2.5)return false;
     const now=this.ctx.currentTime;
@@ -1277,53 +802,26 @@ export class SFX {
     }, () => this._bodyfallSynth(x, z));
   }
 
-  // 近战挥砍只播放斧头素材包对应的三段原声；缺失时静音。
-  // 砍中人体 / 砍中钢板由调用方另外调 impact("knife_flesh" / "knife_wall")。
   melee(kindOrHeavy, meleeSkin = null, stage = "swing") {
     if (!this.ready()) return;
     const kind = typeof kindOrHeavy === "string" ? kindOrHeavy : kindOrHeavy ? "heavy" : "light";
     const heavy = kind === "heavy";
-    const sample = meleeSkin === "dragon"
-      ? (kind === "thrust" || (heavy && stage === "windup")
-          ? "kukri_dragon_slash2" : heavy ? "kukri_dragon_stab" : "kukri_dragon_slash1")
-      : kind === "thrust" ? "axe_festa_attack_2" : heavy ? "axe_festa_attack_3" : "axe_festa_attack_1";
+    const sample = kind === "thrust" ? "axe_festa_attack_2" : heavy ? "axe_festa_attack_3" : "axe_festa_attack_1";
     this._playMapped("melee", {
       id: sample, kind, stage,
       vol: heavy ? 1.0 : 0.9, rate: 1, rateJitter: 0, wet: meleeSkin === "dragon" ? 0 : 0.4,
     });
   }
 
-  // 炫金雷神右键枪托：只播用户源包内 `M4A1-S-Beast_knifeAttack.wav`。
-  // 源 MDL 的 knife-attack 序列在第 1/500 秒触发 5004 事件，因此保留这点延迟；
-  // 缺失时静音，不用斧头、通用挥风声或合成音替代。
-  ironbeastMelee(delay = 1 / 500) {
-    if (!this.ready()) return;
-    this._playMapped("ironbeastMelee", {
-      id: "ironbeast_knife_attack", delay: Math.max(0, delay),
-      kind: "ironbeast", vol: 1, rate: 1, rateJitter: 0, wet: 0,
-    });
-  }
+  // SFX API retained for unavailable local-only weapons.
+  ironbeastMelee() {}
 
-  // 手雷抛出不再借用近战的合成挥风声；拉环与喊话各走自己的源素材。
   throwGrenade() {
     if (!this.ready()) return;
     this._note("throwGrenade", null, "silent", 0);
   }
 
-  // 「Fire in the hole!」—— **出手那一帧**喊的那一声（调用点在 main.js 的 `throwGrenade()` 里，
-  // 紧挨着上面的 `throwGrenade()` 甩手声；拉环那一下是 `grenadePin()`，与本方法无关）。
-  // **只有手雷会走到这里**：调用点门在 `def.nade === "frag"` 上（闪光/烟雾故意留空，等用户各自
-  // 补素材）。本方法自己**不判武器** —— 它只负责「把这句话喊出来」，「什么时候喊」归调用点。
-  // 与上面那声甩手 whoosh 是**两件事、两个方法**：那个是手臂动作，这个是台词。所以素材缺了
-  // 也不影响甩手声（那条路径自己照常响）——「听感退化、不会静音」。
-  //
-  // 路由：**不带 x/y/z** ⇒ 不走 panner，走 `master` + 混响（`wet` 0.2），与 `hurt()` 同一条，
-  // 因为这是**玩家自己的喊声**。也**刻意不走 `hudBus`**：那条总线绕开了闪光弹的低通闷音，
-  // 而这声是发生在世界里的喊话 —— 被闪了就该跟着一起闷。
-  //
-  // **没有合成兜底**（这里不用 `_playMapped` 的第三个参数）：人声合不出来，退回振荡器只会
-  // 得到一段「不像人」的怪声，而这正是 `streak()` 当年定下的那条线（绝不退回 TTS 一类的
-  // 声线，声线随设备变）。素材缺失/还没加载完时只留一个 `reason: "missing"` 的记录。
+  // 'Grenade out' is a world voice. Only the release of a frag triggers it.
   fireInTheHole() {
     if (!this.ready()) return false;
     const opts = {
@@ -1348,7 +846,6 @@ export class SFX {
     o.connect(g);this.out3d(g,p.x,p.y,p.z,.15);o.start(t);o.stop(t+.13);
   }
 
-  // 爆炸。**wet 0** —— c4_explode 录音自带 2.4s 的轰鸣尾音，再踢进 convolver 会糊成一片。
   explosion(position) {
     if (!this.ready()) return;
     this._playMapped("explosion", { id: "cf_grenade_explode", x:position?.x,y:position?.y,z:position?.z,vol: 1.0, wet: 0 },
@@ -1367,10 +864,6 @@ export class SFX {
   // ---- 页面交互声（只做点击与切换，不做悬停）----
   // 四个 kind：click（按钮）/ switch（页签）/ open / close（面板开合）
   //
-  // 四个槽位现在是**四段不同的真实录音**（金属按键 / 金属夹克扣），不再共用一个合成 blip。
-  // 音色本来就分开（质心 6.4k / 6.3k / 5.0k / 3.3k Hz），`rate` 只做**方向感**的微差
-  // （页签往上一点、面板收起来往下一点）—— 这是设计，不是没换素材。
-  // `wet: 0`：UI 声不该有混响（与 enemyShoot / explosion 同一条理由）。
   ui(kind = "click") {
     if (!this.ready()) return;
     const S = {
@@ -1427,10 +920,7 @@ export class SFX {
   // 连杀人声 / 奖励音调
   // ==========================================================================
 
-  // CF 经典保卫者男声。每次只保留最新一档，不排成长队、不叠电子音阶。
-  // 40ms 起播窗口把同一帧的手雷多杀合并到最后一档；旧句在 35ms 内淡出并停止。
-  // 缺素材只保留视觉反馈，绝不退回系统 TTS（声线随设备变）或旧方波琶音。
-  // 语音只有七档；超过 8 杀收掉上一句且不再播报，击杀确认音由 main.js 照常播放。
+  // One radio voice at a time. Same-frame multikills coalesce within 40 ms.
   streak(n) {
     if (!this.ready() || !Number.isFinite(n) || n < 2) return false;
     this.cancelStreak();
@@ -1446,12 +936,6 @@ export class SFX {
     this._note("streak", opts, h ? "sample" : "missing", h ? h.dur : 0);
     return !!h;
   }
-
-  // ⚠️ 这里曾有两个方法：`roundStart()`（开局那一下）与它的合成兜底 `_hornSynth()`
-  // （低音锯齿 + 五度叠音的汽笛）。**两个都已删除** —— 连同它们用的 `match_start` 槽位
-  // 与 `audio/ui/match_start.m4a`。理由见文件上方 SAMPLES 那段 ⚠️：0.97s / ≈150Hz 的持续
-  // 低鸣，用户听成「水牛的叫声」。**别再写回来。**
-  // 这条与「现实里存不存在」那条分界线不冲突：删它是因为**听感不对**，不是因为判据变了。
 
   // 波次开始
   wave() {
@@ -1472,98 +956,38 @@ export class SFX {
     });
   }
 
-  // 收枪没有武器素材包对应的独立事件，因此保持静音。
-  holster(type, options={}) {
-    if (!this.ready()) return;
-    if (options.weaponId==='hbr7') {
-      this._hbr7Action('holster',HBR7_ACTIONS.holster,(options.duration || .34)/.34); return;
-    }
-    this._note("holster", { kind: type || null }, "silent", 0);
+  holster(type) {
+    if (this.ready()) this._note("holster", {kind:type || null}, "silent", 0);
   }
 
-  // 出枪只播放武器素材包自身的事件：AK、炫金雷神、巴雷特、凤凰斧、沙鹰和 AWM。
-  // 其余武器没有对应源原声时静音，不再叠通用摆弄录音或合成扫频。
-  deploy(type, options = {}) {
+  deploy(type, options={}) {
     if (!this.ready()) return;
-    if (options.weaponId==='hbr7') {
-      this._hbr7Action('deploy',HBR7_ACTIONS.deploy,(options.selectDur || .62)/.62); return;
-    }
-    const spec = cfSpec(options.weaponId);
-    if (spec) { this.cfEvents(spec.id, spec.selectEvents, 'deploy', (options.selectDur || spec.selectDuration) / spec.selectDuration); return; }
-    if(options.weaponId==='awm_nature'){
-      const duration=options.selectDur>0?options.selectDur:1.43;
-      const split=.24/1.43;
-      const phase=Number.isFinite(options.awmSelectPhase)?options.awmSelectPhase:split+(56/89-.5)/.5*(1-split);
-      this._playMapped('deploy',{id:'awm_nature_deploy',kind:type,delay:duration*phase,
-        vol:1,volJitter:0,rate:1.43/duration,rateJitter:0,wet:0,schedule:'deploy'});return;
-    }
-    if (options.weaponId === "kn57") { this._playMapped("deploy", {id:"cf_ak_bolt",kind:type,delay:0,vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"deploy"}); return; }
-    if (options.weaponId === "m200" || options.weaponId === "akgold") {
-      const m200=options.weaponId === "m200";
-      this._playMapped("deploy", {id:m200?"m200_select":"akgold_select",kind:type,
-        delay:m200 ? .01 : 0,vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"deploy"});
+    const id = options.weaponId;
+    if (id==='knife') {
+      const at = options.axeSelectAt;
+      this._playMapped('deploy',{
+        id:'axe_festa_put_up', kind:type || null, delay:Number.isFinite(at) ? at : .01,
+        vol:1, rate:1, rateJitter:0, wet:.35, schedule:'deploy',
+      });
       return;
     }
-    if (options.weaponId === "scar") {
-      // Native select event frame 3 / 30 fps, on the cancellable deploy lane.
-      this._playMapped("deploy", {id:"scar_select",kind:type,delay:3/30,
-        vol:1,volJitter:0,rate:1,rateJitter:0,wet:0,schedule:"deploy"});
-      return;
-    }
-    const ironbeast = options.skin === "ironbeastgold";
-    const barrett = options.weaponId === "barrett";
-    const axe = options.weaponId === "knife" && options.meleeSkin !== "dragon";
-    const kukri = options.weaponId === "knife" && options.meleeSkin === "dragon";
-    const deagle = options.weaponId === "deagle";
-    const ak = options.weaponId === "ak";
-    const m4c = options.weaponId === "m4" && options.m4c;
-    const awm = options.weaponId === "awm";
-    const selectEventDelay = ironbeast ? (options.selectDur || 0) * 135 / 319
-      : barrett ? (Number.isFinite(options.selectBoltAt) ? options.selectBoltAt : 30 / 35)
-      : kukri ? 0
-      : axe ? (Number.isFinite(options.axeSelectAt) ? options.axeSelectAt : .01)
-      : deagle ? (Number.isFinite(options.deagleSelectAt) ? options.deagleSelectAt : .01)
-      : ak ? (Number.isFinite(options.akSelectAt) ? options.akSelectAt : 77 / 375)
-      : m4c ? (Number.isFinite(options.m4cSelectAt) ? options.m4cSelectAt : 1 / 3)
-      : awm ? .16 : 0;
-    const sample = ironbeast ? "ironbeast_reload"
-      : barrett ? "barrett_bolt"
-      : kukri ? "kukri_dragon_deploy"
-      : axe ? "axe_festa_put_up"
-      : deagle ? "deagle_festa_select"
-      : ak ? "cf_ak_bolt"
-      : m4c ? "cf_m4c_bolt"
-      : awm ? "awp_bolt"
-      : null;
-    if (!sample) {
-      this._note("deploy", { kind: type || null, id: options.weaponId || null }, "missing", 0);
-      return;
-    }
-    this._playMapped("deploy", {
-      // Supplied Barrett QC: draw frame 30 fires Weapon_AWP.Bolt. It does not
-      // fire Weapon_AWP.Draw, even though awp_draw.wav also exists in the pack.
-      id: sample,
-      delay: selectEventDelay,
-      kind: type || null,
-      vol: barrett ? 1.0 : ironbeast ? 0.9 : 1.0,
-      volJitter: deagle || ak || m4c ? 0 : undefined,
-      rate: 1.0, rateJitter: awm ? 0.03 : 0,
-      wet: barrett || deagle || ak || m4c ? 0 : ironbeast ? 0.5 : axe ? 0.35 : 0.2,
-      // Keep draw/select events separate from a post-shot bolt cycle. Every
-      // delayed deploy event (including Barrett and Desert Eagle) can then be
-      // withdrawn if its source animation is interrupted before that frame.
-      schedule: "deploy",
+    const cue = FIELD_TIMING[id];
+    if (!cue) return;
+    const spec = cfSpec(id);
+    // selectDur starts when the new model is committed, after holstering.
+    const duration = options.selectDur ?? spec?.selectDuration ?? (id==='ak' ? .855 : 1.371429);
+    const explicit = id==='ak' ? options.akSelectAt : id==='barrett' ? options.selectBoltAt : undefined;
+    const delay = Number.isFinite(explicit) ? explicit : duration*cue.select;
+    const sample = spec ? cfSample(spec,spec.selectEvents[0].audio)
+      : id==='ak' ? 'cf_ak_bolt' : 'barrett_bolt';
+    this._playMapped('deploy',{
+      id:sample, delay, kind:type || null, vol:1, volJitter:0, rate:1, rateJitter:0,
+      wet:id==='ak' ? .2 : 0, schedule:'deploy',
     });
   }
 
-  // 两把狙击枪共用专门录制的短促镜筒机械声；巴雷特略低沉，二级倍率略高。
-  // 原文件的瞬态已经标准化，不再随机音量，避免同一次开镜反馈忽强忽弱。
   scopeIn(weaponId = "awm", stage = 1) {
     if (!this.ready()) return;
-    if (weaponId==='hbr7') {
-      this._playMapped('scopeIn',{id:stage===2?'hbr7_release':'hbr7_shoulder',
-        kind:weaponId,vol:stage===2?.40:.56,volJitter:0,rateJitter:0,wet:0}); return;
-    }
     const heavy = weaponId === "barrett";
     this._playMapped("scopeIn", {
       id: "sw_scope_in", kind: weaponId + ":" + stage,
@@ -1574,9 +998,6 @@ export class SFX {
   }
   scopeOut(weaponId = "awm") {
     if (!this.ready()) return;
-    if (weaponId==='hbr7') {
-      this._playMapped('scopeOut',{id:'hbr7_draw',kind:weaponId,vol:.47,volJitter:0,rateJitter:0,wet:0}); return;
-    }
     const heavy = weaponId === "barrett";
     this._playMapped("scopeOut", {
       id: "sw_scope_out", kind: weaponId,
@@ -1953,7 +1374,7 @@ export class SFX {
   }
 
   // 脚步的金属环层（**不是回退**，是叠加）：钢甲板的低频共鸣。
-  // 玩家（local）给得轻，敌人给得重 —— 录音是混凝土，这一层是「脚下是船」的唯一线索。
+  // 本地脚步较轻，避免掩盖对手方位。
   _footstepRing(x, y, z, local) {
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator();
@@ -2154,7 +1575,7 @@ export class SFX {
     // Landing sound is emitted by the actual collision, never on pin pull.
   }
 
-  // 爆炸（c4_explode 采样缺失时的回退）
+  // 爆炸（手雷爆炸音缺失时的回退）
   _explosionSynth() {
     const ctx = this.ctx, t = ctx.currentTime;
     const len = 0.7;
@@ -2187,7 +1608,7 @@ export class SFX {
     sub.stop(t + 0.6);
   }
 
-  // UI 声（Kenney 采样缺失时的回退）：四个 kind 各有自己的扫频方向
+  // UI 声（预渲染声音缺失时的回退）：四个 kind 各有自己的扫频方向
   _uiSynth(kind) {
     const ctx = this.ctx, t = ctx.currentTime;
     const spec = {

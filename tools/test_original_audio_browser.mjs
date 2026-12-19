@@ -1,0 +1,180 @@
+// Run from the public candidate with installed playwright-core and Google Chrome.
+// All traffic is fulfilled from the supplied site. No server or player profile.
+import {readFile, writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {resolve, extname} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import assert from 'node:assert/strict';
+
+const {chromium} = await import(process.env.PLAYWRIGHT_CORE ?
+  pathToFileURL(resolve(process.env.PLAYWRIGHT_CORE)) : 'playwright-core');
+const root = process.cwd();
+const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
+const entries = Object.entries(bank);
+for (const [file,info] of entries) {
+  const bytes=await readFile('audio/original/'+file);
+  assert.equal(bytes.length, info.bytes);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),info.sha256);
+}
+assert.equal(new Set(entries.map(([k,v])=>v.sha256)).size,entries.length);
+const chrome = await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
+try {
+  const page=await chrome.newPage();
+  const base='http://127.0.0.1:8231/subdir/';
+  const requests=[],errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+  await page.route('**/*',async route=>{
+    const url=route.request().url();
+    if(url===base)return route.fulfill({contentType:'text/html',body:
+      '<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js"}}</script><button>Enable</button>'});
+    assert(url.startsWith(base),url);
+    const relative=new URL(url).pathname.slice(new URL(base).pathname.length);
+    const path=resolve(root,relative);
+    assert(path.startsWith(root+'/'));
+    if(/\.(wav|mp3|m4a|ogg)$/.test(relative))requests.push(relative);
+    const mime={'.js':'text/javascript','.wav':'audio/wav','.mp3':'audio/mpeg'};
+    try { await route.fulfill({path,contentType:mime[extname(path)]||'application/octet-stream'}); }
+    catch { errors.push(path);await route.fulfill({status:404,body:'missing'}); }
+  });
+  await page.goto(base);
+  const stats=await page.evaluate(async bank=>{
+    const {SFX}=await import('./scripts/audio.js');
+    const {createTransportStormAudio}=await import('./scripts/transport_weather.js');
+    const {SAMPLES, SHIP_STEPS}=await import('./scripts/original_audio_bank.js');
+    const s=new SFX();
+    window.s=s;
+    s.setMuted(true);
+    const loaded=[];
+    const dec=OfflineAudioContext.prototype.decodeAudioData;
+    OfflineAudioContext.prototype.decodeAudioData=function(...args) {
+      const p=dec.apply(this,args);
+      p.then(b=>loaded.push(b));return p;
+    };
+    await Promise.all([s.preload(),s.preload(),s.preloadShipSteps()]);
+    const state=s.audioState();
+    if(state.failed.length)throw Error(JSON.stringify(state.failed));
+    const test=(ok,what)=>{if(!ok)throw Error(what)};
+    const buffers=[...s._buffers.values()].flat();
+    test(loaded.length===buffers.length,'unexpected decodes');
+    const peaks=[];
+    for(const [id,files] of Object.entries({...SAMPLES,...SHIP_STEPS})){
+      const list=s._buffers.get(id);
+      test(list.length===files.length,id+' variants');
+      for (const b of list) {
+        const info=bank[files[0]];
+        test(b.numberOfChannels===info.channels,id+' channels');
+        test(Math.abs(b.duration-info.duration)<.025,id+' duration '+b.duration);
+        const data=b.getChannelData(0);
+        const peak=data.reduce((p,x)=>Math.max(p,Math.abs(x)),0);
+        test(peak>.015&&peak<1,id+' finite peak '+peak);
+        peaks.push(peak);
+      }
+      if(files.length>1){
+        let prev=s._pick(id);
+        for(let i=0;i<22;i++){
+          const next=s._pick(id);
+          test(prev!==next,id+' repeated');prev=next;
+        }
+      }
+    }
+    const stereo=[];
+    for(const x of [-.65,.65]){
+      // A render-only listener does not register the live gesture unlocker.
+      const pass=Object.assign(Object.create(SFX.prototype),{
+        enabled:true,_voices:0,maxVoices:64,_variantIdx:{},_scheduled:new Set(),
+      });
+      pass._buffers=s._buffers;
+      pass.ctx=new OfflineAudioContext(2,16800,48000);
+      pass.master=pass.ctx.createGain();
+      pass.master.connect(pass.ctx.destination);
+      const options={x,y:0,z:0,dx:0,dy:0,dz:1,distance:.65,delay:.035,supersonic:true,
+        speed:880,after:5,before:10,shock:{x,y:0,z:-.27,delay:.033}};
+      test(!pass.bulletFlyby({...options,distance:.10}),'direct hit');
+      test(!pass.bulletFlyby({...options,distance:2.51}),'far miss');
+      test(pass.bulletFlyby(options)&&!pass.bulletFlyby(options),'time gate');
+      const pending=[...pass._scheduled];
+      test(pending.length===2&&pending.every(h=>h.panner.panningModel==='HRTF'),'HRTF');
+      test(Math.abs(pending[0].delay-.027)<1e-6&&Math.abs(pending[1].delay-.0315)<1e-6,'pre-roll');
+      const b=await pass.ctx.startRendering();
+      const energy=[0,1].map(ch=>b.getChannelData(ch).reduce((a,x)=>a+x*x,0));
+      stereo.push(energy);
+      test(energy[Number(x>0)]>1.15*energy[Number(x<0)],'direction '+x+' '+energy);
+    }
+    window.weather=createTransportStormAudio();
+    return {loaded:state.loadedStems,slots:state.loaded.length,
+      peakRange:[Math.min(...peaks),Math.max(...peaks)],stereo};
+  },bank);
+  await page.getByRole('button').click();
+  await page.waitForFunction(()=>s.ctx?.state==='running');
+  const test=await page.evaluate(async()=>{
+    const check=(condition,what)=>{if(!condition)throw Error(what)};
+    const event=(f,id)=>{
+      f();const a=s.audioState().lastAttempt;
+      check(a?.reason==='sample'&&(!id||id===a.sample),JSON.stringify({id,a}));
+      return a;
+    };
+    const result={profiles:{}};
+    s.setMusic(true);
+    result.music={duration:s._music.src.buffer.duration,loop:s._music.src.loop};
+    s.setMusic(false);
+    check(!s._music,'music stop');
+    s.updateListener({x:0,y:0,z:0},0);
+    for(const [id,type,n] of [['ak','rifle',3],['cfv_m4a1','rifle',3],['cfv_deagle','pistol',4],['barrett','sniper',3]]){
+      const shot=event(()=>s.shoot(type,id));
+      event(()=>s.enemyShoot(0,0,-28,id),shot.sample);
+      const e=[...s._scheduled].filter(h=>h.method==='enemyReport').at(-1);
+      check(Math.abs(e.delay-28/343)<1e-6,'enemy delay');
+      event(()=>s.deploy(type,{weaponId:id}));
+      const count=[...s._scheduled].length;
+      event(()=>s.reload({id,dur:2.53}));
+      const events=[...s._scheduled].slice(count);
+      check(events.length===n&&events.every(h=>h.delay>0&&h.delay<2.53),id+' release/seat/bolt');
+      result.profiles[id]={shot:shot.sample,reload:events.map(h=>h.delay)};
+      s.cancelReload();s.cancelPendingDeploy();s.cancelFlybys();
+      check(events.every(h=>h.stopped),'cancel reload');
+    }
+    event(()=>s.bolt('barrett'),'barrett_bolt');
+    s.cancelBolt();
+    event(()=>s.deploy('melee',{weaponId:'knife'}),'axe_festa_put_up');
+    for (const kind of ['heavy','light','thrust']) event(()=>s.melee(kind));
+    event(()=>s.grenadePin(),'cf_grenade_pin');
+    event(()=>s.fireInTheHole(),'fireinthehole');
+    event(()=>s.explosion(),'cf_grenade_explode');
+    event(()=>s.flashbang(0),'cf_grenade_flash');
+    event(()=>s.smokeHiss(),'cf_grenade_smoke');
+    for(const kind of ['click','switch','open','close'])event(()=>s.ui(kind),'ui_'+kind);
+    for(const f of ['headshot','headshotKill','kill','hurt','scopeIn','scopeOut','empty'])event(()=>s[f]());
+    for(const kind of ['wood','dry-steel','wet-steel','canvas'])event(()=>s.shipStep(kind,1,false));
+    for(let n=2;n<=8;n++)event(()=>s.streak(n),'cf_streak_'+n);
+    check(!s.streak(9),'streak cap');
+    const decoded=[];
+    const decode=AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData=function(...args){
+      const p=decode.apply(this,args);p.then(b=>decoded.push(b));return p;
+    };
+    for(let i=0;i<150&&decoded.length!==2;i++){
+      weather.update(s,false,{x:0,y:1.6,z:0});
+      await new Promise(r=>setTimeout(r,25));
+    }
+    check(decoded.length===2,'weather decodes');
+    weather.update(s,false,{x:0,y:1.6,z:0});
+    weather.impact(s,{x:0,y:1,z:1,kind:1,phase:.8});
+    weather.impact(s,{x:0,y:1,z:1,kind:2,phase:.8});
+    weather.stop();
+    const taps=decoded.find(b=>b.numberOfChannels===1);
+    const rain=decoded.find(b=>b.numberOfChannels===2);
+    check(taps.duration>=1.9199&&Math.abs(rain.duration-15)<.025,'weather durations');
+    const a=taps.getChannelData(0);
+    const peaks=Array.from({length:12},(_,i)=>Math.max(...a.slice(i*a.length/12,(i+1)*a.length/12)));
+    check(peaks.every(p=>p>.01&&p<.18),'tap cells');
+    result.weather={duration:rain.duration,impacts:peaks.length};
+    return result;
+  });
+  await page.waitForFunction(()=>s.audioState().voices===0,null,{timeout:6000});
+  assert.deepEqual(requests.sort(),entries.map(([file])=>'audio/original/'+file).sort());
+  assert.deepEqual(errors,[]);
+  const report={files:entries.length,bytes:entries.reduce((n,[k,v])=>n+v.bytes,0),...stats,...test,errors};
+  if(process.argv[2])await writeFile(process.argv[2],JSON.stringify(report,null,2)+'\n');
+  console.log(JSON.stringify(report));
+} finally { await chrome.close(); }

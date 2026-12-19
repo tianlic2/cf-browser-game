@@ -1,3 +1,4 @@
+import {roomWeaponId} from '../scripts/online_weapon_ids.js';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -90,12 +91,12 @@ function state(player,msg){
   }
   if(Math.abs(pos[0])>40||Math.abs(pos[2])>75||pos[1]<-4||pos[1]>18)return;
   player.lastStateAt=now;
-  player.state={pos,yaw:Number(msg.yaw)||0,pitch:Number(msg.pitch)||0,weapon:String(msg.weapon||'ak').slice(0,16),moving:!!msg.moving,crouching:!!msg.crouching,seq:Number(msg.seq)||0};
+  player.state={pos,yaw:Number(msg.yaw)||0,pitch:Number(msg.pitch)||0,weapon:roomWeaponId(String(msg.weapon||'ak').slice(0,16)),moving:!!msg.moving,crouching:!!msg.crouching,seq:Number(msg.seq)||0};
   broadcast(room,{type:'snapshot',id:player.id,...player.state,hp:player.hp,dead:player.dead},player.ws);
 }
 function shot(player,msg){
   const room=rooms.get(player.room);if(!room?.started||player.dead||!player.state)return;
-  const now=Date.now();const weapon=String(msg.weapon||player.state.weapon);
+  const now=Date.now();const weapon=roomWeaponId(String(msg.weapon||player.state.weapon));
   const interval=FIRE_MS[weapon];if(!interval||now-player.lastShotAt<interval*.84)return;
   const origin=vector(msg.origin),dir0=vector(msg.dir),dir=dir0&&norm(dir0);if(!origin||!dir)return;
   const eye=[player.state.pos[0],player.state.pos[1]+1.55,player.state.pos[2]];

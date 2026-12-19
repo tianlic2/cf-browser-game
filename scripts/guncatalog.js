@@ -1,3 +1,4 @@
+import {createOriginalWorld} from './original_armory.js';
 import {finishWorld} from './editions/world.js';
 // ===== 世界枪械目录（敌人手持 + 地面掉落物）=====
 //
@@ -5,7 +6,7 @@ import {finishWorld} from './editions/world.js';
 // 「掉在地上」和「端在敌人手里」的是**世界模型**，需要另一套归一化：
 //   - 地面掉落物：沿用玩家那把的尺寸与朝向就够（它只是躺在那儿自转）
 //   - 敌人手持：枪口必须朝本组 +z —— 骨架的正面 = 朝向 = 枪口方向（见 enemy_model.js），
-//     并统一缩到 RIFLE_LEN，再从枪管最前端提取该型号的枪口位置。
+//     原创模型保留握点原点与米制尺寸，旧格式才需要归一化。
 //
 // 全部变体在启动时从**玩家已加载的枪**派生，不再额外拉 GLB
 // （旧实现为了敌人单独又下载了一份 ak47.glb，那份已经删掉）。
@@ -74,8 +75,7 @@ function cloneWithMaterials(tpl) {
 
 // ---------- 目录侧的**按材质预合批**（每把枪 12~13 块 → 3 块）----------
 //
-// 世界里的枪是**刚体**（敌人手持、地面掉落物都只有整把枪的位移/旋转，没有任何一块
-// 单独动），所以「同一材质名的那些网格」完全可以烘成一块几何。实测 AK 12 块 / M4 13 块，
+// 地面掉落物和不带换弹动作的模型是刚体，所以「同一材质名的那些网格」完全可以烘成一块几何。实测 AK 12 块 / M4 13 块，
 // 而材质只有 **3 种**（AK: Dark_metal/Metal/Wood，M4: Primary/Secondary/Highlight）——
 // 也就是说 8 个敌人手里的枪从 ~99 次绘制调用降到 ~24 次。
 //
@@ -156,6 +156,7 @@ export function mergeByMaterial(root) {
 function makeVariant(srcGun, yaw, len) {
   const g = cloneWithMaterials(srcGun);
   g.rotation.set(0, yaw, 0);
+  if (len && g.userData.originalAnchors) return g;
   if (len) {
     const size = new THREE.Box3().setFromObject(g).getSize(new THREE.Vector3());
     g.scale.multiplyScalar(len / Math.max(size.x, size.y, size.z));
@@ -189,6 +190,11 @@ export function buildGunCatalog(guns, models = {}) {
     const yaw = src.rotation.y; // 玩家那把已经摆成「枪口朝 -z」，+π 就是敌人要的 +z
     const world = {};
     const enemy = {};
+    // Cache the whole pickup and the two-piece NPC model separately. The
+    // magazine must keep its own transform, including for rare finishes.
+    const articulated=src.userData.originalAnchors &&
+      ['ak','cfv_m4a1','cfv_deagle','barrett'].includes(id)
+      ? createOriginalWorld(id,'',true) : null;
     for (const skin of skinsFor(id)) {
       // Classic loadouts use the same geometry in hand, on enemies and on deck.
       const model=models[id]?.[skin.id] || (skin.finish && models[id]?.classic) || src;
@@ -199,10 +205,10 @@ export function buildGunCatalog(guns, models = {}) {
       if(skin.finish)finishWorld(w,id,skin.id,false);
       world[skin.id] = w;
 
-      const e = makeVariant(model, modelYaw + Math.PI, RIFLE_LEN);
+      const e = makeVariant(articulated || model, modelYaw + Math.PI, RIFLE_LEN);
       paintSkin(e, id, skin.id);
       darkenForEnemy(e); // 必须在 paintSkin **之后**（上漆会覆盖颜色）
-      mergeByMaterial(e); // 同上，且必须在 darkenForEnemy 之后（压暗是逐材质的）
+      if (!articulated) mergeByMaterial(e);
       if(skin.finish)finishWorld(e,id,skin.id,true);
       enemy[skin.id] = e;
     }

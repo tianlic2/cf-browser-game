@@ -1,46 +1,58 @@
-// Walking trajectory from Quaternius Universal Animation Library 1 Standard,
-// Jog_Fwd_Loop (CC0). Kept for the slow end of the locomotion blend.
-export const NPC_GAIT = new Float32Array([
-  0.830, 0.000, 0.580, 0.000, 0.324, 0.000, 0.088, 0.000, -0.138, 0.000, -0.381, 0.000, -0.611, 0.000, -0.752, 0.088, -0.825, 0.090, -0.873, 0.100, -0.894, 0.111, -0.906, 0.168, -0.923, 0.276, -0.947, 0.425, -0.972, 0.603, -0.991, 0.795, -1.000, 0.987, -0.826, 0.941, -0.508, 0.812, -0.214, 0.823, -0.007, 0.805, 0.155, 0.669, 0.297, 0.475, 0.430, 0.297, 0.553, 0.165, 0.654, 0.080, 0.727, 0.045, 0.773, 0.001, 0.803, 0.000, 0.822, 0.000, 0.833, 0.000, 0.834, 0.000
-]);
+// A stride is a pair of contacts. The stance foot travels backwards at
+// ground speed. Its recovery arc is eased, with a bent knee after toe-off.
+import {MathUtils} from '../vendor/three/build/three.module.js';
+const {clamp,smoothstep}=MathUtils;
+const TAU=Math.PI*2;
 
-// Running trajectory sampled from Fox_BL/untitled.fbx, clip "run.001", in
-// Lem-c/Unity_CrossFire_base. Each frame is left travel/lift, right travel/lift.
-// The imported clip's root motion is removed; the left foot's non-looping
-// 15.8 cm drift is cancelled before normalization so the seam is continuous.
-// The compact foot paths are paired with a separate run.001 upper-body pose
-// in enemy_model.js. The Omoh mesh, weapon, collision and navigation remain.
-export const NPC_RUN_GAIT = new Float32Array([
-   0.231, 0.023, -0.010, 0.742,
-   0.105, 0.001,  0.077, 0.550,
-  -0.027, 0.006,  0.192, 0.397,
-  -0.163, 0.036,  0.331, 0.292,
-  -0.301, 0.091,  0.486, 0.238,
-  -0.440, 0.167,  0.649, 0.235,
-  -0.577, 0.262,  0.810, 0.282,
-  -0.695, 0.346,  0.962, 0.374,
-  -0.707, 0.388,  0.926, 0.333,
-  -0.674, 0.425,  0.808, 0.231,
-  -0.629, 0.467,  0.686, 0.143,
-  -0.572, 0.517,  0.560, 0.072,
-  -0.506, 0.580,  0.434, 0.024,
-  -0.436, 0.658,  0.309, 0.001,
-  -0.365, 0.761,  0.188, 0.007,
-  -0.294, 0.895,  0.073, 0.047,
-  -0.242, 0.940, -0.032, 0.079,
-  -0.218, 0.702, -0.130, 0.039,
-  -0.151, 0.486, -0.233, 0.025,
-  -0.044, 0.304, -0.339, 0.038,
-   0.098, 0.167, -0.447, 0.073,
-   0.267, 0.080, -0.554, 0.127,
-   0.459, 0.053, -0.661, 0.197,
-   0.663, 0.092, -0.764, 0.279,
-   0.865, 0.193, -0.862, 0.369,
-   0.959, 0.266, -0.893, 0.408,
-   0.823, 0.166, -0.768, 0.336,
-   0.709, 0.103, -0.631, 0.298,
-   0.612, 0.062, -0.490, 0.300,
-   0.513, 0.032, -0.352, 0.346,
-   0.417, 0.017, -0.221, 0.436,
-   0.322, 0.019, -0.106, 0.569,
-]);
+export function stepClock(rig,dt,s){
+  const air=!!s.airborne, speed=Math.max(0,s.speed||0);
+  const crouched=!!s.crouching&&!air;
+  const walk=speed<.22?0:1;
+  const easing=-Math.expm1(-dt*16);
+  rig.move+=(walk-rig.move)*easing;
+  rig.sprint+=(smoothstep(speed,1.3,4.7)-rig.sprint)*easing;
+  rig.crouchBlend+=(Number(crouched)-rig.crouchBlend)*-Math.expm1(-dt*15);
+  rig.motionSide+=(clamp(s.moveSide||0,-1,1)-rig.motionSide)*easing;
+  rig.motionForward+=(clamp(s.moveForward??1,-1,1)-rig.motionForward)*easing;
+  const lateral=Math.abs(rig.motionSide);
+  const stepRun=rig.sprint*(1-.53*rig.crouchBlend);
+  // Shorten the contact window when running. Running therefore spends part
+  // of a stride airborne, but still has an exact foot plant in each half.
+  rig.stance=.535-.241*stepRun;
+  rig.stride=(1.20+1.18*stepRun)*(1-.29*rig.crouchBlend)*(1-.25*lateral);
+  // A zero-time recoil sample must not spend the previous movement twice.
+  if(dt>0&&!air&&walk){
+    const travelled=Number.isFinite(s.moved)?Math.max(0,s.moved):speed*dt;
+    rig.phase=(rig.phase+TAU*travelled/rig.stride)%TAU;
+  }
+  // The combat code uses these identifiers to debounce heel-strike audio.
+  rig.baseName=air?'jump':crouched?(walk?'crouchrun':'crouch-calm'):
+    !walk?'idle-calm':speed<1.9?'walk':'run.001';
+  rig.baseAction.time=rig.phase/TAU;
+  rig.air=air?Math.sin(Math.PI*clamp(s.jumpPhase??.5,0,1)):0;
+}
+
+export function footstep(rig,leg){
+  const side=leg.side;
+  const p=(rig.phase/TAU+(side===1?.5:0))%1;
+  const t=clamp((p-rig.stance)/(1-rig.stance),0,1);
+  const lift=Math.sin(Math.PI*t);
+  const travel=(.5*rig.stance-p+smoothstep(t,0,1))*rig.stride;
+  const move=rig.move*(1-rig.air),c=rig.crouchBlend;
+  // An outward recovery on the crossing step keeps ankles separated.
+  const spread=side*(.148+.019*c+.025*lift*move);
+  const stepX=clamp(travel*rig.motionSide,-.13,.13);
+  leg.target.set(
+    spread+stepX*move,
+    .10+move*lift*lift*(.115+.22*rig.sprint*(1-t))+
+      rig.air*(side<0?.18:.31),
+    (.097+(side<0?.183:.082)*c)*side*(1-.79*move)+travel*move*rig.motionForward+
+      rig.air*(side<0?-.27:.14)
+  );
+  const roll=(rig.motionForward<0?-1:1);
+  leg.pitch=move*lift*lift*(.24+.52*rig.sprint)*roll+rig.air*(side<0?.92:.26);
+  // Account for the long toe when the returning boot pitches down.
+  const overhang=Math.sin(leg.pitch)*(leg.pitch>0?.21:-.098);
+  leg.target.y=Math.max(leg.target.y,.10*Math.cos(leg.pitch)+overhang);
+  leg.yaw=side*(.12+.18*c)+rig.motionSide*move*.45;
+}

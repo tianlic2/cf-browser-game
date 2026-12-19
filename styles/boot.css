@@ -109,7 +109,7 @@
   background:
     linear-gradient(90deg, rgba(4, 10, 17, .28), rgba(4, 10, 17, .07) 58%, rgba(4, 10, 17, .32)),
     linear-gradient(0deg, rgba(4, 10, 17, .88) 0 26%, transparent 68%),
-    url("../assets/map-posters/system.jpg") center / cover no-repeat,
+    url("../assets/ui/field/field-studio.webp") center / cover no-repeat,
     #0d1820;
 }
 .boot-grid {

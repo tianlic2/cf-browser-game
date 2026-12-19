@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import {stat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+import {pathToFileURL} from 'node:url';
+const {chromium}=await import(process.env.PLAYWRIGHT_CORE ? pathToFileURL(resolve(process.env.PLAYWRIGHT_CORE)) : 'playwright-core');
 const local=process.argv.includes('--local');
 const root=local?process.cwd():resolve(process.env.CF_PUBLIC_ROOT||'.');
 const origin=local?'http://127.0.0.1:8050/':'https://tianlic2.github.io/cf-browser-game/';
@@ -11,6 +12,9 @@ const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json
 '.woff':'font/woff','.woff2':'font/woff2','.wav':'audio/wav','.mp3':'audio/mpeg','.m4a':'audio/mp4'};
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report=[];
+// Bound the live scene check even if the browser's render thread stalls.
+const deadline=setTimeout(()=>{console.error('game audio test timeout');process.exit(1);},240000);
+
 try{
  for(const map of (process.argv.slice(2).find(v=>!v.startsWith('--'))?.split(',') || ['transport'])){
   const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
@@ -67,17 +71,19 @@ try{
   await page.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);t.pause();t.sfx.ensure();t.clearImpactFx();
     t.player.pos.set(0,40,0);t.player.eyeH=t.EYE;t.player.stepLift=t.player.viewDip=0;
     t.sfx.updateListener({x:0,y:40+t.EYE,z:0},0);});
+  console.log('load banks');
   const bank=await page.evaluate(()=>{const t=__tactical;return ['whiz','bullet_crack'].map(id=>({id,
    clips:(t.sfx._buffers.get(id)||[]).map(b=>{const x=b.getChannelData(0);return {duration:b.duration,peak:Math.max(...x),samples:x.length}})}));});
   for(const b of bank){
-    const seconds=b.id==='whiz'?.130:.0425;
+    const seconds=b.id==='whiz'?.235:.0425;
     assert(b.clips.length===3&&b.clips.every(c=>c.peak>.3&&Math.abs(c.duration-seconds)<.001),
-      'both banks decode the new field recordings');
+      'both banks decode the synthesized near-miss cues');
   }
   // The screenshot shot may still be fading. Wait for onended to remove
   // its two handles before counting the next round's scheduled voices.
   await page.evaluate(()=>__tactical.sfx.cancelFlybys());
   await page.waitForFunction(()=>__tactical.audioState().flyby.active===0,null,{timeout:3000});
+  console.log('test discharge');
   const synthetic=await page.evaluate(()=>{
    const t=__tactical,y=40+t.EYE;
    t.sfx.cancelFlybys();t.enemyRoundFx([.6,y,-20],[.6,y,20],'cfv_m4a1');
@@ -94,6 +100,7 @@ try{
   await page.waitForTimeout(350);
   const expired=await page.evaluate(()=>{__tactical.stepImpactFx(.5);return {fx:__tactical.enemyBulletState(),audio:__tactical.audioState().flyby}});
   assert.equal(expired.fx.tracers.length,0);assert.equal(expired.audio.active,0,'short-lived audio nodes drain');
+  console.log('test direction');
   const wide=await page.evaluate(()=>{
    const t=__tactical,y=40+t.EYE;
    t.enemyRoundFx([-2,y,-20],[-2,y,20],'ak');
@@ -108,6 +115,7 @@ try{
    t.enemyRoundFx([.5,y,-20],[.5,y,-2],'ak');t.enemyRoundFx([0,y,-20],[0,y,0],'ak');
    return {playedBefore:played,playedAfter:t.enemyBulletState().played};});
   assert.equal(rejected.playedAfter,rejected.playedBefore,'far miss, stopped-before-listener and direct hit are silent');
+  console.log('test wall');
   const occluded=await page.evaluate(()=>{
    const t=__tactical;
    for(const c of t.colliders()){
@@ -123,6 +131,7 @@ try{
   });
   assert(occluded,'actual wall between flypast and ears suppresses audio');
   // Isolated stereo render verifies left/right HRTF energy rather than merely checking a node property.
+  console.log('test offline stereo');
   const stereo=await page.evaluate(async()=>{
    const buffer=__tactical.sfx._buffers.get('whiz')[0],out=[];
    for(const x of [-.7,.7]){
@@ -133,6 +142,7 @@ try{
    }return out;
   });
   assert(stereo[0][0]>stereo[0][1]*1.15&&stereo[1][1]>stereo[1][0]*1.15,'left/right near-passes spatialize to the correct ear');
+  console.log('test actual shooter');
   const actual=await page.evaluate(()=>{
    const t=__tactical;t.player.pos.set(0,40,0);t.player.eyeH=t.EYE;t.player.stepLift=t.player.viewDip=0;
    const e=t.enemyManager.enemies.find(e=>!e.dead),saved=t.enemyManager.enemies.map(e=>e.wantShoot);
@@ -144,11 +154,13 @@ try{
   });
   assert(actual.after>actual.before,'formal NPC miss triggers a clipped near-pass');
   assert(actual.fx.tracers.length>0&&actual.audio.last.delay>0);
+  console.log('test burst');
   const budget=await page.evaluate(()=>{const t=__tactical;t.sfx.cancelFlybys();const y=40+t.EYE;
     for(let i=0;i<50;i++)t.enemyRoundFx([.5,y,-20],[.5,y,20],'ak');
     const active=t.audioState().flyby.active;t.sfx.cancelFlybys();t.clearImpactFx();return {active,pool:t.enemyBulletState().tracers.length};});
   assert(budget.active<=6&&budget.pool===0,'bounded voices and clean reset under bursts');
   await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>__tactical.audioState().flyby.active),0);
+  console.log('test cancellation');
   const pending=await page.evaluate(()=>{
     const t=__tactical,s=t.sfx,y=40+t.EYE;
     s.updateListener({x:0,y,z:0},0);
@@ -165,5 +177,5 @@ try{
   report.push({map,bank,round,stereo,occluded,wide,budget,visual,actual,synthetic,pending,errors});await context.close();
  }
  await writeFile(resolve(evidence,'report.json'),JSON.stringify(report,null,2));
- console.log('PASS: NPC tracer speed/lifetime, decoded recordings, arrival scheduling, stereo direction, real-wall occlusion, real NPC miss and burst cleanup.');
-}finally{await browser.close()}
+ console.log('PASS: NPC tracer speed/lifetime, decoded synthesized cues, arrival scheduling, stereo direction, real-wall occlusion, real NPC miss and burst cleanup.');
+}finally{await browser.close();clearTimeout(deadline)}

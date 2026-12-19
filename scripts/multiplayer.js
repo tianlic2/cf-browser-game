@@ -1,3 +1,5 @@
+import {roomWeaponId, publicWeaponId} from './online_weapon_ids.js';
+
 export class MultiplayerClient extends EventTarget {
   constructor(){
     super();this.ws=null;this.id=null;this.room='';this.team='a';this.host=false;
@@ -19,6 +21,7 @@ export class MultiplayerClient extends EventTarget {
       ws.addEventListener('open',()=>ws.send(JSON.stringify({type:'hello',version:1,name,action,room:room.toUpperCase()})));
       ws.addEventListener('message',event=>{
         let msg;try{msg=JSON.parse(event.data)}catch{return}
+        if(msg.weapon)msg.weapon=publicWeaponId(msg.weapon);
         if(msg.type==='welcome'){
           this.id=msg.id;this.room=msg.room;this.team=msg.team;this.host=msg.host;this.players=msg.players||[];this.status='waiting';
           if(!settled){settled=true;resolve(msg)}this.emit('welcome',msg);this.emit('status',{status:this.status});return;
@@ -36,9 +39,9 @@ export class MultiplayerClient extends EventTarget {
   send(data){if(this.ws?.readyState===WebSocket.OPEN)this.ws.send(JSON.stringify(data))}
   sendState(state,now=performance.now()){
     if(this.status!=='playing'||now-this.lastStateAt<50)return;
-    this.lastStateAt=now;this.send({type:'state',seq:++this.seq,...state});
+    this.lastStateAt=now;this.send({type:'state',seq:++this.seq,...state,weapon:roomWeaponId(state.weapon)});
   }
-  shoot(origin,dir,weapon,maxDistance=300){if(this.status==='playing')this.send({type:'shot',origin,dir,weapon,maxDistance,seq:++this.seq})}
+  shoot(origin,dir,weapon,maxDistance=300){if(this.status==='playing')this.send({type:'shot',origin,dir,weapon:roomWeaponId(weapon),maxDistance,seq:++this.seq})}
   disconnect(sendLeave=true){if(this.ws){if(sendLeave)this.send({type:'leave'});this.ws.close()}this.ws=null;this.id=null;this.room='';this.status='offline'}
   active(){return !!this.id&&['waiting','playing'].includes(this.status)}
 }

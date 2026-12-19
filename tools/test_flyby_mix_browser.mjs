@@ -4,12 +4,12 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+import {pathToFileURL} from 'node:url';
+const {chromium}=await import(process.env.PLAYWRIGHT_CORE ? pathToFileURL(resolve(process.env.PLAYWRIGHT_CORE)) : 'playwright-core');
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const out=resolve(process.env.FLYBY_OUT||'artifacts/flyby-field');
-const ref=process.env.FLYBY_ORIGINAL;
-const label=ref?'before':'after',sampleRate=48000,source={};
+const label='after',sampleRate=48000,source={};
 await mkdir(out,{recursive:true});
 function wav(pcm){
   const b=Buffer.alloc(44);
@@ -26,8 +26,7 @@ try{
     const url=new URL(route.request().url()),key=url.pathname.slice(1);
     if(url.origin!=='http://127.0.0.1:8050')return route.abort();
     if(!key)return route.fulfill({contentType:'text/html',body:'<!doctype html><title>Audio test</title>'});
-    const before=ref&&/^(scripts\/(enemy_ballistics|audio)\.js|audio\/impacts\/flyby\/\w+\.wav)$/.test(key);
-    const dir=before?resolve(ref):resolve(root),path=resolve(dir,before?key.replace(/^(scripts|audio\/impacts)\//,''):key);
+    const dir=resolve(root),path=resolve(dir,key);
     if(!path.startsWith(dir+sep))return route.abort();
     const body=await readFile(path);source[key]=createHash('sha256').update(body).digest('hex');
     await route.fulfill({contentType:key.endsWith('.js')?'application/javascript':'audio/wav',body});
@@ -38,8 +37,8 @@ try{
     const {closestBulletPass}=await import('./scripts/enemy_ballistics.js');
     const dec=new OfflineAudioContext(2,1,rate),bank=new SFX();
     for(const id of ['bullet_crack','whiz'])for(let i=1;i<=3;i++)
-      await bank._loadOne(dec,id,'impacts/flyby/'+(id==='whiz'?'pass':'crack')+'_'+i+'.wav');
-    await bank._loadOne(dec,'cf_ak_fire','classic/ak47_fire.wav');
+      await bank._loadOne(dec,id,'impacts/'+(id==='whiz'?'wake':'snap')+'_'+i+'.wav');
+    await bank._loadOne(dec,'cf_ak_fire','arms/ak_shot_1.wav');
     if(bank._failed.length)throw Error(JSON.stringify(bank._failed));
     const shots={},clips=[];
     async function render(key,x,speed=880,index=0,report=false,save=true,after=20){
@@ -117,12 +116,13 @@ try{
   await writeFile(resolve(out,label+'.wav'),wav(pcm));
   for(const [key,s] of Object.entries(shots))
     console.log(key,'peak',s.peak.toFixed(3),'L/R dB',(10*Math.log10(s.left/s.right)).toFixed(1),'peak ms',Math.round(1000*s.at),'early %',Math.round(100*s.early));
-  if(!ref){
-    const manifest=JSON.parse(await readFile(resolve(root,'audio/impacts/flyby/provenance.json'),'utf8'));
-    for(const [name,cue] of Object.entries(manifest.cues)){
-      assert.equal(source['audio/impacts/flyby/'+name+'.wav'],cue.sha256,'decoded file must match the build manifest');
+  {
+    const manifest=JSON.parse(await readFile(resolve(root,'audio/original/manifest.json'),'utf8'));
+    const cues=Object.entries(manifest).filter(([,cue])=>cue.recipe==='flyby');
+    for(const [name,cue] of cues){
+      assert.equal(source['audio/original/'+name],cue.sha256,'decoded file must match the generated manifest');
     }
-    assert.equal(new Set(Object.values(manifest.cues).map(c=>c.source_sha256)).size,6);
+    assert.equal(new Set(cues.map(([,cue])=>cue.sha256)).size,6);
     for(const a of Object.values(shots))assert(a.peak>0&&a.peak<.98&&a.scheduled.every(h=>h.rate===1));
     assert(shots.left.left>shots.left.right*1.5&&shots.right.right>shots.right.left*1.5);
     for(const s of [shots.left,shots.right,shots.near,shots.far,shots.sub,shots.tight]){

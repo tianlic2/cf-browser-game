@@ -68,6 +68,36 @@ try {
   assert.equal(kill.killer, aw.id); assert.equal(kill.scores.find(p => p.id === aw.id).score, 1);
   const respawn = await message(a, 'respawn', 4000);
   assert.equal(respawn.id, bw.id); assert.equal(respawn.hp, 100);
+  // Exercise both v1 IDs and aliases sent by unpatched public clients.
+  // Use a new pair per ID so each head or body shot starts with 100 HP.
+  const cases=[['m4','m4',33],['cfv_m4a1','m4',33],
+    ['deagle','deagle',54],['cfv_deagle','deagle',54]];
+  await Promise.all(cases.map(async ([incoming,expected,power])=>{
+    const shooter=await connect(),target=await connect();
+    try{
+      shooter.send(JSON.stringify({type:'hello',version:1,action:'create',name:'a'}));
+      const {room}=await message(shooter,'welcome');
+      target.send(JSON.stringify({type:'hello',version:1,action:'join',room,name:'b'}));
+      await message(shooter,'match-start');
+      shooter.send(JSON.stringify({type:'state',weapon:incoming,pos:[0,0,27]}));
+      assert.equal((await message(target,'snapshot')).weapon,expected);
+      await wait(3040);
+      const shot={type:'shot',weapon:incoming,origin:[0,.85,27],dir:[0,0,-1],maxDistance:100};
+      shooter.send(JSON.stringify(shot));
+      // Switching the spelling must not bypass the shared cooldown.
+      shooter.send(JSON.stringify({...shot,weapon:expected}));
+      assert.equal((await message(target,'peer-shot')).weapon,expected);
+      const body=await message(shooter,'damage');
+      assert.equal(body.damage,power);assert.equal(body.hp,100-power);
+      await wait(260);
+      assert.ok(!inbox.get(target).some(m=>m.type==='peer-shot'));
+      shooter.send(JSON.stringify({...shot,origin:[0,1.58,27]}));
+      const head=await message(shooter,'damage');
+      assert.equal(head.damage,power*3);assert.equal(head.hp,0);
+      assert.equal((await message(target,'kill')).weapon,expected);
+    }finally{shooter.close();target.close();}
+  }));
+  console.log('PASS: four ID spellings, state, cooldown, body and head damage, kill.');
   a.close(); b.close();
   console.log('multiplayer server: room, snapshot, protection, hit, score and respawn passed');
 } finally {

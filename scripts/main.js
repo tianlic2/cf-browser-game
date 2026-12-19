@@ -16,17 +16,12 @@ import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_ac
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
 import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=approach-1";
 import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
-import { setTransportHandSurfaces } from './transport_hand_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
-import { ClassicView } from "./classic_view.js?v=kukri-unified-hands-2";
 import { loadScarLightView, SCAR_LIGHT_SELECT_DURATION,
   SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=transport-hand-surfaces-1';
-import { ADMITTED_GAMEBANANA, loadAdmittedGameBananaView } from './admitted_gamebanana.js?v=transport-hand-surfaces-1';
 import { CF_VANILLA } from './cf_vanilla_catalog.js?v=cfv-awp-name-2';
-import { CF_VANILLA_POSES } from './cf_vanilla_visuals.js?v=approved-m4-1';
 import { AWM_DRAW_TIME_SPLIT, awmDrawSourcePhase, awmDrawTimePhase } from './awm_nature_draw.js?v=draw-6';
 import { AWM_BOLT_DURATION, awmBoltElapsedAt, awmBoltSourceAt } from './awm_nature_bolt.js?v=bolt-20';
-import { loadAuthoredViews } from "./authored_view.js?v=orient3";
 import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=ruins-wards-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
@@ -47,7 +42,8 @@ import { indexStaticBrushes, brushCandidates, intersectsBrush, brushSupport, bru
   preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=ruins-1";
 import { sweepActorAxis, overlapsActors, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
-import { ViewArms, ARM_ANCHORS, ELBOWS, MAGWELL } from "./viewarms.js?v=orient5";
+import { FieldHands, ARM_ANCHORS, ELBOWS, MAGWELL } from './field_hands.js';
+import { createOriginalWorld, createOriginalView, originalWeaponIds, weaponAnchors } from './original_armory.js';
 import { prepareMapMaterials, prepareMapTextures } from "./map_material_warmup.js?v=2";
 import { RenderBudget } from './render_budget.js?v=edge-stability-1';
 import {
@@ -72,15 +68,11 @@ import { createNpcNamePool } from './npc_names.js';
 import { npcRankForDifficulty } from './npc_ranks.js?v=1';
 import { applyTracerLaunchCorrection, tracerMuzzleKey, tracerMuzzleProfile } from './tracer_muzzle.js?v=1';
 import { WEAPON_TUNING } from './weapon_tuning.js?v=cfv-awp-damage-1';
-import { loadBioZombieView } from './bio_zombie_view.js?v=kukri-hand-material-2';
 import { PlayerSkillSystem, PLAYER_SKILL_RULES } from './player_skills.js?v=enemy-flyby-1';
 
-// GitHub Pages is a public redistribution target. Several reviewed weapon and
-// bio-map packages are licensed for this user's local game only and remain
-// gitignored, so the public build must never advertise or preload them. Local
-// HTTP/file previews keep the complete game unchanged.
-const PUBLIC_DEPLOY = /\.github\.io$/i.test(globalThis.location?.hostname || '')
-  || new URLSearchParams(globalThis.location?.search || '').has('publicDeploy');
+// This standalone distribution always uses the public loadout, also on localhost.
+const PUBLIC_DEPLOY = true;
+const FIELD_ACTIONS=Object.fromEntries(CF_VANILLA.map(spec=>[spec.id,spec]));
 // Original high-detail rifle stays local, including its geometry/contact code.
 if (!PUBLIC_DEPLOY) {
   const [model, view] = await Promise.all([
@@ -92,7 +84,7 @@ if (!PUBLIC_DEPLOY) {
   HARBOR_ACTION_SECONDS=view.HARBOR_ACTION_SECONDS;
 }
 
-import { MultiplayerClient } from './multiplayer.js?v=online-room-1';
+import { MultiplayerClient } from './multiplayer.js?v=online-room-2';
 
 // ---------- DOM ----------
 const viewport = document.getElementById("viewport");
@@ -653,7 +645,6 @@ async function prepareSelectedMap(id, report = () => {}) {
     bioMode.loaded = true;
   }
   if (!activateMap(id)) throw new Error('地图无法启用：' + MAP_META[id].name);
-  if (id==='transport') await setTransportHandSurfaces(true);
   vmScene.environment = scene.environment;
   tameWorldEnv(scene);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -875,7 +866,7 @@ const WEAPON_DEFS = {
     punchDecay:{exp:6,lin:10},inacc:INACC_AWM_NATURE},
   kn57: { id: "kn57", slot: "primary", type: "rifle", name: "KN-57", model: "./assets/local/kn57/world.glb?v=pose-4", uiModel: "./assets/local/kn57/ui.glb?v=original-view-1", rotY: 0, targetLen: .82, key: "1", fullAuto: true, woodPenetration: WEAPON_TUNING.kn57.stats.wood, enemyFireMul: 1, stats: tunedFirearmStats("kn57"), pattern: KN57_LIVE_PATTERN, recoilReset: WEAPON_TUNING.kn57.recoil.reset, punchHold: WEAPON_TUNING.kn57.recoil.hold, viewTrack: WEAPON_TUNING.kn57.recoil.viewTrack, punchDecay: {exp:5,lin:2}, inacc: INACC_KN57 },
   ak: {
-    id: "ak", slot: "primary", type: "rifle", name: "AK-47", model: "./models/ak47.glb",
+    id: "ak", slot: "primary", type: "rifle", name: "AK-47", 
     rotY: -Math.PI / 2, targetLen: 0.82, key: "1", fullAuto: true,
     woodPenetration: WEAPON_TUNING.ak.stats.wood,
     // enemyFireMul：敌人端着这把枪时的**点射节奏**倍率（只影响 burstPause，不动伤害）。
@@ -891,7 +882,7 @@ const WEAPON_DEFS = {
     inacc: INACC_AK,
   },
   m4: {
-    id: "m4", slot: "primary", type: "rifle", name: "M4A1", model: "./models/m4.glb",
+    id: "m4", slot: "primary", type: "rifle", name: "M4A1", 
     rotY: Math.PI / 2, targetLen: 0.82, key: "1", fullAuto: true,
     woodPenetration: WEAPON_TUNING.m4.stats.wood,
     enemyFireMul: 0.9,
@@ -923,7 +914,7 @@ const WEAPON_DEFS = {
     punchDecay: { exp: 5, lin: 2 }, inacc: INACC_AKGOLD,
   },
   barrett: {
-    id: "barrett", slot: "primary", type: "sniper", name: "巴雷特 M82A1", model: "./assets/classic/barrett/world.glb",
+    id: "barrett", slot: "primary", type: "sniper", name: "巴雷特 M82A1", 
     rotY: 0, targetLen: 1.14, key: "1", fullAuto: false,
     penetratesEnemies: true,
     woodPenetration: WEAPON_TUNING.barrett.stats.wood,
@@ -953,8 +944,8 @@ const WEAPON_DEFS = {
   },
   deagle: {
     id: "deagle", slot: "secondary", type: "pistol", name: "沙漠之鹰",
-    model: "./assets/classic/deagle/desert_eagle.glb",
-    uiModel: "./assets/classic/deagle_festa/ui.glb?v=original-view-1",
+    
+    
     rotY: Math.PI, targetLen: 0.30, key: "2", fullAuto: false,
     woodPenetration: WEAPON_TUNING.deagle.stats.wood,
     muzzleY: 0.055,
@@ -965,7 +956,7 @@ const WEAPON_DEFS = {
     inacc: INACC_USP,
   },
   knife: {
-    id: "knife", slot: "melee", type: "melee", name: "CFS 2019 凤凰斧", model: "./assets/classic/axe_festa/axe.glb",
+    id: "knife", slot: "melee", type: "melee", name: "巡卫战斧", 
     // 静态模型从同一份 GoldSrc 视模的斧头网格派生，用于大厅预览与回退；
     // 战场第一人称画面由 axeView 显示原双手骨骼和原动作。
     rotY: -Math.PI / 2, targetLen: 0.55, key: "3",
@@ -975,17 +966,17 @@ const WEAPON_DEFS = {
   // ---- 投掷物三件套（CF 的 4 号槽循环切换）----
   frag: {
     id: "frag", slot: "grenade", type: "grenade", nade: "frag", name: "手雷",
-    model: "./models/grenade.glb", rotY: 0, targetLen: 0.22, key: "4", tint: 0x4a5a3a,
+     rotY: 0, targetLen: 0.22, key: "4", tint: 0x4a5a3a,
     stats: { count: 1, throwCooldown: 0.85, radius: 6.5, dmg: 100, fuse: 2.2 },
   },
   flash: {
     id: "flash", slot: "grenade", type: "grenade", nade: "flash", name: "闪光弹",
-    model: "./models/grenade.glb", rotY: 0, targetLen: 0.22, key: "4", tint: 0xb9c2c8,
+     rotY: 0, targetLen: 0.22, key: "4", tint: 0xb9c2c8,
     stats: { count: 1, throwCooldown: 0.85, radius: 22, blind: 4.5, fuse: 1.7 },
   },
   smoke: {
     id: "smoke", slot: "grenade", type: "grenade", nade: "smoke", name: "烟雾弹",
-    model: "./models/grenade.glb", rotY: 0, targetLen: 0.22, key: "4", tint: 0x555c62,
+     rotY: 0, targetLen: 0.22, key: "4", tint: 0x555c62,
     stats: { count: 1, throwCooldown: 0.85, radius: 4.6, life: 25, fuse: 1.5 },
   },
 };
@@ -996,7 +987,7 @@ for (const spec of CF_VANILLA.filter(spec=>!PUBLIC_DEPLOY || PUBLIC_CF_WEAPONS[s
   const bolt = ['awp', 'scout'].includes(spec.sourceId);
   WEAPON_DEFS[spec.id] = {
     id:spec.id, name:spec.name, type:spec.type, slot:pistol?'secondary':'primary',
-    model:PUBLIC_DEPLOY ? `./assets/classic/${PUBLIC_CF_WEAPONS[spec.id]}/world.glb?v=ordinary-1` : `./assets/local/cf_vanilla/${spec.sourceId}/world.glb?v=upright-2`, keepMap:true,
+    keepMap:true,
     rotY:0, targetLen:pistol?.30:sniper?1.14:.82, key:pistol?'2':'1',
     fullAuto:!pistol && !sniper && spec.sourceId !== 'm3', woodPenetration:.75,
     pellets:shotgun?8:1,
@@ -1186,16 +1177,8 @@ function updateBolt(dt) {
 
 // 第一人称手臂（视模）。**全局只有一个实例**，切枪时被重挂进新武器的组 ——
 // 与枪口火光同一套模式（attachMuzzleTo），免得每把枪各养一双永远看不见的手。
-const viewArms = new ViewArms();
-
-// 装载双手（`models/fps_arms.glb` 烘出的四块手/袖，见 viewarms.js）。
-// **永不 reject**：失败时返回 false，手臂只是不显示（枪照常）—— 这是明确降级，不是静默失败，
-// 调用方负责 toast 报错。
-let handsOk = null;
-function loadHands() {
-  return viewArms.load().then((ok) => { handsOk = ok; return ok; });
-}
-
+const viewArms = new FieldHands(vmScene);
+const fieldViews=Object.create(null);
 // ---------- 通用武器 GLB 加载 ----------
 
 // 把一棵刚 load 进来的模型树处理成「可以上漆、可以在视模通道里画」的状态。
@@ -1317,23 +1300,9 @@ function withOrient(raw, q) {
 
 let harborView;
 async function loadWeapon(def) {
-  let source;
-  if (def.id === 'hbr7') {
-    source = createHarborRifleModel().root;
-    harborView = createHarborRifleView();
-    harborView.root.visible = false;
-    vmScene.add(harborView.root);
-  } else {
-    try {
-      source = (await makeGLTFLoader().loadAsync(def.model)).scene;
-    } catch {
-      return false;
-    }
-  }
-  const gun = withOrient(source, def.orient);
-  prepareGunMeshes(gun, def);
-  const muzzleLocal = fitGunModel(gun, def);
-
+  const gun=createOriginalWorld(def.id);
+  gun.traverse(mesh=>{if(mesh.isMesh){mesh.userData.keepMap=true;mesh.userData.matName=mesh.material.name;}});
+  const muzzleLocal = new THREE.Vector3().fromArray(weaponAnchors(def.id).muzzle);
   const group = new THREE.Group();
   group.add(gun);
   group.visible = false;
@@ -2576,7 +2545,7 @@ function updateStreakHud() {
   // 快断了（1.2s 内）就转红闪一下，提示「再不杀就断了」。单杀不给提示（还没成串）。
   streakTimerEl.classList.toggle("low", remain <= 1.2 && streakCount >= 2);
 }
-// 准星下方的击杀章：1～6 杀对应六张参考图，第 7 杀起使用金色鹰徽。
+// 准星下方的击杀章：计数徽章、穿透和爆头使用不同的矢量刻纹。
 function showKillIcon(headshot, golden, details = {}) {
   if (!killIconEl) return;
   // 连杀徽章优先于爆头、穿箱和手雷；单杀才使用特殊击杀徽章。
@@ -2591,11 +2560,11 @@ function showKillIcon(headshot, golden, details = {}) {
     + (soloHeadshot ? " solo-headshot" : "")
     + (highStreakEagle ? " high-streak-eagle" : "");
   killIconEl.innerHTML = special
-    ? '<img class="ki-new-medal" src="./assets/ui/ember-kills/' + special + '.png" alt="" aria-hidden="true">'
+    ? '<img class="ki-new-medal" src="./assets/ui/field/' + special + '.svg" alt="" aria-hidden="true">'
     : highStreakEagle
-    ? '<img class="ki-high-streak-eagle" src="./assets/ui/streak_eagle.png" alt="" aria-hidden="true">'
+    ? '<img class="ki-high-streak-eagle" src="./assets/ui/field/streak-7.svg" alt="" aria-hidden="true">'
     : '<img class="ki-new-medal ki-streak-medal" data-tier="' + streakCount
-      + '" src="./assets/ui/ember-kills/streak-' + streakCount + '.png" alt="" aria-hidden="true">';
+      + '" src="./assets/ui/field/streak-' + streakCount + '.svg" alt="" aria-hidden="true">';
   const medal = killIconEl.querySelector(".ki-streak-medal");
   medal?.addEventListener("error", () => {
     if (killIconEl.contains(medal)) killIconEl.innerHTML = killMedalSvg(streakCount, isStreak ? false : headshot, isStreak ? false : golden);
@@ -2773,10 +2742,7 @@ let viewmodelTunerSkinOverride = null;
 
 // 某把武器此刻该用哪款皮肤。投掷物返回 null —— 它们靠 def.tint 区分三件套，
 // 不吃皮肤（applySkinTo 收到 null 会直接返回，不碰材质，从而保住那份 tint）。
-function usesClassicAk(){
-  const skin=activeSkinId('ak');
-  return skin==='classic'||(PUBLIC_DEPLOY && skin==='eclipse');
-}
+function usesClassicAk(){return true}
 function activeSkinId(id) {
   const def = WEAPON_DEFS[id];
   if (!def) return null;
@@ -3070,7 +3036,7 @@ const KUKRI_SELECT_DURATION = 76 / 110;
 // Festa CFS 2019 AK MDL: select is 300 frames at 375 fps and dispatches the
 // original AK47_RELOAD.WAV event at frame 77. The WAV itself has an authored
 // 80ms lead-in, placing its mechanical transient on the charging-handle travel.
-const AK_SELECT_EVENT_AT = 77 / 375;
+
 // Keep the imported Barrett rig at its authored gun/hand proportions, then fit
 // the complete rig to the supplied in-game CF reference.  At 75° FOV the
 // final values below are the user's live-tuned fit. Roll stays zero so the
@@ -3101,11 +3067,11 @@ const VIEWMODEL_TUNER_ITEMS = Object.freeze([
   { id: "kn57", label: "KN-57", weapon: "kn57", backpack: 7 },
   { id: "awm_nature", label: "AWM 雷神", weapon: "awm_nature", backpack: 8 },
   { id: "deagle", label: "沙漠之鹰", weapon: "deagle", backpack: 0 },
-  { id: "knife", label: "CFS 2019 凤凰斧", weapon: "knife", backpack: 0 },
+  { id: "knife", label: "巡卫战斧", weapon: "knife", backpack: 0 },
   { id: "kukri", label: "屠龙", weapon: "knife", backpack: 2 },
 ]);
 const VIEWMODEL_POSE_DEFAULTS = Object.freeze({
-  ...CF_VANILLA_POSES,
+  cfv_deagle:{x:0,y:0,z:0,scale:1},cfv_m4a1:{x:0,y:0,z:0,scale:1},
   cfv_awp: WEAPON_TUNING.cfv_awp.pose,
   ak: WEAPON_TUNING.ak.pose,
   m4: WEAPON_TUNING.m4.pose,
@@ -3504,7 +3470,7 @@ function switchDeployDuration(id) {
   if (id === "ak" && usesClassicAk()) return classicView?.duration('select') ?? .854286;
   if (id === "m4" && activeSkinId(id) === "classic") return m4cView?.duration('select') ?? 1;
   if (id === "scar") return SCAR_LIGHT_SELECT_DURATION;
-  if (ADMITTED_GAMEBANANA[id]) return ADMITTED_GAMEBANANA[id].selectDuration;
+  if (FIELD_ACTIONS[id]) return FIELD_ACTIONS[id].selectDuration;
   if (id === "barrett") return BARRETT_SELECT_DURATION;
   if (id === "knife") return activeSkinId(id)==="dragon"
     ? (kukriView?.duration("select") ?? KUKRI_SELECT_DURATION) : AXE_SELECT_DURATION;
@@ -3512,17 +3478,6 @@ function switchDeployDuration(id) {
   if (id === "m4" && activeSkinId(id) === "ironbeastgold") return IRONBEAST_SELECT_DURATION;
   return SWITCH_DEPLOY[type] ?? SWITCH_DEPLOY.rifle;
 }
-// 姿态幅度。方向与换弹**相反**：换弹是「抬起来」（那是投影几何逼出来的，见 animateWeapon
-// 里那段注释），切枪是「沉下去 + 往回收」，两者即使落在同一帧也不会互相抵消。
-// rot/roll/yaw 是绕 x/z/y 的弧度，符号统一在 switchPoseAt 里定成「枪口下压、向外翻」。
-//
-// **幅度是量出来的，不是调出来的**（`/tmp/cfswsweep.mjs`：逐顶点投影，数每档 p 有多少
-// 顶点落在画框内）。`dip`/`back` 两个位移量合起来决定「整把枪出画」的那个 q 阈值，而
-// 「完全出画」的时长 = q 高于该阈值的那段时间，对幅度**非常敏感**：初值 dip 0.36 /
-// back 0.30 时枪在 21 档里有 8 档全无（≈0.20s / 12 帧），读起来是「枪闪没了」而不是
-// 「收枪再出枪」。收到现在这组之后出画窗口缩到 ~0.10s（见该脚本最新读数）。
-// 别再往上加 —— 加幅度的收益（更快出画）已经被窗口变宽抵掉了。
-const SWITCH_POSE = { dip: 0.28, back: 0.22, rot: 0.95, roll: 0.45, yaw: 0.30 };
 const SWITCH_DRAW_SCALE = 0.55; // 出生/复活「凭空出枪」的时长系数
 
 let switchState = null;    // { from, to, kind, holster, dur, t, committed } during a switch
@@ -3553,7 +3508,7 @@ function commitWeaponVisual(id) {
   // 挂在 group 之下是有意的：开镜/阵亡时 animateWeapon 把 group 藏起来，手臂自动跟着藏，
   // 不会出现「镜筒上浮着一只手」。
   // 第二个参数是**锚点 key**（模型皮肤各有一张表），不是武器 id。
-  if (id !== "hbr7") viewArms.attach(owned[id].group, armAnchorKey(id));
+  if (id !== "hbr7") viewArms.configure(id);
   // 上漆。挂在这里而不是各个调用点：切枪/换背包/复活/开局全都经这一处，全覆盖。
   applySkinTo(id, activeSkinId(id));
   switchVisible = id;
@@ -3565,13 +3520,11 @@ function commitWeaponVisual(id) {
     m4c:m4cSkin,
     weaponId:id,
     meleeSkin,
-    selectDur:switchState?Math.max(0,switchState.dur-switchState.holster):0,
+    selectDur:switchState?Math.max(0,switchState.dur-switchState.holster):undefined,
     awmSelectPhase:awmDrawTimePhase(56/89),
-    selectBoltAt:id==='barrett'?barrettView?.eventTime('select','Weapon_AWP.Bolt'):undefined,
     axeSelectAt:id==='knife'&&meleeSkin!=="dragon"?axeView?.eventTime('select','SND/AXE/AXE_KNIFE_PUT_UP.WAV'):undefined,
     deagleSelectAt:id==='deagle'?deagleFestaView?.eventTime('select',
       'SND/Desert Eagle-Silence/DesertEagleSilence_Select.WAV'):undefined,
-    akSelectAt:id==='ak'?AK_SELECT_EVENT_AT:undefined,
     m4cSelectAt:m4cSkin?m4cView?.eventTime('select','Weapon_M4A1.Boltpull'):undefined,
   });
 }
@@ -3597,32 +3550,6 @@ function resetSwitchState() {
   }
 }
 
-const _swEase = (t) => t * t * (3 - 2 * t); // smoothstep
-// 纯函数：给当前出枪时间线在 t 时刻的姿态偏移。q 从 1↓0，目标武器由画面外回到静止位。
-function switchPoseAt(t) {
-  const s = switchState;
-  if (!s) return null;
-  const drawProgress = (t - s.holster) / Math.max(1e-6, s.dur - s.holster);
-  const q = 1 - _swEase(Math.max(0, Math.min(1, drawProgress)));
-  const out = {
-    dy: -SWITCH_POSE.dip * q,
-    dz: SWITCH_POSE.back * q,
-    // 绕 x：**负向** = 枪口下压（+x 是抬枪口，见 triggerKick 那段的方向约定）
-    rx: -SWITCH_POSE.rot * q,
-    rz: SWITCH_POSE.roll * q,
-    ry: -SWITCH_POSE.yaw * q,
-    q,
-  };
-  // 狙击出枪时叠一个单峰（sin）的拉栓/上膛 —— 首尾都是 0，所以 p=0 / p=1 仍然精确落在静止位。
-  if (s.kind === "draw" && s.to !== "barrett" && s.to !== "awm_nature" && WEAPON_DEFS[s.to] && WEAPON_DEFS[s.to].type === "sniper") {
-    const k = Math.sin(Math.PI * Math.min(1, t / Math.max(1e-6, s.dur)));
-    out.dy += 0.055 * k;
-    out.dz -= 0.045 * k;
-    out.rx += 0.30 * k;
-  }
-  return out;
-}
-
 // 时间线推进。**dt 驱动，绝不用 setTimeout** —— 这样 pause()（只停 RAF）才能把它一起
 // 冻住，无头测试也才能对定步长快进的结果做断言。
 function updateSwitch(dt) {
@@ -3638,7 +3565,10 @@ function updateSwitch(dt) {
     s.committed = true;
     if (!dead) commitWeaponVisual(s.to);
   }
-  if (switchHoldP === null && s.t >= s.dur) switchState = null;
+  if (switchHoldP === null && s.t >= s.dur) {
+    switchState = null;
+    if (s.pendingReload && !dead && currentId===s.to && state==='playing') startReload();
+  }
 }
 
 // 放弃一条尚未完成的换弹时间线：只清状态与声音，绝不在这里结算弹药。
@@ -3687,7 +3617,11 @@ function switchWeapon(id, force, opts) {
   const draw = !!(opts && opts.draw);
   const previousId = currentId;
   const from = vizId();
-  const continuingHolster = !draw && !force && from === 'hbr7' && id !== from && switchState?.committed === false;
+  const continuingHolster = !draw && !force && switchState?.committed === false;
+  const outgoing = fieldViews[from];
+  const canLower = !draw && !force && outgoing?.root.visible && !scoped &&
+    !(classicNades[from] && !outgoing.gun.visible);
+  if (canLower && !continuingHolster) outgoing.beginLower();
   const outgoingElapsed = continuingHolster ? switchState.t : 0;
   if (!continuingHolster) sfx.cancelPendingDeploy();
   const prev = owned[currentId];
@@ -3737,21 +3671,27 @@ function switchWeapon(id, force, opts) {
     sfx.cancelBolt();   // 拉栓声同理：快切把它取消掉，否则切走之后还在响
   }
   updateAmmoHud();
-  // Barrett's supplied draw.smd is already a complete 49-frame animation.
-  // Do not compress it with the generic spawn draw multiplier.
+  // Use the full authored pickup on spawn. The ready gate is unchanged.
   const authoredDraw = id === "hbr7" || id === "barrett" || id === "knife" || id === "deagle" || id === "scar" ||
-    !!ADMITTED_GAMEBANANA[id] ||
+    !!FIELD_ACTIONS[id] ||
     (id === "ak" && usesClassicAk());
   const deploy = switchDeployDuration(id) * (draw && !authoredDraw ? SWITCH_DRAW_SCALE : 1) *
     playerSkills.combatProfile().switchScale;
-  const holster = !draw && !force && from === 'hbr7' && from !== id ? HARBOR_ACTION_SECONDS.holster : 0;
-  switchState = { from, to: id, kind: draw ? "draw" : "swap", holster, dur: holster + deploy,
-    t: holster ? outgoingElapsed : 0, committed: !holster };
-  if (!holster) commitWeaponVisual(id);
-  else if (!continuingHolster) sfx.holster(WEAPON_DEFS[from].type, {weaponId:from, duration:holster});
+  // Use the front of the existing switch window for lowering. Retargeting
+  // during this short interval never resurrects a weapon we never drew.
+  const holster=continuingHolster?switchState.holster:canLower?lowerSeconds(from,deploy):0;
+  switchState={from,to:id,kind:draw?'draw':'swap',holster,
+    dur:deploy+outgoingElapsed,t:outgoingElapsed,committed:!holster};
+  if(!holster)commitWeaponVisual(id);
+}
+function lowerSeconds(id,windowSeconds){
+  const seconds=id==='barrett'?.157:id==='cfv_deagle'?.105:id==='knife'?.103:.127;
+  return Math.min(seconds,windowSeconds*.226);
 }
 function switchTimes(id) {
-  return { holster: vizId() === 'hbr7' && id !== 'hbr7' ? HARBOR_ACTION_SECONDS.holster : 0, deploy: switchDeployDuration(id) * playerSkills.combatProfile().switchScale };
+  const total=switchDeployDuration(id)*playerSkills.combatProfile().switchScale;
+  const holster=vizId()!==id&&!scoped?lowerSeconds(vizId(),total):0;
+  return {holster,deploy:total-holster};
 }
 function canQuickSwitchTo(id) {
   const def = WEAPON_DEFS[id];
@@ -4481,7 +4421,6 @@ function activateMap(id) {
   mapData = mapCatalog[id];
   impactVfx.transportCombat = id === "transport";
   impactVfx.markLighting = impactVfx.transportCombat ? mapData : null;
-  if (id!=='transport') setTransportHandSurfaces(false);
   enemyManager.transportMotion = id === 'transport';
   enemyManager.lightCharacterMaterial = mapData.lightCharacterMaterial;
   mapData.setActive?.(true);
@@ -5560,9 +5499,9 @@ function fire() {
     scarLightFireT=0;
     scarLightShotN=(scarLightShotN+1)%SCAR_LIGHT_FIRE_CLIPS.length;
   }
-  if(ADMITTED_GAMEBANANA[currentId]){
+  if(FIELD_ACTIONS[currentId]){
     admittedFireT[currentId]=0;
-    const clips=ADMITTED_GAMEBANANA[currentId].fireClips;
+    const clips=FIELD_ACTIONS[currentId].fireClips;
     admittedShotN[currentId]=(admittedShotN[currentId]+1)%clips.length;
   }
   if(currentId==='m4'&&activeSkinId('m4')==='classic'){
@@ -5706,8 +5645,7 @@ function fire() {
   triggerKick(currentId, -Math.tanh(lateral / .32), recoilScale);
   triggerShotShake(shotShake, currentId, scoped, shotShakeSequence++);
 
-  // 栓动狙：退镜 → 完整播放拉栓循环 → 自动回镜。巴雷特直接读取导入的
-  // fire.smd 时长，不能把第 50 帧的拉栓声音事件误当成动作终点。
+  // Shot recovery and mechanical sound share the authored bolt timeline.
   if (def.type === "sniper" && def.stats.boltTime > 0) {
     const authoredBoltTime = def.id === "barrett" ? barrettBoltCycleDuration() : 0;
     WEAPON_STATE.boltT = Number.isFinite(authoredBoltTime) && authoredBoltTime > 0
@@ -5716,7 +5654,7 @@ function fire() {
     if (scoped) setScoped(false);
     // 枪声先起、拉栓声随后叠入。两把枪各用自己的拉栓采样；快切可取消排程。
     sfx.bolt(def.id, def.id === "barrett"
-      ? { delay: barrettFireElapsedAt(50 / 35) }
+      ? { delay: barrettFireElapsedAt(barrettView.eventTime('fire','bolt')) }
       : def.id === 'awm_nature' ? {delays:[awmBoltElapsedAt(28/30),awmBoltElapsedAt(34/30)]} : undefined);
   }
 
@@ -5839,7 +5777,12 @@ function rackHarborRifle() {
 function startReload() {
   if (playerSkills.combatProfile().infiniteAmmo || ironbeastMeleeState || WEAPON_STATE.reloading || WEAPON_STATE.mag === WEAPON_STATE.magSize ||
       (!trainingMatch() && WEAPON_STATE.reserve <= 0)) return;
-  if (switchState && (currentId === 'hbr7' || !switchState.committed)) return;
+  if (switchState && currentId==='hbr7') return;
+  // Hold one R press until the shoulders settle. Retargeting or dying
+  // discards this request along with the unequipped weapon's timeline.
+  if (switchState?.kind==='swap') {switchState.pendingReload=true;return;}
+  if (switchState?.kind==='draw') {sfx.cancelPendingDeploy();switchState=null;}
+  if (currentId==='barrett') sfx.cancelBolt();
   if (currentId === 'hbr7' && WEAPON_STATE.boltT > 0) {
     WEAPON_STATE.harborReloadQueued = true;
     return;
@@ -6989,7 +6932,7 @@ document.addEventListener("keydown", (e) => {
     if (e.repeat || dead || matchPaused || bioMode?.playerZombie || switchBlocking() ||
         (switchState?.to===inspectId && switchState.committed && switchState.t<switchState.dur) ||
         WEAPON_STATE.reloading || WEAPON_STATE.boltT>0 || scoped || fireEnabled || !inspectView ||
-        admittedFireT[inspectId] < inspectView.duration(ADMITTED_GAMEBANANA[inspectId].fireClips[Math.max(0,admittedShotN[inspectId])])) return;
+        admittedFireT[inspectId] < inspectView.duration(FIELD_ACTIONS[inspectId].fireClips[Math.max(0,admittedShotN[inspectId])])) return;
     e.preventDefault();
     kn57InspectT = 0;
     return;
@@ -8316,7 +8259,7 @@ function animateWeapon(dt) {
   if(deagleFestaView)deagleFestaView.root.visible=false;
   for(const v of Object.values(classicNades))v.root.visible=false;
   if(authoredViews)for(const v of Object.values(authoredViews))v.root.visible=false;
-  c.gun.visible=true;viewArms.root.visible=true;
+  c.gun.visible=false;viewArms.root.visible=false;
   // 开镜 / 阵亡都不显示枪模。火光跟着一起收：Sprite 挂在武器组上，组虽然隐藏了，
   // 但 muzzleT 会停在半路（这个早退不推进它），退镜/复活时会补闪一下。
   if ((scoped && vid !== 'scar') || dead) {
@@ -8366,412 +8309,53 @@ function animateWeapon(dt) {
     player.landingView * .35;
 
   // 位移：+z 是朝玩家（后坐把枪推向肩膀），+y 向上
-  const kBack = ekBack;
-  const kUp = ekUp;
+
   // 旋转：抬枪口 + 左右甩/翻滚。横向的两个弹簧已把方向折进位移里，直接取用即可。
   const kPitch = ekPitch;
   const kYaw = ekYaw;
   const kRoll = ekRoll;
 
-  let rDip = 0, rRot = 0, rRoll = 0, rYaw = 0;
-  let reloading = false, reloadP = 0;
-  // reloadHoldP 是给调试用的「定格」：非 null 时换弹时间线**不读 reloadT**，直接用它。
-  // 为什么需要它：暂停 RAF 之后切姿势是不会重绘的（pause 只停循环），而恢复循环又会让
-  // reloadT 继续往前走 —— 想把某一张截图停在第 40% 相位根本做不到（实测被坑过一轮，
-  // 一叠"换弹相位图"其实全是静止位）。有了这个变量，循环照常跑、姿势却钉死。
-  if ((st.reloading || reloadHoldP !== null) && st.reloadDur > 0) {
-    reloading = true;
-    // 时间边界与 viewarms.js 的换弹关键帧同源：0–16% 沉下去，76–100% 抬回来，
-    // 中间 60% 枪身**保持低位不动**（那段时间手正在取弹匣/插入/拍实）。
-    // 旧写法是 0–40% 下沉、55–100% 抬起 —— 枪会在手臂刚下探时就急着抬回来，
-    // 两边不同步，看着像「枪在换弹、手在忙别的」。
-    const p = reloadP = reloadHoldP !== null
-      ? reloadHoldP
-      : Math.min(st.reloadT / st.reloadDur, 1);
-    const ease = (t) => t * t * (3 - 2 * t);
-    const out = p < 0.16 ? ease(p / 0.16) : 1;
-    const back = p >= 0.76 ? ease((p - 0.76) / 0.24) : 0;
-    const phase = out - back;
-    rDip = phase; rRot = phase; rRoll = phase; rYaw = phase * 0.22;
+  const reloading=(st.reloading || reloadHoldP!==null) && st.reloadDur>0;
+  const reloadP=reloadHoldP ?? (reloading?Math.min(st.reloadT/st.reloadDur,1):0);
+  const v=fieldViews[vid], deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
+  const lowering=switchState?.from===vid&&!switchState.committed;
+  // The visual recoil, throw and reload curves are defined in the grip frame.
+  // Move both palms and the muzzle with that frame, including camera inertia.
+  v.root.visible=true;
+  v.root.position.set(bobX+lookInertia.x,bobY+lookInertia.y,0);
+  v.root.rotation.set(lookInertia.pitch,lookInertia.yaw,lookInertia.roll);
+  classicFireT+=dt;barrettFireT+=dt;
+  for(const id of Object.keys(admittedViews))admittedFireT[id]+=dt;
+  let clip='idle_0', clock=time%v.duration(clip);
+  const attack=vid==='knife'&&(meleeHold||meleeState);
+  const toss=grenadeAction?.id===vid?grenadeAction:null;
+  if(lowering){
+    clip='lower';clock=switchState.t/switchState.holster;
+  }else if(attack){
+    clip=AXE_CLIP_BY_ATTACK[attack.kind];
+    clock=attack.t/KNIFE[attack.kind].interval*v.duration(clip);
+  }else if(toss){
+    clip=toss.t>=toss.releaseAt?'fire':'prefire';
+    clock=clip==='fire'?toss.t-toss.releaseAt:toss.t;
+  }else if(reloading){
+    clip='reload'; clock=reloadP*v.duration(clip);
+  }else if(deploy){
+    clip='select';clock=v.duration(clip)*(switchState.t-switchState.holster)/Math.max(1e-5,switchState.dur-switchState.holster);
+  }else if(!classicNades[vid]&&vid!=='knife'){
+    const shot=FIELD_ACTIONS[vid]?.fireClips?.[Math.max(0,admittedShotN[vid])]||'fire';
+    const elapsed=vid==='ak'?classicFireT:vid==='barrett'?barrettFireSourceAt(barrettFireT):admittedFireT[vid];
+    if(elapsed<v.duration(shot)){clip=shot;clock=elapsed;}
   }
-
-  // 静止位。**这几个数不是纯审美，是「手必须进画面」反推出来的**：
-  // 手心的屏幕高度 ≈ 464.6 · (y/(-z))（75° FOV、713px 高），所以握把越靠下、越靠近相机，
-  // 手就越容易掉出屏幕下缘。原来 by = -0.28 时扣扳机那只手落在 NDC y ≈ -1.25（屏幕外 90px），
-  // 无论手臂怎么做都看不见 —— 用户抱怨的「枪凭空浮在右下角」正是这个几何事实。
-  // 现在按各武器的握把实测位置（见 viewarms.js 的锚点表）分别定：步枪保持在右下、
-  // 手枪握把更靠后所以**推远一点**（-0.5 → -0.56，手才落回画面内）、投掷物抬高拿在身前。
-  let bx, by, bz;
-  // 近战通用握点只是素材载入失败时的静态回退；凤凰斧正常走下方 axeView 的原双手视模。
-  if (def.type === "melee") { bx = 0.29; by = -0.16; bz = -0.50; }
-  else if (def.type === "grenade") { bx = 0.26; by = -0.14; bz = -0.52; }
-  else if (def.type === "pistol") { bx = 0.35; by = -0.16; bz = -0.64; }
-  else if (vid==='barrett') { bx=.29;by=-.19;bz=-.59; }
-  else if (vid==='m4') { bx=.29;by=-.18;bz=-.56; }
-  else { bx = 0.30; by = -0.18; bz = -0.55; }
-  const standardPose = (vid === "ak" ||
-    (vid === "m4" && activeSkinId("m4") !== "ironbeastgold")) ? viewmodelPoseLive[vid] : null;
-  if (standardPose) { bx = standardPose.x; by = standardPose.y; bz = standardPose.z; }
-
-  // 换弹时的枪身位移：**往上抬、不往下沉**。
-  // 这条是投影几何逼出来的，不是手感取舍 —— 弹匣井在枪局部 y=-0.155（枪身最下缘），
-  // 相机投影是 px_y = 356.5 + 464.6·(y/(-z))，两个方向都在把它往画面外推：
-  // 往下沉 y 更负、往近处拉 -z 更小，**都会放大偏移**。静止位算下来弹匣井就已经在
-  // px_y≈671（画面高 713），再沉 0.13 直接掉到 872 —— 整段「插弹匣」全在屏幕外，
-  // 玩家只看到枪沉下去、手消失、枪又回来。抬起来才是唯一能让这个动作入画的解法。
-  // 原来的 -0.85rad(49°) 俯仰同理收到 -0.22，否则枪口甩出画面、弹匣井翻转朝后。
-  // 切枪姿态（收枪 / 出枪）：**加性偏移**，与上面的静止位、换弹位移并列。
-  // 时间线只在 update() 里推进（updateSwitch），这里只按当前 t 取姿势。
-  const sw = switchPoseAt(switchState ? switchState.t : 0);
-  const swDx = lookInertia.x;
-  const swDy = (sw ? sw.dy : 0) + lookInertia.y, swDz = sw ? sw.dz : 0;
-  const swRx = (sw ? sw.rx : 0) + lookInertia.pitch;
-  const swRz = (sw ? sw.rz : 0) + lookInertia.roll;
-  const swRy = (sw ? sw.ry : 0) + lookInertia.yaw;
-
-  const mp=def.type==='melee'?knifePose((meleeHold||meleeState)?.kind,(meleeHold||meleeState)?.t||0):def.type==='grenade'?grenadePose(grenadeAction):[0,0,0,0,0,0];
-  const knifeFlip=def.type==='melee'&&(meleeHold||meleeState)?.kind==='heavy'?mp[5]*.88:0;
-  if(def.type==='melee') {
-    knifeBind ||= {p:c.gun.position.clone(),q:c.gun.quaternion.clone()};
-    const pivot=new THREE.Vector3().fromArray(ARM_ANCHORS.knife.r);
-    const flip=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),knifeFlip);
-    // Share the small roll between blade and wrist without twisting the forearm.
-    c.gun.position.copy(knifeBind.p).sub(pivot).applyQuaternion(flip).add(pivot);
-    c.gun.quaternion.copy(flip).multiply(knifeBind.q);
-  }
-  c.group.scale.setScalar(standardPose?.scale || 1);
-  c.group.position.set(
-    bx + bobX + swDx + mp[0],
-    by + bobY + kUp + rDip * 0.09 + swDy + mp[1],
-    bz + kBack + rDip * 0.05 + swDz + mp[2]
-  );
-  c.group.rotation.set(
-    (standardPose?.pitch || 0) + kPitch - rRot * 0.22 + swRx + mp[3],
-    (standardPose?.yaw || 0) + bobX * 0.5 + kYaw - rYaw + swRy + mp[4],
-    (standardPose?.roll || 0) + (def.type === "melee" ? -1.75 : 0) + bobX + kRoll + rRoll * 0.30 + swRz + mp[5] - knifeFlip
-  );
-
-  // 组矩阵先算好：手臂与枪口光都要用它。
-  // 用 `matrix` 而不是 `matrixWorld` —— 后者要等 vmScene 更新过矩阵才有意义，而这一行跑在 render 之前。
-  // vmCamera 是单位变换，所以组局部坐标 == 相机局部坐标，`matrix` 就是 局部→相机 的映射。
-  c.group.updateMatrix();
-
-  // 手臂：右腕永远在握把锚点上，左腕由换弹时间线驱动。**必须在组变换写完之后**再更新，
-  // 否则手臂会差一帧（组已经动过、手还停在上一帧的位置）。
-  // 传进组矩阵的逆：换弹时组会沉 0.22m、俯仰 -0.85rad，腰袋那个点得反向抵消掉这组变换，
-  // 屏幕位置才钉得住（否则整段下探被甩到画面外，见 viewarms.js 里 POUCH 的注释）。
-  _invGroup.copy(c.group.matrix).invert();
-  if (vid !== 'hbr7') viewArms.update(reloading, reloadP, _invGroup);
-  if(def.type==='grenade'){viewArms.poseGrenade(grenadeAction,_invGroup);c.gun.visible=!(grenadeAction?.thrown)&&(trainingMatch()||c.state.count>0);}
-  _muzzleLocal.copy(c.muzzleLocal).applyMatrix4(c.group.matrix);
+  v.sample(clip,clock,toss?{releaseIn:toss.releaseAt-toss.t}:
+    reloading?{span:st.reloadDur,empty:st.mag===0}:
+    deploy?{span:switchState.dur-switchState.holster}:undefined);
+  if(classicNades[vid])v.gun.visible=!toss?.thrown&&(trainingMatch()||st.count>0);
+  viewArms.sample(v);
+  v.muzzle(_muzzleLocal);
   cachePlayerMuzzle(_muzzleLocal,tracerMuzzleKey(vid,activeSkinId(vid)));
   muzzleLight.position.copy(_muzzleLocal);
-
-  if(classicNades[vid]) {
-    const v=classicNades[vid],a=grenadeAction?.id===vid?grenadeAction:null;
-    c.gun.visible=false;viewArms.root.visible=false;v.root.visible=true;
-    v.root.position.set(bobX+swDx,bobY+swDy,swDz);v.root.rotation.set(swRx,swRy,swRz);
-    // Authored fire starts with the grenade already released. Keep the held
-    // pose through the release delay, then start that clip with the projectile.
-    const fireStart=a?a.releaseAt:Infinity;
-    const clip=a?(a.t>=fireStart?'fire':'prefire'):'idle_0';
-    v.sample(clip,a?(clip==='fire'?a.t-fireStart:a.t):time%v.duration('idle_0'));
-    v.gun.visible=!a?.thrown&&(trainingMatch()||c.state.count>0);
-  }
-  if (vid === 'hbr7' && harborView) {
-    c.gun.visible = false;
-    viewArms.root.visible = false;
-    harborView.root.visible = true;
-    harborView.root.position.set(bobX + lookInertia.x, bobY + lookInertia.y, 0);
-    harborView.root.rotation.set(lookInertia.pitch, lookInertia.yaw, lookInertia.roll);
-    let action = 'idle', progress = 0;
-    if (switchState && !switchState.committed) {
-      action = 'holster';
-      progress = switchState.t / switchState.holster;
-    } else if (switchState?.to === vid) {
-      action = 'draw';
-      progress = (switchState.t - switchState.holster) / (switchState.dur - switchState.holster);
-    } else if (reloading) {
-      action = 'reload';
-      progress = reloadP;
-    } else if (st.boltT > 0) {
-      action = st.harborAction;
-      progress = 1 - st.boltT / HARBOR_ACTION_SECONDS[action];
-    }
-    harborView.sample(action, progress, {time, ammo: st.mag, empty: st.mag === 0,
-      eject: st.harborEject, shotIndex: st.harborShots});
-    harborView.muzzle.getWorldPosition(_muzzleLocal);
-    cachePlayerMuzzle(_muzzleLocal, vid);
-    muzzleLight.position.copy(_muzzleLocal);
-  }
-  classicFireT+=dt;
-  if(classicView&&vid==='ak'&&usesClassicAk()) {
-    c.gun.visible=false;viewArms.root.visible=false;
-    classicView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    const pose=viewmodelPoseLive.ak;
-    classicView.root.scale.setScalar(pose.scale);
-    // select.smd already owns the complete draw and charging-handle motion.
-    // Do not stack the generic switch dip/rotation over that authored clip.
-    classicView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    classicView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    // Original reload/select contain their own gun and hand movement.
-    const clip=reloading?'reload':deploy?'select':
-      classicFireT<classicView.duration('fire')?'fire':'idle_0';
-    const t=reloading?reloadP*classicView.duration('reload'):
-      deploy?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*classicView.duration('select'):
-      clip==='fire'?classicFireT:time%classicView.duration('idle_0');
-    classicView.sample(clip,t);
-    classicView.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'ak');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  scarLightFireT+=dt;
-  if(scarLightView&&vid==='scar') {
-    const v=scarLightView,pose=viewmodelPoseLive.scar;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    c.gun.visible=false;viewArms.root.visible=false;v.root.visible=true;
-    v.root.scale.setScalar(pose.scale*(1+(SCAR_SCOPE_VIEW_SCALE-1)*scarAdsBlend));
-    const hipX=pose.x+bobX+swDx,hipY=pose.y+bobY+(deploy?0:swDy),hipZ=pose.z+(deploy?0:swDz);
-    const hipPitch=pose.pitch+(deploy?0:swRx),hipYaw=pose.yaw+(deploy?0:swRy),hipRoll=pose.roll+(deploy?0:swRz);
-    const mix=scarAdsBlend;
-    const sleeve=v.partMeshes[1];
-    if(sleeve?.material){
-      // 这是白虎原生袖臂网格自身的淡出，不替换手、骨骼、动作或其他枪械手臂。
-      // 完整手套位于 part 0，始终保持可见；退出 ADS 时本分支也会同步恢复袖臂。
-      sleeve.material.transparent=true;
-      sleeve.material.opacity=1-mix;
-      sleeve.visible=sleeve.material.opacity>.002;
-    }
-    v.root.position.set(
-      hipX+(SCAR_SCOPE_VIEW_POSE.x-hipX)*mix,
-      hipY+(SCAR_SCOPE_VIEW_POSE.y-hipY)*mix,
-      hipZ+(SCAR_SCOPE_VIEW_POSE.z-hipZ)*mix);
-    v.root.rotation.set(
-      hipPitch+(SCAR_SCOPE_VIEW_POSE.pitch-hipPitch)*mix,
-      hipYaw+(SCAR_SCOPE_VIEW_POSE.yaw-hipYaw)*mix,
-      hipRoll+(SCAR_SCOPE_VIEW_POSE.roll-hipRoll)*mix);
-    const shot=SCAR_LIGHT_FIRE_CLIPS[Math.max(0,scarLightShotN)];
-    const clip=reloading?'reload':deploy?'select':scarLightFireT<v.duration(shot)?shot:'idle_0';
-    const t=reloading?reloadP*v.duration('reload'):deploy?switchState.t-switchState.holster:
-      clip===shot?scarLightFireT:time%v.duration('idle_0');
-    const fireBlend=1-mix*(1-SCAR_SCOPE_FIRE_ANIM_SCALE);
-    if(clip===shot&&mix>1e-4)v.sampleBlended(clip,t,'idle_0',time%v.duration('idle_0'),fireBlend);
-    else v.sample(clip,t);
-    v.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'scar');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  for(const id of Object.keys(admittedViews))admittedFireT[id]+=dt;
-  if(admittedViews[vid]&&ADMITTED_GAMEBANANA[vid]) {
-    const v=admittedViews[vid],cfg=ADMITTED_GAMEBANANA[vid],pose=viewmodelPoseLive[vid];
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    c.gun.visible=false;viewArms.root.visible=false;v.root.visible=true;
-    v.root.scale.setScalar(pose.scale);
-    v.root.position.set(pose.x+bobX+swDx,pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    v.root.rotation.set(pose.pitch+(deploy?0:swRx),pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    const shot=cfg.fireClips[Math.max(0,admittedShotN[vid])];
-    if ((vid==='kn57'||vid==='awm_nature') && kn57InspectT!==null) {
-      kn57InspectT+=dt;
-      if (kn57InspectT>=v.duration('inspect')) kn57InspectT=null;
-    }
-    const fireDuration=vid==='awm_nature'?AWM_BOLT_DURATION:v.duration(shot);
-    const clip=reloading?(WEAPON_STATE.shellReload?.phase || 'reload'):deploy?'select':admittedFireT[vid]<fireDuration?shot:
-      (vid==='kn57'||vid==='awm_nature')&&kn57InspectT!==null?'inspect':'idle_0';
-    const t=reloading?(WEAPON_STATE.shellReload?.elapsed ?? reloadP*v.duration('reload')):deploy?(vid==='awm_nature'
-      ?awmDrawSourcePhase((switchState.t-switchState.holster)/Math.max(1e-6,switchState.dur-switchState.holster))*v.duration('select')
-      :switchState.t-switchState.holster):
-      clip===shot?(vid==='awm_nature'?awmBoltSourceAt(admittedFireT[vid]):admittedFireT[vid]):clip==='inspect'?kn57InspectT:time%v.duration('idle_0');
-    if(vid==='awm_nature' && deploy) {
-      const phase=Math.max(0,Math.min(1,(switchState.t-switchState.holster)/Math.max(1e-6,switchState.dur-switchState.holster)));
-      const q=Math.min(1,phase/AWM_DRAW_TIME_SPLIT),blend=q*q*(3-2*q);
-      // The weapon rises together with both authored hands; no extra skeletal
-      // or bolt animation is introduced during this entrance.
-      v.root.position.y-=.6*(1-blend);
-      v.root.rotation.x-=.15*(1-blend);
-      v.sampleBlended(clip,t,'idle_0',time%v.duration('idle_0'),blend);
-    } else v.sample(clip,t);
-    v.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,vid);c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  m4cFireT+=dt;
-  if(m4cView&&vid==='m4'&&activeSkinId('m4')==='classic') {
-    c.gun.visible=false;viewArms.root.visible=false;m4cView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    const pose=viewmodelPoseLive.m4;
-    m4cView.root.scale.setScalar(pose.scale);
-    // Source already owns the rifle, magazine, bolt and both hands throughout
-    // draw/reload/fire. Generic switch and reload transforms would double it.
-    m4cView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    m4cView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    const shotClip=M4C_FIRE_CLIPS[Math.max(0,m4cShotN)];
-    const clip=reloading?'reload':deploy?'select':
-      m4cFireT<m4cView.duration(shotClip)?shotClip:'idle_0';
-    const t=reloading?reloadP*m4cView.duration('reload'):
-      deploy?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*m4cView.duration('select'):
-      M4C_FIRE_CLIPS.includes(clip)?m4cFireT:time%m4cView.duration('idle_0');
-    m4cView.sample(clip,t);
-    m4cView.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'m4');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  if(ironbeastView&&vid==='m4'&&activeSkinId('m4')==='ironbeastgold') {
-    c.gun.visible=false;viewArms.root.visible=false;ironbeastView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    // Unlike the stock grip-point model, this authored rig is centered around
-    // its weapon bounds. Keep the whole rifle in front of vmCamera (the old
-    // z≈0 placement clipped its rear half at the camera plane). select.smd
-    // already contains the complete draw and charging action, so do not cover
-    // it with the generic switch dip/rotation while that source clip is active.
-    const pose=viewmodelPoseLive.ironbeast;
-    ironbeastView.root.scale.setScalar(pose.scale);
-    ironbeastView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    ironbeastView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    ironbeastFireT+=dt;
-    const melee=ironbeastMeleeState;
-    for(const effect of ironbeastView.effects)effect.visible=!melee;
-    const shotClip=IRONBEAST_FIRE_CLIPS[Math.max(0,ironbeastShotN)];
-    const clip=melee?'knife-attack':reloading?'reload':deploy?'select':ironbeastFireT<ironbeastView.duration(shotClip)?shotClip:'idle_0';
-    const t=melee?melee.t:reloading?reloadP*ironbeastView.duration('reload'):
-      deploy?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*ironbeastView.duration('select'):
-      IRONBEAST_FIRE_CLIPS.includes(clip)?ironbeastFireT:time%ironbeastView.duration('idle_0');
-    ironbeastView.sample(clip,t);
-    ironbeastView.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'ironbeast');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  if(barrettView&&vid==='barrett') {
-    c.gun.visible=false;viewArms.root.visible=false;barrettView.root.visible=true;
-    // The source SMD is authored around the model origin. Present the long
-    // rifle side-on in the lower-right CF viewmodel composition. The authored
-    // full-size source pose is fit to the screen as a whole at load time.
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    // draw.smd already contains the complete gun-and-hands deploy/bolt motion.
-    // While it plays, do not layer the generic switch dip/rotation over it.
-    const pose=viewmodelPoseLive.barrett;
-    barrettView.root.scale.setScalar(pose.scale);
-    barrettView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    barrettView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    barrettFireT+=dt;
-    const clip=reloading?'reload':deploy?'select':barrettFireT<barrettBoltCycleDuration()?'fire':'idle_0';
-    const t=reloading?reloadP*barrettView.duration('reload'):
-      deploy?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*barrettView.duration('select'):
-      clip==='fire'?barrettFireSourceAt(barrettFireT):time%barrettView.duration('idle_0');
-    barrettView.sample(clip,t);
-    barrettView.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'barrett');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  if(deagleFestaView&&vid==='deagle') {
-    c.gun.visible=false;viewArms.root.visible=false;deagleFestaView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    const pose=viewmodelPoseLive.deagle;
-    deagleFestaView.root.scale.setScalar(pose.scale);
-    deagleFestaView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    deagleFestaView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    deagleFireT+=dt;
-    const shotClip=DEAGLE_FIRE_CLIPS[Math.max(0,deagleShotN)];
-    const clip=reloading?'reload':deploy?'select':
-      deagleFireT<deagleFestaView.duration(shotClip)?shotClip:'idle_0';
-    const t=reloading?reloadP*deagleFestaView.duration('reload'):
-      deploy?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*deagleFestaView.duration('select'):
-      DEAGLE_FIRE_CLIPS.includes(clip)?deagleFireT:time%deagleFestaView.duration('idle_0');
-    deagleFestaView.sample(clip,t);
-    deagleFestaView.muzzle(_muzzleLocal);cachePlayerMuzzle(_muzzleLocal,'deagle');c.group.worldToLocal(_muzzleLocal);
-    muzzleShot.position.copy(_muzzleLocal);
-    muzzleLight.position.copy(_muzzleLocal).applyMatrix4(c.group.matrixWorld);
-  }
-  if(kukriView&&vid==='knife'&&activeSkinId('knife')==='dragon') {
-    c.gun.visible=false;viewArms.root.visible=false;kukriView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    const pose=viewmodelPoseLive.kukri;
-    kukriView.root.scale.setScalar(pose.scale);
-    kukriView.root.position.set(pose.x+bobX+swDx,pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    kukriView.root.rotation.set(pose.pitch+(deploy?0:swRx),pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    const attack=meleeHold||meleeState,kind=attack?.kind;
-    const clip=kind?(attack.sourceClip||KUKRI_CLIP_BY_ATTACK[kind]):deploy?'select':'idle_0';
-    const interval=kind?meleeMode(kind).interval:kukriView.duration(clip);
-    const t=attack?attack.t/interval*kukriView.duration(clip):deploy?
-      (switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*kukriView.duration('select'):
-      time%kukriView.duration('idle_0');
-    kukriView.sample(clip,t);
-  }
-  if(axeView&&vid==='knife') {
-    if(activeSkinId('knife')!=='dragon') {
-    c.gun.visible=false;viewArms.root.visible=false;axeView.root.visible=true;
-    const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-    const pose=viewmodelPoseLive.knife;
-    axeView.root.scale.setScalar(pose.scale);
-    axeView.root.position.set(pose.x+bobX+swDx,
-      pose.y+bobY+(deploy?0:swDy),pose.z+(deploy?0:swDz));
-    axeView.root.rotation.set(pose.pitch+(deploy?0:swRx),
-      pose.yaw+(deploy?0:swRy),pose.roll+(deploy?0:swRz));
-    const attack=meleeHold||meleeState;
-    const kind=attack?.kind;
-    const clip=kind?AXE_CLIP_BY_ATTACK[kind]:deploy?'select':'idle_0';
-    const interval=kind?KNIFE[kind].interval:axeView.duration(clip);
-    const t=attack?attack.t/interval*axeView.duration(clip):deploy?
-      (switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*axeView.duration('select'):
-      time%axeView.duration('idle_0');
-    axeView.sample(clip,t);
-    }
-  }
-  if(authoredViews && ((vid === 'deagle' && !deagleFestaView) ||
-      (vid === 'knife' && activeSkinId('knife')==='dragon' && !kukriView) ||
-      (vid === 'knife' && activeSkinId('knife')!=='dragon' && !axeView))) {
-    const v=authoredViews[vid];
-    c.gun.visible=false;
-    if(vid==='knife')viewArms.root.visible=true;
-    v.root.visible=true;
-    if(vid==='knife') {
-      const pose=viewmodelPoseLive.knife;
-      v.root.scale.setScalar(pose.scale);
-      v.root.position.set(pose.x+bobX+swDx,pose.y+bobY+swDy,pose.z+swDz);
-      v.root.rotation.set(pose.pitch+swRx,pose.yaw+swRy,pose.roll+swRz);
-      const attack=meleeHold||meleeState;
-      const kind=attack?.kind;
-      const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-      const name=kind==='light'||kind==='thrust'||kind==='heavy'?kind:deploy?'draw':'idle';
-      const dur=KNIFE[kind]?.interval||v.duration(name);
-      const t=attack?attack.t/dur*v.duration(name):deploy?
-        (switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*v.duration('draw'):
-        time%v.duration('idle');
-      v.sample(name,t);
-      viewArms.followAuthoredKnifeHands(v.rightHandCamera(_authoredRight),
-        v.leftHandCamera(_authoredLeft), _invGroup);
-    } else {
-      const pose=viewmodelPoseLive.deagle;
-      v.root.scale.setScalar(pose.scale);
-      v.root.position.set(pose.x+bobX+swDx,pose.y+bobY+swDy,pose.z+swDz);
-      v.root.rotation.set(pose.pitch+swRx,pose.yaw+swRy,pose.roll+swRz);
-      deagleFireT+=dt;
-      const deploy=switchState?.to===vid&&switchState.committed&&switchState.t<switchState.dur;
-      const shotClip=['shoot','shoot2','shoot3'][Math.max(0,deagleShotN)];
-      const name=reloading?'reload':deploy?'draw':deagleFireT<.38?shotClip:moving?'walk':'idle';
-      const t=name==='reload'?reloadP*v.duration('reload'):
-        name==='draw'?(switchState.t-switchState.holster)/(switchState.dur-switchState.holster)*v.duration('draw'):
-        name.startsWith('shoot')?deagleFireT/.38*v.duration(name):
-        name==='walk'?time*8%v.duration('walk'):time%v.duration('idle');
-      v.sample(name,t);
-      viewArms.followAuthoredRightHand(v.rightHandCamera(_authoredRight),_invGroup);
-      if(reloading)viewArms.followAuthoredReloadHand(v.leftHandCamera(_authoredLeft),_invGroup);
-      if(v.muzzleCamera(_authoredMuzzle)) {
-        cachePlayerMuzzle(_authoredMuzzle,tracerMuzzleKey(vid,activeSkinId(vid)));
-        muzzleShot.position.copy(_authoredMuzzle).applyMatrix4(_invGroup);
-        muzzleLight.position.copy(_authoredMuzzle);
-      }
-    }
-  }
+  c.group.worldToLocal(_muzzleLocal);
+  muzzleShot.position.copy(_muzzleLocal);
   if (inertiaRoot && !lookInertiaCalibrations.has(inertiaRoot) &&
       !switchState && !reloading && !scoped && !meleeState && !grenadeAction &&
       Math.abs(viewmodelLookInertia.x) < .001 && Math.abs(viewmodelLookInertia.y) < .001) {
@@ -9315,56 +8899,15 @@ async function init() {
   };
   await Promise.all([
     impactVfx.markSurface.ready,
-    ...(!PUBLIC_DEPLOY ? [trackAsset(loadAuthoredViews(vmCamera).then((views)=>{authoredViews=views;}).catch((error)=>{
-      console.warn('动作视模加载失败，使用原有动作：',error);
-    }))] : []),
-    trackAsset(ClassicView.load().then(async v=>{
-      classicView=v;
-      if(v){vmScene.add(v.root);v.root.visible=false;handsOk=viewArms.loadClassic(v);}
-      else await loadHands();
-    })),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(ClassicView.load('m4c_view').then(v=>{
-      m4cView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.m4.scale);vmScene.add(v.root);v.root.visible=false;}
-    }))] : []),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(loadScarLightView().then(v=>{
-      scarLightView=v;vmScene.add(v.root);v.root.visible=false;
-    }))] : []),
-    ...Object.keys(admittedViews).map(id=>trackAsset(loadAdmittedGameBananaView(id).then(v=>{
-      if (id==='kn57') v.smokeMuzzle=v.root.getObjectByName('tag_flash');
-      admittedViews[id]=v;vmScene.add(v.root);v.root.visible=false;
+    ...originalWeaponIds.map(id=>trackAsset(Promise.resolve().then(()=>{
+      const view=createOriginalView(id);
+      fieldViews[id]=view;vmScene.add(view.root);view.root.visible=false;
+      if(id==='ak')classicView=view;
+      else if(id==='knife')axeView=view;
+      else if(id==='barrett')barrettView=view;
+      else if(id in admittedViews)admittedViews[id]=view;
+      else classicNades[id]=view;
     }))),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(ClassicView.load('m4_ironbeast').then(v=>{
-      ironbeastView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.ironbeast.scale);vmScene.add(v.root);v.root.visible=false;}
-    }))] : []),
-    trackAsset(ClassicView.load('barrett').then(v=>{
-      barrettView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.barrett.scale);vmScene.add(v.root);v.root.visible=false;}
-    })),
-    trackAsset(ClassicView.load('axe_festa').then(v=>{
-      axeView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.knife.scale);vmScene.add(v.root);v.root.visible=false;}
-    })),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(ClassicView.load('kukri_dragon').then(v=>{
-      kukriView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.kukri.scale);vmScene.add(v.root);v.root.visible=false;}
-    }))] : []),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(ClassicView.load('deagle_festa').then(v=>{
-      deagleFestaView=v;
-      if(v){v.root.scale.setScalar(viewmodelPoseLive.deagle.scale);vmScene.add(v.root);v.root.visible=false;}
-    }))] : []),
-    ...['frag','flash','smoke'].map(id=>trackAsset((async()=>{
-      const v=await ClassicView.load('grenades/'+id);
-      if(v){classicNades[id]=v;v.root.name='cf-grenade-'+id;v.root.visible=false;v.projectile();vmScene.add(v.root);}
-    })())),
-    ...(!PUBLIC_DEPLOY ? [trackAsset(loadBioZombieView().then((controller) => {
-      bioGhostView = controller;
-      vmScene.add(controller.root);
-      bioClaws.visible = false;
-    }).catch((error) => {
-      console.warn('生化幽灵源视模加载失败，使用程序化利爪回退：', error);
-    }))] : []),
     trackAsset(loadFoxSoldier()),
     ...PRIMARY_IDS.map(id=>trackAsset(requiredWeapon(id))),
     ...(!PUBLIC_DEPLOY ? CF_VANILLA_SECONDARY.map(s=>trackAsset(requiredWeapon(s.id))) : []),
@@ -9377,9 +8920,6 @@ async function init() {
     for(const [id,v] of Object.entries(admittedViews))editions.bind(id,v);
   }
   prepareAkgoldLookReference();
-  // 手臂加载失败是**明确降级**（枪照常、只是没有手），所以必须让玩家看见，
-  // 不能像别的失败路径那样静默 —— 那会变成「画面里手没了，控制台之外无提示」。
-  if (!handsOk) showToast("手臂模型加载失败，已降级为无手（枪械照常）", true);
   // Load equipped skin models before making the shared world catalog, so
   // picking up a dropped gun preserves its actual appearance.
   bootPhase("actors", "正在整理武器库", "加载经典皮肤与世界模型");
@@ -9501,7 +9041,7 @@ async function init() {
   // switchWeapon 的 `from` 会退化，收枪段从一把没在画面里的枪上开始。
   switchVisible = "ak";
   attachMuzzleTo("ak"); // 首帧就要挂好，否则第一条命的枪口火光在世界原点
-  viewArms.attach(owned.ak.group, "ak"); // 首帧就得有手，不能等第一次切枪
+  viewArms.configure("ak"); // 首帧就得有手，不能等第一次切枪
 
   // 地图贴图各向异性与静态阴影在 prepareSelectedMap() 中按需配置。
   renderer.shadowMap.autoUpdate = false;
@@ -9510,8 +9050,8 @@ async function init() {
   await audioLoad;
   bootPart("audio", 1);
   // 首页队伍徽章及对局 HUD 图标一并完成解码，避免遮罩退场后才跳出图片。
-  const hudImages = ["./assets/ui/headshot_solo.png", "./assets/ui/streak_eagle.png",
-    ...Array.from({ length: 6 }, (_, i) => `./assets/ui/kill_streak_${i + 1}.png`)].map(async src => {
+  const hudImages = ["./assets/ui/field/head.svg", "./assets/ui/field/streak-7.svg",
+    ...Array.from({ length: 6 }, (_, i) => `./assets/ui/field/streak-${i + 1}.svg`)].map(async src => {
     const img = new Image();
     img.src = src;
     await img.decode().catch(() => {});
@@ -10327,7 +9867,7 @@ async function init() {
                  rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z };
       },
       // ---- 视模通道 / 第一人称手臂 ----
-      vmScene, vmCamera, viewArms, muzzleShot, muzzleLight,
+      vmScene, vmCamera, viewArms, fieldViews, muzzleShot, muzzleLight,
       lookInertiaDebug: () => {
         const root = lookInertiaVisualRoot(vizId());
         const calibration = root ? lookInertiaCalibrations.get(root) : null;
@@ -10386,7 +9926,7 @@ async function init() {
         aspect: vmCamera.aspect,
         gunVisible: cur().group.visible,
         armsVisible: viewArms.root.visible,
-        armsParent: viewArms.root.parent === cur().group,
+        armsParent: viewArms.root.parent === vmScene,
         bg: vmScene.background ? 1 : 0,
         env: vmScene.environment ? 1 : 0,
       }),

@@ -211,7 +211,7 @@ export function createTransportStormAudio() {
   let audibleHits=false;
   const doorWeights=[0,0];
   function recording(file,store) {
-    const url=new URL('../audio/weather/'+file,import.meta.url);
+    const url=new URL('../audio/original/weather/'+file,import.meta.url);
     let loaded=false,loading=false,retryAfter=0;
     return ctx=>{
       if (loaded || loading || ctx.currentTime<retryAfter) return;
@@ -224,9 +224,9 @@ export function createTransportStormAudio() {
         .finally(()=>{loading=false;});
     };
   }
-  const loadRain=recording('ship-rain.mp3',buffer=>{rainBuffer=buffer;});
+  const loadRain=recording('deck.mp3',buffer=>{rainBuffer=buffer;});
   let taps=null;
-  const loadTaps=recording('rain-impacts.wav',buffer=>{taps=buffer;});
+  const loadTaps=recording('taps.wav',buffer=>{taps=buffer;});
   const lastVariant=[-1,-1];
   function impact(sfx,hit) {
     if (!graph || !taps || !audibleHits) return;
@@ -240,7 +240,7 @@ export function createTransportStormAudio() {
     level.gain.value=(steel?.95:1.16)*(.70+.28*hit.phase);
     source.connect(level).connect(pan).connect(graph.tapBus);
     source.onended=()=>{source.disconnect();level.disconnect();pan.disconnect();};
-    // Six independent recorded transients per surface, each padded to 160 ms.
+    // Six independent synthesized transients per surface, each padded to 160 ms.
     source.start(0,(family*6+variant)*.16,.155);
   }
   let nextFlash=0, flashAt=-100, power=0;

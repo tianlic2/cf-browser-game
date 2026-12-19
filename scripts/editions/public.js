@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {makeFinish} from './atelier.js';
-import {project} from './projection.js';
+
 import {installEditionCards} from './cards.js';
 import {createRegaliaFX} from './regalia.js';
 import {seriesEffects} from './series.js';
@@ -11,33 +11,22 @@ import {createThunderStrike} from './thunder_strike.js';
 import {axeSweep} from './sweep.js';
 import {editionSkins} from './catalog.js';
 
-// Coordinates in the public models' idle view-root space. The paint is baked
-// once per vertex. Each attached effect follows its original animated bone.
+// Arc profiles in metres from the player's hand. Each silhouette has its
+// own support points independent of weapon sway, the magazine and forearms.
 const frames={
-  cfv_m4a1:[4,.106,-.059,-.074,.385],
-  cfv_deagle:[4,.176,-.105,-.341,.285],
-  ak:[48,.151,-.127,-.25,.844],
-  barrett:[1,-.058,-.068,-.014,.54],
-  knife:[46,0,-.24,0,.505],
+  cfv_m4a1:[-.045,.085,.637],cfv_deagle:[-.038,.072,.249],
+  ak:[],barrett:[],knife:[-.103,0,.488],
 };
 function bind(id,view,glass){
   const blade=id==='knife',kind=blade?'blade':id==='cfv_deagle'?'pistol':'rifle';
-  const [bone,x,y,z,length]=frames[id],joint=view.bones[bone];
-  const basis=new T.Matrix4().makeScale(length,length,-length);
-  if(blade)basis.set(0,length,0,0, 0,0,length,0, length,0,0,0, 0,0,0,1);
-  basis.setPosition(x,y,z);
-  const mount=joint.matrixWorld.clone().invert().multiply(view.root.matrixWorld).multiply(basis);
-  const parts=(id==='cfv_m4a1'?view.partMeshes.slice(0,2):[view.gun]).map(mesh=>{
-    const g=mesh.geometry,p=new T.Vector3();
-    const coords=new Float32Array(g.attributes.position.count*3);
-    const inv=view.root.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
-    for(let i=0;i<coords.length/3;i++){
-      mesh.getVertexPosition(i,p).applyMatrix4(inv);
-      coords.set(project(id,p.x,p.y,p.z),3*i);
-    }
-    g.setAttribute('atelierPos',new T.BufferAttribute(coords,3));
-    return {mesh,stock:mesh.material};
-  });
+  const joint=view.body;
+  const [start,h,length]=frames[id];
+  const mount=new T.Matrix4();
+  if(length){
+    mount.makeScale(length,length,-length).setPosition(0,h,-start);
+    if(blade)mount.set(length,0,0,0, 0,0,length,start, 0,-length,0,0, 0,0,0,1);
+  }
+  const parts=view.parts.map(mesh=>({mesh,stock:mesh.material}));
   const looks=new Map();
   for(const {id:skin} of editionSkins(id)){
     const u={royalBasis:{value:new T.Matrix3()},chronos:{value:0},
@@ -50,10 +39,10 @@ function bind(id,view,glass){
   if(looks.has('thunder')){
     // Discharge around the grip, axe poll and blade / rear sight and slide /
     // M4 carry handle, tapered handguard and front sight.
-    const profile=blade?[[0,.043,.058],[.68,.043,.061],[.84,.055,.212],[1,.025,.17]]:
-      kind==='pistol'?[[0,.068,.117],[.14,.078,.127],[.36,.078,.105],[.78,.062,.096],[1,.053,.084]]:
-      [[0,.050,.051],[.32,.051,.06],[.36,.050,.111],[.62,.048,.094],
-       [.68,.052,.045],[.85,.049,.046],[.91,.032,.098],[1,.028,.017]];
+    const profile=blade?[[0,.035,.038],[.64,.035,.041],[.77,.039,.167],[.91,.04,.234],[1,.023,.108]]:
+      kind==='pistol'?[[0,.068,.081],[.14,.078,.109],[.36,.076,.083],[.78,.071,.077],[1,.066,.088]]:
+      [[0,.038,.047],[.07,.039,.111],[.33,.039,.089],[.36,.041,.045],
+       [.65,.043,.049],[.72,.027,.088],[.77,.019,.019],[1,.021,.021]];
     arcs=createThunderArcs(kind,profile);
     arcs.root.matrixAutoUpdate=false;arcs.root.matrix.copy(mount);
     arcs.root.visible=false;joint.add(arcs.root);

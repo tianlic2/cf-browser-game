@@ -17,22 +17,25 @@ function wav(path){
   return {rate,channels,bits,samples};
 }
 
-const inside=wav(new URL('../audio/sw/scope_in_click.wav',import.meta.url));
-const outside=wav(new URL('../audio/sw/scope_out_click.wav',import.meta.url));
+const inside=wav(new URL('../audio/original/interface/zoom.wav',import.meta.url));
+const outside=wav(new URL('../audio/original/interface/unzoom.wav',import.meta.url));
 for(const clip of [inside,outside]){
-  assert.equal(clip.rate,44100);assert.equal(clip.channels,1);assert.equal(clip.bits,16);
-  assert(Math.abs(clip.samples.length/clip.rate-.2264)<.002);
-  const peak=Math.max(...clip.samples.map(Math.abs))/32767;assert(peak>.93&&peak<.95);
+  assert.equal(clip.rate,48000);assert.equal(clip.channels,1);assert.equal(clip.bits,16);
+  assert(Math.abs(clip.samples.length/clip.rate-.182)<.002);
+  const peak=Math.max(...clip.samples.map(Math.abs))/32767;assert(peak>.36&&peak<.75);
 }
 let error=0,energy=0;
 for(let i=150;i<inside.samples.length-150;i++){
   const a=inside.samples[i],b=outside.samples[outside.samples.length-1-i];error+=(a-b)**2;energy+=a*a;
 }
-assert(error/energy<.0001,'scope-out must be the reversed scope-in transient');
+assert(error/energy>.2,'scope-out must have its own mechanical impulse');
 const audio=fs.readFileSync(new URL('../scripts/audio.js',import.meta.url),'utf8');
 assert.match(audio,/volJitter: 0, rateJitter: 0, wet: 0/);
 assert.match(audio,/heavy \? \(stage === 2 \? 1\.06 : 0\.96\)/);
-assert.match(audio,/last\+"\?v=scope-210018-1"/,'replaced scope files need a cache-busting URL');
-const credits=fs.readFileSync(new URL('../audio/CREDITS.txt',import.meta.url),'utf8');
-assert.match(credits,/freesound\.org\/s\/210018\//);assert.match(credits,/CC0/);
+const manifest=JSON.parse(fs.readFileSync(new URL('../audio/original/manifest.json',import.meta.url)));
+for(const key of ['zoom','unzoom']) {
+  const cue=manifest['interface/'+key+'.wav'];
+  assert.equal(cue.recipe,'switch');
+  assert.deepEqual(cue.parameters,[key]);
+}
 console.log('scope audio checks passed');

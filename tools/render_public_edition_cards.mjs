@@ -1,30 +1,23 @@
-// Invoked by test_public_editions_browser.mjs with CF_RENDER_CARDS=1.
-// Runs inside the isolated Pages test only. Snap the actual rest surfaces
-// before the rig moves. No hands, no HUD and no dependence on the frame time.
+// Render the complete new assembly in grip space. The receiver, moving
+// bolt and detachable magazine retain all bevels, colours and UV attributes.
 export async function renderCard({id,skin}){
   const {makeFinish}=await import('./scripts/editions/atelier.js');
-  const {proportions}=await import('./scripts/editions/engraving.js');
+  const {createOriginalView}=await import('./scripts/original_armory.js');
   const {vmScene,scene,renderer:r,THREE:T}=window.__tactical;
-  let src;
-  vmScene.traverseVisible(o=>{
-    if(o.geometry?.attributes.atelierPos&&o.material.name===skin+'-atelier-'+id&&
-      (!src||o.geometry.attributes.position.count>src.geometry.attributes.position.count))src=o;
-  });
-  if(!src)throw Error('Missing equipped finish '+id);
+  const view=createOriginalView(id);
   const stage=new T.Scene();
-  stage.environment=vmScene.environment||scene.environment;
-  const [h,d]=proportions[id],g=src.geometry.clone(),{position,atelierPos:a}=g.attributes;
-  const axe=id==='knife',pistol=id==='cfv_deagle';
-  for(let i=0;i<a.count;i++)position.setXYZ(i,a.getX(i)-.5,(.5-a.getY(i))*h,-a.getZ(i)*d);
-  g.deleteAttribute('skinIndex');g.deleteAttribute('skinWeight');g.computeVertexNormals();
-  g.computeBoundingSphere();
-  const m=makeFinish(id,skin,src.material);
-  const gun=new T.Mesh(g,m);
-  gun.rotation.set(axe?.19:.17,axe?.34:.14,axe?-.86:pistol?-.095:-.047,'ZYX');
-  gun.updateMatrixWorld();
-  const ext=new T.Box3(),v=new T.Vector3();
-  for(let i=0;i<a.count;i++)ext.expandByPoint(v.fromBufferAttribute(position,i).applyMatrix4(gun.matrixWorld));
-  gun.position.sub(ext.getCenter(v));stage.add(gun);
+  stage.environment=(await import('./tools/field_studio.js')).studioLight();
+  const axe=id==='knife',pistol=id==='cfv_deagle',gun=view.body;
+  if(!view.parts.length) throw Error('No parts in '+id);
+  for(const part of view.parts){
+    if(!part.geometry.attributes.atelierPos)throw Error('Missing finish coordinates: '+part.name);
+    part.material=makeFinish(id,skin,part.material);
+  }
+  stage.add(gun);gun.position.set(0,0,0);
+  gun.rotation.set(axe?.26:.22,Math.PI*.5-(pistol?.19:.14),axe?.83:pistol?-.095:-.047,'ZXY');
+  gun.updateMatrixWorld(true);
+  const ext=new T.Box3().setFromObject(gun,true), v=new T.Vector3();
+  gun.position.sub(ext.getCenter(v));
   stage.add(new T.HemisphereLight(0xe9f4ff,0x7f705e,1.25));
   function lamp(x,y,z,color,intensity){
     const l=new T.DirectionalLight(color,intensity);
@@ -52,6 +45,8 @@ export async function renderCard({id,skin}){
     return canvas.toDataURL('image/webp',.96).split(',')[1];
   }finally{
     r.setRenderTarget(prev);r.setClearColor(clear,alpha);r.autoClear=auto;
-    g.dispose();m.dispose();rt.dispose();
+    for(const part of view.parts)part.material.dispose();rt.dispose();
   }
 }
+
+

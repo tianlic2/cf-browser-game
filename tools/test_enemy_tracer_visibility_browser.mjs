@@ -1,6 +1,6 @@
 // Run with node tools/test_enemy_tracer_visibility_browser.mjs. Routes the
 // isolated browser to the workspace. No server or current player is involved.
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'../lingyin-map/node_modules/playwright-core/index.mjs');
 import {fileURLToPath} from 'node:url';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -11,7 +11,7 @@ await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
- p.on('request',r=>{if(/assets\/local\/(?!fox_npc)|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
+ p.on('request',r=>{if(/assets\/local\/|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
  p.on('pageerror',e=>{errors.push(String(e));console.error(String(e))});
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(-1400))}});
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
@@ -22,7 +22,7 @@ try{
  await p.route('**/*',async r=>{
  const u=new URL(r.request().url()),relative=decodeURIComponent(u.pathname);const file=resolve(root,'.'+(relative==='/'?'/index.html':relative));
  if(u.hostname!=='127.0.0.1'||!file.startsWith(root+'/'))return r.abort();
- const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
+ const mime={'.svg':'image/svg+xml','.woff':'font/woff','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugMap=transport&debugMode=tdm');
@@ -92,7 +92,7 @@ try{
      return {w,h,peak,bright,total,rect:[x0,y0,x1,y1],shots:t.enemyBulletState().tracers,gl:gl.getError(),image:r.domElement.toDataURL().split(',')[1]};
    };
  });
- for(const [label,type,dt] of [['npc-start','npc',0],['npc-60',null,1/60],['npc-clear',null,1/60],['npc-120','npc',1/120],['npc-30','npc',1/30],['blocked','blocked',.012],['cross','cross',.012],['far','far',.014],['miss','miss',1/60],['miss30','miss',1/30],['hit-start','hit',0],['hit-60',null,1/60],['hit-end',null,.2]]){
+ for(const [label,type,dt] of [['npc-start','npc',0],['npc-60',null,1/60],['npc-contact',null,1/60],['npc-clear',null,1/60],['npc-120','npc',1/120],['npc-30','npc',1/30],['blocked','blocked',.012],['cross','cross',.012],['far','far',.014],['miss','miss',1/60],['miss30','miss',1/30],['hit-start','hit',0],['hit-60',null,1/60],['hit-end',null,.2]]){
    const {image,...v}=await p.evaluate(([type,dt])=>snapShot(type,dt),[type,dt]);
    checks[label]=v;console.log(label,v.peak,v.total,v.bright,v.rect,v.gl);
    assert.equal(v.gl,0);
@@ -121,6 +121,14 @@ try{
  assert(direct.bright>6&&direct.rect[2]-direct.rect[0]<30,'head-on pulse must stay compact');
  assert.equal(checks['hit-end'].total,0);
  assert.equal(checks.blocked.total,0,'no brightening behind solid cargo');
+ // A changed fire position can put wall contact into frame two. The final
+ // exposure must stop at the wall and be recycled by the very next render.
+ const contact=checks['npc-contact'].shots;
+ if(contact.length){
+   assert.equal(contact.length,1);
+   const s=contact[0],distance=Math.hypot(...s.end.map((q,i)=>q-s.start[i]));
+   assert(Math.abs(s.exposedHead-distance)<1e-5,'terminal exposure misses impact');
+ }
  assert.equal(checks['npc-clear'].shots.length,0);
  assert.equal(await p.evaluate(()=>__tactical.loopErrors()),0);
  console.log('PASS transport muzzle, clipped pass, exposure and GPU visibility');

@@ -1,0 +1,69 @@
+// Public-only bank. Paths below are the only sources decoded by SFX.
+// The event keys from the animation catalogue are opaque identifiers, never URLs.
+import { CF_VANILLA } from './cf_vanilla_catalog.js';
+
+const wav = path => [path+'.wav'];
+const variants = (path, n=3) => Array.from({length:n}, (_, i) => path+'_'+(i+1)+'.wav');
+export const eventKey = (spec, event) => spec.id+':'+event;
+export const weaponSpec = id => (id==='cfv_m4a1'||id==='cfv_deagle')
+  ? CF_VANILLA.find(spec => spec.id===id) : null;
+
+export const SHIP_STEPS = {
+  ship_steel: variants('steps/steel'),
+  ship_wood: variants('steps/wood'),
+  ship_wet: variants('steps/wet'),
+};
+
+export const SAMPLES = {
+  cf_ak_fire:variants('arms/ak_shot'),
+  cf_ak_out:wav('arms/ak_release'),
+  cf_ak_in:wav('arms/ak_seat'),
+  cf_ak_bolt:wav('arms/ak_rack'),
+  barrett_fire:variants('arms/heavy_shot'),
+  barrett_bolt:wav('arms/heavy_rack'),
+  barrett_clipin:wav('arms/heavy_seat'),
+  barrett_clipout:wav('arms/heavy_release'),
+  axe_festa_attack_1:wav('arms/axe_cut'),
+  axe_festa_attack_2:wav('arms/axe_thrust'),
+  axe_festa_attack_3:wav('arms/axe_heavy'),
+  axe_festa_put_up:wav('arms/axe_draw'),
+  cf_grenade_pin:wav('arms/pin'),
+  cf_grenade_explode:wav('arms/frag'),
+  cf_grenade_flash:wav('arms/flash'),
+  cf_grenade_smoke:wav('arms/smoke'),
+  fireinthehole:wav('radio/throw'),
+  hurt:wav('radio/pain'),
+  step:variants('steps/stone',6),
+  impact_wall:variants('impacts/wall',6),
+  impact_flesh:variants('impacts/flesh'),
+  ricochet:variants('impacts/ricochet'),
+  brass:variants('impacts/brass',5),
+  knife_wall:variants('impacts/blade',2),
+  knife_flesh:variants('impacts/slice'),
+  bodyfall:variants('impacts/body',2),
+  whiz:variants('impacts/wake'),
+  bullet_crack:variants('impacts/snap'),
+  headshot:wav('interface/hit'),
+  kill_confirm:wav('interface/confirm'),
+  headshot_kill:wav('interface/precision'),
+  sw_scope_in:wav('interface/zoom'),
+  sw_scope_out:wav('interface/unzoom'),
+  sw_dryfire:wav('interface/dry'),
+  ui_click:wav('interface/click'),
+  ui_switch:wav('interface/switch'),
+  ui_open:wav('interface/open'),
+  ui_close:wav('interface/close'),
+  music:['interface/sounding_line.mp3'],
+};
+for (let n=2;n<=8;n++) SAMPLES['cf_streak_'+n]=wav('radio/'+n);
+for (const [id, family, actions] of [
+  ['cfv_m4a1','m4',['release','seat','rack']],
+  ['cfv_deagle','side',['release','seat','open','close']],
+]) {
+  const spec = weaponSpec(id);
+  SAMPLES[eventKey(spec,spec.fireSound)] = variants('arms/'+family+'_shot');
+  for (const event of spec.selectEvents)
+    SAMPLES[eventKey(spec,event.audio)] = wav('arms/'+family+'_rack');
+  for (const [i, event] of spec.reloadEvents.entries())
+    SAMPLES[eventKey(spec,event.audio)] = wav('arms/'+family+'_'+actions[i]);
+}

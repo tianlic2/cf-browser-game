@@ -1,11 +1,8 @@
-@font-face { font-family:"Barlow Condensed"; font-weight:600; src:url("../assets/hud/saltline/barlow-semibold.ttf") format("truetype"); font-display:swap; }
-@font-face { font-family:"Barlow Condensed"; font-weight:700; src:url("../assets/hud/saltline/barlow-bold.ttf") format("truetype"); font-display:swap; }
-@font-face { font-family:"Big Shoulders Display"; font-weight:700; src:url("../assets/hud/saltline/shoulders-bold.ttf") format("truetype"); font-display:swap; }
-@font-face { font-family:"IBM Plex Mono"; font-weight:500; src:url("../assets/hud/saltline/plex-medium.ttf") format("truetype"); font-display:swap; }
+@font-face {font-family:FieldMono;src:url("../assets/hud/FieldMono.woff") format("woff");font-display:swap}
 #hud {
   --bone:#e8e4da; --bone-dim:rgba(232,228,218,.64); --bone-faint:rgba(232,228,218,.24);
-  --signal:#ffb347; --alarm:#ff5a40; --f-display:"Big Shoulders Display",Impact,sans-serif;
-  --f-label:"Barlow Condensed","Arial Narrow",sans-serif; --f-mono:"IBM Plex Mono",monospace;
+  --signal:#ffb347; --alarm:#ff5a40; --f-display:"Tactical HUD",Impact,sans-serif;
+  --f-label:"FieldMono","Arial Narrow",sans-serif; --f-mono:"FieldMono",monospace;
   --gl:max(clamp(16px,2vw,36px),env(safe-area-inset-left)); --gr:max(clamp(16px,2vw,36px),env(safe-area-inset-right));
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
   color:var(--bone); text-shadow:0 0 2px #000c,0 1px 5px #0009;
@@ -104,7 +101,7 @@
 .match-strip .rb-side b { min-width:2ch; text-align:center; color:#fff9ec; font:700 28px/1 var(--f-display); font-variant-numeric:tabular-nums; }
 .match-strip time { align-self:center; text-align:center; font:500 13px/1 var(--f-mono); color:var(--bone); }
 .match-strip time.low { color:#ff9c81; }
-#hud #hudSession,#hud > #hudUtility,#hud #minimap,#hud .killicon,#hud .streak,#hud .sk-timer { display:none; }
+#hud #hudSession,#hud > #hudUtility,#hud #minimap,#hud .streak,#hud .sk-timer { display:none; }
 #hud.dead-state :is(.h-ammo,.h-health,.match-hint),body.bio-mutant #ammoPanel { visibility:hidden; }
 #hud .match-hint {
   position:absolute; bottom:calc(18px + var(--sab)); left:50%; transform:translateX(-50%);
@@ -177,3 +174,14 @@
 body:has(#scoreboard:not(.hidden)) .fx-layer .hitmark { visibility:hidden; }
 .fx-layer .hitmark.kill,.fx-layer .hitmark.gold { border:0; box-shadow:none; color:#ff5a40; }
 .fx-layer .hitmark::before,.fx-layer .hitmark::after { background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%); }
+
+/* Single short enamel award below the reticle. No legacy screen shake. */
+#hud .killicon { width:clamp(80px,13vh,124px);height:auto;aspect-ratio:336/244;top:68%; }
+#hud .killicon.show { animation:field-award .96s ease-out forwards; }
+#hud.dead-state .killicon { display:none; }
+@keyframes field-award {
+  0% {opacity:0;transform:translate(-50%,12%) scale(.8)}
+  13%,63% {opacity:1;transform:translate(-50%,0)}
+  100% {opacity:0;transform:translate(-50%,-9%)}
+}
+@media (prefers-reduced-motion:reduce) {#hud .killicon.show {animation:killIconFade .6s linear forwards}}

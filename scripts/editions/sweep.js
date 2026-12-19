@@ -10,10 +10,12 @@ export function axeSweep(view){
   const {clip,seconds,gun}=view,steps=48;
   const positions=[],across=[],coords=[],indices=[];
   const inv=view.root.matrixWorld.clone().invert(),p=new T.Vector3();
-  let tip=0,high=-Infinity;
+  // The axe is canted in its resting pose. Its uppermost visible point
+  // is the poll, so locate the vertex at the honed edge in tool space.
+  let tip=0,minimum=Infinity;
   for(let i=0;i<gun.geometry.attributes.position.count;i++){
-    gun.getVertexPosition(i,p).applyMatrix4(gun.matrixWorld).applyMatrix4(inv);
-    if(p.y>high){high=p.y;tip=i}
+    const distance=gun.getVertexPosition(i,p).distanceToSquared(view.anchors.muzzle.position);
+    if(distance<minimum){minimum=distance;tip=i}
   }
   for(const [name,pass] of Object.entries(passes)){
     const path=[];

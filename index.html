@@ -14,14 +14,14 @@
     <!-- 路径一律用「相对当前文档」的写法：本地 http.server 与 GitHub Pages 的项目页
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
-    <link rel="stylesheet" href="./styles/game.css?v=hbr7-1" />
+    <link rel="stylesheet" href="./styles/game.css?v=field-studio-1" />
     <link rel="stylesheet" href="./styles/match-hud.css?v=field-hud-2" />
-    <link rel="stylesheet" href="./styles/boot.css?v=map-entry-pointer-lock-1" />
-    <link rel="stylesheet" href="./styles/room.css?v=room-1" />
+    <link rel="stylesheet" href="./styles/boot.css?v=field-studio-1" />
+    <link rel="stylesheet" href="./styles/room.css?v=field-studio-1" />
     <link rel="stylesheet" href="./styles/graphics-recovery.css?v=edge-stability-1" />
     <link rel="stylesheet" href="./styles/mouse-sensitivity.css?v=jump-sensitivity-1" />
-    <link rel="preload" as="image" href="./assets/ui/headshot_solo.png" />
-    <link rel="preload" as="image" href="./assets/ui/streak_eagle.png" />
+    <link rel="preload" as="image" href="./assets/ui/field/head.svg" />
+    <link rel="preload" as="image" href="./assets/ui/field/streak-7.svg" />
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -33,7 +33,7 @@
           <div class="boot-copy">
             <p class="boot-kicker">SYSTEM DEPLOYMENT</p>
             <h1>正在进入大厅</h1>
-            <p class="boot-subtitle">团队竞技 · 经典生化 · 训练模式 · 浏览模式</p>
+            <p class="boot-subtitle">团队竞技 · 训练模式 · 浏览模式</p>
           </div>
           <div class="boot-percent" id="bootPercent">0<span>%</span></div>
         </div>
@@ -584,8 +584,30 @@
     <script type="importmap">
       {
         "imports": {
-          "./scripts/enemy_model.js": "./scripts/enemy_model.js?v=approach-1",
-          "./scripts/fox_soldier.js?v=npc-natural-2": "./scripts/fox_soldier.js?v=approach-1",
+          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=field-ccb13362da",
+          "./scripts/browse_character.js": "./scripts/browse_character.js?build=field-ee48105108",
+          "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=field-c0b666062e",
+          "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=field-c0b666062e",
+          "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=field-597dd50f74",
+          "./scripts/editions/catalog.js": "./scripts/editions/catalog.js?build=field-4f56384b5d",
+          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=field-e6b5dee091",
+          "./scripts/editions/sweep.js": "./scripts/editions/sweep.js?build=field-37c49b3d1e",
+          "./scripts/editions/world.js": "./scripts/editions/world.js?build=field-0b3fec5316",
+          "./scripts/enemy_model.js": "./scripts/enemy_model.js?build=field-92282143a8",
+          "./scripts/fox_idle.js": "./scripts/fox_idle.js?build=field-d98918aebb",
+          "./scripts/fox_soldier.js?v=npc-natural-2": "./scripts/fox_soldier.js?v=npc-natural-2&build=field-e9ac6e31c6",
+          "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=field-15a2afca8b",
+          "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=field-15a2afca8b",
+          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=field-7336354d0a",
+          "./scripts/map.js": "./scripts/map.js?build=field-eb78701db4",
+          "./scripts/multiplayer.js?v=online-room-2": "./scripts/multiplayer.js?v=online-room-2&build=field-b344fb3353",
+          "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=field-cb90619b80",
+          "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=field-0ccbc3d574",
+          "./scripts/public_weapons.js": "./scripts/public_weapons.js?build=field-0c44edaf9d",
+          "./scripts/skins.js?v=editions-1": "./scripts/skins.js?v=editions-1&build=field-52fb761219",
+          "./scripts/transport_character_surfaces.js": "./scripts/transport_character_surfaces.js?build=field-1d51ad234c",
+          "./scripts/transport_weather.js?v=voyage-2": "./scripts/transport_weather.js?v=voyage-2&build=field-b9bba7ce05",
+          "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=field-9a8aaedd4a",
           "three": "./vendor/three/build/three.module.js",
           "three/addons/": "./vendor/three/examples/jsm/"
         }
@@ -603,6 +625,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=approach-1"></script>
+  <script type="module" src="./scripts/main.js?v=field-studio-1"></script>
   </body>
 </html>

@@ -1,4 +1,4 @@
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'../lingyin-map/node_modules/playwright-core/index.mjs');
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
@@ -16,7 +16,7 @@ try{
  p.on('pageerror',e=>{errors.push(String(e));console.error(String(e))});
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(-750))}});
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
- p.on('request',r=>{if(/assets\/local\/(?!fox_npc)|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
+ p.on('request',r=>{if(/assets\/local\/|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
  await p.addInitScript(()=>{let owner=null;Object.defineProperty(document,'pointerLockElement',{get:()=>owner});
    HTMLElement.prototype.requestPointerLock=function(){owner=this;document.dispatchEvent(new Event('pointerlockchange'));return Promise.resolve()};
    document.exitPointerLock=()=>{owner=null;document.dispatchEvent(new Event('pointerlockchange'))};
@@ -25,7 +25,7 @@ try{
  const u=new URL(r.request().url()),relative=decodeURIComponent(u.pathname).replace(/^\/cf-browser-game\//,'/');let file=resolve(root,'.'+(relative==='/'?'/index.html':relative));
  if(baking&&relative.startsWith('/assets/edition-cards/'))return r.fulfill({status:204});
  if(u.hostname!=='tianlic2.github.io'||!file.startsWith(root+'/'))return r.abort();
- const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
+ const mime={'.svg':'image/svg+xml','.woff':'font/woff','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
  await p.goto('https://tianlic2.github.io/cf-browser-game/?debug&debugAutoStart=1&debugMap=transport&debugMode=tdm');
@@ -57,7 +57,7 @@ try{
    for(const [i,id] of kit(n).entries()){
      const key=id+'-'+names[n-1];
      assert.equal(pictures[i].id,id);
-     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=1',p.url()).href);
+     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=field9',p.url()).href);
      cards.add(key);
    }
    checks['backpack-'+n]=pictures;

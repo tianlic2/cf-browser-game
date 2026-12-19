@@ -1,0 +1,1020 @@
+{
+  "arms/ak_rack.wav": {
+    "bytes": 35688,
+    "channels": 1,
+    "duration": 0.3712916666666667,
+    "parameters": [
+      "ak",
+      "rack"
+    ],
+    "recipe": "action",
+    "sha256": "e8e0135bca64c3061b5fda2f18ea72b2738bda615ea0e8d402e4951b6135d9e1"
+  },
+  "arms/ak_release.wav": {
+    "bytes": 29628,
+    "channels": 1,
+    "duration": 0.30816666666666664,
+    "parameters": [
+      "ak",
+      "release"
+    ],
+    "recipe": "action",
+    "sha256": "041795059f8e3965c53b5d53c1c793a2f46f24293d3d33e609a37c797b0f3459"
+  },
+  "arms/ak_seat.wav": {
+    "bytes": 28292,
+    "channels": 1,
+    "duration": 0.29425,
+    "parameters": [
+      "ak",
+      "seat"
+    ],
+    "recipe": "action",
+    "sha256": "5fe5f8e2411da334a4216bb454117f3ab939df0ac30b083839e4f9da06b65efd"
+  },
+  "arms/ak_shot_1.wav": {
+    "bytes": 69164,
+    "channels": 1,
+    "duration": 0.72,
+    "parameters": [
+      "ak"
+    ],
+    "recipe": "report",
+    "sha256": "5b00e381f38a6ec9e98e8c0672eb42fdb27b32c2afa992c7a5cf0b62720d197a"
+  },
+  "arms/ak_shot_2.wav": {
+    "bytes": 69164,
+    "channels": 1,
+    "duration": 0.72,
+    "parameters": [
+      "ak"
+    ],
+    "recipe": "report",
+    "sha256": "808de8814ef0b6fd76aa70f3dc6973c79dc01a22112efa2e244a15ce5a2f1702"
+  },
+  "arms/ak_shot_3.wav": {
+    "bytes": 69164,
+    "channels": 1,
+    "duration": 0.72,
+    "parameters": [
+      "ak"
+    ],
+    "recipe": "report",
+    "sha256": "2e1138b13ab32ed7235d72ec74da1802356e2a96636e7c1bb4680aed779e252b"
+  },
+  "arms/axe_cut.wav": {
+    "bytes": 40364,
+    "channels": 1,
+    "duration": 0.42,
+    "parameters": [
+      "cut"
+    ],
+    "recipe": "blade_motion",
+    "sha256": "1380c232aafed3dd34618a4fd2d5a6ed17712d710a7972879cc38c20d3ac1ff7"
+  },
+  "arms/axe_draw.wav": {
+    "bytes": 40364,
+    "channels": 1,
+    "duration": 0.42,
+    "parameters": [
+      "draw"
+    ],
+    "recipe": "blade_motion",
+    "sha256": "77013890c914debd836a603976900d124b432259245088c1ed27dec12952d637"
+  },
+  "arms/axe_heavy.wav": {
+    "bytes": 40364,
+    "channels": 1,
+    "duration": 0.42,
+    "parameters": [
+      "heavy"
+    ],
+    "recipe": "blade_motion",
+    "sha256": "56e85dcbed8d5e408251be1920c4c61af4838278c36c67703b374347bf9ea501"
+  },
+  "arms/axe_thrust.wav": {
+    "bytes": 40364,
+    "channels": 1,
+    "duration": 0.42,
+    "parameters": [
+      "thrust"
+    ],
+    "recipe": "blade_motion",
+    "sha256": "592c113e3d91a7c0eaeee9e31d1b12e65233ec64842cadcbdd22bc0c18eb9a1f"
+  },
+  "arms/flash.wav": {
+    "bytes": 72044,
+    "channels": 1,
+    "duration": 0.75,
+    "parameters": [
+      "flash"
+    ],
+    "recipe": "detonator",
+    "sha256": "a2f27d77098f7563b61db51a310aba2be852ffb87e9ba422b66c3a77dcffd15d"
+  },
+  "arms/frag.wav": {
+    "bytes": 270764,
+    "channels": 1,
+    "duration": 2.82,
+    "parameters": [
+      "frag"
+    ],
+    "recipe": "detonator",
+    "sha256": "22e8f2edad78ff059a69dc192fffbbc2939cfa616e3a5d19543af315d1540fc0"
+  },
+  "arms/heavy_rack.wav": {
+    "bytes": 48346,
+    "channels": 1,
+    "duration": 0.5031458333333333,
+    "parameters": [
+      "heavy",
+      "rack"
+    ],
+    "recipe": "action",
+    "sha256": "54f823e60f6f4bd94374d819f51cd07e0a6a5e47d922b35608937419de30cb7e"
+  },
+  "arms/heavy_release.wav": {
+    "bytes": 40134,
+    "channels": 1,
+    "duration": 0.41760416666666667,
+    "parameters": [
+      "heavy",
+      "release"
+    ],
+    "recipe": "action",
+    "sha256": "e0e10a631ec701b6675c2f7333cbbc82ff9d4918fd13018790986334471357b8"
+  },
+  "arms/heavy_seat.wav": {
+    "bytes": 38324,
+    "channels": 1,
+    "duration": 0.39875,
+    "parameters": [
+      "heavy",
+      "seat"
+    ],
+    "recipe": "action",
+    "sha256": "c0ffe110892de3f2158fb92e4912917be47ca452023d9342b2e46600d5590dce"
+  },
+  "arms/heavy_shot_1.wav": {
+    "bytes": 183404,
+    "channels": 1,
+    "duration": 1.91,
+    "parameters": [
+      "heavy"
+    ],
+    "recipe": "report",
+    "sha256": "feb7dad9b664bef8ee2255edda5e3f8be78055ce9b0667db21d52b21eb263edf"
+  },
+  "arms/heavy_shot_2.wav": {
+    "bytes": 183404,
+    "channels": 1,
+    "duration": 1.91,
+    "parameters": [
+      "heavy"
+    ],
+    "recipe": "report",
+    "sha256": "43daeca1da3d8cbfe0020723acc4a68a16c3e04740d5f3a284637559a9551688"
+  },
+  "arms/heavy_shot_3.wav": {
+    "bytes": 183404,
+    "channels": 1,
+    "duration": 1.91,
+    "parameters": [
+      "heavy"
+    ],
+    "recipe": "report",
+    "sha256": "416f39ea0dab87709c9ed4a8385092861481fe514a398754f5469e74f2624a9f"
+  },
+  "arms/m4_rack.wav": {
+    "bytes": 29026,
+    "channels": 1,
+    "duration": 0.3018958333333333,
+    "parameters": [
+      "m4",
+      "rack"
+    ],
+    "recipe": "action",
+    "sha256": "46ddb076dea5f6b2489f806b78d2d56b8b137c82a15a5ec11aa93978bd033ae9"
+  },
+  "arms/m4_release.wav": {
+    "bytes": 24098,
+    "channels": 1,
+    "duration": 0.2505625,
+    "parameters": [
+      "m4",
+      "release"
+    ],
+    "recipe": "action",
+    "sha256": "56e05bca1401708fe9e138d3aaa8fbb756f7907ccc3cf6acef889dda836bba08"
+  },
+  "arms/m4_seat.wav": {
+    "bytes": 23012,
+    "channels": 1,
+    "duration": 0.23925,
+    "parameters": [
+      "m4",
+      "seat"
+    ],
+    "recipe": "action",
+    "sha256": "35953d80a90dce5d74320db8facf984c593ce5a89ac66f4789521c9ebdfc3365"
+  },
+  "arms/m4_shot_1.wav": {
+    "bytes": 53804,
+    "channels": 1,
+    "duration": 0.56,
+    "parameters": [
+      "m4"
+    ],
+    "recipe": "report",
+    "sha256": "d71ea428d92b726e5a6109957b168a18dffd9b81ba12965aeae41eeafa9684e5"
+  },
+  "arms/m4_shot_2.wav": {
+    "bytes": 53804,
+    "channels": 1,
+    "duration": 0.56,
+    "parameters": [
+      "m4"
+    ],
+    "recipe": "report",
+    "sha256": "e12a7dbef72ad86583a318fe0ddbdeeec6190856c4dca50ec4ee1e997920033f"
+  },
+  "arms/m4_shot_3.wav": {
+    "bytes": 53804,
+    "channels": 1,
+    "duration": 0.56,
+    "parameters": [
+      "m4"
+    ],
+    "recipe": "report",
+    "sha256": "5ab7a2dc4653b6d19d2aee4be1ff3a018701d723411b6826c0cb9cbafbea90f5"
+  },
+  "arms/pin.wav": {
+    "bytes": 33644,
+    "channels": 1,
+    "duration": 0.35,
+    "parameters": [
+      "pin"
+    ],
+    "recipe": "detonator",
+    "sha256": "6d3460af2f8cd9cacc3374b8ac1e2a7f2ce9ca166d273028282e3ece9823134d"
+  },
+  "arms/side_close.wav": {
+    "bytes": 14680,
+    "channels": 1,
+    "duration": 0.15245833333333333,
+    "parameters": [
+      "side",
+      "close"
+    ],
+    "recipe": "action",
+    "sha256": "85991f725354fbb1ca93e28c8401e9f74bdcde4549963a826fdc222018053b78"
+  },
+  "arms/side_open.wav": {
+    "bytes": 17932,
+    "channels": 1,
+    "duration": 0.18633333333333332,
+    "parameters": [
+      "side",
+      "open"
+    ],
+    "recipe": "action",
+    "sha256": "7695ee387acdc7308cfbe0244d2cd8794182305066f26d4404faa4c326719a81"
+  },
+  "arms/side_rack.wav": {
+    "bytes": 25694,
+    "channels": 1,
+    "duration": 0.2671875,
+    "parameters": [
+      "side",
+      "rack"
+    ],
+    "recipe": "action",
+    "sha256": "d46bbb991d987ff576dbd34604bc4e31311caa6140c5a7e88d0099afb521abbc"
+  },
+  "arms/side_release.wav": {
+    "bytes": 21332,
+    "channels": 1,
+    "duration": 0.22175,
+    "parameters": [
+      "side",
+      "release"
+    ],
+    "recipe": "action",
+    "sha256": "5b9becd8150f5c117eff650989d633eddbdb3b2f7d6e14e4c7495f4faacac27e"
+  },
+  "arms/side_seat.wav": {
+    "bytes": 20372,
+    "channels": 1,
+    "duration": 0.21175,
+    "parameters": [
+      "side",
+      "seat"
+    ],
+    "recipe": "action",
+    "sha256": "534f094ce26aff32b79964ae39b82c6e178b9632a35cf39fa72aa24b69864ab4"
+  },
+  "arms/side_shot_1.wav": {
+    "bytes": 66284,
+    "channels": 1,
+    "duration": 0.69,
+    "parameters": [
+      "side"
+    ],
+    "recipe": "report",
+    "sha256": "1fe6b8c1afb5576d90bcf07adc4c38c1155d505ed4f4b168537ea313a0b30e9d"
+  },
+  "arms/side_shot_2.wav": {
+    "bytes": 66284,
+    "channels": 1,
+    "duration": 0.69,
+    "parameters": [
+      "side"
+    ],
+    "recipe": "report",
+    "sha256": "9baa226b9ffe95bdc68709a1f8f76fc780aaaecd2874daab615acb36ba44c120"
+  },
+  "arms/side_shot_3.wav": {
+    "bytes": 66284,
+    "channels": 1,
+    "duration": 0.69,
+    "parameters": [
+      "side"
+    ],
+    "recipe": "report",
+    "sha256": "714470f3422811002245516400446d150662619f0c7009d6053ac7b9bd3db07c"
+  },
+  "arms/smoke.wav": {
+    "bytes": 307244,
+    "channels": 1,
+    "duration": 3.2,
+    "parameters": [
+      "smoke"
+    ],
+    "recipe": "detonator",
+    "sha256": "8e8fe0450ebd2ddefadb2dda5c419d25cd64b98f2f787ebf28a93d999f2a6808"
+  },
+  "impacts/blade_1.wav": {
+    "bytes": 24812,
+    "channels": 1,
+    "duration": 0.258,
+    "parameters": [
+      "blade"
+    ],
+    "recipe": "impact",
+    "sha256": "f90ebb1c68c695b4ef17a47c8ca898f79fe5c023fead162ef668c87ea9f91323"
+  },
+  "impacts/blade_2.wav": {
+    "bytes": 24812,
+    "channels": 1,
+    "duration": 0.258,
+    "parameters": [
+      "blade"
+    ],
+    "recipe": "impact",
+    "sha256": "6be69e35901f1f2879117ffbd1b2b55c83d635bc2f6cd88ea77f7bd6d3b3bd3d"
+  },
+  "impacts/body_1.wav": {
+    "bytes": 65324,
+    "channels": 1,
+    "duration": 0.68,
+    "parameters": [
+      "body"
+    ],
+    "recipe": "impact",
+    "sha256": "5420f2cc2201ca7c508441fe242cb664f0e415afa9ea9a78f821becca7654d99"
+  },
+  "impacts/body_2.wav": {
+    "bytes": 65324,
+    "channels": 1,
+    "duration": 0.68,
+    "parameters": [
+      "body"
+    ],
+    "recipe": "impact",
+    "sha256": "5925200efaaaa50027151b5c02e47fbb47438c602492cfdd284024c177b98dfa"
+  },
+  "impacts/brass_1.wav": {
+    "bytes": 42092,
+    "channels": 1,
+    "duration": 0.438,
+    "parameters": [
+      "brass"
+    ],
+    "recipe": "impact",
+    "sha256": "3ae4a8f77f83435611c3c3e4f4b97183877d7e1bf6f973bfed506c7f7fdd11b0"
+  },
+  "impacts/brass_2.wav": {
+    "bytes": 42092,
+    "channels": 1,
+    "duration": 0.438,
+    "parameters": [
+      "brass"
+    ],
+    "recipe": "impact",
+    "sha256": "e9b9678d32f2bda2a8f02940179cd80e8fda80f8d4a65e42936627047a699d64"
+  },
+  "impacts/brass_3.wav": {
+    "bytes": 42092,
+    "channels": 1,
+    "duration": 0.438,
+    "parameters": [
+      "brass"
+    ],
+    "recipe": "impact",
+    "sha256": "14c3805b2ade48dbd2966e645f170d12d2ec76bca4de8c53f64503e0fe143f3e"
+  },
+  "impacts/brass_4.wav": {
+    "bytes": 42092,
+    "channels": 1,
+    "duration": 0.438,
+    "parameters": [
+      "brass"
+    ],
+    "recipe": "impact",
+    "sha256": "fe1fd118a3d4b79b3146066bcedc4e2ac821d5511447bd321f8c332bc9bfae3e"
+  },
+  "impacts/brass_5.wav": {
+    "bytes": 42092,
+    "channels": 1,
+    "duration": 0.438,
+    "parameters": [
+      "brass"
+    ],
+    "recipe": "impact",
+    "sha256": "58ada5eaf986c279a93a1da823e07d03dee9aea50ac2214a845e3dc144e76491"
+  },
+  "impacts/flesh_1.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "flesh"
+    ],
+    "recipe": "impact",
+    "sha256": "b0f3c51f078067c1c4497ea3349adbf0be6a841ce672649f1649e1ee65e790d3"
+  },
+  "impacts/flesh_2.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "flesh"
+    ],
+    "recipe": "impact",
+    "sha256": "29880fa0fb3ebdc5d5723f74100fe100341ce66f6130d48ccaee3f2f526fd029"
+  },
+  "impacts/flesh_3.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "flesh"
+    ],
+    "recipe": "impact",
+    "sha256": "4e59c09f9ddbc19092e72e8e05011de9d0ee02a006bbd43f1b6855bcfd6ff725"
+  },
+  "impacts/ricochet_1.wav": {
+    "bytes": 34988,
+    "channels": 1,
+    "duration": 0.364,
+    "parameters": [
+      "ricochet"
+    ],
+    "recipe": "impact",
+    "sha256": "8f282d79f57302ddd6e201eae04ab088250297717cc8e97d8bc1f2c8e330e1ee"
+  },
+  "impacts/ricochet_2.wav": {
+    "bytes": 34988,
+    "channels": 1,
+    "duration": 0.364,
+    "parameters": [
+      "ricochet"
+    ],
+    "recipe": "impact",
+    "sha256": "7fcf30dcd0f2f3bd8c2ad6ba465cde424dd931b4d85a964ffc53f9774eb97fb4"
+  },
+  "impacts/ricochet_3.wav": {
+    "bytes": 34988,
+    "channels": 1,
+    "duration": 0.364,
+    "parameters": [
+      "ricochet"
+    ],
+    "recipe": "impact",
+    "sha256": "e30cc2d7d10d3b18567ccb45a351d5103fc9f9b2134956b4058e030af516e435"
+  },
+  "impacts/slice_1.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "slice"
+    ],
+    "recipe": "impact",
+    "sha256": "feaec8ecd52eb01ad8832f093941bd6608c0ed553fe325999bbfa8a7b04848eb"
+  },
+  "impacts/slice_2.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "slice"
+    ],
+    "recipe": "impact",
+    "sha256": "8cd39e7fa1e31890a52bff18a8ab28538f81143f782f93a4f25f5370b8885229"
+  },
+  "impacts/slice_3.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "slice"
+    ],
+    "recipe": "impact",
+    "sha256": "966c3a0ea788eb5f4b1ee4e69c62662929dc32e1bcc1820a09deb8889f79db2f"
+  },
+  "impacts/snap_1.wav": {
+    "bytes": 4124,
+    "channels": 1,
+    "duration": 0.0425,
+    "parameters": [
+      false
+    ],
+    "recipe": "flyby",
+    "sha256": "4cd67c309e59670583ac50ff84490ca1b660b585754243798f248b1e5010d913"
+  },
+  "impacts/snap_2.wav": {
+    "bytes": 4124,
+    "channels": 1,
+    "duration": 0.0425,
+    "parameters": [
+      false
+    ],
+    "recipe": "flyby",
+    "sha256": "65c5f5f01c1bf7349058246242b7e713140feef27aa02fe3823524f7a87e372d"
+  },
+  "impacts/snap_3.wav": {
+    "bytes": 4124,
+    "channels": 1,
+    "duration": 0.0425,
+    "parameters": [
+      false
+    ],
+    "recipe": "flyby",
+    "sha256": "5e41e3545e1f3f1f5f99bca7ba10306fd453deebdbf2fbc83b7d5d60515c802b"
+  },
+  "impacts/wake_1.wav": {
+    "bytes": 22604,
+    "channels": 1,
+    "duration": 0.235,
+    "parameters": [
+      true
+    ],
+    "recipe": "flyby",
+    "sha256": "f4faf7550f74417e952101ebd6f5f72872313e689bf28c8881536f0159eda459"
+  },
+  "impacts/wake_2.wav": {
+    "bytes": 22604,
+    "channels": 1,
+    "duration": 0.235,
+    "parameters": [
+      true
+    ],
+    "recipe": "flyby",
+    "sha256": "744bbeec67bcc859937ae04267851796a89be5403248726da1bbb26232857ff9"
+  },
+  "impacts/wake_3.wav": {
+    "bytes": 22604,
+    "channels": 1,
+    "duration": 0.235,
+    "parameters": [
+      true
+    ],
+    "recipe": "flyby",
+    "sha256": "de3ca967f63e0d60c4dd0ba10d8a47e7f85a7a7aeee9809ccff2e84d5a9bcb80"
+  },
+  "impacts/wall_1.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "527065c1337c533643da30445b8531ee4a3f5386dce41365dc6f7da26fefa51c"
+  },
+  "impacts/wall_2.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "b038e1c2a20f1d7c4114a9dd19174ca181ee72fc83edacd9cd40d6ec3abe0e19"
+  },
+  "impacts/wall_3.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "9c2e4bbbba9f0eaa99f6228eab74449c09c2f63322fe1bfce5abdae31b5dfb38"
+  },
+  "impacts/wall_4.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "365b7e62b3bcd4766651fa2b8ca22029e4cccef22229d651d5c6b840ffdda276"
+  },
+  "impacts/wall_5.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "312559f99cc744498033f9cdf9fbf20b047ea75ac96f57a07d6c394150d273d3"
+  },
+  "impacts/wall_6.wav": {
+    "bytes": 21836,
+    "channels": 1,
+    "duration": 0.227,
+    "parameters": [
+      "wall"
+    ],
+    "recipe": "impact",
+    "sha256": "d037b04727914d5c62cb7e54e8a187eeea541a00f70e45449710486c95372f0c"
+  },
+  "interface/click.wav": {
+    "bytes": 11852,
+    "channels": 1,
+    "duration": 0.123,
+    "parameters": [
+      "click"
+    ],
+    "recipe": "switch",
+    "sha256": "e976da1450257b899c9674ac05f22fceb7e9e755019bc84c51031a3ed00225e6"
+  },
+  "interface/close.wav": {
+    "bytes": 11852,
+    "channels": 1,
+    "duration": 0.123,
+    "parameters": [
+      "close"
+    ],
+    "recipe": "switch",
+    "sha256": "1d0f88277fddb5743043bc2042d99fbfd47ae925da4c31ffa98bd40575c67419"
+  },
+  "interface/confirm.wav": {
+    "bytes": 27884,
+    "channels": 1,
+    "duration": 0.29,
+    "parameters": [
+      "confirm"
+    ],
+    "recipe": "reward",
+    "sha256": "a98ab1bd929e723205fdf10166823bddace6ed052a6ff153d90c76083e87ad83"
+  },
+  "interface/dry.wav": {
+    "bytes": 11852,
+    "channels": 1,
+    "duration": 0.123,
+    "parameters": [
+      "dry"
+    ],
+    "recipe": "switch",
+    "sha256": "98224a4f46b36bac8d3222ae3e04441c4a325caa124d5bd307ca722feb24f696"
+  },
+  "interface/hit.wav": {
+    "bytes": 19244,
+    "channels": 1,
+    "duration": 0.2,
+    "parameters": [
+      "hit"
+    ],
+    "recipe": "reward",
+    "sha256": "764f314990ac0b1ec2a273427407c21a5f3b64a7112321b011818e18e91d5115"
+  },
+  "interface/open.wav": {
+    "bytes": 11852,
+    "channels": 1,
+    "duration": 0.123,
+    "parameters": [
+      "open"
+    ],
+    "recipe": "switch",
+    "sha256": "b3389e42d91c6665f216d44c6cd7224c8fc9a713cdeea9539a08c2ce7ba9323c"
+  },
+  "interface/precision.wav": {
+    "bytes": 52844,
+    "channels": 1,
+    "duration": 0.55,
+    "parameters": [
+      "precision"
+    ],
+    "recipe": "reward",
+    "sha256": "4d474e516651fa0c202cedc8f64c75ccf7be52829ab6fefe00f95580ed0ae42c"
+  },
+  "interface/sounding_line.mp3": {
+    "bytes": 865172,
+    "channels": 2,
+    "duration": 36.0,
+    "parameters": [],
+    "recipe": "score",
+    "sha256": "e3b7f22a579041370fd353d2cb6001f4b9bf4681664a7a50ddad839be0ce0a13"
+  },
+  "interface/switch.wav": {
+    "bytes": 11852,
+    "channels": 1,
+    "duration": 0.123,
+    "parameters": [
+      "switch"
+    ],
+    "recipe": "switch",
+    "sha256": "2eb771f1ffa90384a8150674a0b52c18d2012f73b389ac3661dfb410827d284b"
+  },
+  "interface/unzoom.wav": {
+    "bytes": 17516,
+    "channels": 1,
+    "duration": 0.182,
+    "parameters": [
+      "unzoom"
+    ],
+    "recipe": "switch",
+    "sha256": "f7fa23bcd15a73b941b2e3243dae837e238acada8f58ebfdceba7ae78fc25bba"
+  },
+  "interface/zoom.wav": {
+    "bytes": 17516,
+    "channels": 1,
+    "duration": 0.182,
+    "parameters": [
+      "zoom"
+    ],
+    "recipe": "switch",
+    "sha256": "a6dd373ffa24ffd406cec80bcab91f15828df45611e5778d8540580dda263d13"
+  },
+  "radio/2.wav": {
+    "bytes": 95276,
+    "channels": 1,
+    "duration": 0.992,
+    "parameters": [
+      2
+    ],
+    "recipe": "speak",
+    "sha256": "f385c3c7acdb81c46c0400faeb10253518485a46ee4a5ff53af2926dbf4e64c5"
+  },
+  "radio/3.wav": {
+    "bytes": 98348,
+    "channels": 1,
+    "duration": 1.024,
+    "parameters": [
+      3
+    ],
+    "recipe": "speak",
+    "sha256": "23e5a78b4363d8edc86eaa5d6df56c61e85b34c559da2d5c5b183fe5ce8a2e19"
+  },
+  "radio/4.wav": {
+    "bytes": 99980,
+    "channels": 1,
+    "duration": 1.041,
+    "parameters": [
+      4
+    ],
+    "recipe": "speak",
+    "sha256": "35ebe8bd90802203e430254156752abc216c5e63853bb12a529ea0dd82fdc63b"
+  },
+  "radio/5.wav": {
+    "bytes": 103820,
+    "channels": 1,
+    "duration": 1.081,
+    "parameters": [
+      5
+    ],
+    "recipe": "speak",
+    "sha256": "dc288e1e4be372e3072cdc7fedadcfb146fd4c98957b3956922763a83d9a8590"
+  },
+  "radio/6.wav": {
+    "bytes": 102572,
+    "channels": 1,
+    "duration": 1.068,
+    "parameters": [
+      6
+    ],
+    "recipe": "speak",
+    "sha256": "b0d2eb5cedc1ce04a1c65d5dfcbad3556f9bc9a1361593e3a3cc757645db90ab"
+  },
+  "radio/7.wav": {
+    "bytes": 104684,
+    "channels": 1,
+    "duration": 1.09,
+    "parameters": [
+      7
+    ],
+    "recipe": "speak",
+    "sha256": "d5b6a98e242eba6d4902c7189c8d9f9e20f27a308c96f36fe492c45904645375"
+  },
+  "radio/8.wav": {
+    "bytes": 111308,
+    "channels": 1,
+    "duration": 1.159,
+    "parameters": [
+      8
+    ],
+    "recipe": "speak",
+    "sha256": "e566859730aa96d1b18a3738fa2c017cd7e8f3c633efc8a119406d8eeb24f7f3"
+  },
+  "radio/pain.wav": {
+    "bytes": 57068,
+    "channels": 1,
+    "duration": 0.594,
+    "parameters": [
+      "pain"
+    ],
+    "recipe": "speak",
+    "sha256": "c7fa730f4dfd28a2924b9f4406ef5badf0194762c26628583e7b42808b7eec7a"
+  },
+  "radio/throw.wav": {
+    "bytes": 114668,
+    "channels": 1,
+    "duration": 1.194,
+    "parameters": [
+      "throw"
+    ],
+    "recipe": "speak",
+    "sha256": "dc53816baf23f3bb0bda5abdd3f95aa691ca202f6042e857bcb55f7fe0c06202"
+  },
+  "steps/steel_1.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "steel"
+    ],
+    "recipe": "step",
+    "sha256": "6b57ccfdb04b1164534592c6dd47a3dd40ff00fa94449613b37b94e0a6ba0f97"
+  },
+  "steps/steel_2.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "steel"
+    ],
+    "recipe": "step",
+    "sha256": "64e1ce5a128717210c572cf0f77077bfd3d450c2570665d397fb00de3a9b4db4"
+  },
+  "steps/steel_3.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "steel"
+    ],
+    "recipe": "step",
+    "sha256": "08b93f2208ec923d2ca7f40f0f2260d2457e22cdcdf5224a7229b290bf2a7f8d"
+  },
+  "steps/stone_1.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "f5d36ebce351dbe71e900a00d345731b5a12b66a5e0f3624897e6cac9fe2e9bc"
+  },
+  "steps/stone_2.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "dfd1a48661048a2bedf068de3e15285204586ce3795c6228871a108832854082"
+  },
+  "steps/stone_3.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "f3669234b9de763074cd6708b29cef60801793aab7a0e4068fd9bd0f500cbb75"
+  },
+  "steps/stone_4.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "ad821a1b9fefac3f660dcab7722b38d0bdfbc3eb91086bc0ec7513a5d73c4d74"
+  },
+  "steps/stone_5.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "d73bcf8470ae1788d2b0d80df9081fece6383cfad99341e608b41b7f064e15f0"
+  },
+  "steps/stone_6.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "stone"
+    ],
+    "recipe": "step",
+    "sha256": "bbcf72f83811e6f520ee9800fd042d0d61a4407e37c607f25397d8aba31b23da"
+  },
+  "steps/wet_1.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wet"
+    ],
+    "recipe": "step",
+    "sha256": "149112a0bbbc37c0dbaf295215f2503d68c5d2c6338960e45f7d4eef8d8704b8"
+  },
+  "steps/wet_2.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wet"
+    ],
+    "recipe": "step",
+    "sha256": "5c11d33236335c41dbff4ebff9c9e4858e784476c096cd6cb3fc31b110f70803"
+  },
+  "steps/wet_3.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wet"
+    ],
+    "recipe": "step",
+    "sha256": "5815eee3d51319fac3e9ce9f1032293e815892b102b46ba1808e7a2f70a780dd"
+  },
+  "steps/wood_1.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wood"
+    ],
+    "recipe": "step",
+    "sha256": "23786fc9f027b94622b673c2e4348c70990dcc71ecadbba3134907092eb3fd84"
+  },
+  "steps/wood_2.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wood"
+    ],
+    "recipe": "step",
+    "sha256": "0e766fcf963356358e86ee78b82a53ce5c736716ac8cb99c08bcd4a7aac095fd"
+  },
+  "steps/wood_3.wav": {
+    "bytes": 31436,
+    "channels": 1,
+    "duration": 0.327,
+    "parameters": [
+      "wood"
+    ],
+    "recipe": "step",
+    "sha256": "27e002271d73221dfd62e790f10adbaaf049f90529d145f9a30db26798f4dbfc"
+  },
+  "weather/deck.mp3": {
+    "bytes": 361172,
+    "channels": 2,
+    "duration": 15.0,
+    "parameters": [],
+    "recipe": "weather",
+    "sha256": "88cfcbcdfce7685cc4a5398dbd0505ed68810688091695da59b98c6450d34417"
+  },
+  "weather/taps.wav": {
+    "bytes": 184364,
+    "channels": 1,
+    "duration": 1.92,
+    "parameters": [],
+    "recipe": "weather_hits",
+    "sha256": "8a90e7c8be66450c6f182979b81a1959396f921ff6ef24ced8a999047d262f58"
+  }
+}

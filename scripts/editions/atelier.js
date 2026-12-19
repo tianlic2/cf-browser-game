@@ -178,7 +178,7 @@ class Inlay extends T.MeshStandardMaterial{
     const add=(chunk,code)=>{const token='#include <'+chunk+'>';
       shader.fragmentShader=shader.fragmentShader.replace(token,token+'\n'+code)};
     shader.fragmentShader=header+'\n'+shader.fragmentShader;
-    add('map_fragment',base);
+    add('color_fragment',base);
     add('roughnessmap_fragment','roughnessFactor=clamp(.39-.224*polished-.048*patina+tooling*.33,.135,.49);');
     add('metalnessmap_fragment','metalnessFactor=metalness*(.60+.40*polished);');
     add('normal_fragment_maps',emboss);
@@ -199,7 +199,7 @@ class Inlay extends T.MeshStandardMaterial{
 }
 
 export function makeFinish(id,skin,stock,uniforms=null){
-  const m=new Inlay({name:skin+'-atelier-'+id,map:stock.map,side:T.DoubleSide,
+  const m=new Inlay({name:skin+'-atelier-'+id,vertexColors:stock.vertexColors,map:stock.map,side:T.DoubleSide,
     metalness:skin==='aurora'?.55:.95,roughness:.25,envMapIntensity:1.13});
   if(skin==='aurora'){
     m.defines.PRISM=1;

@@ -1,12 +1,6 @@
 import assert from "node:assert/strict";
-import vm from "node:vm";
+import { SFX } from '../scripts/audio.js';
 import { readFileSync } from "node:fs";
-
-const source = readFileSync(new URL("../scripts/audio.js", import.meta.url), "utf8")
-  .replace(/^import .*cf_vanilla_catalog\.js.*;$/m, 'const CF_VANILLA=[];').replace("export class SFX", "class SFX") + "\nglobalThis.SFX = SFX;";
-const context = vm.createContext({});
-vm.runInContext(source, context);
-const { SFX } = context;
 const main = readFileSync(new URL("../scripts/main.js", import.meta.url), "utf8");
 
 const sfx = Object.create(SFX.prototype);

@@ -2800,7 +2800,7 @@ body {
    Scoped to the match HUD; the lobby and end-of-match panels retain their styles. */
 @font-face {
   font-family: "Tactical HUD";
-  src: url("../assets/hud/numerals.woff") format("woff");
+  src: url("../assets/hud/FieldNine.woff") format("woff");
   font-display: swap;
 }
 .hud { --cf-outline: -1px -1px 0 #18201f, 1px -1px 0 #18201f, -1px 1px 0 #18201f, 1px 1px 0 #18201f, 0 2px 1px #111; }

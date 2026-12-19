@@ -1,4 +1,4 @@
-/* Harbor. Keep loading, menus and combat styles in separate scopes. */
+/* Frostfall Palace. Keep loading, menus and combat styles in separate scopes. */
 :root {
   --ops-font:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",Arial,sans-serif;
   --ops-mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
@@ -6,7 +6,7 @@
   --ops-orange:#ff642d;
   --ops-muted:#a4b5bf;
   --ops-line:#c2dcea30;
-  --ops-art:url("../assets/ui/field/ops-harbor.webp");
+  --ops-art:url("../assets/ui/field/palace-boot.webp");
   --ops-pad:clamp(24px,4.25vw,112px);
   --ops-cut:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%);
 }
@@ -52,12 +52,15 @@
   /* Keep the drifting artwork out of the loading dialog's scroll area. */
   position:fixed;
   /* Keep the lobby still underneath on a slow or failed artwork request. */
-  background-image:url("../assets/ui/field/ruins-dawn.webp?v=palace-1"),var(--map-poster);
+  background-image:url("../assets/ui/field/palace-load.webp"),var(--map-poster);
   background-position:56% 44%,center
 }
 #bootScreen:after,#mapLoadScreen:after,#nicknameGate:after,#menu.ops:after {
   content:"";display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,#020a11a6,transparent 68%),linear-gradient(0deg,#040b10f2,transparent 45%),linear-gradient(180deg,#0510185c,transparent 18%)
+}
+#bootScreen:after {
+  background:linear-gradient(90deg,#020a1182,transparent 62%),linear-gradient(0deg,#040b10f2,transparent 40%),linear-gradient(180deg,#05101850,transparent 18%)
 }
 #mapLoadScreen:after {
   background:
@@ -147,11 +150,14 @@
   padding:0;inset:0;overflow:hidden;isolation:isolate;background:#071018;color:var(--ops-paper);
   font:500 var(--op-ui)/1.45 var(--ops-font);letter-spacing:0;text-align:left;backdrop-filter:none
 }
-#menu.ops:before { background-position:62% 6% }
+#menu.ops:before {
+  background-image:url("../assets/ui/field/palace-lobby.webp");
+  background-position:62% 6%
+}
 #menu.ops:after {
-  background:linear-gradient(90deg,#030c14cf 0,#06111c91 28%,transparent 63%),
-    linear-gradient(to top,#040a10 0%,#050e18ed 9%,#050e18a8 22%,transparent 55%),
-    linear-gradient(180deg,#040e18cc,transparent 25%)
+  background:linear-gradient(90deg,#030b14bf 0%,#04101b83 23%,transparent 53%),
+    linear-gradient(0deg,#020a14ed 0%,#09111d70 20%,transparent 44%),
+    linear-gradient(180deg,#040a1450,transparent 18%)
 }
 #menu.ops:has(.lobby-pane[data-pane=play].hidden):after { background:#06111be6;backdrop-filter:blur(12px) }
 #menu.ops .lobby-shell { position:relative;display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;width:100%;max-width:none;height:100%;min-height:0;gap:0;background:none;border:0;border-radius:0;box-shadow:none }
@@ -316,7 +322,9 @@
 @media (max-width:680px) {
   :root { --ops-pad:5vw }
   #menu.lobby.room-refined.ops { --op-ui:13px;--op-card:94px;--op-action:54px }
-  #menu.ops:before,#nicknameGate:before,#bootScreen .boot-grid { background-position:67% 0 }
+  #menu.ops:before { background-position:74% 0 }
+  #nicknameGate:before,#bootScreen .boot-grid { background-position:84% 0 }
+  #mapLoadScreen .boot-grid { background-position:76% 44%,center }
   #menu.ops:after,#nicknameGate:after,#bootScreen:after { background:linear-gradient(90deg,#071520bf,transparent 90%),linear-gradient(0deg,#03090efc 5%,#06111b6e 70%,#07101aba) }
   #menu.ops .lobby-top { display:flex;flex-flow:row wrap;justify-content:space-between;flex-basis:auto;gap:0;padding:0 var(--ops-pad) }
   #menu.ops .lobby-id { height:46px }

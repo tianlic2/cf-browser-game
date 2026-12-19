@@ -1,6 +1,6 @@
 {
-  "files": 501,
-  "bytes": 22384865,
+  "files": 502,
+  "bytes": 22644758,
   "largest": [
     [
       1428763,
@@ -31,10 +31,6 @@
       "assets/lingyin/palace-bronze.webp"
     ],
     [
-      639524,
-      "assets/ui/field/ruins-dawn.webp"
-    ],
-    [
       601886,
       "AGENTS.md"
     ],
@@ -49,6 +45,10 @@
     [
       433102,
       "scripts/main.js"
+    ],
+    [
+      412650,
+      "assets/ui/field/palace-load.webp"
     ]
   ],
   "base": "125196f1befacb34105fb3bdcc0a108582ae9702",

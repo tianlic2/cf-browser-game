@@ -58,6 +58,6 @@ python3 tools/prepare_public_release.py
 
 ## 大厅与界面
 
-使用雨港行动员主视觉和原创矢量字标。大厅展示遗宫简报，底部可查看成员与房间消息，进入对局时显示实际加载进度。
+启动页与昵称页共用钟楼晨光，大厅展示主殿前的行动员，进图时展示地宫双龙宝座。大厅展示遗宫简报，底部可查看成员与房间消息，进入对局时显示实际加载进度。
 
 主要入口为 index.html、scripts/operations.js、styles/operations.css、styles/ops-armory.css 和 styles/ops-match.css。浏览器界面测试在 tools/test_operations_browser.mjs，测试环境需提供 Playwright Core 和 Chrome。可通过 CF_PLAYWRIGHT 指定本机 Playwright Core 入口。

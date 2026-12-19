@@ -60,9 +60,11 @@ try{
  assert.equal(await page.locator('.ops-title').textContent(),'UNDERTOW');
  assert.equal(await page.locator('.ops-kicker').first().textContent(),'暗潮行动');
  assert.equal(await page.locator('.ops-brand[aria-label="暗潮行动 UNDERTOW"]').count(),4);
+ assert.match(await page.locator('#bootScreen .boot-grid').evaluate(el=>getComputedStyle(el).backgroundImage),/palace-boot\.webp/);
  await shot('boot'); release();
  await page.waitForFunction(()=>!document.querySelector('#bootScreen')||!!document.querySelector('#bootScreen.is-error'),null,{timeout:120000});
  if(await page.locator('#bootScreen.is-error').count())throw Error('failed to boot');
+ assert.match(await page.locator('#nicknameGate').evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/palace-boot\.webp/);
  await shot('name');
  await page.locator('#nicknameInput').fill('夜航员');
  await click('#nicknameEnter');

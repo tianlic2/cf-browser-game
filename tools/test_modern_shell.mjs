@@ -32,9 +32,18 @@ assert.match(main, /name: '霜林遗宫', poster: '\.\/assets\/map-posters\/ruin
 assert.match(main, /await import\('\.\/ruins_map\.js/);
 assert.ok((await stat(new URL('assets/map-posters/ruins.jpg', root))).size > 100_000,
   'the palace has a local fallback poster');
-assert.match(html, /rel="preload" as="image" href="\.\/assets\/ui\/field\/ruins-dawn\.webp\?v=palace-1" fetchpriority="low"/);
-assert.match(skin, /#mapLoadScreen \.boot-grid\s*\{[^}]*ruins-dawn\.webp\?v=palace-1"\),var\(--map-poster\)/,
+for (const [phase, priority] of [['boot','high'],['lobby','auto'],['load','low']]) {
+  const url = 'assets/ui/field/palace-' + phase + '.webp';
+  const preloads = html.match(/<link rel="preload" as="image"[^>]*>/g).filter(tag=>tag.includes('href="./'+url+'"'));
+  assert.equal(preloads.length, 1, phase+' art should be preloaded once');
+  assert.equal(preloads[0].match(/fetchpriority="(\w+)"/)?.[1] || 'auto',priority);
+  assert.ok((await stat(new URL(url,root))).size > 100_000);
+}
+assert.match(skin, /--ops-art:url\("\.\.\/assets\/ui\/field\/palace-boot\.webp"\)/);
+assert.match(skin, /#menu\.ops:before\s*\{[^}]*background-image:url\("[^"]*palace-lobby\.webp"\)/);
+assert.match(skin, /#mapLoadScreen \.boot-grid\s*\{[^}]*palace-load\.webp"\),var\(--map-poster\)/,
   'the map loading screen layers its own artwork over the original poster');
+assert.doesNotMatch(html + skin, /ops-harbor\.webp|ruins-dawn\.webp/);
 assert.match(main, /await image\.decode\(\)[\s\S]*?await prepareMap\(/,
   'poster is decoded before deferred map construction');
 assert.doesNotMatch(html + lobby, /crossfire|穿越火线|战术突击|TACTICAL STRIKE|TACTICAL ASSAULT/i,

@@ -219,6 +219,92 @@ function stoneBed(k,r){
   }
 }
 
+// One eroded limestone face. The ridge rises into the dry vault at each
+// end. In between, outcrops and gullies follow the same beds down to the
+// water. Each cross section supplies both the silhouette and solid bounds.
+// Leave room for a player between the cliff and the bell stair's west
+// cheek, which projects farther onto the terrace than the water's edge.
+const recess=z=>.32+.66*T.MathUtils.smoothstep(z,-12.75,-10.55);
+function westBank(k,fern){
+  const bed=-2.98,back=-22.14;
+  // Z along the water, front edge at the foot, height above the terrace.
+  const ridge=[
+    [-17.76,-20.74,2.56],[-17.19,-20.3,2.37],[-16.47,-20.01,1.94],
+    [-16.08,-20.16,1.44],[-15.58,-20.62,1.1],[-15.22,-20.72,1.36],
+    [-14.84,-20.42,1.58],[-14.31,-20.14,2.24],[-13.89,-19.95,2.38],
+    [-13.41,-19.88,2.17],[-12.95,-19.99,1.89],[-12.59,-20.24,1.47],
+    [-12.27,-20.64,1.41],[-11.91,-20.72,1.66],[-11.62,-20.6,1.54],
+    [-11.08,-20.15,1.96],[-10.32,-20.2,2.18],[-9.64,-20.43,2.34],
+    [-9.03,-20.65,2.21],[-8.51,-20.2,2.04],[-7.61,-19.92,2.43],
+    [-6.3,-20.32,2.55]];
+  const {sin,cos}=Math;
+  const fracture=z=>Math.pow(.5+.5*cos(5.74*z+.79*sin(z*3.6)),13);
+  function slice(z,x,h){
+    const row=[];
+    // Fractures cut obliquely across the beds and interrupt their edges.
+    const joint=v=>fracture(z-.298*v+.046*sin(z*3+v*5));
+    const u=(v)=>x-.105*v+.07*cos(9*z+3*v)+.039*sin(19*z-7*v)
+      +.091*sin(z*2.4+5*v)-.29*joint(v)+.055*cos(14*z+v*4);
+    const crown=h-.28*joint(h)+.061*sin(11*z)+.047*cos(17*z);
+    row.push([u(0)-.04,bed-.065,z,.44]);
+    // Clip each bed to the local crest instead of bending the strata
+    // up and over every summit. All slices keep matching vertex counts.
+    for(const [j,t] of [.23,.59,.84,1.33,1.54,1.91,2.36].entries()){
+      const level=t+.11*sin(1.92*z+t*.64)+.047*cos(z*4.61)+.03*sin(z*9+2*t)+.083*sin(3.4*z+j*.73);
+      const y=Math.min(level,crown-.1),front=u(y);
+      const weather=T.MathUtils.smoothstep(cos(2.91*z+j*4.11)+.43*sin(z*7.1),-.5,.66);
+      const dark=.84-.62*joint(y);
+      const size=(j%2?.105:.066)*(.08+.92*weather)*(.83+.28*cos(z*6.2));
+      for(const [dx,dy,c] of [[-.54,-.042,dark*.8],[-.77,-.015,dark*.42],
+          [1,.012,dark*.76],[.62,.042,.99]]){
+        const v=Math.min(level+dy,crown-.1);
+        row.push([front+dx*size*Math.min(1,Math.max(0,(crown-.1-v)*11)),bed+v,z,T.MathUtils.lerp(dark,c,weather)]);
+      }
+    }
+    const lip=Math.max(back+.18,u(crown)-.047);
+    row.push([lip,bed+crown-.078,z,.86],[lip-.144,bed+crown,z,.94],
+      [Math.max(back+.035,lip-.51),bed+crown+.079*cos(z*3),z,.83],[back,bed+crown-.12,z,.59]);
+    return row;
+  }
+  let last;
+  const tint=new T.Color();
+  const plants=new Map([[3,.29],[5,.48],[9,.21],[12,.4],[14,.32],[17,.38]]);
+  for(let i=1;i<ridge.length;i++){
+    const [a,x0,h0]=ridge[i-1],[b,x1,h1]=ridge[i],n=Math.ceil((b-a)/.137);
+    for(let j=last?1:0;j<=n;j++){
+      const t=j/n,z=a+(b-a)*t;
+      const row=slice(z,x0+(x1-x0)*t-recess(z),h0+(h1-h0)*t);
+      if(j===n&&plants.has(i)){
+        const [px,py,pz]=row.at(-3);
+        // Roots sit inside the lip, including when a fracture lowers it.
+        fern(px,py-.027,pz,plants.get(i));
+      }
+      if(last){
+        for(let m=1;m<row.length;m++){
+          const v=row[m],shade=(v[3]+last[m][3])*.5;
+          tint.set(0xb8b1a1).multiplyScalar(shade*(.92+.09*sin(z*3.2+m*.17)));
+          const mat=['stone',tint.getHex()];
+          k.face([last[m-1],last[m],v,row[m-1]],mat);
+        }
+        // Match the broad toe and the recessed upper face independently.
+        const mid=(z+last[0][2])/2,d=z-last[0][2],top=(row.at(-3)[1]+last.at(-3)[1])/2;
+        const split=bed+.46*(top-bed);
+        for(const [lo,hi] of [[bed,split],[split,top]]){
+          const outer=section=>section.reduce((max,[x,y])=>
+            y>=lo-.09&&y<=hi+.09?Math.max(max,x):max,back);
+          const front=(outer(row)+outer(last))/2;
+          fixed(k,(back+front)/2,(lo+hi)/2,mid,front-back,hi-lo,d);
+        }
+      }
+      if(!last||i===ridge.length-1&&j===n){
+        const foot=[back,bed-.063,z];
+        for(let m=1;m<row.length;m++)k.face([foot,row[m-1],row[m]],vein);
+      }
+      last=row;
+    }
+  }
+}
+
 // The grotto was chiselled backwards from the open niche. Each rock course
 // has a rough front, a ledge and a darker return into the bedrock.
 function rockwork(k,r){
@@ -235,7 +321,7 @@ function rockwork(k,r){
   mass(-14.231,-16.13,.683,5.09);
   mass(-22.292,-12.88,.416,11.75);
   // Close the exposed bedding joint between the stair abutment and
-  // the end of the west wall, behind the irregular outcrop and soles.
+  // the end of the west wall, behind the irregular outcrop.
   k.box(-22.297,-1.78,-6.56,.404,2.97,1.08,soil);
   const outcrop=(x,y,z,rx,ry,rz,m)=>{
     const n=rx<.28?5:7;
@@ -272,34 +358,9 @@ function rockwork(k,r){
       for(let j=0;j<5;j++)outcrop(x,floor+.25+.58*j,face,.63,.455,.321,j%2?'rock':vein);
     }
   }
-  // One real shelf with a walkable lip, then staggered collapsed rock.
+  // The terrace remains a continuous walkable strip next to the water.
   k.hit(-20.596,(floor-2.98)/2,-12.03,2.98,-2.98-floor,11.46);
-  for(let i=0;i<9;i++){
-    const z=-17.76+(i+.5)*11.46/9,depth=11.46/9;
-    const width=1.59+.53*Math.sin(3.6*i)+.33;
-    const h=2.13+.41*Math.sin(4.14*i);
-    const x=-22.1+width/2;
-    fixed(k,x,-2.98+h/2,z,width,h,depth);
-    const courses=4+i%2;
-    for(let j=0;j<courses;j++){
-      const v=h/courses;
-      const shift=.071*(1+Math.sin(i*3+j*2.57));
-      ashlar(k,x-shift/2,-2.98+j*v,z,width-shift,v,depth,[slate,vein,wet,soil][(i+j)%4],r,.152);
-    }
-    outcrop(x,-2.99+h,z,width*.42,.31,depth*.41,vein);
-    // Split faces over the old joints. The live edge stays within the
-    // footprint of the collapsed shelf, away from the water crossing.
-    for(let n=0;n<8;n++){
-      const t=n/8,side=Math.sin(3.72*n+i)*.388;
-      const p=x+width/2-.106,z0=z+side;
-      const y=-2.98+t*h;
-      const facet=(u,v,d)=>[p+d,y+v,z0+u];
-      const poly=[facet(-.238,0,0),facet(-.142,.343,.006),facet(.173,.577,.038),
-        facet(.28,.151,.03),facet(.081,-.045,.006)];
-      const crest=facet(.024,.194,.123+.061*Math.sin(i+n));
-      for(let j=0;j<5;j++)k.face([poly[j],poly[(j+1)%5],crest],j===2&&n%3===0?wet:j%2?slate:vein);
-    }
-  }
+  westBank(k,fern);
   // Separate the stream used for weathering from that of the wall roots.
   let seed=9017;
   const pick=(a,b)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
@@ -313,6 +374,17 @@ function rockwork(k,r){
   for(let i=0;i<23;i++){
     const x=i%2?-21.986:-17.698,z=r(-17.59,-10.08);
     outcrop(x,-.223,z,r(.19,.355),r(.186,.384),r(.296,.648),i%4?vein:moss);
+  }
+  // Broken plates at the foot of the cliff, outside the flat walking strip.
+  for(const [z,front,w,h] of [[-16.57,-19.98,.51,.57],[-15.36,-20.44,.45,.26],
+    [-14.23,-20.13,.45,.77],[-12.97,-19.96,.49,.36],[-12.35,-20.31,.62,.6],
+    [-11.71,-20.5,.44,.24],[-10.22,-20.04,.43,.51],[-9.21,-20.29,.57,.29]]){
+    for(let i=0;i<5;i++){
+      const s=i?pick(.14,.48):1;
+      const x=front-recess(z)-.077+(i?pick(.03,.22):0),v=z+(i?pick(-w,w):0);
+      outcrop(x,-2.99+h*s*.28,v,w*.51*s,h*s*.64,w*s,i%2?soil:vein);
+    }
+    fern(front-recess(z)+.12,-2.98,z+w*.74,pick(.23,.44));
   }
   // Parallel transport the bark around each bend. A horizontal cross
   // section would fold the root flat where it curls over the stone lip.
@@ -404,11 +476,11 @@ function seepage(grotto){
           #include <metalnessmap_fragment>
           float inWell=(1.-smoothstep(-.5,.03,loc.y))*smoothstep(-22.6,-20.1,loc.x);
           float fissure=sin(13.*loc.y+7.4*seep.g+3.3*grit.r+1.9*loc.z);
-          vec3 schist=mix(vec3(.064,.085,.098),vec3(.282,.299,.277),.64*grit.r+.34*seep.g);
+          vec3 schist=mix(vec3(.082,.076,.064),vec3(.395,.374,.31),.64*grit.r+.34*seep.g);
           schist*=.39+.53*grit.r+.093*fissure;
-          diffuseColor.rgb=mix(diffuseColor.rgb,schist,inWell*.32);
+          diffuseColor.rgb=mix(diffuseColor.rgb,schist,inWell*.31);
           float growth=smoothstep(.54,.697,seep.g*.47+grit.r*.53);
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.071,.024)*(.39+grit.a),growth*inWell*.59);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.071,.024)*(.39+grit.a),growth*inWell*.27);
           float waterline=1.-smoothstep(-3.04,-2.56,loc.y+.23*(grit.g-.4)+.21*(seep.g-.48));
           float streak=smoothstep(.53,.71,grit.b*.66+seep.b*.34);
           float below=1.-smoothstep(-1.25,-.02,loc.y);
@@ -431,10 +503,10 @@ function seepage(grotto){
           float spill=penumbra*smoothstep(-21.53,-18.75,loc.x)*(1.-smoothstep(-18.,-14.2,loc.x));
           vec3 cool=vec3(.036,.173,.156)*max(0.,-wallN.y+.24)*waterline;
           reflectedLight.indirectSpecular*=1.-.69*below;
-          reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.48,.66,.79),below);
+          reflectedLight.indirectDiffuse*=mix(vec3(1.),mix(vec3(.48,.66,.79),vec3(.7,.74,.72),inWell),below);
           reflectedLight.indirectDiffuse+=diffuseColor.rgb*below*
             (cool+vec3(.149,.34,.32)*spill*max(0.,wallN.y-wallN.x*.54)
-              +vec3(.32,.495,.519)*penumbra*smoothstep(-22.6,-20.1,loc.x)*(.4+.53*wallN.x+.29*wallN.y)
+              +vec3(.45,.445,.388)*penumbra*smoothstep(-22.6,-20.1,loc.x)*(.4+.53*wallN.x+.29*wallN.y)
               +vec3(.18,.254,.304)*smoothstep(-3.2,-.6,loc.y));
           reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.57,.73,.82),below);
         `);

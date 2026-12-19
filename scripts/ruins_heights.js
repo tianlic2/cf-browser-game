@@ -1,7 +1,6 @@
 // The high eastern footway hangs on trestles mortised into the living rock.
 // The western outer court keeps the path centred on the old pine clear.
 import * as T from 'three';
-import {ashlar} from './ruins_grotto.js?v=palace-4';
 
 const pi=Math.PI, sides=[-1,1];
 const ash=['stone',0xd2d2c9], grey=['stone',0xa6ada4], shade=['stone',0x717974];
@@ -14,29 +13,117 @@ function block(k,x,y,z,w,h,d){
   return b;
 }
 
-// Broken battlements and truncated gate piers. Each remaining masonry
-// course supplies its own movement brush, including the staggered ends.
-export function ramparts(k){
-  let seed=124;
-  const chip=(a,b)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
-  for(const [x,z,n,pier] of [[-22.14,-23.5,7,true],[-25.56,-22.16,3,false],
-    [-24.87,-29.24,8,true],[-21.23,-29.23,4,false],[-17.42,-29.6,6,true],
-    [-13.3,-29.74,2,false],[-13.97,-24.16,5,true],[-17.5,-22.92,3,false]]){
-    for(let i=0;i<n;i++){
-      const w=pier?(i?1.38:1.68):(x< -25?1.86:2.48)-.35*i,d=pier?(i?1.29:1.59):.85;
-      const u=x+(pier?0:.143*i),y=.421*i+.21;
-      const split=(i%2?.36:.59)*w;
-      for(const [a,b] of [[0,split],[split,w]])
-        ashlar(k,u+(a+b-w)/2,y-.207,z,b-a-.009,.414,d,
-          i===n-1?wash:(i+Number(a>0))%3===1?grey:ash,chip,i===n-1?.114:.041);
-      block(k,u,y,z,w,.42,d);
-      if(pier&&i===1)k.box(x,y-.18,z,1.47,.11,1.36,shade);
-    }
-    for(let i=0;i<13;i++){
-      const a=2.4*i,r=.07+.078*Math.sin(i*14)**2;
-      ashlar(k,x+Math.sin(a)*1.06,-.013,z+Math.cos(a)*.94,r*1.76,r*.79,r,i%3?grey:wash,chip,.034);
+// Eight carved sides. The roof arrises turn up at their tips. Even on the
+// leaning towers the windows, dripstones and hips share one axis.
+function tower(k,x,z,scale,n,lean,twist,broken=false){
+  const S=scale;
+  const frame=new T.Matrix4().makeRotationFromEuler(new T.Euler(.029,twist,lean,'YXZ'));
+  const vector=new T.Vector3();
+  function pos(a,r,y){
+    const p=vector.set(r*Math.sin(a),y,r*Math.cos(a)).multiplyScalar(S).applyMatrix4(frame);
+    return [x+p.x,p.y,z+p.z];
+  }
+  const step=pi/4;
+  const edge=(i,y,r,h=0)=>pos(i*step,r,y+h);
+  const tint=twist>0?ash:grey;
+  function band(y,a,top,b,mat){
+    for(let i=0;i<8;i++)
+      k.face([edge(i,y,a),edge(i+1,y,a),edge(i+1,top,b),edge(i,top,b)],mat);
+  }
+  function profile(rows){
+    for(let j=1;j<rows.length;j++){
+      const [u,a]=rows[j-1],[v,b,mat]=rows[j];
+      band(u,a,v,b,mat);
     }
   }
+  profile([[-.23,1.02],[.17,1.02,shade],[.21,.97,ash],[.22,.88,grey],
+    [.39,.88,tint],[.42,.84,ash],[.44,.71,grey],[.56,.60,grey],[.76,.60,tint],
+    [.81,.67,shade],[.91,.75,tint],[.91,.87,shade],[1,.87,grey],[1.03,.82,ash],[1.03,.61,grey]]);
+  // Stone window surrounds, inset bronze grilles and a continuous sill.
+  // Dimensions are measured on each flat, not on the circumscribed circle.
+  function windowBay(i,y,h,r){
+    const a=(i+.5)*step,d=r*Math.cos(step/2);
+    const p=(u,v,w=0)=>pos(a+Math.atan2(u,d+w),Math.hypot(u,d+w),y+v);
+    const panel=(w,lo,hi,offset,m)=>k.face([p(-w,lo,offset),p(w,lo,offset),
+      p(w,hi,offset),p(-w,hi,offset)],m);
+    const half=r*Math.sin(step/2),w=half*.61,lo=.107,hi=h-.063,mid=(lo+hi)*.5;
+    panel(half,0,h,.001,tint);
+    panel(w,lo,hi,.005,['stone',0x353936]);
+    const bar=(a,b,size,m)=>k.beam(a,b,size*S,size*S,m);
+    for(const v of [lo,hi])bar(p(-w-.034,v,.023),p(w+.034,v,.023),.042,ash);
+    for(const s of sides){
+      bar(p(s*w,lo,.018),p(s*w,hi,.018),.032,grey);
+      for(const v of [lo+.02,hi-.02])bar(p(0,v,.017),p(s*w*.86,mid,.017),.017,'bronze');
+    }
+    bar(p(0,lo,.014),p(0,hi,.014),.013,iron);
+  }
+  let y=1.03;
+  for(let j=0;j<n;j++){
+    const r=(.589-.033*j),h=j?.559:.951;
+    band(y-.004,r-.01,y+h,r-.01,tint);
+    for(let i=0;i<8;i++)windowBay(i,y,h,r);
+    y+=h;
+    const roof=(r+.349-.026*j);
+    profile([[y,r+.012],[y+.043,r+.057,grey],[y+.084,r+.061,ash],
+      [y+.115,roof*.78,shade],[y+.156,roof*.797,grey]]);
+    // Each octagonal slab has a dished upper surface, a narrow drip groove
+    // and a separately shaded underside. A few corners have sheared away.
+    for(let i=0;i<8;i++){
+      const ring=(l,d,height,bow=0)=>{
+        const u=l*.5,f=Math.floor(u),v=u-f;
+        const chip=(f+3*j===6&&broken&&v===0&&d>.8);
+        const a=pos(f*step,d*roof,height+y),b=pos((f+1)*step,d*roof,height+y);
+        if(chip)return pos(f*step,.81*roof,height+y+.041);
+        return a.map((value,c)=>value+(b[c]-value)*v+(c===1&&v===0?bow*S:0));
+      };
+      for(let t=i*2;t<i*2+2;t++){
+        const face=(a,b,m)=>k.face([ring(t,...a),ring(t+1,...a),ring(t+1,...b),ring(t,...b)],m);
+        face([.78,.146],[1,.164,.084],shade);
+        face([1,.164,.084],[1,.243,.088],grey);
+        face([1,.243,.088],[.962,.268,.083],tint);
+        face([.962,.268,.083],[.72,.312,.022],(i+j)%3?wash:grey);
+        face([.72,.312,.022],[.51,.412],t%4?grey:shade);
+        face([.51,.412],[0,.412],shade);
+        if(t%2===0&&!(broken&&i+3*j===6)){
+          k.beam(ring(t,.48,.403),ring(t,.72,.32,.023),.047*S,.044*S,ash);
+          k.beam(ring(t,.72,.32,.023),ring(t,1.023,.281,.084),.042*S,.047*S,grey);
+        }
+      }
+    }
+    y+=.381;
+  }
+  if(broken){
+    const cut=i=>pos(i*step,.384,y+.04+.168*(1+Math.cos(step*i*3)));
+    for(let i=0;i<8;i++){
+      k.face([cut(i),cut(i+1),edge(i+1,y,.38),edge(i,y,.38)],tint);
+      k.face([cut(i),cut(i+1),pos(0,0,y+.074)],i%3?grey:wash);
+    }
+  }else{
+    // Low copper hip cap with a square seal, clear of the upper cornice.
+    profile([[y,.41],[y+.095,.41,grey],[y+.144,.37,ash],[y+.354,.145,iron],
+      [y+.38,.128,'bronze'],[y+.38,0,iron]]);
+    k.beam(pos(0,0,y+.376),pos(0,0,y+.485),.17*S,.17*S,'bronze');
+  }
+  const top=y+(broken?.36:.485);
+  // Segment the proxy about the sloping centreline so stairs, eaves and
+  // cracked tips don't inherit a single broad, stationary bounding box.
+  const count=Math.ceil(top);
+  for(let i=0;i<count;i++){
+    const [cx,cy,cz]=pos(0,0,(i+.5)*top/count);
+    const w=(i===0?1.78:i===count-1&&!broken?.91:1.23-.046*i)*S;
+    block(k,cx,cy,cz,w,top*S/count+.018,w);
+  }
+}
+
+export function ramparts(k){
+  tower(k,-22.14,-23.5,1.08,4,.072,.11);
+  tower(k,-25.56,-22.16,.83,1,.226,-.14,true);
+  tower(k,-24.87,-29.24,1.19,5,-.063,-.08);
+  tower(k,-21.23,-29.23,.88,2,.12,.18,true);
+  tower(k,-17.42,-29.6,1.07,3,.046,-.21);
+  tower(k,-13.3,-29.74,.73,1,-.156,.21,true);
+  tower(k,-13.97,-24.16,.94,3,-.104,.23);
+  tower(k,-17.5,-22.92,.75,1,-.216,.17,true);
 }
 
 const gateZ=78/17*3, end=gateZ+78/34;

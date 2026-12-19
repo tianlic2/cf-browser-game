@@ -39,6 +39,11 @@ trace([-21.8,-14.5,10],[-21.8,-14.5,13.19],'bronze');
 trace([-24,.64,-19],[-24,.64,-26.8]);
 trace([-24,1.68,-19],[-24,1.68,-26.8]);
 trace([-22.14,1.7,-26.8],[-22.14,1.7,-23.5],'stone');
+// The outer court keeps eight individual towers. Probe the high masonry
+// above the former low piers as well as the open crossing under the pine.
+trace([-22.4,3.6,-26.8],[-22.4,3.6,-23.5],'stone');
+trace([-24.6,5.21,-26.8],[-24.6,5.21,-29.24],'stone');
+trace([-23,1.65,-26.8],[-12,1.65,-26.8]);
 const files=['index.html','scripts/main.js','scripts/operations.js','scripts/ruins_map.js','scripts/grenades.js',
   'scripts/ruins_palace.js','tools/field_files.txt'];
 for(const file of files){

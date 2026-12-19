@@ -40,6 +40,7 @@ const paths={
     [19.78,3.6,-14],[9.55,3.6,-14],[3.35,4.08,-14],[9.55,3.6,-14],
     [9.55,2.44,-19],[6.15,2.44,-19],[6.15,1.28,-14],[3,1.28,-14]],
   grotto:[[-18,.12,-2.64],[-18,-3.24,-11.5],[-15.67,-3.24,-11.5],[-15.67,0,-20.16]],
+  terrace:[[-19.38,-2.98,-16.9],[-19.38,-2.98,-12.3],[-19.93,-2.98,-10.6],[-19.93,-2.98,-8.2]],
   westDoor:[[-12.95,0,-20.16],[-12.95,1.28*3/7,-14],[-8,1.28,-14]],
   grove:[[-15.67,0,-20.16],[-15.67,0,-26.8],[-15.67,0,-32]],
   ramparts:[[-24,0,-19],[-24,0,-26.8],[-11,0,-26.8]],
@@ -240,7 +241,7 @@ try {
       samples[key]={count,bad,narrow};
     }
     return samples;
-  },Object.fromEntries(['library','cliff','lookout','grotto','westDoor','grove','ramparts','descent','treasury',
+  },Object.fromEntries(['library','cliff','lookout','grotto','terrace','westDoor','grove','ramparts','descent','treasury',
     'aisle','westFlight','eastFlight','lamps','throneCircuit'].map(key=>[key,report.walks.filter(w=>w.name===key).flatMap(w=>w.walk.flatMap(l=>l.samples))])));
   console.log('probe',JSON.stringify(Object.fromEntries(Object.entries(report.probe).map(([k,x])=>[k,[x.count,x.bad.length,x.narrow.length]]))));
   await page.evaluate(()=>{

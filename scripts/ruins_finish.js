@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-export async function templeFinish(){
+export async function estateFinish(){
   const loader=new T.TextureLoader(),cache=new Map(),materials={};
   const base=new URL('../assets/lingyin/temple-textures/',import.meta.url);
   function texture(file,srgb=false){
@@ -62,7 +62,7 @@ function grainMap(){
 }
 
 // R and G are contact terms for the lower court and raised stone floor.
-// B encodes foot traffic from the temple gates, crossings and cloisters.
+// B encodes foot traffic from the palace gates, crossings and cloisters.
 // It controls the boundary between the flags and exposed woodland soil.
 function groundMap(brushes){
   const w=768,h=1024,dx=60/w,dz=80/h;

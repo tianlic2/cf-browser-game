@@ -1,15 +1,15 @@
 // Below the bell court, a split stair reaches the upper ambulatory or
-// the reliquary. All distances are metres in the original temple frame.
+// the treasury. All distances are metres in the original estate frame.
 import * as T from 'three';
-import {indexMasonry} from './ruins_geometry.js';
+import {indexMasonry} from './ruins_geometry.js?v=palace-1';
 import {makeKit} from './foundry_kit.js';
-import {hallOptics} from './ruins_palace_optics.js';
-import {palaceLight} from './ruins_palace_light.js';
-import {palaceIcon} from './ruins_palace_icon.js';
-import {palaceCanopy} from './ruins_palace_canopy.js';
-import {palaceRelic} from './ruins_palace_relic.js';
-import {palaceWalls} from './ruins_palace_walls.js';
-import {palaceGallery,inlay,returnGate,sutraVault} from './ruins_palace_gallery.js';
+import {hallOptics} from './ruins_palace_optics.js?v=palace-1';
+import {palaceLight} from './ruins_palace_light.js?v=palace-1';
+import {throne} from './ruins_regalia.js?v=palace-1';
+import {treasury} from './ruins_palace_treasury.js?v=palace-1';
+import {palaceCanopy} from './ruins_palace_canopy.js?v=palace-1';
+import {palaceWalls} from './ruins_palace_walls.js?v=palace-1';
+import {palaceGallery,inlay,returnGate,recordVault} from './ruins_palace_gallery.js?v=palace-1';
 
 const low=-16.2, high=-11.52, mid=-6.3, sill=-3.06;
 const shale=['stone',0x736e69],stone=['stone',0xcfc5b1],ivory=['stone',0xfff2d4];
@@ -84,7 +84,7 @@ function masonry(k){
   return {block,slab,wall,flight,lamp,fixtures};
 }
 
-// A relief in the two blind returns previews the lotus above the nave.
+// A relief in the two blind returns echoes the coffer above the nave.
 // The stepped stone rim is bedded directly into the turning wall.
 function roundel(k,x,y,z,r,cross){
   const P=(angle,d,raise)=>cross?[x-raise,y+Math.sin(angle)*r*d,z+Math.cos(angle)*r*d]:
@@ -97,12 +97,10 @@ function roundel(k,x,y,z,r,cross){
     s>.85?stone:'gold',cross?'x':'z',32);
   for(let j=0;j<16;j++){
     const a=j*Math.PI/8;
-    const inner=P(a,.217,.078),outer=P(a,j%2?.661:.752,.099),peak=P(a,.443,j%2?.139:.195);
-    for(const sign of sides){
-      const edge=P(a+sign*.174,.512,.067);
-      k.face([outer,edge,peak],j%2?'bronze':stone);
-      k.face([inner,edge,peak],j%2?shale:ivory);
-    }
+    const notch=(u,r)=>P(a+u*Math.PI/8,r,.093);
+    const key=[[-.49,.71],[-.49,.32],[.23,.32],[.23,.612],[-.19,.612],[-.19,.449]];
+    for(let i=1;i<key.length;i++)
+      k.beam(notch(...key[i-1]),notch(...key[i]),.037,.037,i%2?'bronze':'gold');
     k.pipe(P(a,.855,.068),P(a,.855,.086),.027,'bronze',6,.012);
   }
 }
@@ -157,7 +155,7 @@ function approaches(k,m){
     k.box(-14.39,-1.96,-11.7+s*1.435,.42,.145,.392,'bronze');
   }
   // Descent to the split. The wall to the right shields the large hall
-  // until the final turn. A cooler lamp marks the reliquary shortcut.
+  // until the final turn. A cooler lamp marks the treasury shortcut.
   flight(-11.4,-13.2,0,-6.5,3.2,sill,mid,18);
   slab(-27,-9.8,-22.9,-19.7,mid);
   flight(-9.8,-21.3,10.2,0,3.2,mid,high,29);
@@ -241,7 +239,7 @@ function shell(k,m){
   wall(-16.17,8,-16.17,12,high-.34,-1.45);
   for(const [a,b] of [[-16,0],[4,20]])wall(a,33.17,b,33.17,low,-1.45);
   wall(0,33.17,4,33.17,high-.34,-1.45);
-  // West relic chamber, three clear bays wide, and the rear lamp vault.
+  // West treasury, three clear bays wide, and the rear lamp vault.
   slab(-29,-16,4,16,low);
   wall(-29.17,3.66,-29.17,16.34,low,-6.3);
   wall(-29,3.83,-27,3.83,low,-6.3);
@@ -258,35 +256,41 @@ function shell(k,m){
   gate(k,2,32.91,low,3.88,1.985);
 }
 
-export async function buildPalace(root,materials,colliders,obstacles,carving){
+export function buildPalace(root,materials,colliders,obstacles,dragons){
   const group=new T.Group();group.name='ruins-palace';root.add(group);
   const start=colliders.length;
   const light=palaceLight(materials);
+  dragons.colorSpace=T.SRGBColorSpace;dragons.anisotropy=4;
+  light.palette.dragon=new T.MeshBasicMaterial({name:'dragon',map:dragons,color:0xe8d3bb,
+    side:T.DoubleSide,fog:false,toneMapped:false});
   const k=makeKit(group,light.palette,colliders,obstacles,[]),m=masonry(k);
   function flush(name){
     const part=k.flush(name,true,indexMasonry);part.name='ruins-'+name;
     for(const mesh of part.children){
       mesh.castShadow=false;
       const key=mesh.material.name;
-      mesh.userData.impactSurface=['red','wood','dark','teal'].includes(key)?'wood':
+      if(key==='dragon'){
+        const {position,uv}=mesh.geometry.attributes;
+        const {min,max}=new T.Box3().setFromBufferAttribute(position);
+        for(let i=0;i<uv.count;i++)uv.setXY(i,(max.x-position.getX(i))/(max.x-min.x),
+          (position.getY(i)-min.y)/(max.y-min.y));
+      }
+      mesh.userData.impactSurface=['red','wood','dark','teal','dragon'].includes(key)?'wood':
         ['bronze','gold','lamp'].includes(key)?'metal':'stone';
     }
     return part;
   }
-  approaches(k,m);flush('pilgrim-stair');
+  approaches(k,m);flush('west-stair');
   shell(k,m);const shellPart=flush('palace-shell');
   palaceGallery(k,m);
   inlay(k);returnGate(k,m);
   const hall=flush('processional-hall');
-  const wheel=sutraVault(k,m,flush);
-  palaceWalls(k);const walls=flush('votive-walls');
-  palaceCanopy(k);const canopy=flush('lotus-ceiling');
-  palaceRelic(k);const relic=flush('reliquary');
-  const updateImage=await palaceIcon(k,group,obstacles,carving,light.uniforms);
-  const shrine=flush('great-lotus');
-  const image=group.getObjectByName('ruins-palace-gilt-image');
-  image.castShadow=false;image.material.fog=false;
-  const deep=[shellPart,hall,walls,canopy,relic,shrine,image,wheel,group.getObjectByName('ruins-lamps')];
+  const wheel=recordVault(k,m,flush);
+  palaceWalls(k);const walls=flush('campaign-walls');
+  palaceCanopy(k);const canopy=flush('palace-coffer');
+  treasury(k);const vault=flush('treasury');
+  throne(k,m);const seat=flush('throne');
+  const deep=[shellPart,hall,walls,canopy,vault,seat,wheel,group.getObjectByName('ruins-lamps')];
   const lighting=light.finish(group,m.fixtures,colliders.slice(start));
   const update=(t,camera)=>{
     if(!camera)return;
@@ -295,7 +299,6 @@ export async function buildPalace(root,materials,colliders,obstacles,carving){
     if(!group.visible)return;
     const inside=y< -3.1;
     for(const o of deep)o.visible=inside;
-    if(inside)updateImage(camera);
     lighting(t,inside);
   };
   update.wheel=wheel;

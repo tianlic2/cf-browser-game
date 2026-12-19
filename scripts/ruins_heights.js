@@ -1,5 +1,5 @@
 // The high eastern footway hangs on trestles mortised into the living rock.
-// The western burial court keeps the path centred on the old pine clear.
+// The western outer court keeps the path centred on the old pine clear.
 import * as T from 'three';
 
 const pi=Math.PI, sides=[-1,1];
@@ -13,139 +13,24 @@ function block(k,x,y,z,w,h,d){
   return b;
 }
 
-// Eight carved sides. The roof arrises turn up at their tips. Even on the
-// leaning towers the niches, dripstones and pinnacles share one axis.
-function tower(k,x,z,scale,n,lean,twist,broken=false){
-  const S=scale;
-  const frame=new T.Matrix4().makeRotationFromEuler(new T.Euler(.029,twist,lean,'YXZ'));
-  const vector=new T.Vector3();
-  function pos(a,r,y){
-    const p=vector.set(r*Math.sin(a),y,r*Math.cos(a)).multiplyScalar(S).applyMatrix4(frame);
-    return [x+p.x,p.y,z+p.z];
-  }
-  const step=pi/4;
-  const edge=(i,y,r,h=0)=>pos(i*step,r,y+h);
-  const tint=twist>0?ash:grey;
-  function band(y,a,top,b,mat){
-    for(let i=0;i<8;i++)
-      k.face([edge(i,y,a),edge(i+1,y,a),edge(i+1,top,b),edge(i,top,b)],mat);
-  }
-  function profile(rows){
-    for(let j=1;j<rows.length;j++){
-      const [u,a]=rows[j-1],[v,b,mat]=rows[j];
-      band(u,a,v,b,mat);
+// Broken battlements and truncated gate piers. Each remaining masonry
+// course supplies its own movement brush, including the staggered ends.
+export function ramparts(k){
+  for(const [x,z,n,pier] of [[-22.14,-23.5,7,true],[-25.56,-22.16,3,false],
+    [-24.87,-29.24,8,true],[-21.23,-29.23,4,false],[-17.42,-29.6,6,true],
+    [-13.3,-29.74,2,false],[-13.97,-24.16,5,true],[-17.5,-22.92,3,false]]){
+    for(let i=0;i<n;i++){
+      const w=pier?(i?1.38:1.68):(x< -25?1.86:2.48)-.35*i,d=pier?(i?1.29:1.59):.85;
+      const u=x+(pier?0:.143*i),y=.421*i+.21;
+      const split=(i%2?.36:.59)*w;
+      for(const [a,b] of [[0,split],[split,w]])
+        k.box(u+(a+b-w)/2,y,z,b-a-.009,.413,d,i%3===1?grey:i===n-1?wash:ash);
+      block(k,u,y,z,w,.42,d);
+      if(pier&&i===1)k.box(x,y-.18,z,1.47,.11,1.36,shade);
     }
-  }
-  profile([[-.23,1.02],[.17,1.02,shade],[.21,.97,ash],[.22,.88,grey],
-    [.39,.88,tint],[.42,.84,ash],[.44,.71,grey],[.56,.60,grey],[.76,.60,tint],
-    [.81,.67,shade],[.91,.75,tint],[.91,.87,shade],[1,.87,grey],[1.03,.82,ash],[1.03,.61,grey]]);
-  for(let i=0;i<8;i++){
-    const t=(i+.5)*step;
-    const petal=[pos(t,.565,.581),pos(t+.29,.589,.75),pos(t,.639,.882),pos(t-.29,.589,.75)];
-    for(let j=0;j<4;j++)k.face([petal[j],petal[(j+1)%4],pos(t,.689,.764)],j?grey:ash);
-  }
-  // Recess the votive panels in each drum. The small fillet continues up
-  // the doorjambs and around the arch beneath the eaves.
-  function cell(i,y,h,r){
-    const a=(i+.5)*step;
-    const point=(u,v,w=0)=>{
-      const dim=r*Math.cos(step/2)+w;
-      return pos(a+Math.atan2(u,dim),Math.hypot(u,dim),y+v);
-    };
-    const half=r*Math.sin(step/2),crown=half*.55;
-    const spring=h*.76-crown*.5;
-    const arc=(j,d=0)=>{
-      const t=pi*j/6;
-      return point((crown+d)*Math.cos(t),spring+(crown+d)*Math.sin(t),.016+d*.66);
-    };
-    k.face([point(-half,.086),point(half,.086),point(half,h),point(-half,h)],['rock',0x48494a]);
-    k.face([point(-half,-.001,.017),point(half,-.001,.017),point(half,.129,.017),point(-half,.129,.017)],grey);
-    const edgeWidth=.031;
-    for(const s of sides){
-      const j=s>0?0:6;
-      k.face([point(half*s,0,.015),point(half*s,h,.015),point(crown*s,h,.015),point(crown*s,0,.015)],tint);
-      k.face([point(s*crown,.121,.016),point(s*(crown+edgeWidth),.121,.036),arc(j,edgeWidth),arc(j)],ash);
-    }
-    for(let j=0;j<6;j++){
-      const up=m=>point(crown*Math.cos(pi*m/6),h,.016);
-      k.face([arc(j),arc(j+1),up(j+1),up(j)],tint);
-      k.face([arc(j),arc(j,edgeWidth),arc(j+1,edgeWidth),arc(j+1)],grey);
-    }
-  }
-  let y=1.03;
-  for(let j=0;j<n;j++){
-    const r=(.589-.033*j),h=j?.559:.951;
-    band(y-.004,r-.01,y+h,r-.01,tint);
-    for(let i=0;i<8;i++)if(!(i%2)||!j)cell(i,y,h,r);
-    y+=h;
-    const roof=(r+.349-.026*j);
-    profile([[y,r+.012],[y+.043,r+.057,grey],[y+.084,r+.061,ash],
-      [y+.115,roof*.78,shade],[y+.156,roof*.797,grey]]);
-    // Each octagonal slab has a dished upper surface, a narrow drip groove
-    // and a separately shaded underside. A few corners have sheared away.
-    for(let i=0;i<8;i++){
-      const ring=(l,d,height,bow=0)=>{
-        const u=l*.5,f=Math.floor(u),v=u-f;
-        const chip=(f+3*j===6&&broken&&v===0&&d>.8);
-        const a=pos(f*step,d*roof,height+y),b=pos((f+1)*step,d*roof,height+y);
-        if(chip)return pos(f*step,.81*roof,height+y+.041);
-        return a.map((value,c)=>value+(b[c]-value)*v+(c===1&&v===0?bow*S:0));
-      };
-      for(let t=i*2;t<i*2+2;t++){
-        const face=(a,b,m)=>k.face([ring(t,...a),ring(t+1,...a),ring(t+1,...b),ring(t,...b)],m);
-        face([.78,.146],[1,.164,.084],shade);
-        face([1,.164,.084],[1,.243,.088],grey);
-        face([1,.243,.088],[.962,.268,.083],tint);
-        face([.962,.268,.083],[.72,.312,.022],(i+j)%3?wash:grey);
-        face([.72,.312,.022],[.51,.412],t%4?grey:shade);
-        face([.51,.412],[0,.412],shade);
-      }
-    }
-    y+=.381;
-  }
-  if(broken){
-    const cut=i=>pos(i*step,.384,y+.04+.168*(1+Math.cos(step*i*3)));
-    for(let i=0;i<8;i++){
-      k.face([cut(i),cut(i+1),edge(i+1,y,.38),edge(i,y,.38)],tint);
-      k.face([cut(i),cut(i+1),pos(0,0,y+.074)],i%3?grey:wash);
-    }
-  }else{
-    profile([[y,.41],[y+.104,.41,tint],[y+.236,.225,ash],[y+.29,.194,grey],
-      [y+.353,.251,shade],[y+.42,.242,ash],[y+.474,.135,tint],[y+.554,.178,grey],
-      [y+.618,.144,ash],[y+.675,.093,grey],[y+.74,.127,tint],[y+.964,0,grey]]);
-  }
-  const top=y+(broken?.36:.94);
-  // Segment the proxy about the sloping centreline so stairs, eaves and
-  // cracked tips don't inherit a single broad, stationary bounding box.
-  const count=Math.ceil(top);
-  for(let i=0;i<count;i++){
-    const [cx,cy,cz]=pos(0,0,(i+.5)*top/count);
-    const w=(i===0?1.76:i===count-1&&!broken?.65:1.336-.034*i)*S;
-    block(k,cx,cy,cz,w,top*S/count+.018,w);
-  }
-}
-
-export function graveyard(k){
-  tower(k,-22.14,-23.5,1.08,4,.072,.11);
-  tower(k,-25.56,-22.16,.83,1,.226,-.14,true);
-  tower(k,-24.87,-29.24,1.19,5,-.063,-.08);
-  tower(k,-21.23,-29.23,.88,2,.12,.18,true);
-  tower(k,-17.42,-29.6,1.07,3,.046,-.21);
-  tower(k,-13.3,-29.74,.73,1,-.156,.21,true);
-  tower(k,-13.97,-24.16,.94,3,-.104,.23);
-  tower(k,-17.5,-22.92,.75,1,-.216,.17,true);
-  // Two fallen spires among angular, lichen-covered fragments.
-  for(const [x,z] of [[-25.4,-23.64],[-20.7,-28.16]]){
-    const axis=t=>[x+.4*t,.21-.12*t,z-.92*t];
-    k.pipe(axis(0),axis(.346),.274,grey,8,.176);
-    k.pipe(axis(.345),axis(.45),.228,wash,8,.218);
-    k.pipe(axis(.445),axis(.607),.168,grey,8,.122);
-    k.pipe(axis(.594),axis(.691),.135,ash,8,.164);
-    k.pipe(axis(.684),axis(.97),.13,grey,8,.014);
-    for(let i=0;i<17;i++){
-      const f=(.4+.87*Math.abs(Math.cos(71*i))),a=2.4*i,r=.04+.166*Math.sin(i*14)**2;
-      const p=(q,h)=>[x+Math.sin(a)*f+r*Math.sin(q),h,z+Math.cos(a)*f+r*Math.cos(q)];
-      for(let j=0;j<5;j++)k.face([p(a+j*pi*.4,-.02),p(a+(j+1)*pi*.4,-.02),p(a,.87*r)],i%3?ash:wash);
+    for(let i=0;i<13;i++){
+      const a=2.4*i,r=.07+.078*Math.sin(i*14)**2;
+      k.box(x+Math.sin(a)*1.06,.032,z+Math.cos(a)*.94,r*1.8,r*.68,r,i%3?grey:wash,a);
     }
   }
 }

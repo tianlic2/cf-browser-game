@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="暗潮行动 UNDERTOW · 霜林荒寺。浏览器第一人称射击游戏，在古寺庭院与电脑对手展开团队竞技。" />
+    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫。浏览器第一人称射击游戏，在深秋行宫与电脑对手展开团队竞技。" />
     <meta name="application-name" content="暗潮行动" />
     <title>暗潮行动 · UNDERTOW</title>
     <link rel="icon" type="image/svg+xml" href="./assets/ui/field/ops-mark.svg" />
@@ -13,17 +13,17 @@
     <link rel="stylesheet" href="./styles/game.css?v=undertow-e9e907971e89" />
     <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-e3e3959479ef" />
     <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
-    <link rel="stylesheet" href="./styles/room.css?v=undertow-d70b2947f09f" />
+    <link rel="stylesheet" href="./styles/room.css?v=undertow-ecb5a052da0f" />
     <link rel="stylesheet" href="./styles/graphics-recovery.css?v=undertow-a57ab67422f7" />
     <link rel="stylesheet" href="./styles/mouse-sensitivity.css?v=undertow-d947d1681273" />
     <link rel="preload" as="image" href="./assets/ui/field/head.svg" />
     <link rel="preload" as="image" href="./assets/ui/field/streak-7.svg" />
     <link rel="preload" as="image" href="./assets/ui/field/ops-harbor.webp" fetchpriority="high" />
-    <link rel="preload" as="image" href="./assets/ui/field/ruins-dawn.webp" fetchpriority="low" />
-    <link rel="stylesheet" href="./styles/operations.css?v=undertow-fa3355ce0efe" />
+    <link rel="preload" as="image" href="./assets/ui/field/ruins-dawn.webp?v=palace-1" fetchpriority="low" />
+    <link rel="stylesheet" href="./styles/operations.css?v=undertow-5f18cc483df1" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
-    <script defer src="./scripts/operations.js?v=undertow-dc9fd2ead739"></script>
+    <script defer src="./scripts/operations.js?v=undertow-db1b113c31a0"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -53,14 +53,14 @@
       <noscript>需要启用 JavaScript 才能加载游戏。</noscript>
     </div>
 
-    <div id="mapLoadScreen" class="boot-screen map-load-screen hidden" aria-label="霜林荒寺加载中" role="dialog" aria-modal="true">
+    <div id="mapLoadScreen" class="boot-screen map-load-screen hidden" aria-label="霜林遗宫加载中" role="dialog" aria-modal="true">
       <div class="boot-grid" aria-hidden="true"></div>
       <div class="boot-frame">
         <div class="ops-top"><span class="ops-brand" role="img" aria-label="暗潮行动 UNDERTOW"><i></i><b>UNDERTOW</b></span><span>02 &nbsp; / &nbsp; BATTLEFIELD</span></div>
         <div class="ops-splash">
           <p class="ops-kicker" id="opsMapKicker">BATTLEFIELD</p>
-          <h1 id="mapLoadName">霜林荒寺</h1>
-          <p class="ops-brief" id="opsBrief">正在载入霜林荒寺</p>
+          <h1 id="mapLoadName">霜林遗宫</h1>
+          <p class="ops-brief" id="opsBrief">正在载入霜林遗宫</p>
         </div>
         <div class="ops-load-row">
           <div class="boot-status" role="status" aria-live="polite"><span class="boot-status-dot" aria-hidden="true"></span><span id="mapLoadStatus">正在准备地图</span><span id="mapLoadDetail"></span></div>
@@ -412,8 +412,8 @@
               <div class="ops-play">
                 <div class="ops-mission"><i data-symbol="tdm"></i>团队竞技<span>TEAM DEATHMATCH</span></div>
                 <div class="ops-intel">
-                  <p class="ops-kicker" id="opsCallsign">FROSTFALL TEMPLE</p>
-                  <h2 id="lobbyMapName">霜林荒寺</h2>
+                  <p class="ops-kicker" id="opsCallsign">FROSTFALL PALACE</p>
+                  <h2 id="lobbyMapName">霜林遗宫</h2>
                   <div class="ops-facts">
                     <span><i data-symbol="target"></i><span id="lobbyGoal"><b id="lobbyLimit">40</b> 杀</span></span>
                     <span><i data-symbol="clock"></i><b id="lobbyTime">10:00</b></span>
@@ -425,10 +425,10 @@
                 </div>
                 <div class="ops-dock">
                   <section class="ops-locations">
-                    <img src="./assets/map-posters/ruins.jpg" alt="霜林荒寺大殿与庭院" />
+                    <img src="./assets/map-posters/ruins.jpg?v=palace-1" alt="霜林遗宫大殿与庭院" />
                     <div class="ops-tactics">
                       <h3><i data-symbol="map"></i>战场简报</h3>
-                      <p>穿过庭院时，留意两侧的回廊。<br />佛像受击会唤起护盾，挡下子弹。</p>
+                      <p>穿过庭院时，留意两侧的回廊。<br />沿西侧钟楼的石阶下行，可进入地宫。</p>
                     </div>
                   </section>
                   <div class="ops-deploy">
@@ -466,11 +466,11 @@
                 <div hidden>
                   <section class="classic-a-room-meta">
                     <strong>自定义房间</strong>
-                    <b id="lobbyMapChip">霜林荒寺 · 团队竞技</b>
+                    <b id="lobbyMapChip">霜林遗宫 · 团队竞技</b>
                     <dl><dt>房主</dt><dd id="classicRoomHost">新兵</dd><dt>人数</dt><dd id="classicRoomPopulation">9 / 16</dd><dt>状态</dt><dd id="classicRoomStatus" class="is-ready">等待开始</dd></dl>
                     <span id="lobbyMatchChip">8 名电脑 · 普通</span>
                   </section>
-                  <figure class="classic-a-poster"><img id="lobbyMapPoster" src="./assets/map-posters/ruins.jpg" alt="霜林荒寺地图" /><figcaption><small id="lobbyMapEyebrow">霜林荒寺 / LOCAL MATCH</small><strong id="classicMapPosterTitle">霜林荒寺</strong></figcaption></figure>
+                  <figure class="classic-a-poster"><img id="lobbyMapPoster" src="./assets/map-posters/ruins.jpg?v=palace-1" alt="霜林遗宫地图" /><figcaption><small id="lobbyMapEyebrow">霜林遗宫 / LOCAL MATCH</small><strong id="classicMapPosterTitle">霜林遗宫</strong></figcaption></figure>
                   <div class="modern-player-card"><span class="modern-avatar">R</span><div><b id="modernPlayerName">新兵</b><small>房主 · 准备</small></div><button id="renameNicknameCardBtn" class="modern-rename" type="button">修改昵称</button></div>
                   <span id="lobbyMode"></span><span class="room-local"></span><span id="classicLoadoutTabs"></span>
                 </div>
@@ -507,7 +507,7 @@
           </header>
 
           <div class="go-match-strip">
-            <span><small>地图</small><b id="goMap">霜林荒寺</b></span>
+            <span><small>地图</small><b id="goMap">霜林遗宫</b></span>
             <span><small>模式</small><b id="goMode">团队竞技</b></span>
             <span><small>用时</small><b id="goDuration">00:00</b></span>
             <span><small>目标</small><b id="goLimit">40</b></span>
@@ -533,7 +533,7 @@
         </main>
 
         <aside class="go-profile">
-          <div class="go-profile-mode"><span id="goProfileMode">团队竞技</span><small id="goProfileMap">霜林荒寺</small></div>
+          <div class="go-profile-mode"><span id="goProfileMode">团队竞技</span><small id="goProfileMap">霜林遗宫</small></div>
           <div class="go-operative" aria-hidden="true">
             <span class="go-operative-scan"></span>
             <span class="go-operative-head"></span>
@@ -579,7 +579,7 @@
           "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=undertow-15a2afca8b6c",
           "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=undertow-15a2afca8b6c",
           "./scripts/impact_vfx.js?v=approach-1": "./scripts/impact_vfx.js?v=approach-1&build=undertow-e295257225af",
-          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-bb43684471a2",
+          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-c941f0e8aa46",
           "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
           "./scripts/navigation.js?v=ruins-1": "./scripts/navigation.js?v=ruins-1&build=undertow-233e29202c3c",
           "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-cb90619b80c6",
@@ -605,6 +605,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-479681556520"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-423330ef5db6"></script>
   </body>
 </html>

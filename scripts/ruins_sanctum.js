@@ -1,9 +1,7 @@
 // A broken double-eaved hall. Axis +Z faces the gate. All stonework and
 // support surfaces are expressed in metres above the lower courtyard.
 import * as T from 'three';
-import {installIcon} from './ruins_icon.js';
-import {lotusDais} from './ruins_lotus.js';
-import {shrineRafters} from './ruins_rafters.js';
+import {hallRafters} from './ruins_rafters.js?v=palace-1';
 
 const centre=-14, floor=1.28, sides=[-1,1], pi=Math.PI;
 const slate=['stone',0xa5a293], ash=['wood',0x8d8273], lacquer=['red',0xb99e8f];
@@ -371,19 +369,7 @@ function hipRoof(k,upper){
   }
 }
 
-function offering(k){
-  // The museum piece is a relief with a flat back. Its surviving mural
-  // screen and carved stone foot make one compact shrine, walkable behind.
-  const z=centre-2.23;
-  lotusDais(k,z);
-  block(k,0,floor+.525,z,4.52,1.05,2.06);
-  k.box(0,4.417,z-.643,4.23,4.294,.309,'dark');
-  block(k,0,4.417,z-.643,4.23,4.294,.309);
-  for(let j=-6;j<=6;j++){
-    const h=4.52-1.043*(j/6)**2+.117*noise(j);
-    k.box(j*.314,2.312+h*.5,z-.825,.305,h,.105,ash);
-  }
-  for(const s of sides)k.box(s*2.06,4.478,z-.644,.192,4.419,.402,'red');
+function fallenShutters(k){
   // Two fallen shutters lie in the recesses behind the columns. Pegged
   // rails and snapped lattice slats share a pitched frame against the sill.
   for(const s of sides){
@@ -397,10 +383,6 @@ function offering(k){
     for(const v of [.976,1.411,1.667,2.169])k.beam(p(-.768,v),p(.768,v),.042,.049,'wood');
     block(k,s*5.69+.117,1.891,centre+s*4.815,1.793,1.049,2.201);
   }
-  // The upper tiers of the statue do not block the aisles on either side.
-  block(k,0,3.123,z+.041,4.146,1.623,1.232);
-  block(k,0,4.698,z-.119,2.76,1.55,.92);
-  block(k,0,6.053,z-.023,1.071,1.25,1.053);
   for(let i=0;i<66;i++){
     const t=i*.84,x=(i%3===0?1:-1)*(5.29+2.81*noise(i*.37));
     const at=centre+(i%3===0?-1:1)*(4.09+1.52*noise(i*.726));
@@ -597,94 +579,38 @@ function fallenEave(k){
   }
 }
 
-// The rear face of the shrine is visible through the moon gate. Paint spans
-// the boards with one set of UVs, losing pigment at the open joints.
-// Facing the same shrine as the painting on the reverse. The inset lotus
-// is cut from the centre of the painted panel; the heavier outer edge is
-// a cast return, split at a few of the original petal joints.
-function halo(k,pos,uv,col){
-  const y=5.82,z=centre-2.59;
-  const patina=['bronze',0xab977b],lip=['gold',0xc69d64];
-  const point=(r,t,d)=>[r*Math.cos(t),y+r*Math.sin(t),z+d];
-  const paint=(r,t)=>{
-    const a=point(r,t,.001);
-    pos.push(...a);uv.push(.5+a[0]*.204,.506+(a[1]-y)*.312);
-    const v=.24+.43*r*r;
-    col.push(v,v*.854,v*.671);
-  };
-  const section=[[1.023,-.109],[1.091,.005,patina],[1.117,.036,lip],
-    [1.15,.017,patina],[1.179,.027,brass],[1.208,.051,lip],[1.26,.012,patina],
-    [1.414,.024,patina],[1.46,-.009,brass],[1.46,-.179,patina]];
-  for(let i=0;i<96;i++){
-    const a=2*pi*i/96,b=2*pi*(i+1)/96;
-    paint(0,0);paint(1.13,a);paint(1.13,b);
-    for(let j=1;j<section.length;j++){
-      const [r,d]=section[j-1],[u,h,m]=section[j];
-      k.face([point(r,a,d),point(u,a,h),point(u,b,h),point(r,b,d)],m);
+// Each panel has its own solid timber backing. Keep both side passages
+// clear, including the return from the elevated passage to the east.
+async function landscapeScreen(k,root){
+  const tex=await new T.TextureLoader().loadAsync(new URL('../assets/lingyin/palace-landscape.webp',import.meta.url).href);
+  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  const z=centre-2.23,w=.79,y=floor+2.14,positions=[],uv=[];
+  for(const [dy,h,width,depth,mat] of [[.12,.24,4.97,1.48,slate],[.391,.302,4.74,1.25,'stone'],[.6,.116,4.94,1.45,brass]]){
+    k.solid(0,floor+dy,z,width,h,depth,mat).walkable=false;
+  }
+  for(let i=0;i<6;i++){
+    const x=(i-2.5)*w,plane=z+Math.abs(i-2.5)*.133;
+    k.solid(x,y,plane,w,2.98,.156,'dark').walkable=false;
+    for(const side of sides){
+      k.box(x+side*.374,y,plane,.044,3.01,.222,'red');
+      k.box(x+side*.343,y,plane+.083,.015,2.56,.016,'gold');
+      k.box(x,y+side*1.366,plane,.76,.196,.209,'red');
+      k.box(x,y+side*1.251,plane+.086,.71,.026,.034,'gold');
+      for(let j=-2;j<=2;j++)k.box(x+j*.14,y+side*1.376,plane+.107,.073,.065,.015,brass);
     }
-  }
-  k.ring(0,y,z+.036,1.089,.017,brass,'z',96);
-  k.ring(0,y,z+.031,1.434,.031,patina,'z',96);
-  for(let i=0;i<36;i++){
-    const t=pi*2*i/36;
-    if(i===13||i===14||i===34)continue;
-    const length=i===5||i===15?.219:.383+.048*noise(i);
-    const p=(u,v)=>{
-      const f=Math.sin(pi*v),spread=.087*Math.pow(.035+f,.63);
-      return point(1.243+length*v,t+u*spread+.041*v*v,
-        .024+f*(.089-.057*u*u)+.034*Math.sin(2*pi*v)-.067*v**3);
-    };
-    for(let j=0;j<6;j++)for(let h=-2;h<2;h++){
-      const v=j/6,w=(j+1)/6,a=h*.5,b=a+.5;
-      k.face([p(a,v),p(b,v),p(b,w),p(a,w)],h===-1||h===0?brass:patina);
-    }
-  }
-  // Shouldered cap and pinned rails join the slate field to the posts.
-  for(const sign of sides){
-    for(const x of [1.628,1.747,1.875]){
-      const h=6.313-(x-1.6);
-      k.beam([x*sign,2.45,z-.104],[x*sign,h,z-.104],.074,.105,lacquer);
-    }
-    k.beam([sign*2.04,6.548,z-.168],[sign*.91,6.7,z-.168],.198,.194,ash);
-    k.beam([sign*2.04,6.03,z-.159],[sign*1.41,6.598,z-.159],.121,.116,'red');
-  }
-}
-
-async function screenPainting(k,root){
-  const z=centre-3.114;
-  for(const sign of sides){
-    k.box(0,4.20+sign*1.43,z,4.114,.102,.094,'red');
-    k.box(0,4.20+sign*1.34,z-.022,4.06,.034,.08,'bronze');
-    k.box(sign*1.961,4.20,z,.132,2.862,.082,ash);
-  }
-  const painting=await new T.TextureLoader().loadAsync(
-    new URL('../assets/lingyin/lotus-mural.jpg',import.meta.url).href);
-  painting.colorSpace=T.SRGBColorSpace;
-  const pos=[],uv=[],col=[];
-  halo(k,pos,uv,col);
-  for(let j=-6;j<=6;j++){
-    const tone=.72+.25*noise(j+.114);
-    for(let i=0;i<12;i++){
-      const edge=2.89+.102*noise(i+3*j)+(j===-4?.231:0);
-      const high=5.525-.077*noise(2*i+j);
-      for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
-        const x=j*.314+((i+a)/12-.5)*.298,y=b?high:edge;
-        pos.push(x,y,z);
-        uv.push(.5-x/4.02,(y-2.86)/2.7);
-        col.push(tone,tone*.93,tone*.85);
-      }
+    for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      positions.push(x+(a-.5)*.696,y+(b-.5)*2.522,plane+.08);
+      uv.push((i+a)/6,b);
     }
   }
   const g=new T.BufferGeometry();
-  for(const [id,array,size] of [['position',pos,3],['uv',uv,2],['color',col,3]])
-    g.setAttribute(id,new T.Float32BufferAttribute(array,size));
-  g.computeVertexNormals();
-  const m=new T.MeshStandardMaterial({map:painting,roughness:.95,vertexColors:true});
-  const art=new T.Mesh(g,m);art.receiveShadow=true;art.name='ruins-shrine-paint';
-  root.add(art);
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
+  const art=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.69,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.27}));
+  art.name='ruins-landscape';art.receiveShadow=true;root.add(art);
 }
 
-export async function buildSanctum(k,root,obstacles) {
+export async function buildSanctum(k,root) {
   terrace(k);
   eastStair(k);westStair(k);
   balustrade(k);
@@ -693,8 +619,7 @@ export async function buildSanctum(k,root,obstacles) {
   hipRoof(k,true);
   tornBay(k);
   fallenEave(k);
-  offering(k);
-  shrineRafters(k);
-  const [updateIcon]=await Promise.all([installIcon(root,obstacles,centre-2.698),screenPainting(k,root)]);
-  return updateIcon;
+  fallenShutters(k);
+  await landscapeScreen(k,root);
+  hallRafters(k);
 }

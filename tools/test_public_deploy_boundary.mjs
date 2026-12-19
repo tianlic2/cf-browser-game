@@ -43,9 +43,8 @@ for (const n of [2,3,4,5,6,7,8]) {
 for(const file of cues)assert.ok(Object.hasOwn(bank,file),'Missing audio cue '+file);
 assert.equal(Object.keys(bank).length,sounds);
 assert.equal(cards,13);
-for(const path of ['assets/map-posters/ruins.jpg','assets/lingyin/hall-preview/ruins-icon.glb',
-  'assets/lingyin/hall-preview/ruins-nirvana.glb','assets/lingyin/hall-preview/ruins-palace.glb',
-  ...['nx','ny','nz','px','py','pz'].map(face=>'assets/transport-materials/sky/'+face+'.webp')]){
+for(const path of ['assets/map-posters/ruins.jpg','assets/lingyin/palace-landscape.webp','assets/lingyin/palace-dragons.webp',
+    ...['nx','ny','nz','px','py','pz'].map(face=>'assets/transport-materials/sky/'+face+'.webp')]){
   assert.ok(Object.hasOwn(media,path),'Missing ruins asset '+path);
 }
 function visit(dir=''){

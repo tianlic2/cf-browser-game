@@ -6,7 +6,7 @@
   padding: clamp(14px, 2.5vw, 38px);
   color: #e7ecec;
   font-family: "Arial", "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: linear-gradient(110deg, #081115ef, #101a20eb), url("../assets/map-posters/ruins.jpg") center / cover;
+  background: linear-gradient(110deg, #081115ef, #101a20eb), url("../assets/map-posters/ruins.jpg?v=palace-1") center / cover;
 }
 #menu.room-refined .lobby-shell {
   width: min(1720px, 100%);

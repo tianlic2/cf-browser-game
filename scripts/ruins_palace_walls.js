@@ -1,7 +1,7 @@
 // Wall linings in the lower palace. A right-handed local frame runs
 // along each wall (u), up from the gallery (v) and into the room (d).
 // The structural walls, portals and collision are in the palace shell.
-import * as T from 'three';
+
 
 const sides=[-1,1],pi=Math.PI;
 const shadow=['dark',0x625957],soot=['bronze',0x514238],lapis=['stone',0x405960];
@@ -30,141 +30,8 @@ function bay(k,side,centre,base,width){
   return {k,p,box,panel,border,width};
 }
 
-// Embossed bronze. Horizontal chisel cuts describe the crossed legs,
-// folded lap, shoulders, throat and diadem. The raised sections are
-// rounded, with a slight hollow at the waist and a crest over each knee.
-const cuts=[
-  [.103,.24,.43],[.137,.336,.7],[.182,.372,.94],[.217,.34,.97],
-  [.262,.211,.81],[.294,.208,.59],[.336,.199,.69],[.462,.227,.86],
-  [.531,.21,.92],[.563,.164,.76],[.593,.074,.54],[.629,.066,.59],
-  [.648,.083,.74],[.71,.105,.9],[.772,.113,.83],[.823,.103,.64],
-  [.861,.077,.49],[.876,.043,.42],[.899,.041,.38],[.916,.02,.29],[.919,0,0]
-];
-export function votive(w,x,y,s,large,tone){
-  const {k,p}=w;
-  const at=(u,v,d)=>p(x+u*s,y+v*s,d);
-  const skin=tone>.3?rim:ochre;
-  // A deep channel separates the inner jamb from the gilded arch.
-  // The splayed footing and the cusp are carved from the same profile.
-  const arch=[[.387,.049],[.398,.396],[.345,.614],[.288,.738],[.198,.807],
-    [.083,.884],[0,1]];
-  for(const side of sides){
-    const mould=[[0,.032],[.023,.154,umber],[.043,.174,skin],[.070,.119,'bronze']];
-    let prev,last;
-    for(const [a,b] of arch){
-      const edge=mould.map(([offset,d])=>at(side*(a+offset*Math.min(1,a*13)),
-        b+offset*(b-.049),d));
-      if(prev){
-        for(let i=1;i<edge.length;i++){
-          const pts=[prev[i-1],prev[i],edge[i],edge[i-1]];
-          k.face(side>0?pts:pts.reverse(),mould[i][2]);
-        }
-        const pts=[at(0,last,.032),prev[0],edge[0],at(0,b,.032)];
-        k.face(side>0?pts:pts.reverse(),soot);
-      }
-      prev=edge;last=b;
-    }
-  }
-  // Overlapping circular nimbus and the tips of the carved lotus seat.
-  const n=large?36:12;
-  const halo=(j,r,d)=>at(r*Math.sin(2*pi*j/n),.739+r*Math.cos(2*pi*j/n),d);
-  for(let i=0;i<n;i++){
-    k.face([at(0,.739,.044),halo(i+1,.172,.044),halo(i,.172,.044)],tone>.6?clay:jade);
-    k.face([halo(i,.177,.05),halo(i+1,.177,.05),halo(i+1,.165,.058),halo(i,.165,.058)],'gold');
-  }
-  // Projecting foot moulding supports both rows of petals.
-  const count=large?13:7;
-  const section=[[0,.387,.119],[.028,.389,.191,umber],[.041,.32,.191,skin],
-    [.067,.315,.168,'bronze'],[.105,.346,.174,ochre],[.143,.33,.123,'gold']];
-  let foot;
-  for(const [v,a,d,m] of section){
-    const next=[at(-a,v,d),at(a,v,d)];
-    if(foot)k.face([...foot,next[1],next[0]],m);
-    foot=next;
-  }
-  for(let i=0;i<count;i++){
-    const u=.67*((i+.5)/count-.5),a=.334/count;
-    const pt=(x,v,d)=>at(u+x*a,v+.2*u*u,d);
-    const l=pt(-1,.071,.187),r=pt(1,.071,.187),tip=pt(.0,.141,.203),foot=pt(0,.042,.174);
-    const ridge=pt(0,.088,.264);
-    k.face([l,ridge,tip],rim);k.face([ridge,r,tip],ochre);
-    k.face([foot,ridge,l],'bronze');k.face([foot,r,ridge],umber);
-  }
-  const cols=large?16:5,points=[],indices=[],cap=[];
-  for(let j=0;j<cuts.length;j++){
-    const [v,a,t]=cuts[j];
-    for(let i=0;i<=cols;i++){
-      const angle=(i/cols-.5)*pi;
-      const e=Math.sin(angle),h=Math.cos(angle);
-      const r=v<.265?.55+.45*Math.sin(e*pi)**2:1;
-      const d=.038+.235*t*h*r;
-      const id=points.length/3;
-      points.push(...at(e*a,v,d));
-      if(i&&j)(large&&j>=15?cap:indices).push(id-cols-2,id-cols-1,id,id-cols-2,id,id-1);
-    }
-  }
-  const relief=new T.BufferGeometry();
-  relief.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  relief.setIndex(indices);relief.computeVertexNormals();
-  k.add(relief,skin);
-  if(large){
-    relief.setIndex(cap);relief.computeVertexNormals();
-    k.add(relief,'bronze');
-  }
-  relief.dispose();
-  // Deep-cut sleeves meet in a folded pair of hands at the lap.
-  function fold(rows,mat){
-    let prev;
-    for(const [u,v,d,a] of rows){
-      const r=[at(u-a,v,d-.038),at(u,v,d),at(u+a,v,d-.035)];
-      if(prev)for(let j=0;j<2;j++)
-        k.face([prev[j],prev[j+1],r[j+1],r[j]],j?mat:ochre);
-      prev=r;
-    }
-  }
-  for(const h of sides)fold([[0,.234,.224,.049],[.127*h,.258,.245,.059],
-    [.181*h,.291,.199,.049],[.185*h,.329,.195,.054],[.172*h,.501,.181,.04],[.14*h,.562,.144,.034]],skin);
-  if(!large)return;
-  // Lay the gilded detail along the changing curvature of the relief.
-  // The edges of the damascene work sink back into the bronze casting.
-  const surface=(u,v)=>{
-    const j=cuts.findIndex(c=>c[0]>=v),[v0,a0,t0]=cuts[j-1],[v1,a1,t1]=cuts[j];
-    const m=(v-v0)/(v1-v0),e=u/(a0+(a1-a0)*m),t=t0+(t1-t0)*m;
-    return .038+.235*t*Math.sqrt(Math.max(0,1-e*e));
-  };
-  function line(h,a,b,height,span,d,mat,n=6){
-    let prev;
-    for(let i=0;i<=n;i++){
-      const t=i/n,u=(a+(b-a)*t)*h,v=height(t),f=Math.sin(pi*t)**.64;
-      const pos=(r,q)=>at(u,v+r,surface(u,v+r)+q);
-      const next=[pos(-span*f,.001),pos(0,d*(.4+.6*f)),pos(span*f,.001)];
-      if(prev)for(let j=0;j<2;j++){
-        const pts=[prev[j],next[j],next[j+1],prev[j+1]];
-        k.face(h>0?pts:pts.reverse(),mat);
-      }
-      prev=next;
-    }
-  }
-  // Low brows and closed eyelids taper softly at the temples.
-  for(const h of sides){
-    const q=(u,v,d)=>at(h*u,v,d);
-    const facet=(row,m)=>k.face(h>0?row:row.reverse(),m);
-    line(h,.006,.081,t=>.742+.011*Math.sin(t*pi),.003,.009,umber);
-    line(h,.014,.068,t=>.728-.005*Math.sin(t*pi),.003,.006,'bronze');
-    line(h,0,.031,t=>.68+.003*t*t,.003,.006,umber,4);
-    facet([q(.079,.649,.149),q(.111,.656,.094),q(.121,.739,.105),q(.086,.705,.18)],skin);
-    facet([q(0,.704,.291),q(.017,.698,.247),q(.003,.745,.252)],skin);
-    line(h,0,.096,t=>.792-.011*t*t,.004,.011,ochre);
-    line(h,.017,.162,t=>.25+.036*t*t,.016,.033,skin);
-  }
-  for(let i=0;i<4;i++){
-    const a=.035*i;
-    line(1,-.149,.128,t=>.307+a+.027*t+.12*t*t,.015,.024,i?'gold':ochre,10);
-  }
-}
-
 // A mineral-colour landscape in shallow relief. Three ranks of crags
-// overlap the cloud banks, with a continuous panorama behind the icon.
+// overlap the cloud banks, with a continuous panorama behind the throne.
 function landscape(w,seed,upper=false){
   const {p,k,width,panel,box,border}=w;
   const frame=width-(upper?.08:.31),b=frame*.5-.187,y=upper?1.02:.812,h=upper?5.35:2.933;
@@ -191,9 +58,9 @@ function landscape(w,seed,upper=false){
   };
   const left=noise(seed+.41)<.5;
   if(upper||seed%3!==0)disc(upper?0:left?-.438:.438,.761,upper?.052:.124);
-  const strips=upper?222:40;
+  const strips=width>10?222:48;
   const peak=(u,j)=>{
-    const a=(j*6.37+seed)*3.41+u*(upper?17:2.66);
+    const a=(j*6.37+seed)*3.41+u*(width>10?17:2.66);
     const shape=.11*Math.sin(a)+.095*Math.abs(Math.cos(2.03*a))+.054*Math.sin(a*7.15);
     const spur=.19*Math.abs(Math.sin(a*.689))**8;
     return Math.max(.014,.424-.149*j+shape+spur);
@@ -230,9 +97,9 @@ function landscape(w,seed,upper=false){
   if(seed%2||upper){
     const u=upper?.29:left?.255:-.255,v=peak(u,1)-.046;
     const size=upper?.66:.34;
-    const at=(a,t,d)=>p(u*b+size*a,y+h*v+size*t,d);
-    for(let j=0;j<3;j++){
-      const a=.27-.032*j,t=j*.529;
+    for(let j=-1;j<=1;j++){
+      const at=(a,t,d)=>p(u*b+size*(a+j*.739),y+h*v+size*t,d);
+      const a=.27,t=j===0?.18:0;
       k.face([at(-a,t,.085),at(a,t,.085),at(a,t+.51,.088),at(-a,t+.51,.088)],clay);
       for(const s of sides){
         const q=(f,b)=>at(f*a*s,t+b,b<.4?.094:.089);
@@ -271,7 +138,7 @@ function landscape(w,seed,upper=false){
   }
 }
 
-// Folded sutra cases in a chestnut carcass. The bronze locking leaves
+// Bound archive volumes in a chestnut carcass. The bronze locking leaves
 // meet on the cabinet seam; open bays expose the tied folio edges.
 function archive(w,seed){
   const {width,k,p,panel,box,border}=w;
@@ -304,16 +171,9 @@ function archive(w,seed){
       const u=x+edge*(door*.5-.11);
       k.pipe(p(u,1.995,.324),p(u,1.995,.36),.069,ochre,10,.045);
       box(u,1.877,.35,.044,.177,.026,umber);
-      // Foil petals folded over an eight-leaf escutcheon.
-      for(let j=0;j<8;j++){
-        const pt=(t,r,d)=>p(x+r*Math.cos(pi*t/4),2.025+r*Math.sin(pi*t/4),d);
-        const a=pt(j-.53,.113,.32),b=pt(j+.53,.113,.32);
-        const tip=pt(j,j%2?.174:.216,.321),crease=pt(j,.1,.356);
-        k.face([pt(j,.01,.328),a,crease],umber);
-        k.face([a,tip,crease],ochre);
-        k.face([crease,tip,b],'bronze');
-        k.face([crease,b,pt(j,.01,.328)],rim);
-      }
+      box(x,2.025,.332,.284,.284,.031,umber);
+      box(x,2.025,.354,.198,.198,.016,ochre);
+      box(x,2.025,.37,.095,.095,.02,'bronze');
       continue;
     }
     for(let j=0;j<rows;j++){
@@ -333,34 +193,39 @@ function archive(w,seed){
   }
 }
 
-function shrines(w,main,seed){
-  const {box,border,panel,width}=w;
-  const h=6.39,b=width-.38;
-  panel(0,3.39,b,h,.015,main?lapis:clay);
-  border(0,3.39,b,h,[[0,.014],[.038,.16,'dark'],[.068,.182,'gold'],
-    [.177,.162,'red'],[.218,.18,'bronze'],[.243,.162,rim],[.283,.014,'dark']]);
-  if(main){
-    votive(w,0,.598,5.23,true,noise(seed));
-  }else{
-    for(let j=0;j<3;j++){
-      const y=.614+j*1.883;
-      box(0,y+.037,.137,b-.57,.094,.257,'wood');
-      for(let i=-1;i<=1;i++)votive(w,i*1.635,y+.08,1.61,false,noise(seed+i+6*j));
+// A campaign frieze in each upper bay. Bronze troops and standards
+// stand in front of the mountains, with crenellations in the foreground.
+function campaign(w,seed){
+  landscape(w,seed,true);
+  const {k,p,box}=w;
+  const facing=seed%2?1:-1;
+  const stone=['stone',0x778886];
+  for(let i=-3;i<=3;i++){
+    const x=i*.681,base=1.456+.075*Math.sin(seed+i);
+    const pt=(u,v,d=.237)=>p(x+u*facing,base+v,d);
+    const coat=(seed+i)%3?'bronze':clay;
+    k.beam(pt(.213,.11),pt(.329,2.26),.034,.038,ochre);
+    k.face([pt(.329,2.53),pt(.256,2.2),pt(.406,2.2)],rim);
+    for(const sign of sides){
+      k.beam(pt(sign*.151,.024),pt(sign*.072,.51),.103,.088,shadow);
+      k.beam(pt(sign*.127,.97),pt(sign*.247,.736),.091,.093,coat);
+    }
+    k.beam(pt(.247,.736),pt(.262,.979),.081,.083,rim);
+    k.face([pt(-.218,.413),pt(.218,.413),pt(.157,1.034),pt(-.157,1.034)],coat);
+    k.pipe(pt(0,1.024),pt(0,1.267),.113,umber,8,.126);
+    k.pipe(pt(0,1.237),pt(0,1.42),.176,ochre,8,.037);
+    for(let j=0;j<5;j++)box(x,base+.507+j*.1,.262,.32-j*.017,.023,.068,ochre);
+    if((i+seed)%3===0){
+      const h=2.82+noise(i+seed)*.69;
+      k.beam(pt(-.263,.09,.18),pt(-.263,h,.18),.056,.042,ochre);
+      for(let j=0;j<8;j++){
+        const flag=(t,v)=>pt(-.263+t*.983,h-.1+Math.sin(t*7)*.081-t*.146-v*(.558-.29*t),.183);
+        k.face([flag(j/8,0),flag((j+1)/8,0),flag((j+1)/8,1),flag(j/8,1)],clay);
+      }
     }
   }
-  // The deep ledge catches wax. A pair of stepped bronze cups only
-  // flanks the principal icons, leaving the votive rows in half-light.
-  box(0,.554,.189,b-.463,.091,.364,'red');
-  box(0,.483,.136,b-.53,.057,.256,'bronze');
-  if(main)for(const side of sides){
-    const p=(v)=>w.p(1.88*side,v,.26);
-    w.k.pipe(p(.601),p(.643),.104,'bronze',10,.073);
-    w.k.pipe(p(.643),p(.772),.05,'gold',8,.035);
-    w.k.pipe(p(.772),p(.844),.038,'bronze',10,.114);
-    w.k.pipe(p(.84),p(.889),.093,'gold',10,.105);
-    w.k.pipe(p(.886),p(.942),.019,'lamp',6,.029);
-    w.k.pipe(p(.942),p(1.061),.029,'lamp',6,.001);
-  }
+  box(0,1.238,.224,5.411,.323,.166,stone);
+  for(let j=-6;j<=6;j++)box(j*.422,1.459,.248,.279,.136,.172,stone);
 }
 
 export function palaceWalls(k){
@@ -375,7 +240,7 @@ export function palaceWalls(k){
   run(-1,lower,12.45,32.6,4,(w,i)=>archive(w,i+6));
   run(1,lower,-8.6,32.6,7,(w,i)=>landscape(w,i+10));
   for(const side of sides){
-    run(side,upper,-8.6,32.6,7,(w,i)=>shrines(w,i%2===1,i+28+side*8));
+    run(side,upper,-8.6,32.6,7,(w,i)=>campaign(w,i+28+side*8));
     const left=side===-1;
     run(0,lower,left?-15.6:4.45,left?-.45:19.6,3,(w,i)=>{
       if(i===(left?2:0))archive(w,left?23:24);

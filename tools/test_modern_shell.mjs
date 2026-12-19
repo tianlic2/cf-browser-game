@@ -15,12 +15,12 @@ assert.match(html, /class="ops-kicker">暗潮行动<\/p>/);
 assert.match(html, /正在进入大厅/);
 assert.doesNotMatch(html, /id="(?:mapSelect|modeSelect|opsInvite)"/);
 assert.match(html, /class="ops-mission">[\s\S]*?团队竞技/);
-assert.match(html, /id="lobbyMapName">霜林荒寺<\/h2>/);
+assert.match(html, /id="lobbyMapName">霜林遗宫<\/h2>/);
 const locations = html.match(/<section class="ops-locations">([\s\S]*?)<\/section>/)?.[1];
 assert.ok(locations, 'lobby includes the battlefield brief');
 assert.equal(locations.match(/<img\b/g)?.length, 1, 'one battlefield poster');
-assert.match(locations, /src="\.\/assets\/map-posters\/ruins\.jpg"/);
-assert.match(locations, /class="ops-tactics">[\s\S]*?<p>[\s\S]*?护盾/);
+assert.match(locations, /src="\.\/assets\/map-posters\/ruins\.jpg\?v=palace-1"/);
+assert.match(locations, /class="ops-tactics">[\s\S]*?<p>[\s\S]*?钟楼.*地宫/);
 const skin = await read('styles/operations.css');
 assert.match(skin, /ops-word\.svg/);
 assert.match(skin, /ops-mark\.svg/);
@@ -28,12 +28,12 @@ assert.match(await read('assets/ui/field/ops-word.svg'), /aria-label="UNDERTOW"/
 assert.match(html, /id="mapLoadScreen"[\s\S]*id="mapLoadName"[\s\S]*id="mapLoadProgress"/,
   'selected map gets its own loading screen');
 assert.match(main, /const MAP_ID = 'ruins'/);
-assert.match(main, /name: '霜林荒寺', poster: '\.\/assets\/map-posters\/ruins\.jpg'/);
+assert.match(main, /name: '霜林遗宫', poster: '\.\/assets\/map-posters\/ruins\.jpg\?v=palace-1'/);
 assert.match(main, /await import\('\.\/ruins_map\.js/);
 assert.ok((await stat(new URL('assets/map-posters/ruins.jpg', root))).size > 100_000,
-  'the temple has a local fallback poster');
-assert.match(html, /rel="preload" as="image" href="\.\/assets\/ui\/field\/ruins-dawn\.webp" fetchpriority="low"/);
-assert.match(skin, /#mapLoadScreen \.boot-grid\s*\{[^}]*ruins-dawn\.webp"\),var\(--map-poster\)/,
+  'the palace has a local fallback poster');
+assert.match(html, /rel="preload" as="image" href="\.\/assets\/ui\/field\/ruins-dawn\.webp\?v=palace-1" fetchpriority="low"/);
+assert.match(skin, /#mapLoadScreen \.boot-grid\s*\{[^}]*ruins-dawn\.webp\?v=palace-1"\),var\(--map-poster\)/,
   'the map loading screen layers its own artwork over the original poster');
 assert.match(main, /await image\.decode\(\)[\s\S]*?await prepareMap\(/,
   'poster is decoded before deferred map construction');
@@ -83,4 +83,4 @@ assert.match(audio, /setMuted\(muted\)[\s\S]*setTargetAtTime/,
 assert.match(lobby, /play: "大厅"[\s\S]*arsenal: "武器图鉴"[\s\S]*storage: "仓库"/,
   'navigation labels match the modern lobby');
 
-console.log('PASS: Frostfall Temple team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');
+console.log('PASS: Frostfall Palace team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');

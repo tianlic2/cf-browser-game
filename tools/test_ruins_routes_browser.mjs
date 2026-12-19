@@ -17,15 +17,15 @@ const paths={
   gateTurn:[[4.4,0,32],[4.4,.48,24],[0,.48,24],[0,0,16]],
   axisWest:[[-3,0,13],[-3,1.28,-10],[-3,1.28,-18],[-3,0,-26]],
   axisEast:[[3,0,13],[3,1.28,-10],[3,1.28,-18],[3,0,-26]],
-  offering:[[0,0,16],[0,1.28,-11]],
-  shrineCircuit:[[-2.94,1.28,-14.4],[2.94,1.28,-14.4],[2.94,1.28,-18.1],
+  mainHall:[[0,0,16],[0,1.28,-11]],
+  screenCircuit:[[-2.94,1.28,-14.4],[2.94,1.28,-14.4],[2.94,1.28,-18.1],
     [-2.94,1.28,-18.1],[-2.94,1.28,-14.4]],
   crossing:[[17.5,0,-14],[8,1.28,-14],[-10.95,1.28,-14]],
   bellWest:[[-20.2,0,9],[-20.2,0,-8]],
   bellEast:[[-15.8,0,9],[-15.8,0,-8]],
   westLane:[[-13,0,17],[-13,0,-18]],
   outerWest:[[-24,0,18],[-24,0,-19]],
-  stupa:[[-18,0,16],[-18,0,5.6]],
+  boundaryStones:[[-18,0,16],[-18,0,5.6]],
   cloister:[[19.5,0,17],[19.5,.136,8],[19.5,.136,-8],[19.5,0,-16]],
   outerEast:[[25,0,19],[25,0,-23]],
   moon:[[0,0,-35],[0,0,-25]],
@@ -42,19 +42,19 @@ const paths={
   grotto:[[-18,.12,-2.64],[-18,-3.24,-11.5],[-15.67,-3.24,-11.5],[-15.67,0,-20.16]],
   westDoor:[[-12.95,0,-20.16],[-12.95,1.28*3/7,-14],[-8,1.28,-14]],
   grove:[[-15.67,0,-20.16],[-15.67,0,-26.8],[-15.67,0,-32]],
-  towers:[[-24,0,-19],[-24,0,-26.8],[-11,0,-26.8]],
+  ramparts:[[-24,0,-19],[-24,0,-26.8],[-11,0,-26.8]],
   cliff:[[25,0,13.765],[30,0,13.765],[30,0,-13.765],[25,0,-13.765]],
   lookout:[[30,0,0],[32.4,0,0]],
   tileFoot:[[15.3,0,15.9],[15.3,.252,13.48]],
   descent:[[-17.75,-3.24,-11.7],[-11.4,-3.06,-11.7],[-11.4,-6.3,-21.3],[2,-11.52,-21.3],
     [2,-11.52,-5.8],[2,-16.2,10],[2,-15.12,18.86]],
-  relic:[[-11.4,-6.3,-21.3],[-25.4,-6.3,-21.3],[-25.4,-16.2,10],[2,-16.2,10]],
+  treasury:[[-11.4,-6.3,-21.3],[-25.4,-6.3,-21.3],[-25.4,-16.2,10],[2,-16.2,10]],
   aisle:[[2,-11.52,-5.8],[-14.53,-11.52,-5.8],[-14.53,-11.52,31],
     [18.53,-11.52,31],[18.53,-11.52,-5.8],[2,-11.52,-5.8]],
   westFlight:[[-11.55,-11.52,31],[-11.55,-16.2,10],[-25.4,-16.2,10]],
   eastFlight:[[15.55,-11.52,3],[15.55,-16.2,19],[12,-16.2,19],[12,-16.2,31]],
   lamps:[[-8,-16.2,10],[-8,-16.2,31],[2,-16.2,31],[2,-16.2,36],[8.8,-16.2,36]],
-  shrineBack:[[2,-15.12,18.87],[-4.1,-15.12,18.87],[-4.1,-15.12,27.7],[8.1,-15.12,27.7],
+  throneCircuit:[[2,-15.12,18.87],[-4.1,-15.12,18.87],[-4.1,-15.12,27.7],[8.1,-15.12,27.7],
     [8.1,-15.12,18.87],[2,-15.12,18.87]],
 };
 
@@ -92,17 +92,21 @@ try {
   await page.evaluate(()=>{const t=__tactical;t.pause();for(let i=0;i<55;i++)t.simulationStep(.025);});
   const status=()=>page.evaluate(()=>{
     const t=__tactical,{id,colliders,navNodes,obstacles}=t.mapState();
-    const active=['ruins-temple','ruins-court','ruins-gate','ruins-sanctum','ruins-cloister','ruins-belfry','ruins-forest','ruins-memorial',
-      'ruins-library','ruins-pagodas','ruins-bell-casting','ruins-reclining','ruins-grotto','ruins-heights'].every(name=>{
+    const active=['ruins-estate','ruins-court','ruins-gate','ruins-sanctum','ruins-cloister','ruins-belfry','ruins-forest','ruins-memorial',
+      'ruins-library','ruins-ramparts','ruins-bell-casting','ruins-landscape','ruins-grotto','ruins-heights'].every(name=>{
       let node=t.scene.getObjectByName(name);
       if(!node)return false;
       for(;node;node=node.parent)if(!node.visible)return false;
       return true;
     });
-    return {id,active,colliders,navNodes,obstacles,game:t.gameMenuState(),loopErrors:t.loopErrors()};
+    const groups=['ruins-throne','ruins-treasury','ruins-campaign-walls','ruins-archive-drum'];
+    const props=groups.every(name=>t.scene.getObjectByName(name)?.children.length);
+    const retired=['ruins-clay-scan','ruins-palace-gilt-image','ruins-reclining','ruins-reliquary','ruins-pagodas'];
+    const clean=retired.every(name=>!t.scene.getObjectByName(name))&&!t.wardState;
+    return {id,active,props,clean,colliders,navNodes,obstacles,game:t.gameMenuState(),loopErrors:t.loopErrors()};
   });
   report.start=await status();
-  const valid=s=>s.id==='ruins'&&s.active&&s.colliders>0&&s.navNodes>0&&s.obstacles>0&&
+  const valid=s=>s.id==='ruins'&&s.props&&s.clean&&s.active&&s.colliders>0&&s.navNodes>0&&s.obstacles>0&&
     s.game.state==='playing'&&!s.game.paused&&s.game.locked&&s.loopErrors===0;
   assert(valid(report.start),JSON.stringify(report.start));
   report.nav=await page.evaluate(()=>{
@@ -185,8 +189,8 @@ try {
       samples[key]={count,bad,narrow};
     }
     return samples;
-  },Object.fromEntries(['library','cliff','lookout','grotto','westDoor','grove','towers','descent','relic',
-    'aisle','westFlight','eastFlight','lamps','shrineBack'].map(key=>[key,report.walks.filter(w=>w.name===key).flatMap(w=>w.walk.flatMap(l=>l.samples))])));
+  },Object.fromEntries(['library','cliff','lookout','grotto','westDoor','grove','ramparts','descent','treasury',
+    'aisle','westFlight','eastFlight','lamps','throneCircuit'].map(key=>[key,report.walks.filter(w=>w.name===key).flatMap(w=>w.walk.flatMap(l=>l.samples))])));
   console.log('probe',JSON.stringify(Object.fromEntries(Object.entries(report.probe).map(([k,x])=>[k,[x.count,x.bad.length,x.narrow.length]]))));
   await page.evaluate(()=>{
     const t=__tactical,p=t.player,a=t.sfx;
@@ -254,7 +258,7 @@ try {
   await page.evaluate(()=>{window.place(1.79,-16.2,34.95,Math.PI,.095);window.wavs.length=0;});
   await shoot();
   ev.wheel=await page.evaluate(()=>{
-    const node=__tactical.scene.getObjectByName('ruins-sutra-wheel');
+    const node=__tactical.scene.getObjectByName('ruins-archive-drum');
     window.tick(32);const turning=node.rotation.y;
     window.tick(180);
     return {turning,stop:node.rotation.y,wavs:window.wavs.slice()};

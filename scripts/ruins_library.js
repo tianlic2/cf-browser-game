@@ -1,8 +1,8 @@
 // The archive is a shortcut under the maples. The through route below the
 // bridge remains open, including the old steps into the eastern hall door.
 import * as T from 'three';
-import {canopy,post} from './ruins_gate.js';
-import {snapped,scree} from './ruins_wreckage.js';
+import {canopy,post} from './ruins_gate.js?v=palace-1';
+import {snapped,scree} from './ruins_wreckage.js?v=palace-1';
 
 const ends=[-1,1], oak=['wood',0xd5af80], char=['wood',0x6e625b],
   clay=['red',0xb79b88], brass=['gold',0xb59668], paper=['plaster',0xf3d699];
@@ -330,11 +330,10 @@ function scrolls(k,root){
   for(const d of [9,18,29])c.strokeRect(d,d,256-d*2,768-d*2);
   for(let i=0;i<3;i++){
     c.save();c.translate(128,170+219*i);
-    for(let j=0;j<12;j++){
-      c.rotate(Math.PI/6);
-      c.beginPath();c.moveTo(0,14);c.bezierCurveTo(-26,47,-6,59,0,87);
-      c.bezierCurveTo(6,59,26,47,0,14);c.stroke();
-      c.beginPath();c.arc(0,45,4,0,2*Math.PI);c.stroke();
+    for(let j=0;j<4;j++){
+      c.rotate(Math.PI/2);
+      c.beginPath();c.moveTo(-75,-75);c.lineTo(75,-75);c.lineTo(75,-45);
+      c.lineTo(16,-45);c.lineTo(16,-15);c.lineTo(46,-15);c.lineTo(46,-30);c.stroke();
     }
     c.restore();
   }
@@ -376,7 +375,7 @@ function scrolls(k,root){
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setIndex(index);g.computeVertexNormals();
-  const mesh=new T.Mesh(g,mat);mesh.name='ruins-temple-damask';mesh.receiveShadow=true;root.add(mesh);
+  const mesh=new T.Mesh(g,mat);mesh.name='ruins-archive-damask';mesh.receiveShadow=true;root.add(mesh);
   return t=>{time.value=t;};
 }
 

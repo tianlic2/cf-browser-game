@@ -70,7 +70,7 @@ try{
  assert.equal(await page.locator('#lobbyNickname').innerText(),'夜航员');
  assert.equal(await page.evaluate(()=>localStorage.getItem('tactical.nickname')),'夜航员');
  assert.equal(await page.locator('#mapSelect,#modeSelect,#opsInvite').count(),0);
- assert.equal(await page.locator('#lobbyMapName').innerText(),'霜林荒寺');
+ assert.equal(await page.locator('#lobbyMapName').innerText(),'霜林遗宫');
  assert.match(await page.locator('.ops-mission').innerText(),/团队竞技/);
  const poster=page.locator('.ops-locations img');
  assert.equal(await poster.count(),1);
@@ -78,7 +78,7 @@ try{
  assert.equal(await poster.evaluate(async img=>{await img.decode();return new URL(img.currentSrc).pathname}),'/game/assets/map-posters/ruins.jpg');
  const tactics=page.locator('.ops-locations .ops-tactics p');
  assert(await tactics.isVisible());
- assert.match(await tactics.innerText(),/护盾/);
+ assert.match(await tactics.innerText(),/钟楼.*地宫/);
  assert.equal(report.requests.includes('scripts/ruins_map.js'),false,'map should load only after start');
  if(process.argv[5]==='quick'){assert.deepEqual(report.errors,[]);report.passed=true}
  else if(process.argv[5]==='error'){
@@ -89,7 +89,7 @@ try{
     return {map:mapLoadScreen.dataset.map,status:rect('mapLoadDetail').bottom,button:rect('mapLoadRetry').top,focused:document.activeElement.id};
   });
   assert.equal(result.map,'ruins');
-  assert.equal(await page.locator('#mapLoadName').innerText(),'霜林荒寺');
+  assert.equal(await page.locator('#mapLoadName').innerText(),'霜林遗宫');
   assert(result.status<result.button);
   assert.equal(result.focused,'mapLoadRetry');
   assert.equal(report.errors.length,1);assert(report.errors[0].includes('测试注入'));

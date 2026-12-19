@@ -673,7 +673,7 @@ export async function plantForest(root,colliders){
   const leaf=new T.MeshLambertMaterial({...options,map,alphaTest:.31});
   // Light a cluster using its crown normal regardless of which side of the
   // card is visible. Preserve a little transmitted light under the canopy.
-  // The breeze peaks with the falling leaves and the hanging sutras.
+  // The breeze peaks with the falling leaves and the archive banners.
   // No drift at ground contact, and only the leaf tips flex at the eaves.
   const wind={value:0};
   leaf.onBeforeCompile=shader=>{

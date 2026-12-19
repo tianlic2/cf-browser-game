@@ -82,7 +82,7 @@ const stoneLight=`
   vec3 direction=normalize(toLamp+vec3(.014,.031,-.018));
   float a=dot(N,toLamp);
   float key=.38+.12*N.y+.93*max(0.,a)+.29*min(0.,a);
-  float t=chapelTime;
+  float t=palaceTime;
   float flicker=.987+(1.-cold)*(.004*sin(6.34*t+p.x*1.27)+.003*sin(9.2*t-p.z)+.002*sin(11.73*t));
   vec3 warmth=mix(vec3(1.09,.656,.357),vec3(.169,1.,1.15),cold);
   vec3 direct=warmth*e*flicker;
@@ -90,7 +90,12 @@ const stoneLight=`
   vec3 ambient=vec3(.172,.189,.239)*(.84+.36*N.y)+vec3(.091,.248,.281)*vault;
   // The outer walls sit in deep reveals, away from the hanging lamps.
   float bays=smoothstep(13.9,17.35,abs(p.x-2.))*smoothstep(-12.,-8.,p.z)*(1.-cold);
-  direct*=1.-bays*.718;
+  direct*=1.-bays*.24;
+  // Raking light on the campaign frieze above the gallery rail.
+  float panel=bays*smoothstep(-11.9,-10.3,p.y)*(1.-smoothstep(-6.,-4.7,p.y));
+  ambient+=panel*vec3(.49,.36,.217);
+  direct+=panel*vec3(.83,.532,.294);
+
   vec3 diffuse=diffuseColor.rgb;
   float height=abs(p.y+16.2);
   vec2 grid=abs(vec2(p.x-2.,p.z-10.));
@@ -118,7 +123,6 @@ const stoneLight=`
   // Four suspended lamps mark the bays. Keep their amber contribution
   // separate from the turquoise irradiance of the stone at the centre.
   float crypt=smoothstep(15.71,16.79,-p.x)*smoothstep(3.81,5.11,p.z)*(1.-smoothstep(16.,17.,p.z));
-  vec2 shrine=p.xz-vec2(-21.8,13.19);
   if(crypt>0.){
     vec3 arm=vec3(-22.67+5.03*sign(p.x+22.67),-12.38,10.14+4.6*sign(p.z-10.14))-p;
     float r2=dot(arm,arm);
@@ -127,13 +131,12 @@ const stoneLight=`
     float gleam=pow(max(0.,dot(flame,R)),18.);
     float falloff=1.-smoothstep(9.,20.,r2);
     float rise=smoothstep(.05,.96,height);
-    float halo=exp(-.58*length(shrine));
     lit*=mix(1.,.76+.16*rise,crypt);
     lit+=crypt*occ*((diffuse*.78+sheen*.32)*vec3(.18,.36,.372)
       +falloff*(diffuse*illum+sheen*gleam*2.24/(.43+r2*.36))*vec3(1.32,.617,.204));
     #if defined(FOIL)
       vec3 bronzeSky=mix(vec3(.116,.067,.033),vec3(1.34,.895,.437),smoothstep(.28,.8,R.y));
-      lit+=crypt*sheen*occ*(bronzeSky*.625+halo*vec3(.26,.48,.39)*smoothstep(.06,.52,-R.y));
+      lit+=crypt*sheen*occ*(bronzeSky*.625);
     #endif
   }
   #if defined(MARBLE)
@@ -143,8 +146,7 @@ const stoneLight=`
     float foot=exp(-.75*pow(abs(height-1.08),2.))*(1.-smoothstep(.4,1.5,radial));
     float stepLight=exp(-.17*abs(p.z-15.84))*exp(-.23*grid.x);
     float stand=length(vec2(grid.x-3.61,p.z-20.565))-.32;
-    float censer=length(vec2(grid.x,p.z-20.47))-.47;
-    float footShade=1.-.71*(1.-smoothstep(.0,.48,min(stand,censer)))*(1.-smoothstep(.02,.16,abs(height-1.08)));
+    float footShade=1.-.71*(1.-smoothstep(.0,.48,stand))*(1.-smoothstep(.02,.16,abs(height-1.08)));
     lit*=footShade;
     lit+=diffuse*(.116*deep+.54*rail+.502*foot+vec3(1.,.716,.427)*1.14*stepLight)*occ*footShade;
   #endif
@@ -177,7 +179,7 @@ const stoneLight=`
     lit+=lacquerLight*(1.-bare)*(.29+1.3*chips)*occ;
   #endif
   #if defined(POLISHED)
-    // The lotus (separate stone, gilt and bronze inlays) shares the same
+    // The inlaid pavement (separate stone, gilt and bronze inlays) shares the same
     // reflected plane as the flags. Treads and upper walks remain honed.
     bool sideRoom=p.x< -15.98&&p.z>3.99&&p.z<16.01;
     if(height<.024&&abs(N.y)>.56&&(grid.x<18.01||sideRoom)&&p.z<33.&&p.z> -9.){
@@ -217,103 +219,33 @@ const stoneLight=`
       float fire=0.;
       for(int i=0;i<2;i++){
         float side=float(i)*2.-1.;
-        vec3 altar=normalize(vec3(2.+side*3.61,-13.32,20.565)-p);
+        vec3 standard=normalize(vec3(2.+side*3.61,-13.32,20.565)-p);
         vec3 lantern=normalize(vec3(2.+side*5.95,-7.94,12.)-p);
-        fire+=1.21*pow(max(0.,dot(n,normalize(V+altar))),319.);
+        fire+=1.21*pow(max(0.,dot(n,normalize(V+standard))),319.);
         fire+=.45*pow(max(0.,dot(n,normalize(V+lantern))),230.);
       }
       vec3 topLight=normalize(vec3(2.,-4.,10.)-p);
       fire+=.64*pow(max(0.,dot(n,normalize(V+topLight))),172.);
       wash+=vec3(1.,.568,.223)*fire*(.53+polish);
-      // Light from the censer picks out the middle, in the gaps between
-      // the two standards, down the long axis of the court.
-      vec3 censer=normalize(vec3(2.,-13.58,20.47)-p);
-      wash+=vec3(.96,.494,.169)*pow(max(0.,dot(n,normalize(V+censer))),305.);
       if(sideRoom){
-        // Polished blackstone, an octagonal foot shadow and a brass
-        // lotus inlay. Integrate the narrow cuts over the pixel footprint.
-        vec2 q=abs(shrine);
-        float oct=max(max(q.x,q.y),.7071068*(q.x+q.y));
-        float contact=smoothstep(1.49,2.07,oct);
-        float r=max(.1,length(q));
-        float a=atan(q.y,q.x+.0001);
-        float lace=abs(r-2.166-.234*cos(a*16.));
-        float cut=min(min(abs(r-2.524),abs(r-1.876)),lace);
-        float width=max(.004,fwidth(r)+.23*fwidth(16.*a));
-        float gilt=(1.-smoothstep(.008,.017+width,cut))*.017/(.017+width);
-        vec3 metal=vec3(.71,.391,.117)*(.34+.54*polish+.31*max(R.y,0.));
-        lit=mix(lit,metal,gilt*intact);
+        vec2 q=abs(p.xz-vec2(-21.8,13.19));
+        float contact=smoothstep(1.56,1.93,max(q.x,q.y));
         lit*=mix(.25,1.,contact);
         weight*=mix(.71,1.25,polish)*contact;
-        wash+=vec3(.097,.71,.584)*pow(max(0.,dot(n,normalize(V+normalize(vec3(-shrine.x,2.82,-shrine.y))))),95.);
       }
       lit=lit*(1.-.57*weight)+wash*weight*occ;
     }
   #endif
   lit+=.014*fresnel*vec3(1.,.83,.56);
-  // Integrate the illuminated incense only up to the first surface.
-  // A sheared ellipsoid runs down from each of the rear lanterns.
   float path=length(vViewPosition);
   float haze=1.-exp(-.00038*path*path);
   lit=mix(lit,mix(vec3(.128,.093,.066),vec3(.033,.094,.104),cold),haze);
-  if(cold<.5&&path>1.){
-    float smoke=0.;
-    for(int i=0;i<2;i++){
-      float s=float(i)*2.-1.;
-      vec3 q=cameraPosition-vec3(2.+5.95*s,-7.79,20.);
-      vec3 v=-V;
-      float slope=.686+.104*s;
-      q.x-=q.y*slope*s;v.x-=v.y*slope*s;
-      q.z-=q.y*.221;v.z-=v.y*.221;
-      q*=vec3(.78,.234,.442);v*=vec3(.78,.234,.442);
-      float lengthV=length(v);
-      float k=-dot(q,v)/dot(v,v);
-      vec3 d=q+k*v;
-      float span=smoothstep(-1.8,1.8,(path-k)*lengthV)-smoothstep(-1.8,1.8,-k*lengthV);
-      smoke+=exp(-dot(d,d)*.62)*span*(.87-.29*s);
-    }
-    lit+=vec3(.135,.078,.037)*smoke;
-  }
   reflectedLight.directDiffuse=vec3(0.);reflectedLight.directSpecular=vec3(0.);
   reflectedLight.indirectDiffuse=lit;reflectedLight.indirectSpecular=vec3(0.);
 `;
 
-// Only the cut stone uses this optical model. Trace a short refracted
-// segment to the seed and a polished rear facet inside an opaque shell.
-// The window glass and stair lights retain the ordinary jade treatment.
-function jewelFinish(shader){
-  const vary='varying vec3 jewelPoint, jewelFacet;\n';
-  shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\njewelPoint=position; jewelFacet=normal;');
-  shader.fragmentShader=vary+shader.fragmentShader.replace('#include <color_fragment>',`
-    #include <color_fragment>
-    vec3 local=jewelPoint-vec3(-21.8,-13.386,13.19);
-    if(dot(local.xz,local.xz)<.163&&local.y>-.493&&local.y<.58){
-      vec3 eye=normalize(cameraPosition-jewelPoint);
-      vec3 n=normalize(jewelFacet)*(gl_FrontFacing?1.:-1.);
-      vec3 ray=refract(-eye,n,.677);
-      vec3 p=local*vec3(1.,.693,1.);
-      vec3 d=normalize(ray*vec3(1.,.693,1.));
-      float reach=max(0.,-dot(p,d));
-      float dist=length(p+d*reach);
-      vec3 rear=normalize(p+d*(reach+sqrt(max(.0001,.121-dist*dist))));
-      vec3 ray2=reflect(d,rear);
-      vec3 r=reflect(-eye,n);
-      float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
-      float fire=pow(max(0.,dot(r,normalize(vec3(.37,.855,-.42)))),21.);
-      float shine=pow(max(0.,dot(ray2,normalize(vec3(-.27,.612,.742)))),11.);
-      float band=exp(-abs(ray2.y-.16)*13.);
-      vec3 glass=mix(vec3(.008,.096,.125),vec3(.042,.66,.571),.5+.5*ray2.y);
-      glass+=vec3(.19,.89,1.)*(edge+.63*band)+vec3(1.,.729,.313)*shine;
-      float core=1.-smoothstep(.075,.105,dist);
-      diffuseColor.rgb=glass+vec3(1.36,1.91,1.63)*fire+
-        vec3(.10,.59,.49)*exp(-dist*10.)+vec3(1.87,1.23,.416)*core;
-    }
-  `);
-}
-
 export function palaceLight(materials){
-  const clock={value:0},palette={},uniforms={chapelTime:clock,pierGrain:{value:materials.stone.map},
+  const clock={value:0},palette={},uniforms={palaceTime:clock,pierGrain:{value:materials.stone.map},
     wornNormal:{value:materials.stone.normalMap}};
   for(const key of ['stone','rock','paving','brick','dark','wood','teal','red','gold','bronze']){
     const m=materials[key].clone();
@@ -329,7 +261,7 @@ export function palaceLight(materials){
       Object.assign(s.uniforms,uniforms);
       s.vertexShader='varying vec3 palacePosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\npalacePosition=(modelMatrix*vec4(position,1.)).xyz;');
-      s.fragmentShader='varying vec3 palacePosition; uniform highp sampler3D litVault,occluded; uniform float chapelTime; uniform sampler2D pierGrain,wornNormal,floorMap; uniform mat4 floorProjection; uniform float floorGain;\n'+
+      s.fragmentShader='varying vec3 palacePosition; uniform highp sampler3D litVault,occluded; uniform float palaceTime; uniform sampler2D pierGrain,wornNormal,floorMap; uniform mat4 floorProjection; uniform float floorGain;\n'+
         s.fragmentShader.replace('#include <aomap_fragment>',stoneLight);
     };
     palette[key]=m;
@@ -337,7 +269,7 @@ export function palaceLight(materials){
   for(const key of ['lamp','jade']){
     const m=new T.MeshBasicMaterial({name:key,side:T.DoubleSide,vertexColors:true,fog:false});
     if(key==='lamp')m.color.setRGB(3.97,1.61,.369);
-    else{m.color.setRGB(.44,3.2,3.06);m.onBeforeCompile=jewelFinish;}
+    else{m.color.setRGB(.44,3.2,3.06);}
     palette[key]=m;
   }
   return {palette,uniforms,finish(group,fixtures,brushes){
@@ -347,11 +279,11 @@ export function palaceLight(materials){
     for(const x of [-1.61,5.61])points.push([x,-13.32,20.565,5.4,8]);
     for(const x of [-14.42,18.42])for(let i=0;i<7;i++){
       const z=-5.65+i*5.88;
-      points.push([x,-9.55,z,3.51,6],[x,-14.42,z,3.85,5.5]);
+      points.push([x,-8.69,z,8.13,7],[x,-14.42,z,3.85,5.5]);
     }
     points.push([2,-6.35,22.29,14,12],[2,-9.1,20.9,11,13],[2,-13.12,18.03,7.05,8],
       [2,-5.02,10,22,13],[2,-13.3,10,4.79,7],[2,-10.2,30.34,15,11],
-      [-21.8,-13.335,13.19,14,9],[-21.8,-7.34,13.19,17,8],[-28,-13.54,7,5,5],
+      [-21.8,-8.04,13.19,22,10],[-22.62,-12.38,10.17,6,5],[-28,-13.54,7,5,5],
       [-28,-13.54,13,5,5],[-25.4,-13.55,15.48,5,5],[2,-14.54,35.75,5,6]);
     for(let j=0;j<4;j++)for(const sign of [-1,1]){
       points.push([2+sign*(2.54+1.844*j),-14.23,37.43,4.22,5]);
@@ -383,14 +315,8 @@ function atmosphere(root,fixtures,clock){
   }
   for(const [x,y,z,r,blue] of fixtures)if(y< -5.5)add(x,y,z,r*4,.32,blue?1:0);
   for(const x of [-3.95,7.95])for(const z of [-4,12,20])add(x,z===12?-8.33:-7.79,z,4.8,.214);
-  for(const x of [-1.61,5.61])add(x,-13.218,20.52,2.9,.435);
-  for(const x of [-14.94,18.94])for(const z of [.23,12,23.77])add(x,-10.527,z,3.7,.137);
-  add(2,-2.989,10,6.6,.23);
-  add(-21.8,-13.33,13.19,3.32,.275,1);
   for(const x of [-27.7,-17.64])for(const z of [5.54,14.74])add(x,-12.38,z,2.78,.207);
-  add(2,-8.03,21.48,17,.056);
-  add(2,-11.77,20.29,16,.105);
-  for(let j=0;j<42;j++)add(2,-13.61,20.47,.34,.051,2);
+  add(2,-2.989,10,6.6,.23);
   for(let i=0;i<238;i++)add(2+Math.sin(83.371*i)*10.3,-14+(i*.671)%9,-4+(i*1.411)%28,.022,.32,3);
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -400,7 +326,7 @@ function atmosphere(root,fixtures,clock){
   geo.computeBoundingSphere();
   geo.boundingSphere.radius+=10; // largest half-width plus drift
   const mat=new T.ShaderMaterial({
-    name:'ruins-incense',uniforms:{clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    name:'ruins-lamplight',uniforms:{clock},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
       attribute vec4 par; attribute vec2 corner; uniform float clock;
       varying vec3 tint; varying vec2 disc;
@@ -409,14 +335,6 @@ function atmosphere(root,fixtures,clock){
         float d=par.x;
         tint=par.y*vec3(1.,.57,.222);
         if(par.z==1.)tint=vec3(.29,1.,.95)*par.y;
-        if(par.z==2.){
-          float a=fract(clock*.189+par.w*.331);
-          p.y+=a*3.46;
-          p.x+=sin(a*7.3-clock*1.3)*(.046+a*.25)+sin(par.w)*.062;
-          p.z+=cos(a*6.-clock*1.24)*(.11+a*.22);
-          d*=.87+a*3.23;
-          tint=vec3(.75,.68,.59)*par.y*(1.-a)*smoothstep(0.,.091,a);
-        }
         if(par.z==3.){
           p+=vec3(.24*sin(par.w+clock*.39),.51*cos(clock*.42+par.w),.35*sin(clock*.44-par.w));
           tint*=1.+.64*sin(clock*1.43+par.w);
@@ -426,7 +344,7 @@ function atmosphere(root,fixtures,clock){
         // Pull the halo just in front of its wick, then fade it before
         // the near plane crosses it. Cap coverage in screen-height units.
         view.z+=min(.48,d*.145);
-        float limit=par.z==3. ? .009 : par.z==2. ? .28 : mix(.49,.72,smoothstep(5.,13.,d));
+        float limit=par.z==3. ? .009 : mix(.49,.72,smoothstep(5.,13.,d));
         float radius=clamp(.56*projectionMatrix[1][1]*d/max(.28,-view.z),.0019,limit);
         tint*=smoothstep(.29+.173*d,.94+.548*d,distanceToEye);
         disc=corner;
@@ -443,5 +361,5 @@ function atmosphere(root,fixtures,clock){
       }`
   });
   const mist=new T.Mesh(geo,mat);
-  mist.name='ruins-incense';mist.renderOrder=3;root.add(mist);return mist;
+  mist.name='ruins-lamplight';mist.renderOrder=3;root.add(mist);return mist;
 }

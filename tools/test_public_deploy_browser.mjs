@@ -35,7 +35,7 @@ try{
    map:document.getElementById('lobbyMapName').textContent.trim(),
    mode:document.getElementById('lobbyMode').textContent.trim(),
  }));
- assert.deepEqual(lobby,{map:'霜林荒寺',mode:'团队竞技'});
+ assert.deepEqual(lobby,{map:'霜林遗宫',mode:'团队竞技'});
  const fonts=await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].map(x=>[x.family,x.status])});
  await p.screenshot({path:resolve(out,'lobby.jpg'),quality:94});
  await p.locator('#startBtn').click();
@@ -73,13 +73,15 @@ try{
  assert.ok(loaded.has('assets/ui/field/index-digits.woff'));
  assert(!fonts.some(x=>x[1]==='error'));
  assert.ok(loaded.has('scripts/ruins_map.js'));
+ for(const id of ['landscape','dragons'])assert.ok(loaded.has('assets/lingyin/palace-'+id+'.webp'));
+ for(const path of loaded)assert.doesNotMatch(path,/hall-preview|lotus-mural|ruins_(?:ward|icon|lotus|reclining|palace_icon|palace_relic)/);
  assert.ok(loaded.has('assets/ui/field/ruins-dawn.webp'));
  assert.ok(await p.evaluate(async()=>{
    const art=new Image();
-   art.src='./assets/ui/field/ruins-dawn.webp';
+   art.src='./assets/ui/field/ruins-dawn.webp?v=palace-1';
    await art.decode();
    return art.naturalWidth>=1600 && Math.abs(art.naturalWidth/art.naturalHeight-16/9)<.01;
- }),'temple loading artwork decodes as a widescreen image');
+ }),'palace loading artwork decodes as a widescreen image');
  for(const path of loaded){
    assert.doesNotMatch(path,/^(?:assets\/(?:local|classic|bio)\/|models\/|audio\/(?!original\/)|assets\/map-posters\/(?!ruins\.jpg$)|assets\/ui\/field\/ops-(?:transport|blacktown|lingyin)\.)/);
    assert.doesNotMatch(path,/^scripts\/(?:transport_(?!geometry_index\.js$)|classic_map\.|blacktown_|lingyin_|zone13_|bio_|browse_|multiplayer\.)/);

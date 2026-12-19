@@ -1,4 +1,4 @@
-// Lossless static batches, ray surfaces and the two doors to the reliquary.
+// Lossless static batches, ray surfaces and the two doors to the treasury.
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
 const three=new URL('../vendor/three/build/three.module.js',import.meta.url).href;
@@ -42,9 +42,9 @@ function add(name,x,y,z){
   const mesh=new T.Mesh(new T.BoxGeometry(1,1,1));mesh.position.set(x,y,z);
   part.add(mesh);return mesh;
 }
-const chamber=add('reliquary',-21.8,-13,13.19);
+const chamber=add('treasury',-21.8,-13,13.19);
 const nave=add('processional-hall',2,-14,10);
-const wheel=add('sutra-wheel',2,-14,37.36);
+const wheel=add('archive-drum',2,-14,37.36);
 group.updateMatrixWorld(true);
 const cull=palaceVisibility(group);
 function look(x,y,z,target){

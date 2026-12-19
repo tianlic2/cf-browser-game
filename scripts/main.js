@@ -8,7 +8,7 @@ import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeak
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
 import {updateHeading, updateMagazine, updateReloadMeter, updateVitals, matchNotice} from './match_hud.js';
-// ===== 霜林荒寺 · 团队竞技 =====
+// ===== 霜林遗宫 · 团队竞技 =====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=pass-field-4";
@@ -21,7 +21,7 @@ import { CF_VANILLA } from './cf_vanilla_catalog.js?v=cfv-awp-name-2';
 import { AWM_DRAW_TIME_SPLIT, awmDrawSourcePhase, awmDrawTimePhase } from './awm_nature_draw.js?v=draw-6';
 import { AWM_BOLT_DURATION, awmBoltElapsedAt, awmBoltSourceAt } from './awm_nature_bolt.js?v=bolt-20';
 import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
-import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=ruins-wards-1";
+import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=palace-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
 import { ImpactVfx } from "./impact_vfx.js?v=approach-1";
@@ -441,7 +441,7 @@ scene.add(sun);
 let gameReady = false;
 let mapData = null;
 const MAP_ID = 'ruins';
-const MAP_META = Object.freeze({ name: '霜林荒寺', poster: './assets/map-posters/ruins.jpg' });
+const MAP_META = Object.freeze({ name: '霜林遗宫', poster: './assets/map-posters/ruins.jpg?v=palace-1' });
 let cachedMap = null;
 let pendingMapStart = false;
 let mapLoading = false;
@@ -500,7 +500,7 @@ async function ensureMapLoaded(onProgress) {
   const beforeMap = new Set(scene.children);
   const { background, environment, fog } = scene;
   try {
-    const { buildRuinsMap } = await import('./ruins_map.js?v=ruins-wards-1');
+    const { buildRuinsMap } = await import('./ruins_map.js?v=palace-1');
     onProgress(.12);
     cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
     onProgress(1);
@@ -529,7 +529,7 @@ async function prepareMap(report = () => {}) {
   });
   renderer.shadowMap.needsUpdate = true;
   selected.prepareRender?.(renderer,scene,camera);
-  // Compile only the selected temple, including surfaces hidden at spawn.
+  // Compile only the selected palace, including surfaces hidden at spawn.
   await prepareMapMaterials(selected, renderer, camera, scene);
   await prepareMapTextures(selected,renderer);
   report(1);
@@ -579,8 +579,6 @@ async function startSelectedMap() {
 let obstacleMeshes = [];
 // 障碍可能包含 Group。初始化时展开网格，以便非递归射线查询使用。
 let obstacleFlat = [];
-// Skills collide with physical surfaces only. Combat rays also hit the wards.
-let solidSurfaces = [];
 let colliders = [];
 // 动态技能屏障只进入 NPC 的共享碰撞集合；玩家继续使用纯地图碰撞集合，
 // 从而可以穿过屏障，但不会穿过地图本身的墙、箱子和栏杆。
@@ -3395,7 +3393,7 @@ function activateMap(selected) {
   colliders = mapData.colliders;
   playerColliders = colliders.filter(collider => !collider.dynamicCover);
   // Filtering creates a new array, so it cannot use the NPC grid keyed
-  // by the original list. Only the fixed temple opts in here.
+  // by the original list. Only the fixed palace opts in here.
   if (mapData.source === 'ruins') indexStaticBrushes(playerColliders, mapData.bounds);
   playerSkills.bindColliders(colliders);
   obstacleMeshes = mapData.obstacles;
@@ -3404,8 +3402,6 @@ function activateMap(selected) {
     if (o.isMesh) obstacleFlat.push(o);
     else o.traverse((m) => { if (m.isMesh) obstacleFlat.push(m); });
   }
-  solidSurfaces = obstacleFlat;
-  if (mapData.wards) obstacleFlat = [...solidSurfaces, mapData.wards.obstacle];
   bounds = mapData.bounds;
   enemyManager.spawnPoints = mapData.spawns?.enemy || null;
   enemyManager.entryPatrols = mapData.entryPatrols || null;
@@ -3620,10 +3616,9 @@ function updateGrenadeAction(dt){
 // Same world geometry blocks both flash exposure and explosive damage.
 function grenadeExposure(from,to){
   // Resolve the whole segment before applying the masonry clearance below.
-  if(mapData?.wards?.blocks(from,to))return false;
   const d=from.distanceTo(to);if(d<.02)return true;
   raycaster.set(from,new THREE.Vector3().subVectors(to,from).divideScalar(d));raycaster.far=Math.max(0,d-.03);
-  return raycaster.intersectObjects(solidSurfaces,false).length===0;
+  return raycaster.intersectObjects(obstacleFlat,false).length===0;
 }
 const smokes = [];
 const SMOKE_PUFFS = 28;
@@ -3799,7 +3794,7 @@ function detonateFlash(p) {
 function updateGrenades(dt) {
   for (let i = grenadePool.length - 1; i >= 0; i--) {
     const g = grenadePool[i];
-    advanceGrenade(g,Math.max(0,dt-(g.firstDelay||0)),colliders,(p,speed)=>sfx.grenadeBounce(p,speed),mapData?.floorY??0,mapData?.wards);g.firstDelay=0;
+    advanceGrenade(g,Math.max(0,dt-(g.firstDelay||0)),colliders,(p,speed)=>sfx.grenadeBounce(p,speed),mapData?.floorY??0);g.firstDelay=0;
     grenadeVfx.sample(g);
     if (g.t < g.fuse) continue;
 
@@ -3814,7 +3809,6 @@ function updateGrenades(dt) {
       emit(new THREE.Vector3(p.x, p.y + 0.8, p.z), 0x766451, true);
       sfx.explosion(p);
       const eff = WEAPON_DEFS.frag.stats;
-      mapData?.wards?.blast(p,eff.radius,solidSurfaces);
       for (const e of enemyManager.enemies) {
         if (e.dead) continue;
         const target=e.group.position.clone().add(new THREE.Vector3(0,.9,0));
@@ -3871,7 +3865,7 @@ function throwGrenade() {
   // Launch from the hand side, but sweep the offset so a close wall cannot
   // spawn the projectile behind cover.
   const offset=new THREE.Vector3(.16,-.13,-.24).applyEuler(camera.rotation);
-  const proposed=origin.clone().add(offset),blocked=sweepGrenade(origin,proposed,colliders,GRENADE.radius,mapData?.floorY??0,mapData?.wards);
+  const proposed=origin.clone().add(offset),blocked=sweepGrenade(origin,proposed,colliders,GRENADE.radius,mapData?.floorY??0);
   if(blocked)origin.lerp(proposed,Math.max(0,blocked.t-.02));else origin.copy(proposed);
   mesh.position.copy(origin);
   mesh.rotation.set(0,player.yaw,0);
@@ -3984,7 +3978,6 @@ function meleeCandidateRay(origin,target,playerYaw,playerPitch,mode,range) {
   return {yaw:playerYaw+rayDelta,pitch:playerPitch+mode.pitchArc*(1-2*u)};
 }
 function meleeHitIsVisible(enemyHit,wallHit) {
-  if(wallHit?.wardId)return !!enemyHit&&enemyHit.distance<wallHit.distance;
   return !!enemyHit&&(!wallHit||enemyHit.distance<=wallHit.distance+1e-4);
 }
 function meleeWallImpact(origin,mode,range) {
@@ -4036,7 +4029,6 @@ function resolveMeleeSweep(action,mode,meleeSkin) {
   if(enemyHitCount>0&&meleeSkin==="dragon"&&action.kind==="heavy")action.sourceClip="stab";
 }
 function resolveKnifeHit(h,dir,mode) {
-  if(h.wardId){mapData.wards.impact(h,'melee');return;}
   const enemy=h.object.userData.enemy;
   const meleeSkin=activeSkinId("knife"),silentEnemyImpact=meleeSkin==="dragon";
   if(enemy&&!enemy.dead) {
@@ -4109,8 +4101,7 @@ function updateIronbeastMelee(dt) {
         }
         sfx.impact(h.point,"knife_flesh");
       } else if(!enemy) {
-        if(h.wardId)mapData.wards.impact(h,'melee');
-        else {impactVfx.surface(h,false,dir);sfx.impact(h.point,"knife_wall");}
+        impactVfx.surface(h,false,dir);sfx.impact(h.point,"knife_wall");
       }
     }
   }
@@ -4299,12 +4290,9 @@ function fire() {
     _playerTraceStart.set(.18, -.18, -.52).applyMatrix4(camera.matrixWorld);
   }
   applyTracerLaunchCorrection(localShotDir,tracerProfile,_playerTraceLaunchDir).applyEuler(_playerShotEuler);
-  const wardHit=terminalImpact?.wardId;
-  if (wardHit && mapData.wards.blocks(origin,_playerTraceStart)) _playerTraceStart.copy(origin);
-  if (pellet === 0 && !(wardHit && terminalImpact.distance===0) && playerTracerEnabled(currentId,activeSkinId(currentId)))
+  if (pellet === 0 && playerTracerEnabled(currentId,activeSkinId(currentId)))
     impactVfx.tracer(_playerTraceStart,_playerTraceEnd,"player",{launchDirection:_playerTraceLaunchDir});
   for (const h of impacts) {
-    if(h.wardId){mapData.wards.impact(h,'bullet');continue;}
     if (h.object.userData.enemy) {
       const enemy = h.object.userData.enemy;
       if (!enemy.dead) {
@@ -4627,7 +4615,6 @@ function queueEnemyImpact(hit,direction,tracer){
   // schedules the reaction without stamping a decal or scattering chips.
   impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
     ()=>{
-      if(hit.wardId){mapData?.wards?.impact(hit,'bullet');return;}
       mapData?.siteEvents?.hit(hit,time);
       sfx.impact(hit.point,'wall');
     });
@@ -5185,7 +5172,6 @@ function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
   state = "menu";
   mapData?.siteEvents?.reset();
-  mapData?.wards?.reset();
   updateMatchUi();
   lockRequestCancelled = true;
   matchPaused = false;
@@ -5525,7 +5511,6 @@ document.addEventListener("keydown", (e) => {
 // ---------- 开始 / 结束 ----------
 function gameStart() {
   mapData?.siteEvents?.reset(true);
-  mapData?.wards?.reset();
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
   viewport.style.visibility = 'visible';
@@ -5662,7 +5647,6 @@ function endTDM(result) {
   if (result === "draw" && kills !== enemyScore) result = kills > enemyScore ? "win" : "lose";
   state = "over";
   mapData?.siteEvents?.reset();
-  mapData?.wards?.reset();
   cancelAllSkillPreviews();
   playerSkills.endMatch(player);
   matchPaused = false;
@@ -5914,7 +5898,7 @@ function skillPlacementAtCrosshair(kind = 'cover') {
   const direction = new THREE.Vector3(0, 0, -1).applyEuler(
     new THREE.Euler(player.pitch + recoilPitch, player.yaw + recoilYaw, 0, 'YXZ'));
   raycaster.set(origin, direction); raycaster.far = 24;
-  const worldHit = raycaster.intersectObjects(solidSurfaces, false)[0];
+  const worldHit = raycaster.intersectObjects(obstacleFlat, false)[0];
   const base = worldHit?.point?.clone() || origin.clone().addScaledVector(direction, 10);
   const horizontal = direction.clone().setY(0);
   if (horizontal.lengthSq() < 1e-6) horizontal.set(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
@@ -7219,7 +7203,6 @@ async function init() {
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),
       impactFx: () => impactVfx.stats(),
-      wardState: () => mapData?.wards?.stats() ?? null,
       enemyRoundFx: (start,end,weapon='ak') => emitEnemyRound(new THREE.Vector3(...start),new THREE.Vector3(...end),weapon),
       enemyBulletState: () => ({played:enemyFlybyPlayed,occluded:enemyFlybyBlocked,
         impacts:impactVfx.pendingImpacts.length,tracers:impactVfx.tracers.filter(t=>t.kind==='enemy'&&t.mesh.visible).map(t=>({

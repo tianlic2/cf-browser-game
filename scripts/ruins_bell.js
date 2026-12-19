@@ -53,17 +53,9 @@ function greatBell(k,close){
   ],48);
   drum(k,X,Z,.64,1.14,1.324,24);
   drum(k,X,Z,1.14,3.26,1.108,24);
-  // A drum of lotus petals above the wave band. Lift the vein over the
-  // skin of the bell, but bury the petal edges in the bronze.
   for(let j=0;j<32;j++){
     const angle=j*tau/32;
     const p=(r,y,d=0)=>point(Math.cos(angle+d)*r,y,Math.sin(angle+d)*r);
-    const tip=p(1.125,1.479),root=p(1.185,1.137),crest=p(1.215,1.237);
-    for(const s of dirs){
-      const flank=p(1.158,1.217,s*.085);
-      k.face([root,flank,crest],aged);
-      k.face([tip,crest,flank],s===1?edge:patina);
-    }
     // Cast studs around the shoulder, worn flat at the apex.
     for(let i=0;i<2;i++){
       const y=2.659+.145*i,r=1.029-.009*i;
@@ -72,18 +64,9 @@ function greatBell(k,close){
     if(j%4)continue;
     for(const s of dirs)k.beam(p(1.111,1.601,s*.036),p(1.06,2.38,s*.036),.026,.026,aged);
     if(j%8)continue;
-    // Lotus medallions at the four striking positions.
-    const c=p(1.09,1.97);
     k.pipe(p(.992,1.97),p(1.121,1.97),.224,aged,20,.195);
     k.pipe(p(1.114,1.97),p(1.149,1.97),.12,edge,16,.092);
     k.ring(...p(1.126,1.97),.165,.018,patina,j%16?'z':'x',16);
-    const petal=(a,r,d)=>[c[0]-Math.sin(angle)*Math.cos(a)*r+Math.cos(angle)*d,
-      c[1]+Math.sin(a)*r,c[2]+Math.cos(angle)*Math.cos(a)*r+Math.sin(angle)*d];
-    for(let v=0;v<16;v++){
-      const a=v*tau/16;
-      const u=petal(a,.204,.012),t=petal(a,.33,-.009),b=petal(a,.26,.022);
-      for(const s of dirs)k.face([u,petal(a+s*.162,.245,-.011),t,b],s<0?aged:edge);
-    }
   }
   close('bell-casting');
   // Twin cast loops clamp over the timber carrier, with iron suspension straps.
@@ -277,70 +260,17 @@ function eaves(k,upper){
   }
 }
 
-// Small stone stupas. The basal drum, carved tower and finial share one
-// section; a broken tower ends with the actual fracture of the last stage.
-function stupa(k,x,z,scale,levels,scar,mat){
-  const q=[[.982,0]];
-  const step=(r,y,m)=>q.push([r*scale,y*scale,m]);
-  q[0][0]*=scale;
-  step(.978,.169,stain);step(.911,.223,mat);step(.805,.235,'stone');
-  step(.765,.316,pale);step(.753,.422,stain);step(.591,.518,mat);
-  step(.6,.641,stain);step(.756,.702,pale);step(.824,.779,mat);
-  step(.801,.855,stain);step(.584,.887,pale);step(.541,.982,mat);
-  const extent=.982*scale;
-  let y=1.47;
-  step(.544,1.473,mat);
-  for(let i=0;i<levels;i++){
-    const a=1-i*.099;
-    step(.578*a,y+.066*a,stain);step(.636*a,y+.143*a,'stone');
-    step(.914*a,y+.218*a,mat);step(.922*a,y+.273*a,pale);
-    step(.848*a,y+.354*a,i===1?'moss':stain);step(.524*a,y+.464*a,'stone');
-    step(.447*a,y+.515*a,mat);step(.45*a,y+.726*a,mat);
-    for(let j=0;j<8;j++){
-      const t=j*PI/4,dx=Math.cos(t),dz=Math.sin(t);
-      k.pipe([x+.901*a*scale*dx,(y+.235*a)*scale,z+.901*a*scale*dz],
-        [x+.971*a*scale*dx,(y+.395*a)*scale,z+.971*a*scale*dz],
-        .062*a*scale,stain,5,.019*a*scale);
+function boundaryStones(k){
+  for(const [x,z,h] of [[-15.66,11.806,2.34],[-19.342,13.543,1.19]]){
+    k.solid(x,.16,z,1.79,.32,1.12,stain).walkable=false;
+    k.solid(x,.32+h/2,z,1.36,h,.56,'stone').walkable=false;
+    for(const s of dirs){
+      k.box(x,.32+h/2,z+s*.282,1.16,h-.16,.023,stain);
+      for(let i=0;i<5;i++){
+        const t=h*(.47+.21*Math.sin(17*i+z));
+        k.box(x+(i-2)*.182,h+.18-t/2,z+s*.296,.034,t,.013,'bronze');
+      }
     }
-    y+=.726*a;
-  }
-  if(scar){
-    step(.418,y+.134,stain);step(.31,y+.153,mat);
-    step(.052,y+.306,stain);step(0,y+.284,'stone');y+=.306;
-  }else{
-    const a=1-levels*.088;
-    step(.483*a,y+.074,stain);step(.537*a,y+.147,pale);step(.508*a,y+.222,mat);
-    step(.211*a,y+.402,mat);step(.305*a,y+.49,stain);step(.343*a,y+.588,'stone');
-    step(.256*a,y+.692,mat);step(.092*a,y+.764,stain);step(0,y+.967,'stone');y+=.967;
-  }
-  lathe(k,x,z,q,8);
-  drum(k,x,z,0,.86*scale,extent,8);
-  drum(k,x,z,.853*scale,y*scale,.554*scale,8);
-  // On the surviving shrines the recessed niches sit at the centre of a
-  // facet, never at its corner. Their stone hoods turn away rain.
-  for(let j=0;j<8;j++){
-    if(scar&&j%3===0)continue;
-    const a=(j+.5)*PI/4;
-    const at=(u,h,r)=>[x+scale*(Math.cos(a)*r-Math.sin(a)*u),h*scale,
-      z+scale*(Math.sin(a)*r+Math.cos(a)*u)];
-    k.face([at(-.099,1.039,.504),at(.099,1.039,.504),at(.099,1.299,.504),
-      at(0,1.416,.504),at(-.099,1.299,.504)],'dark');
-    for(const d of dirs){
-      k.beam(at(d*.113,1.021,.509),at(d*.113,1.3,.509),.038*scale,.044*scale,mat);
-      k.beam(at(d*.146,1.283,.513),at(0,1.423,.513),.07*scale,.044*scale,stain);
-    }
-    k.beam(at(-.16,1.026,.514),at(.16,1.026,.514),.08*scale,.052*scale,stain);
-  }
-}
-function reliquaries(k){
-  for(const [x,z,s,n,broken] of [
-    [-15.66,11.806,1.097,3,false],[-19.342,13.543,.636,1,true]
-  ])stupa(k,x,z,s,n,broken,broken?stain:'stone');
-  // Detached eaves and the cap of an overturned spire, all at ground level.
-  for(const [x,z,r] of [[-15.912,13.873,.718]]){
-    lathe(k,x,z,[[r,0],[r,.169,stain],[r*.895,.226,'stone'],
-      [r*.471,.391,stain],[r*.28,.556,stain],[0,.581,pale]],8);
-    drum(k,x,z,0,.527,r,8);
   }
 }
 
@@ -349,5 +279,5 @@ export function buildBelfry(k,close=()=>{}){
   lowerCourt(k);
   framing(k,false);framing(k,true);
   eaves(k,false);eaves(k,true);
-  reliquaries(k);
+  boundaryStones(k);
 }

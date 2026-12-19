@@ -1,34 +1,14 @@
 {
-  "files": 519,
-  "bytes": 27855543,
+  "files": 493,
+  "bytes": 20655270,
   "largest": [
-    [
-      1781280,
-      "assets/lingyin/hall-preview/ruins-palace.glb"
-    ],
-    [
-      1645676,
-      "assets/lingyin/hall-preview/ruins-nirvana.glb"
-    ],
     [
       1428763,
       "assets/lingyin/temple-textures/forest-ground-normal.jpg"
     ],
     [
-      1395744,
-      "assets/lingyin/hall-preview/ruins-icon.glb"
-    ],
-    [
-      1341868,
-      "assets/lingyin/hall-preview/gilt-leaf-finish.webp"
-    ],
-    [
       1272972,
       "vendor/three/build/three.module.js"
-    ],
-    [
-      1033459,
-      "assets/lingyin/lotus-mural.jpg"
     ],
     [
       865172,
@@ -43,12 +23,32 @@
       "assets/lingyin/temple-textures/forest-ground-albedo.jpg"
     ],
     [
-      618960,
-      "assets/lingyin/hall-preview/ruins-marl.png"
+      744916,
+      "assets/lingyin/palace-landscape.webp"
+    ],
+    [
+      639524,
+      "assets/ui/field/ruins-dawn.webp"
     ],
     [
       601886,
       "AGENTS.md"
+    ],
+    [
+      433148,
+      "scripts/main.js"
+    ],
+    [
+      369002,
+      "assets/lingyin/temple-textures/stone-normal.webp"
+    ],
+    [
+      354166,
+      "assets/lingyin/palace-dragons.webp"
+    ],
+    [
+      307244,
+      "audio/original/arms/smoke.wav"
     ]
   ],
   "base": "125196f1befacb34105fb3bdcc0a108582ae9702",

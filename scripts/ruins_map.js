@@ -1,38 +1,37 @@
-// Shuanglin, a late-autumn temple in a wooded ravine. Metres, Y up.
-// Lazy-loaded when the temple is selected.
+// Shuanglin, a late-autumn palace in a wooded ravine. Metres, Y up.
+// Lazy-loaded when the palace is selected.
 import * as T from 'three';
-import {indexMasonry} from './ruins_geometry.js';
+import {indexMasonry} from './ruins_geometry.js?v=palace-1';
 import { makeKit } from './foundry_kit.js';
 import { indexStaticBrushes } from './brush_collision.js?v=ruins-1';
-import { templeFinish } from './ruins_finish.js';
-import { gate } from './ruins_gate.js';
-import { buildSanctum } from './ruins_sanctum.js';
-import { hallDaylight } from './ruins_daylight.js';
-import { buildBelfry } from './ruins_bell.js';
-import { plantForest, trees } from './ruins_forest.js';
+import { estateFinish } from './ruins_finish.js?v=palace-1';
+import { gate } from './ruins_gate.js?v=palace-1';
+import { buildSanctum } from './ruins_sanctum.js?v=palace-1';
+import { hallDaylight } from './ruins_daylight.js?v=palace-1';
+import { buildBelfry } from './ruins_bell.js?v=palace-1';
+import { plantForest, trees } from './ruins_forest.js?v=palace-1';
 
-import { cloister, walls, relics } from './ruins_court.js';
-import { overgrowth } from './ruins_ivy.js';
-import { memorial } from './ruins_memorial.js';
+import { cloister, walls, courtDetails } from './ruins_court.js?v=palace-1';
+import { overgrowth } from './ruins_ivy.js?v=palace-1';
+import { memorial } from './ruins_memorial.js?v=palace-1';
 
-import { buildLibrary } from './ruins_library.js';
-import { buildGrotto } from './ruins_grotto.js';
-import { reclining, loadCarving } from './ruins_reclining.js';
-import { templeEvents } from './ruins_events.js?v=ruins-wards-1';
-import { graveyard, buildHeights } from './ruins_heights.js';
-import { loadPalaceCarving } from './ruins_palace_icon.js';
-import { buildPalace } from './ruins_palace.js';
-import { templeWards } from './ruins_wards.js';
+import { buildLibrary } from './ruins_library.js?v=palace-1';
+import { buildGrotto } from './ruins_grotto.js?v=palace-1';
+import { estateEvents } from './ruins_events.js?v=palace-1';
+import { ramparts, buildHeights } from './ruins_heights.js?v=palace-1';
+import { buildPalace } from './ruins_palace.js?v=palace-1';
 
 const bounds={hw:36,hl:39};
 const sunPosition=[-46,65,33];
 
 export async function buildRuinsMap(scene,onProgress=()=>{},audio){
-  const world=new T.Group();world.name='ruins-temple';
+  const world=new T.Group();world.name='ruins-estate';
   const root=new T.Group();root.name='ruins-grounds';world.add(root);
   const colliders=[],obstacles=[],topdown=[];
   const skyURL=new URL('../assets/transport-materials/sky/',import.meta.url);
-  const [{materials,bake},carving,statue,sky]=await Promise.all([templeFinish(),loadCarving(),loadPalaceCarving(),new T.CubeTextureLoader()
+  const [{materials,bake},dragons,sky]=await Promise.all([estateFinish(),
+    new T.TextureLoader().loadAsync(new URL('../assets/lingyin/palace-dragons.webp',import.meta.url).href),
+    new T.CubeTextureLoader()
     .loadAsync(['px','nx','py','ny','pz','nz'].map(face=>new URL(face+'.webp',skyURL).href))]);
   sky.colorSpace=T.SRGBColorSpace;onProgress(.26);
   const k=makeKit(root,materials,colliders,obstacles,topdown);
@@ -59,18 +58,17 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
     k.face([[a,0,d],[b,0,d],[b,0,c],[a,0,c]],'court');
   close('court');
   gate(k);close('gate');
-  const updateIcon=await buildSanctum(k,root,obstacles);close('sanctum');
+  await buildSanctum(k,root);close('sanctum');
   const updateLibrary=buildLibrary(k,root);close('library');
   const updateDust=hallDaylight(root,sunPosition);
   onProgress(.52);
   buildBelfry(k,close);close('belfry');
   memorial(k);close('memorial');
   cloister(k);close('cloister');
-  walls(k);relics(k);close('walls');
-  const updateFigure=reclining(root,obstacles,materials.stone,carving);
+  walls(k);courtDetails(k);close('walls');
   const updatePool=buildGrotto(k,root);close('grotto');
   // Keep the opposite sides in separate batches for frustum culling.
-  graveyard(k);close('pagodas');
+  ramparts(k);close('ramparts');
   const updateHeights=buildHeights(k,root);close('heights');
   for(const [x,z,r,h] of trees){
     const trunk=k.hit(x,h*.25,z,2*r,h*.5,2*r);
@@ -85,14 +83,13 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   obstacles.push(forest.trunks);overgrowth(root);onProgress(.83);
   bake(colliders);
   // Keep underground masonry out of the outdoor contact/vegetation bake.
-  const updatePalace=await buildPalace(world,materials,colliders,obstacles,{levels:statue,leaf:updateIcon.carving.leaf});
+  const updatePalace=buildPalace(world,materials,colliders,obstacles,dragons);
   indexStaticBrushes(colliders,bounds);
   const player=[[0,0,35],[-3,0,34],[3,0,34],[-5.7,0,35],[5.7,0,35],[0,0,37]];
   const enemy=[-21,-16,-11,-6,-2,2,6,12,17,22].flatMap(x=>[[x,0,-33.5],[x,0,-36.7]]);
-  const siteEvents=templeEvents(root,audio,updatePalace.wheel);
-  const wards=templeWards(root,world.getObjectByName('ruins-palace'),siteEvents.chime);
+  const siteEvents=estateEvents(root,audio,updatePalace.wheel);
   world.updateMatrixWorld(true);scene.add(world);onProgress(1);
-  return {name:'霜林荒寺',source:'ruins',siteEvents,wards,visuals:[world],colliders,obstacles,topdown,bounds,
+  return {name:'霜林遗宫',source:'ruins',siteEvents,visuals:[world],colliders,obstacles,topdown,bounds,
     spawns:{player,enemy},spawnYaws:{player:player.map(([x])=>Math.atan2(x,17))},
     // Restore the last footing below the lowest actual slab (-16.2 m).
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,
@@ -104,14 +101,13 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       // to the courtyard. Keep the ravine visible during fall recovery.
       root.visible=!camera||camera.position.y> -4.05||camera.position.x>21;
       if(root.visible){
-        forest.update(t);updateIcon(camera);updateDust(t);
-        updateFigure(camera);updateLibrary(t);updateHeights(t);
+        forest.update(t);updateDust(t);
+        updateLibrary(t);updateHeights(t);
       }
       siteEvents.update(t,camera);
       // Let the pool reset its crossing detector even when we leave the grotto.
       updatePool(t,dt,camera);
       updatePalace(t,camera);
-      wards.update(t,camera);
     },
     environment:sky,background:sky,fog:new T.FogExp2(0xd3d5ca,.016),
     renderLook:{sunPosition,sunIntensity:3.93,sunColor:0xffdfae,exposure:1.09,

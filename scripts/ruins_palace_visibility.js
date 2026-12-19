@@ -32,18 +32,17 @@ function through(gate,eye,bounds){
 
 export function palaceVisibility(group){
   const frustum=new T.Frustum(),clip=new T.Matrix4(),items=[];
-  const icon=group.getObjectByName('ruins-palace-gilt-image');
   for(const part of group.children){
-    const chapel=part.name==='ruins-reliquary';
-    const vault=part.name==='ruins-lamps'||part.name==='ruins-sutra-wheel';
-    if(!chapel&&!vault&&part!==icon&&!['ruins-processional-hall','ruins-votive-walls',
-      'ruins-lotus-ceiling','ruins-great-lotus'].includes(part.name))continue;
-    for(const mesh of part===icon?[icon]:part.children){
+    const treasury=part.name==='ruins-treasury';
+    const vault=part.name==='ruins-lamps'||part.name==='ruins-archive-drum';
+    if(!treasury&&!vault&&!['ruins-processional-hall','ruins-campaign-walls',
+      'ruins-palace-coffer','ruins-throne'].includes(part.name))continue;
+    for(const mesh of part.children){
       // The wheel rotates around its local Y axis. Use its swept extent.
-      const bounds=part.name==='ruins-sutra-wheel'?
+      const bounds=part.name==='ruins-archive-drum'?
         new T.Box3(new T.Vector3(1,-16,36.36),new T.Vector3(3,-12.45,38.36)):
-        new T.Box3().setFromObject(mesh).expandByScalar(mesh===icon?.35:.03);
-      items.push({mesh,bounds,chapel,vault});
+        new T.Box3().setFromObject(mesh).expandByScalar(.03);
+      items.push({mesh,bounds,treasury,vault});
     }
   }
   // Only the visual pass is culled. The ray index, layers, collision blocks,
@@ -76,8 +75,8 @@ export function palaceVisibility(group){
     const back=z>=32.73||frustum.intersectsBox(rear.box);
     for(const item of items){
       const {mesh}=item;
-      const gate=item.chapel?roomGate:hallGate;
-      const visible=item.vault?back:item.chapel?room:hall;
+      const gate=item.treasury?roomGate:hallGate;
+      const visible=item.vault?back:item.treasury?room:hall;
       mesh.visible=visible&&frustum.intersectsBox(item.bounds)&&
         (item.vault||!gate||through(gate,eye,item.bounds));
     }

@@ -5,8 +5,8 @@ export const GRENADE = Object.freeze({ prime:20/30, release:.18, recover:.42, sp
 
 // Swept sphere vs convex Source brushes (or fallback AABBs). Crossing a thin
 // wall in one frame must still collide; slab entry also supplies the true normal.
-export function sweepGrenade(from,to,colliders,radius=GRENADE.radius,floorY=0,wards=null) {
-  let best=wards?.sweep(from,to,radius)??null;
+export function sweepGrenade(from,to,colliders,radius=GRENADE.radius,floorY=0) {
+  let best=null;
   for(const c of colliders) {
     if(Math.max(from.x,to.x)<c.x-c.hx-radius||Math.min(from.x,to.x)>c.x+c.hx+radius||
        Math.max(from.z,to.z)<c.z-c.hz-radius||Math.min(from.z,to.z)>c.z+c.hz+radius||
@@ -29,7 +29,7 @@ export function sweepGrenade(from,to,colliders,radius=GRENADE.radius,floorY=0,wa
   return best;
 }
 
-export function advanceGrenade(g,dt,colliders,onBounce=()=>{},floorY=0,wards=null) {
+export function advanceGrenade(g,dt,colliders,onBounce=()=>{},floorY=0) {
   let remaining=Math.min(dt,Math.max(0,g.fuse-g.t));
   const end=new THREE.Vector3();
   while(remaining>1e-7) {
@@ -38,7 +38,7 @@ export function advanceGrenade(g,dt,colliders,onBounce=()=>{},floorY=0,wards=nul
     let travel=step;
     for(let i=0;i<3&&travel>1e-6;i++) {
       end.copy(g.mesh.position).addScaledVector(g.vel,travel);
-      const hit=sweepGrenade(g.mesh.position,end,colliders,GRENADE.radius,floorY,wards);
+      const hit=sweepGrenade(g.mesh.position,end,colliders,GRENADE.radius,floorY);
       if(!hit){g.mesh.position.copy(end);break;}
       g.mesh.position.lerp(end,hit.t).addScaledVector(hit.normal,.001);
       const impact=-g.vel.dot(hit.normal);
@@ -46,8 +46,7 @@ export function advanceGrenade(g,dt,colliders,onBounce=()=>{},floorY=0,wards=nul
         g.vel.addScaledVector(hit.normal,impact*(impact<.65?1:1.43));
         if(hit.normal.y>.55){g.vel.x*=.78;g.vel.z*=.78;}
         if(impact>1.2&&g.t-(g.lastBounce??-1)>.08){
-          if(hit.wardId)wards.impact(hit,'grenade');
-          else onBounce(g.mesh.position,impact);
+          onBounce(g.mesh.position,impact);
           g.lastBounce=g.t;
         }
       }

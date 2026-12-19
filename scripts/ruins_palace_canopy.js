@@ -1,5 +1,5 @@
 // The crypt has no daylight. The deeper reveals in the gilded carpentry
-// expose the dark core of the timber, including behind the open lotus.
+// expose the dark core of the timber, including behind the central coffer.
 const pi=Math.PI,tau=2*pi,sides=[-1,1];
 const floor=-16.2,axis=2,well=10,posts=[-4,4,12,20,28];
 const gilt=['gold',0xffedcd],leaf=['gold',0xd6ad79],recess=['bronze',0x83664d];
@@ -8,7 +8,7 @@ const malachite=['teal',0xc0f6ea],indigo=['teal',0x649094],ink=['dark',0x696572]
 const marble=['stone',0xfff2dd],ash=['stone',0xb4aea2];
 
 // Profiles have both inward and outward cuts. The final component can
-// raise the lip between adjacent petals without cutting a second ring.
+// raise the lip between adjacent flutes without cutting a second ring.
 function lathe(k,x,z,n,profile){
   const ring=([y,r,,flute=0])=>Array.from({length:n},(_,i)=>{
     const a=tau*i/n;
@@ -27,25 +27,6 @@ function lathe(k,x,z,n,profile){
 
 // Pointed leaves, relieved on both flanks of the midrib. The heel and
 // tip sink into the profile of the shoe or the timber under its collar.
-function lappets(k,x,z,count,base,tip,r,depth,phase,metal,heelR,tipR){
-  const pitch=tau/count;
-  for(let i=0;i<count;i++){
-    const pos=(t,w,d=0)=>{
-      const a=pitch*(i+phase+w),radius=r+d*depth;
-      return [x+Math.cos(a)*radius,base+t*(tip-base),z+Math.sin(a)*radius];
-    };
-    const heel=pos(0,0,(heelR-r)/depth),crest=pos(.45,0,1),point=pos(1,0,(tipR-r)/depth);
-    for(const s of sides){
-      const a=pos(.16,s*.46,.25),b=pos(.56,s*.31,.42),c=pos(.71,s*.14,.27);
-      k.face([heel,crest,a],s<0?metal:leaf);
-      k.face([a,crest,b],metal);
-      k.face([b,crest,point,c],s<0?leaf:metal);
-      k.face([a,b,c,pos(.38,s*.48,-.37)],'bronze');
-      k.face([point,c,pos(.78,s*.15,-.22)],leaf);
-    }
-  }
-}
-
 function pillar(k,x,z){
   // A rounded shoe is wider than the shaft. Two footprints preserve
   // clearance above it and follow the facets of the actual drum.
@@ -70,17 +51,13 @@ function pillar(k,x,z){
     [-15.318,.589,leaf],[-15.273,shaft,'bronze'],[-15.196,shaft,recess],
     [-15.152,.585,gilt],[-15.118,.585,leaf],[-15.096,shaft,'bronze']
   ]);
-  lappets(k,x,z,12,-15.62,-15.974,.682,.115,.5,marble,.636,.721);
   k.pipe([x,-15.097,z],[x,-6.77,z],shaft,'red',24,.516);
-  lappets(k,x,z,12,-15.152,-14.695,.562,.039,0,leaf,.561,.559);
-  // The reverse lotus at the head of the post opens onto the first dou.
+  // The stepped collar at the head of the post opens onto the first dou.
   lathe(k,x,z,24,[
     [-6.794,.514],[-6.758,.547,'bronze'],[-6.696,.552,gilt],[-6.653,.532,'bronze'],
     [-6.522,.532,indigo],[-6.492,.55,leaf],[-6.434,.564,'bronze'],
     [-6.228,.688,malachite],[-6.166,.714,leaf],[-6.096,.704,'bronze'],[-6.082,.532,recess]
   ]);
-  lappets(k,x,z,12,-6.173,-6.571,.568,.123,.5,gilt,.682,.522);
-  lappets(k,x,z,8,-6.732,-7.623,.515,.044,.5,leaf,.531,.51);
 }
 
 function saddle(k,x,z,y,h,w,d){
@@ -238,18 +215,14 @@ function panel(k,x,z,w,d,y,decorated=true){
   }
   k.face(prev,decorated?ink:'dark');
   if(!decorated)return;
-  const point=(a,r,h)=>[x+r*Math.cos(a),y+h,z+r*Math.sin(a)];
-  const reach=Math.min(w,d)*.272;
-  for(let i=0;i<8;i++){
-    const a=i*pi/4;
-    const outer=point(a,reach,.341),crest=point(a,reach*.421,.159);
-    for(const s of sides){
-      const edge=point(a+s*.382,reach*.55,.341);
-      k.face([edge,outer,crest],s<0?'bronze':leaf);
-      k.face([edge,crest,point(a,0,.232)],malachite);
-    }
+  const a=Math.min(w,d)*.265;
+  for(const s of sides)for(const t of sides){
+    k.beam([x+s*a,y+.293,z+t*a],[x+s*a,y+.293,z+t*.53*a],.059,.089,leaf);
+    k.beam([x+s*.61*a,y+.242,z+t*.61*a],[x,y+.242,z+t*.61*a],.072,.088,malachite);
+    k.beam([x+s*.61*a,y+.242,z+t*.61*a],[x+s*.61*a,y+.242,z],.072,.088,malachite);
   }
-  k.pipe([x,y+.102,z],[x,y+.255,z],reach*.124,'gold',8,reach*.228);
+  k.box(x,y+.229,z,a*.83,.178,a*.83,leaf,pi/4);
+
 }
 
 function frame(k){
@@ -263,7 +236,7 @@ function frame(k){
       k.beam([wall-s*1.92,-4.254,z],[wall-s*.258,-5.304,z],.266,.32,malachite);
       saddle(k,wall-s*.372,z,-5.452,.389,.731,.69);
       // The inward arm meets three different soffit heights. Keep a
-      // shallow shoe at the octagon and raise a full brace at the altar.
+      // shallow shoe at the octagon and raise a full brace at the dais.
       const seat=x-s*2.049;
       if(z===12)saddle(k,seat+s*.106,z,-4.627,.127,.522,.421);
       else if(z<12)saddle(k,seat,z===4?3.84:z,-4.632,.253,.531,z===4?.718:.528);
@@ -282,7 +255,7 @@ function frame(k){
       panel(k,axis+s*d,-6.9+4.2*i,5,4.2,-3.941);
     for(let i=0;i<5;i++)panel(k,axis+s*7.193,4.91+2.546*i,1.614,2.546,-3.685,false);
   }
-  // A higher tie over each altar bay keeps the aureole entirely clear.
+  // Higher ties clear the crest of the throne.
   for(const z of [-4,3.635,16.365,20,28]){
     const high=z>17,y=high?-3.292:-4.461;
     tie(k,-6.19,z,10.19,z,y,.548,.688);
@@ -357,37 +330,24 @@ function octagon(k,i){
   }
 }
 
-function rosette(k){
-  // The seed head is a pierced casting with a real aperture for a warm
-  // lamp. Two outer rings of petals spring beneath the recessed field.
+function ceilingLamp(k){
+  // The central boss is a pierced casting with a real aperture for a warm
+  // lamp. Gilded fretwork runs beneath the recessed field.
   lathe(k,axis,well,64,[
     [-1.623,3.32],[-1.84,3.18,ink],[-1.974,3.16,leaf],[-2.041,3.105,gilt],
     [-2.041,3.026,'bronze'],[-1.967,3.001,indigo],[-1.967,2.955,'lamp'],
     [-2.051,2.934,leaf],[-2.074,2.878,gilt],[-1.741,2.774,malachite],
     [-1.568,2.614,indigo],[-1.496,.482,ink]
   ]);
-  // Arched, folded lotus leaves. All edges curl into the course above.
-  const flower=(count,phase,extent,h,bow,pigment)=>{
-    const pitch=tau/count;
-    for(let i=0;i<count;i++){
-      const leafPoint=(u,v)=>{
-        const shell=Math.sin(pi*u),flute=Math.abs(v);
-        const a=pitch*(i+phase+v*.59*shell**.63);
-        const r=.387+extent*u;
-        const rise=shell*(.273*flute*flute-.06*(1-flute)**7);
-        const y=h+u*.417-bow*shell+.071*Math.sin(u*tau)+rise;
-        return [axis+Math.cos(a)*r,y,well+Math.sin(a)*r];
-      };
-      for(let j=0;j<8;j++)for(let l=-3;l<3;l++){
-        const u=j/8,v=l/3;
-        const mat=l===-3||l===2?leaf:l===-1?gilt:pigment;
-        k.face([leafPoint(u,v),leafPoint(u+.125,v),leafPoint(u+.125,v+1/3),leafPoint(u,v+1/3)],mat);
-      }
+  for(let j=0;j<16;j++){
+    const at=(u,r,y)=>[axis+Math.cos((j+u)*tau/16)*r,y,well+Math.sin((j+u)*tau/16)*r];
+    const points=[[0,2.76],[0,1.83],[.78,1.83],[.78,2.49],[.29,2.49],[.29,2.09],[.48,2.09]];
+    for(let i=1;i<points.length;i++){
+      const p=([u,r])=>at(u,r,-1.908);
+      k.beam(p(points[i-1]),p(points[i]),.087,.105,gilt);
     }
-  };
-  flower(16,.5,2.531,-2.274,.159,malachite);
-  flower(16,0,2.161,-2.392,.283,'gold');
-  flower(8,.5,1.344,-2.556,.337,lacquer);
+    k.beam(at(0,1.83,-1.908),at(0,.48,-2.151),.072,.113,leaf);
+  }
   lathe(k,axis,well,32,[
     [-1.493,.496],[-2.32,.501,'bronze'],[-2.402,.615,leaf],[-2.562,.623,malachite,.057],
     [-2.611,.512,gilt],[-2.606,.395,'bronze'],[-2.709,.38,'lamp'],
@@ -404,5 +364,5 @@ export function palaceCanopy(k){
   }
   frame(k);
   for(let i=0;i<8;i++)octagon(k,i);
-  rosette(k);
+  ceilingLamp(k);
 }

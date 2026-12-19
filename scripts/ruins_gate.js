@@ -1,4 +1,4 @@
-import { scree, slipped, snapped } from './ruins_wreckage.js';
+import { scree, slipped, snapped } from './ruins_wreckage.js?v=palace-1';
 // Three open passages. Worn lacquer, dislodged rafter tails and the surviving
 // door leaves follow the same mortises as the intact parts of the gate.
 const S=[-1,1],pi=Math.PI;

@@ -1,7 +1,8 @@
+import {squareDing} from './ruins_regalia.js?v=palace-1';
 // The east walk has lost the middle roof bays. Its southern gable
 // came down outwards when the column at the garden end split.
-import {post,canopy} from './ruins_gate.js';
-import {scree,slipped,snapped} from './ruins_wreckage.js';
+import {post,canopy} from './ruins_gate.js?v=palace-1';
+import {scree,slipped,snapped} from './ruins_wreckage.js?v=palace-1';
 const signs=[-1,1],pi=Math.PI;
 const ash=['wood',0xbdb5a4],grey=['stone',0xbcb8a5],green=['bronze',0x91b59a];
 const fixed=(k,...args)=>{const b=k.hit(...args);b.walkable=false;return b;};
@@ -195,7 +196,7 @@ export function walls(k){
   }
 }
 
-// The old approach is marked by unlit votive lanterns. On each surviving
+// The old approach is marked by unlit stone lanterns. On each surviving
 // lantern the roof bears on four small posts, leaving genuine openings.
 function lantern(k,x,z,ruined){
   const part=(a,b,r,t,mat,n=8)=>k.pipe([x,a,z],[x,b,z],r,mat,n,t);
@@ -226,45 +227,6 @@ function lantern(k,x,z,ruined){
   fixed(k,x,h/2,z,.663,h,.663);
 }
 
-// Bronze tripod in the east apron. Hollow bowl with turned rim, ash,
-// pierced handles and a corroded belly. Keep the axis to the altar open.
-function vessel(k,x,z){
-  const a=(r,t,h)=>[x+r*Math.cos(t),h,z+r*Math.sin(t)];
-  const plate=(h,t,r,R,m)=>k.pipe([x,h,z],[x,t,z],r,m,16,R);
-  plate(0,.104,1.313,1.31,grey);plate(.104,.223,1.28,1.208,'stone');
-  for(let i=0;i<3;i++){
-    const t=i*2*pi/3+.51;
-    k.pipe(a(.789,t,.223),a(.783,t,.33),.179,'bronze',10,.158);
-    k.pipe(a(.783,t,.33),a(.671,t,.858),.127,'bronze',10,.18);
-    k.pipe(a(.671,t,.813),a(.577,t,1.01),.216,green,10,.223);
-  }
-  plate(.773,.97,.601,1.02,'bronze');plate(.97,1.279,1.02,1.096,'bronze');
-  plate(1.279,1.486,1.096,.961,green);plate(1.486,1.597,.961,.934,'bronze');
-  plate(1.594,1.607,.927,.927,['rock',0x736a5c]);
-  for(let i=0;i<32;i++){
-    const t=i*pi/16,b=t+pi/16;
-    k.face([a(.93,t,1.596),a(.998,t,1.736),a(.998,b,1.736),a(.93,b,1.596)],'bronze');
-    const u=a(1.04,t,1.13),v=a(1.094,t,1.13);
-    k.pipe(u,v,.059,i%5?'bronze':green,6,.042);
-    if(i%3!==1){
-      const f=.18+.58*fract(i*3);
-      k.pipe(a(f,t,1.60),a(f+.043,t,1.66+.121*fract(i*14)),.008,'dark',5);
-    }
-  }
-  for(const [h,r,t] of [[.975,1.012,.041],[1.274,1.091,.037],[1.475,.954,.036],[1.734,1.01,.071]])
-    k.ring(x,h,z,r,t,'bronze','y',26);
-  for(const s of signs){
-    const cx=x+s*1.19;
-    const points=[[.982,1.267],[1.34,1.594],[1.416,1.99],[1.324,2.219],[1.144,2.22],[1.077,2.064],[1.16,1.929]];
-    for(let i=0;i+1<points.length;i++){
-      const end=([r,h])=>[x+r*s,h,z];
-      k.beam(end(points[i]),end(points[i+1]),.182,.124,i%2?green:'bronze');
-    }
-    k.pipe([cx,2.21,z-.105],[cx,2.21,z+.105],.08,green,8);
-  }
-  fixed(k,x,.906,z,2.05,1.686,2.05);
-}
-
 function scatter(k,cx,cz,n,span){
   for(let i=1;i<=n;i++){
     const a=fract(i*31+cz)*pi*2,f=span*(.05+fract(i*12+cx)**1.6);
@@ -277,7 +239,7 @@ function scatter(k,cx,cz,n,span){
   }
 }
 
-export function relics(k){
+export function courtDetails(k){
   for(const s of signs){
     lantern(k,s*5.92,30.21,s<0);
     lantern(k,s*3.92,13.52,s>0);
@@ -285,7 +247,7 @@ export function relics(k){
     for(const [x,z] of [[7.54,22.46],[6.34,27.74],[6.54,-6.51],[4.0,13.56],[24.11,24.52],[9.2,-21.66]])
       scatter(k,s*x,z,23,1.17);
   }
-  vessel(k,5.56,5.87);
+  squareDing(k,5.56,0,5.87,1);
   for(const [x,z] of [[-9.47,3.72],[9.34,6.03],[22.69,-.25],[13.77,21.13],[-15.14,29.1]]){
     // Isolated ends of fallen purlins lie in the remains of their tile bed.
     scatter(k,x,z,56,2.5);

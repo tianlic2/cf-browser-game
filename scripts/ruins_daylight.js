@@ -1,5 +1,5 @@
 // Light through the collapsed bay. A single CPU projection of the actual
-// roof, sculpture and joinery records the first hit seen from the sun.
+// roof, screen and joinery records the first hit seen from the sun.
 // No second scene, shadow pass or camera render target.
 import * as T from 'three';
 
@@ -110,7 +110,7 @@ export function hallDaylight(root,sun){
   const slope=new T.Vector2(sun[0]/sun[1],sun[2]/sun[1]);
   root.updateMatrixWorld(true);
   const parts=[...root.getObjectByName('ruins-sanctum').children,...root.getObjectByName('ruins-library').children,
-    root.getObjectByName('ruins-shrine-paint'),root.getObjectByName('ruins-clay-scan')];
+    root.getObjectByName('ruins-landscape')];
   const uniforms={hallSlope:{value:slope},hallDaylight:{value:projectHall(parts,slope)}};
   dustyAir(root,uniforms);
   const points=[];

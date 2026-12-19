@@ -1,6 +1,6 @@
 // Interior carpentry. The rear bent and central posts of frame() still
 // stand. The south-west hip has taken the front corner of the coffer with
-// it, so there is an uninterrupted path from the roof opening to the icon.
+// it, so there is an uninterrupted path from the roof opening to the screen.
 const rear=-17.34,front=-10.66,axis=-14,post=4.44;
 const ends=[-1,1];
 const oxblood=['red',0xc3aa9b],soot=['wood',0x795e50],pine=['wood',0xd3b088];
@@ -98,23 +98,16 @@ function coffer(k){
       k.beam(at(t,1.266,8.984),at(t,1.268,9.119),.127,.135,pine);
     }
     // The inner field is not a disc decal. The inclining staves meet a
-    // turned boss, framing two offset courses of carved lotus leaves.
+    // turned boss, framing a stepped key pattern.
     k.face([at(a,1.125,9.171),at(b,1.125,9.171),at(b,.85,9.372),at(a,.85,9.372)],'teal');
     rail(.877,9.353,.115,.14,'red');
     k.beam(at(a,1.157,9.143),at(a,.86,9.371),.08,.102,pine);
   }
   k.pipe(at(0,0,9.36),at(0,0,9.465),.841,soot,16);
-  for(let i=0;i<16;i++){
-    const outer=i%2===0;
-    const leaf=(t,u)=>{
-      const belly=Math.sin(Math.PI*t);
-      const y=9.204+t*.167-belly*(outer?.082:.15)+.067*u*u*belly;
-      return at(.5*i+.357*belly*u,.117+t*(outer?.7:.536),y);
-    };
-    for(let j=0;j<5;j++)for(const s of ends){
-      const t=j*.2,b=t+.2;
-      k.face([leaf(t,s),leaf(b,s),leaf(b,0),leaf(t,0)],outer?(s>0?'teal':blue):(s>0?ochre:'bronze'));
-    }
+  for(let i=0;i<8;i++){
+    for(const [a,b,r] of [[0,.69,.72],[.32,1,.49],[0,.69,.31]])
+      k.beam(at(i+a,r,9.32),at(i+b,r,9.32),.049,.093,ochre);
+    for(const t of [.32,.69])k.beam(at(i+t,.31,9.32),at(i+t,.72,9.32),.039,.087,'teal');
   }
   k.pipe(at(0,0,9.197),at(0,0,9.37),.181,oxblood,12,.223);
   k.pipe(at(0,0,9.054),at(0,0,9.21),.088,ochre,12,.193);
@@ -143,7 +136,7 @@ function joists(k){
   }
 }
 
-export function shrineRafters(k){
+export function hallRafters(k){
   bent(k);
   joists(k);
   coffer(k);

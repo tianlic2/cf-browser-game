@@ -52,7 +52,7 @@
   /* Keep the drifting artwork out of the loading dialog's scroll area. */
   position:fixed;
   /* Keep the lobby still underneath on a slow or failed artwork request. */
-  background-image:url("../assets/ui/field/ruins-dawn.webp"),var(--map-poster);
+  background-image:url("../assets/ui/field/ruins-dawn.webp?v=palace-1"),var(--map-poster);
   background-position:56% 44%,center
 }
 #bootScreen:after,#mapLoadScreen:after,#nicknameGate:after,#menu.ops:after {

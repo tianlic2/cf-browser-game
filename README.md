@@ -2,13 +2,13 @@
 
 [在线游玩](https://tianlic2.github.io/cf-browser-game/) · [自制公开版说明](ORIGINAL_BUILD.md) · [地图更新记录](PUBLIC_RELEASE.md)
 
-## 霜林荒寺 · 团队竞技
+## 霜林遗宫 · 团队竞技
 
-在深秋山寺与电脑队伍交战。穿过庭院和藏经楼，沿西侧钟楼石阶下行，沉水石窟深处藏着地下宫殿。佛像受击时会显现金色护盾，挡下枪弹、近战和爆炸伤害。
+深秋，山林中的皇家行宫已荒废多年。穿过庭院，借主殿的六扇山水屏风隐蔽身形，或从东侧藏书楼抢占高处。沿西侧钟楼下行，穿过沉水石窟，可经秘库绕入地宫。
 
 进入大厅，设置电脑人数和难度，在「我的仓库」查看背包，然后点击「开始游戏」。先达到 40 击杀的一方获胜。10 分钟结束时，比分领先的一方获胜。昵称和配装保存在当前浏览器中。
 
-![霜林荒寺](assets/map-posters/ruins.jpg)
+![霜林遗宫](assets/map-posters/ruins.jpg)
 
 ## 操作
 
@@ -30,6 +30,3 @@
 [地图与素材说明](PUBLIC_RELEASE.md) · [自制模型、声音与测试](ORIGINAL_BUILD.md)
 
 连杀播报选自 VoiceBosch 的 [WARLORD](https://voicebosch.itch.io/warlord-announcer-audio-pack)，经剪辑、均衡与电平调整，改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。手雷喊话、受击与爆炸录音及制作说明见[声音署名](audio/original/README.md)。
-
-- 主殿坐像、卧佛及展示坐像的[地图海报](assets/map-posters/ruins.jpg)使用或展示了 Scan the World 的 [Clay Seated Buddha at The British Museum, London](https://zenodo.org/records/21377428) 衍生作品，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 署名、非商业使用、相同方式共享。详见[原始许可](assets/lingyin/BUDDHA-SCAN-LICENSE.md)、[坐像改动](assets/lingyin/hall-preview/ruins-icon.md)和[卧佛改动](assets/lingyin/hall-preview/ruins-nirvana.md)。
-- [地宫主佛](assets/lingyin/hall-preview/ruins-palace.md)为独立建模。运行时使用分级几何、分区可见性和静态碰撞索引。

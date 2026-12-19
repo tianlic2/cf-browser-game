@@ -456,7 +456,7 @@ export class Lobby {
 
   /** 房间日志里的系统说明，保留 lobbyTicker 的既有接线。 */
   _renderTicker(text) {
-    const line = typeof text === "string" && text ? text : "暗潮行动 · 霜林荒寺 · 团队竞技";
+    const line = typeof text === "string" && text ? text : "暗潮行动 · 霜林遗宫 · 团队竞技";
     this._tickerEl.textContent = line;
   }
 }

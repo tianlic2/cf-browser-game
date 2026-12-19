@@ -1,38 +1,29 @@
 import * as T from 'three';
-import {palaceVisibility} from './ruins_palace_visibility.js';
+import {palaceVisibility} from './ruins_palace_visibility.js?v=palace-1';
 
-// Both caches see the actual temple meshes. Only stationary architecture
-// goes into the room probe. The lower pavement has its own reflected eye.
+// Only static architecture appears in the floor reflection. The lower pavement has its own reflected eye.
 // There are no screen effects, shadows or recursive reflectors in this pass.
 const stoneY=-16.2;
 const appearance={
   red:[.122,.019,.009],wood:[.089,.041,.024],dark:[.021,.014,.01],
   teal:[.021,.076,.07],brick:[.051,.041,.032],stone:[.274,.246,.195],
   bronze:[.22,.122,.039],gold:[.73,.462,.172],paving:[.122,.12,.112],
-  lamp:[14.8,5.4,1.28],jade:[.62,5.41,4.82],'ruins-burnished-icon':[.82,.497,.176]
+  lamp:[14.8,5.4,1.28],jade:[.62,5.41,4.82]
 };
 function proxyMaterial(key,field){
-  const light=key==='lamp'||key==='jade', gilded=key==='ruins-burnished-icon';
+  const light=key==='lamp'||key==='jade';
   return new T.ShaderMaterial({
-    name:'palace-transfer-'+key,side:T.DoubleSide,vertexColors:!gilded,
+    name:'palace-transfer-'+key,side:T.DoubleSide,vertexColors:true,
     uniforms:{baseTone:{value:new T.Vector3(...(appearance[key]||appearance.brick))},litVault:field},
-    defines:{SOURCE:light?1:0,ICON:gilded?1:0},
+    defines:{SOURCE:light?1:0},
     vertexShader:`
       varying vec3 pigment,pos,dir;
       uniform vec3 baseTone;
-      #if ICON
-        attribute vec4 _finish;
-      #endif
       void main(){
         vec4 world=modelMatrix*vec4(position,1.);
         pos=world.xyz;
         dir=mat3(modelMatrix)*normal;
-        #if ICON
-          float hair=step(.5,_finish.w)*(1.-step(.75,_finish.w));
-          pigment=baseTone*(.058+.34*_finish.r*_finish.r)*(1.-.97*hair);
-        #else
-          pigment=color*baseTone;
-        #endif
+        pigment=color*baseTone;
         gl_Position=projectionMatrix*viewMatrix*world;
       }`,
     fragmentShader:`
@@ -49,9 +40,6 @@ function proxyMaterial(key,field){
           float shade=max(0.,dot(n,lamp));
           vec3 rim=vec3(.096,.114,.141)*(.78+.38*n.y);
           vec3 local=vec3(1.1,.63,.286)*e*(.29+.9*shade);
-          #if ICON
-            local=local*.47+vec3(.86,.762,.539)*(.18+.91*max(0.,dot(n,vec3(-.6,.62,-.5))));
-          #endif
           gl_FragColor=vec4(pigment*(rim+local),1.);
         #endif
       }`
@@ -61,36 +49,27 @@ function proxyMaterial(key,field){
 export function hallOptics(group,uniforms){
   const mirror=new T.PerspectiveCamera(),space=new T.Scene();
   const materials=new Map(),proxies=new Map();
-  let icon;
-  // Each batch already has world coordinates. Only the seated image has
-  // a separate transform. Share its middle LOD even on a close approach.
   group.updateWorldMatrix(true,true);
   const cull=palaceVisibility(group);
   group.traverse(m=>{
-    if(!m.isMesh||m.material.transparent||!['ruins-palace-shell','ruins-processional-hall','ruins-lotus-ceiling','ruins-great-lotus','ruins-reliquary',
-      'ruins-votive-walls','ruins-palace'].includes(m.parent.name))return;
+    if(!m.isMesh||m.material.transparent||!['ruins-palace-shell','ruins-processional-hall','ruins-palace-coffer','ruins-throne','ruins-treasury',
+      'ruins-campaign-walls','ruins-palace'].includes(m.parent.name))return;
     const key=m.material.name;
-    if(!materials.has(key))materials.set(key,proxyMaterial(key,uniforms.litVault));
+    if(!materials.has(key))materials.set(key,key==='dragon'?m.material:proxyMaterial(key,uniforms.litVault));
     const o=new T.Mesh(m.geometry,materials.get(key));
     o.matrix.copy(m.matrixWorld);o.matrixAutoUpdate=false;
-    if(m.name==='ruins-palace-gilt-image')icon=o;
     proxies.set(m,o);space.add(o);
   });
   space.background=new T.Color(.013,.012,.014);
   const opt={type:T.HalfFloatType,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true};
   const floor=new T.WebGLRenderTarget(1,1,opt);
-  const room=new T.WebGLCubeRenderTarget(128,opt);
-  const probe=new T.CubeCamera(.12,72,room);
-  probe.position.set(2,-8.94,20.18);
-  probe.coordinateSystem=T.WebGLCoordinateSystem;
-  probe.updateCoordinateSystem();probe.updateMatrixWorld(true);
   const noPlanes=[];
   const up=new T.Vector3(0,1,0),dir=new T.Vector3(),prev=new T.Vector3(),look=new T.Vector3();
   const lastDir=new T.Vector3(),oldViewport=new T.Vector4(),oldScissor=new T.Vector4();
   const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4(),texMatrix=new T.Matrix4();
-  const state={frames:0,faces:0,failed:0,calls:0,tris:0,limited:false};
-  const floorMap={value:null},roomMap={value:null},gain={value:0},metalGain={value:0};
-  Object.assign(uniforms,{floorMap,roomMap,floorProjection:{value:texMatrix},floorGain:gain,metalGain});
+  const state={frames:0,failed:0,calls:0,tris:0,limited:false};
+  const floorMap={value:null},gain={value:0};
+  Object.assign(uniforms,{floorMap,floorProjection:{value:texMatrix},floorGain:gain});
   let last=-Infinity,scale=0,slow=0,cooldown=0;
   function projection(camera){
     const eye=camera.position;
@@ -123,10 +102,10 @@ export function hallOptics(group,uniforms){
     camera.updateWorldMatrix(true,false);
     cull(camera);
     if(y> -3.45||!renderer.extensions.has('EXT_color_buffer_float'))return suspend();
-    // The driver can discard both render targets on a lost context.
+    // The driver can discard the render target on a lost context.
     // Rebuild once the renderer has restored its internal state.
     if(renderer.getContext().isContextLost()){
-      state.faces=0;metalGain.value=0;roomMap.value=floorMap.value=null;
+      floorMap.value=null;
       return suspend();
     }
     const now=performance.now()*.001;
@@ -140,13 +119,11 @@ export function hallOptics(group,uniforms){
     // One plane runs through the open west doorway. Fade at the far
     // limits of both floors, including frames that reuse the last capture.
     const hall=Math.min(x+16.45,20.45-x,z+13.5,33.25-z);
-    const chapel=Math.min(x+29.45,-14.6-x,z-2.9,17.08-z);
-    const feather=T.MathUtils.smoothstep(Math.max(hall,chapel),0,.89)
+    const treasury=Math.min(x+29.45,-14.6-x,z-2.9,17.08-z);
+    const feather=T.MathUtils.smoothstep(Math.max(hall,treasury),0,.89)
       *T.MathUtils.smoothstep(1/Math.hypot(1,zoom)+.04-dir.y,0,.08);
     const visible=feather>0&&y>stoneY+.11;
-    const needFace=state.faces<6;
-    if(!visible)suspend();
-    if(!visible&&!needFace)return;
+    if(!visible)return suspend();
     const width=Math.min(state.limited?448:768,Math.max(256,Math.round(targetWidth/96)*48));
     const height=Math.min(768,Math.max(128,Math.round(width*targetHeight/Math.max(1,targetWidth))));
     const shift=prev.distanceToSquared(camera.position),turn=lastDir.dot(dir);
@@ -156,9 +133,8 @@ export function hallOptics(group,uniforms){
     // during pure rotation. Stay well inside the overscan, even when scoped.
     const angle=.045/Math.max(1,zoom,Math.abs(camera.projectionMatrix.elements[0]));
     const moved=shift>.00008||turn<1-.5*angle*angle;
-    const renderFloor=visible&&(dirty||(moved&&now-last>1/(state.limited?12:24)));
-    if(!renderFloor&&visible)gain.value=feather;
-    if(!renderFloor&&!needFace)return;
+    const renderFloor=dirty||(moved&&now-last>1/(state.limited?12:24));
+    if(!renderFloor){gain.value=feather;return;}
     const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel();
     const clear=renderer.autoClear,scissor=renderer.getScissorTest(),xr=renderer.xr.enabled;
     const shadows=renderer.shadowMap.enabled,clipPlanes=renderer.clippingPlanes;
@@ -168,26 +144,13 @@ export function hallOptics(group,uniforms){
     try{
       renderer.xr.enabled=false;renderer.autoClear=true;renderer.shadowMap.enabled=false;
       renderer.clippingPlanes=noPlanes;
-      if(needFace){
-        // One cubemap face per frame on the way down, shared for all visits.
-        for(const o of proxies.values())o.visible=o!==icon;
-        do{
-          const i=state.faces;
-          room.texture.generateMipmaps=i===5;
-          renderer.setRenderTarget(room,i);renderer.render(space,probe.children[i]);
-          state.faces++;
-        }while(force&&state.faces<6);
-        if(state.faces===6){roomMap.value=room.texture;metalGain.value=1;}
-      }
-      if(renderFloor){
-        if(!projection(camera))return suspend();
-        cull(mirror,proxies);
-        floor.setSize(width,height);renderer.setRenderTarget(floor);
-        renderer.render(space,mirror);
-        floorMap.value=floor.texture;
-        gain.value=feather;last=now;scale=zoom;prev.copy(camera.position);lastDir.copy(dir);state.frames++;
-        state.calls=before.calls-calls;state.tris=before.triangles-tris;
-      }
+      if(!projection(camera))return suspend();
+      cull(mirror,proxies);
+      floor.setSize(width,height);renderer.setRenderTarget(floor);
+      renderer.render(space,mirror);
+      floorMap.value=floor.texture;
+      gain.value=feather;last=now;scale=zoom;prev.copy(camera.position);lastDir.copy(dir);state.frames++;
+      state.calls=before.calls-calls;state.tris=before.triangles-tris;
     }catch(err){
       suspend();cooldown=now+3;
       if(++state.failed===1)console.warn('Palace reflection suspended',err);

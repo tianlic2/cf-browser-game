@@ -1,4 +1,4 @@
-// Walkable high ambulatory surrounding the offering court. The long
+// Walkable high ambulatory surrounding the audience court. The long
 // stairs open on opposite sides, making the two flank routes asymmetric.
 const y=-11.52,f=-16.2,sides=[-1,1],shade=['stone',0x716b64],light=['stone',0xffeed2];
 export function palaceGallery(k,m){
@@ -43,8 +43,7 @@ export function palaceGallery(k,m){
   for(const x of [-13.56,17.56])k.box(x,y-.442,11.89,.444,.364,41.51,'red');
   for(const z of [-4.64,30.08])k.box(2,y-.442,z,35.54,.445,.421,'teal');
 
-  // Shared corner newels have a flared shoe and a square neck. The
-  // folded leaves open away from the tip, exposing the inner lotus bud.
+  // Chamfered stone posts with stepped caps.
   const limestone=['stone',0xfff8e6],worn=['stone',0xc9bca5],cut=['stone',0x9e9589];
   const posts=[];
   function newel([x,b,z],lit){
@@ -73,69 +72,19 @@ export function palaceGallery(k,m){
       lamp(x,b+1.427,z,.371);
       return;
     }
-    // A turned lotus finial. Flutes deepen at the shoulder and die
-    // into a rounded crown. Use more facets along the entrance stair.
-    const lobes=chamfer?6:4,segments=lobes*(chamfer?4:2);
-    const profile=chamfer?
-      [[1.05,.073,0],[1.072,.081,0,cut],[1.09,.074,0,worn],[1.124,.109,.011,light],
-       [1.151,.121,.015,limestone],[1.184,.113,.022,light],[1.208,.081,.016,limestone],
-       [1.236,.049,.006,worn],[1.249,.021,.001,limestone],[1.251,0,0,light]]:
-      [[1.05,.062,0],[1.092,.082,.014,worn],[1.145,.122,.026,limestone],
-       [1.193,.104,.03,light],[1.234,.049,.011,worn],[1.246,0,0,limestone]];
-    let last;
-    for(const [h,r,cutDepth,material] of profile){
-      const row=Array.from({length:segments},(_,j)=>{
-        const a=j*Math.PI*2/segments;
-        const indent=cutDepth*(.5+.5*Math.cos(lobes*a))**2;
-        return [x+Math.cos(a)*(r-indent),b+h-indent*.59,z+Math.sin(a)*(r-indent)];
-      });
-      if(last)for(let j=0;j<segments;j++){
-        const n=(j+1)%segments;
-        k.face(r?[last[j],row[j],row[n],last[n]]:[last[j],row[j],last[n]],material);
-      }
-      last=row;
-    }
+    k.box(x,b+1.087,z,.226,.083,.226,worn);
+    k.box(x,b+1.156,z,.167,.061,.167,limestone);
   }
-  // Centre blossom and two stems carved in one stone. On the main
-  // flight a recessed backing remains behind the relief. The gallery
-  // carving is pierced so the lower hall is visible through the leaves.
   function relief(p,span,solid){
     const half=span*.5-.093;
-    const pos=(u,v,d)=>p(u*half,v,d);
-    if(solid){
-      for(const s of sides)k.face([pos(-1,.167,.034*s),pos(1,.167,.034*s),
-        pos(1,.624,.034*s),pos(-1,.624,.034*s)],cut);
-    }
-    const rad=Math.min(half*.41,.252);
-    const flower=(t,r,d)=>p(Math.cos(t*Math.PI/4)*rad*r,.393+.234*Math.sin(t*Math.PI/4)*r,d);
-    const depth=solid?.035:0;
-    for(let j=0;j<8;j++){
-      const a=flower(j-.5,.52,0),b=flower(j+.5,.52,0),tip=flower(j,1,0);
-      for(const s of sides){
-        const ridge=flower(j,.596,s*(depth+.05)),heart=flower(0,0,s*(depth+.057));
-        k.face([a,tip,ridge],light);k.face([ridge,tip,b],limestone);
-        k.face([a,ridge,heart],worn);k.face([heart,ridge,b],light);
-      }
-    }
-    for(const s of sides){
-      // The section is lenticular. A shared edge closes each side,
-      // keeping the scroll readable from the hall and from the gallery.
-      const stem=(path,tip=false)=>{
-        let last;
-        for(const [u,v,w,d] of path){
-          const ring=[pos(s*u,v-w,0),pos(s*u,v,d),pos(s*u,v+w,0),pos(s*u,v,-d)];
-          if(last)for(let j=0;j<4;j++){
-            const n=(j+1)%4;
-            k.face([last[j],ring[j],ring[n],last[n]],j===1||j===2?light:worn);
-          }
-          last=ring;
-        }
-        if(tip)k.face(last,worn);
-      };
-      stem([[.15,.41,.066,.06],[.39,.277,.071,.07],[.599,.22,.076,.077],
-        [.827,.338,.071,.069],[1,.333,.057,.049]]);
-      stem([[.508,.263,.047,.057],[.519,.481,.077,.075],[.725,.563,.074,.072],
-        [.804,.449,.016,.037]],true);
+    if(solid)for(const s of sides)k.face([p(-half,.167,.034*s),p(half,.167,.034*s),
+      p(half,.624,.034*s),p(-half,.624,.034*s)],cut);
+    const line=[[-1,.384],[-.82,.384],[-.82,.524],[-.38,.524],[-.38,.293],
+      [-.61,.293],[-.61,.384],[-.49,.384]];
+    for(const s of sides)for(const face of (solid?sides:[0])){
+      const pt=([u,v])=>p(s*u*half,v,face*.045);
+      for(let i=1;i<line.length;i++)k.beam(pt(line[i-1]),pt(line[i]),.046,.067,worn);
+      for(const h of [.188,.619])k.beam(pt([0,h]),pt([.291,.403]),.055,.071,light);
     }
   }
   function rail(x,z,X,Z,h=y,H=h,glow=false){
@@ -211,33 +160,18 @@ export function palaceGallery(k,m){
   }
 }
 
-// Bronze cloisonné following the ceiling's eight-fold lotus, flush with
-// the paving. A second ring of fine stems is set into the outer band.
+// Square key-fret border set flush in the polished flags.
 export function inlay(k){
-  const gold=['gold',0xe1bc78],dark=['stone',0x3b5555];
-  const at=(a,r,h)=>[2+Math.cos(a)*r,f+h,10+Math.sin(a)*r];
-  function annulus(r,R,h,mat,n=112){
-    for(let i=0;i<n;i++){
-      const a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n;
-      k.face([at(a,r,h),at(a,R,h),at(b,R,h),at(b,r,h)],mat);
+  for(const side of sides)for(const across of [false,true]){
+    const point=(u,d)=>across?[2+side*d,f+.007,10+u]:[2+u,f+.007,10+side*d];
+    for(const r of [2.493,2.575,3.055,3.146])
+      k.beam(point(-r,r),point(r,r),.031,.012,'gold');
+    for(let i=-4;i<=4;i++){
+      const at=(u,d)=>point(i*.541+u,2.644+d);
+      const run=[[-.264,.009],[.242,.009],[.242,.333],[-.213,.333],[-.213,.131],[.082,.131],[.082,.213]];
+      for(let j=1;j<run.length;j++)k.beam(at(...run[j-1]),at(...run[j]),.034,.012,'bronze');
     }
   }
-  annulus(0,3.16,.004,dark);
-  for(const [r,R] of [[.06,.39],[.49,.53],[2.435,2.481],[2.512,2.57],[3.03,3.072],[3.11,3.163]])annulus(r,R,.009,gold);
-  function lotus(count,inner,outer,width,phase,h){
-    for(let i=0;i<count;i++){
-      const center=(i+phase)*2*Math.PI/count;
-      const profile=(s,u,t)=>at(center+s*width*Math.sin(Math.PI*u)**.72*t,inner+(outer-inner)*u,h+.001*t);
-      for(const s of sides)for(let j=0;j<9;j++){
-        const a=j/9,b=(j+1)/9;
-        for(const [m,n,mat] of [[0,.077,gold],[.077,.874,'bronze'],[.874,1,gold]]){
-          k.face([profile(s,a,m),profile(s,b,m),profile(s,b,n),profile(s,a,n)],mat);
-        }
-      }
-    }
-  }
-  lotus(16,1.12,2.39,.179,.5,.008);lotus(8,.58,1.917,.33,0,.014);
-  lotus(48,2.625,2.981,.055,.5,.009);
   for(const s of sides){
     k.box(2+s*3.32,f+.004,10.64,.054,.008,9.32,'bronze');
     k.box(2+s*3.485,f+.004,10.64,.016,.007,9.32,'gold');
@@ -273,9 +207,9 @@ export function returnGate(k,{lamp}){
     k.box(2,y+h,-8.673,35.94,b,d,mat);
 }
 
-// The rear niche houses a vertical turning scripture cabinet in a
+// The rear niche houses a vertical rotating archive in a
 // fixed yoke. Its circular collision stays valid through the full turn.
-export function sutraVault(k,{lamp},flush){
+export function recordVault(k,{lamp},flush){
   const z=37.36;
   for(const side of sides){
     for(let j=0;j<4;j++){
@@ -287,9 +221,9 @@ export function sutraVault(k,{lamp},flush){
         k.box(x,h,37.841,1.73,.087,.374,'red');
         for(let m=-1;m<=1;m++){
           const u=x+.48*m;
-          k.pipe([u,h+.052,37.837],[u,h+.173,37.837],.073,'gold',8,.128);
-          k.pipe([u,h+.175,37.837],[u,h+.256,37.837],.128,'bronze',8,.089);
-          k.pipe([u,h+.26,37.837],[u,h+.377,37.837],.033,'lamp',6,.009);
+          k.box(u,h+.224,37.804,.442,.341,.318,(i+m)%2?'wood':'dark');
+          k.box(u,h+.224,37.637,.171,.094,.019,'bronze');
+          k.box(u,h+.224,37.619,.071,.024,.027,'gold');
         }
       }
       k.hit(x,f+2.348,38.073,1.78,4.693,.798).walkable=false;
@@ -317,31 +251,20 @@ export function sutraVault(k,{lamp},flush){
   }
   k.hit(2,f+1.99,z,1.672,3.98,1.672).walkable=false;
   flush('lamps');
-  const drum=(a,b,r,m,t=r)=>k.pipe([0,a,0],[0,b,0],r,m,32,t);
-  drum(-1.578,1.578,.746,'red');
-  for(const s of sides){
-    for(const [u,h,r,mat] of [[1.51,.083,.821,'gold'],[1.354,.166,.786,'bronze'],
-      [1.203,.07,.756,'gold'],[.829,.063,.78,'bronze'],[.721,.026,.765,'gold']])
-      drum(s*u-h/2,s*u+h/2,r,mat);
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8;
-      const p=(v,h,r)=>[r*Math.cos(a+v),s*h,r*Math.sin(a+v)];
-      const heart=p(0,1.14,.803);
-      for(const t of sides)k.face([heart,p(0,.897,.745),p(.152*t,1.097,.767),p(0,1.33,.749)],t>0?'gold':'bronze');
+  // Eight columns of file drawers rotate on the original spindle.
+  k.pipe([0,-1.578,0],[0,1.578,0],.729,'dark',8);
+  for(let j=0;j<8;j++){
+    const a=(j+.5)*Math.PI/4;
+    const box=(y,r,w,h,d,m)=>k.box(Math.sin(a)*r,y,Math.cos(a)*r,w,h,d,m,a);
+    for(let i=-3;i<=3;i++){
+      const y=i*.43;
+      box(y,.699,.542,.404,.104,(i+j)%2?'teal':'red');
+      box(y,.761,.226,.126,.036,'bronze');
+      box(y,.794,.132,.048,.037,'gold');
     }
   }
-  for(let i=0;i<8;i++){
-    const a=i*Math.PI/4,q=(u,h,r=.762)=>[r*Math.cos(a+u),h,r*Math.sin(a+u)];
-    for(let j=0;j<8;j++){
-      const b=j*Math.PI/4,c=(j+1)*Math.PI/4;
-      const points=(t,r)=>q(Math.cos(t)*r,Math.sin(t)*r*.93,.787);
-      k.beam(points(b,.322),points(c,.322),.038,.041,'gold');
-      k.beam(points(b,.068),points(b,.295),.033,.033,'bronze');
-    }
-    k.pipe(q(0,0,.721),q(0,0,.83),.086,'gold',10,.059);
-    k.pipe(q(.389,-.63),q(.389,.63),.018,'gold',5);
-  }
-  const wheel=flush('sutra-wheel');
+  for(const s of sides)k.pipe([0,s*1.5,0],[0,s*1.591,0],.827,'bronze',16);
+  const wheel=flush('archive-drum');
   wheel.position.set(2,f+1.988,z);
   return wheel;
 }

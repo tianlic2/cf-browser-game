@@ -1,6 +1,6 @@
-// A flooded rock-cut shrine under the bell court. Measurements in metres.
+// A flooded rock gallery under the bell court. Measurements in metres.
 // South steps descend towards -Z. The return to the pine court sits east
-// of the open light well so that the statue is revealed across the pool.
+// of the open light well so that the rock wall is revealed across the pool.
 import * as T from 'three';
 
 const floor=-3.24,water=-3.105,wet=['stone',0x7b9596],chalk=['stone',0xc4c6af],
@@ -223,7 +223,7 @@ function rockwork(k,r){
   }
   mass(-20.8,-4.83,3.4,2.66); mass(-15.2,-5.265,3.4,3.53);
   mass(-19.635,-19.118,5.73,.764); mass(-14.035,-19.118,1.07,.764);
-  // Two jambs opposite the reclining figure. The dry threshold and
+  // Two jambs opposite the western cliffs. The dry threshold and
   // descending gallery continue from this actual opening in the rock.
   mass(-13.713,(-18.755-13.2)/2,.426,18.755-13.2);
   mass(-13.713,(-10.2-7.005)/2,.426,10.2-7.005);
@@ -267,8 +267,21 @@ function rockwork(k,r){
       for(let j=0;j<5;j++)outcrop(x,floor+.25+.58*j,face,.63,.455,.321,j%2?'rock':vein);
     }
   }
-  // Keep the original solid extent of the niche.
-  fixed(k,-20.596,-1.852,-12.03,2.98,2.79,11.46);
+  // One real shelf with a walkable lip, then staggered collapsed rock.
+  k.hit(-20.596,(floor-2.98)/2,-12.03,2.98,-2.98-floor,11.46);
+  for(let i=0;i<9;i++){
+    const z=-17.76+(i+.5)*11.46/9,depth=11.46/9;
+    const width=1.59+.53*Math.sin(3.6*i)+.33;
+    const h=2.13+.41*Math.sin(4.14*i);
+    const x=-22.1+width/2;
+    fixed(k,x,-2.98+h/2,z,width,h,depth);
+    const courses=4+i%2;
+    for(let j=0;j<courses;j++){
+      const v=h/courses;
+      ashlar(k,x,-2.98+j*v,z,width,v,depth,[slate,vein,wet,soil][(i+j)%4],r,.117);
+    }
+    outcrop(x,-2.99+h,z,width*.42,.31,depth*.41,vein);
+  }
   // Separate the stream used for weathering from that of the wall roots.
   let seed=9017;
   const pick=(a,b)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
@@ -353,82 +366,7 @@ function rockwork(k,r){
   root([-17.68,-.084,-10.8],[-17.86,-.564,-10.91],.052,0,.9);
 }
 
-// The wall behind the pool is shallow. Project the actual figure once
-// along +X, keeping the nearest stone and the silhouette. The water below
-// intersects this relief with a reflected viewing ray, not a second scene.
-function relief(group){
-  const w=512,h=128,n=w*h,depth=new Float32Array(n),rgba=new Uint8Array(4*n);
-  group.traverse(mesh=>{
-    if(!mesh.isMesh)return;
-    const {position:p,normal,_visibility:light,_carving:cut}=mesh.geometry.attributes;
-    const id=mesh.geometry.index.array;
-    const points=Array.from({length:p.count},(_,i)=>{
-      const key=Math.max(0,normal.getY(i)*.8+normal.getX(i)*.55+normal.getZ(i)*.27);
-      const diffuse=(.23+.77*key*light.getY(i))*(.18+.82*light.getX(i));
-      const stone=diffuse*(1-.73*cut.getY(i))*cut.getW(i);
-      return [(p.getZ(i)+18)/12*w,(p.getY(i)-water)/3.2*h,p.getX(i)+22.5,stone,cut.getZ(i)*stone];
-    });
-    for(let i=0;i<id.length;i+=3){
-      const a=points[id[i]],b=points[id[i+1]],c=points[id[i+2]];
-      const ax=a[0]-c[0],ay=a[1]-c[1],bx=b[0]-c[0],by=b[1]-c[1];
-      const den=ax*by-ay*bx;
-      if(Math.abs(den)<1e-6)continue;
-      const l=Math.max(0,Math.ceil(c[0]+Math.min(0,ax,bx))),u=Math.min(w-1,Math.floor(c[0]+Math.max(0,ax,bx)));
-      const v=Math.max(0,Math.ceil(c[1]+Math.min(0,ay,by))),t=Math.min(h-1,Math.floor(c[1]+Math.max(0,ay,by)));
-      for(let j=v;j<=t;j++)for(let m=l;m<=u;m++){
-        const x=m-c[0],y=j-c[1],fa=(x*by-y*bx)/den,fb=(y*ax-x*ay)/den,fc=1-fa-fb;
-        if(Math.min(fa,fb,fc)<0)continue;
-        const k=j*w+m,d=fa*a[2]+fb*b[2]+fc*c[2];
-        if(depth[k]>d)continue;
-        depth[k]=d;rgba[4*k]=Math.min(255,d*64);
-        rgba[4*k+1]=Math.min(255,(fa*a[3]+fb*b[3]+fc*c[3])*248);
-        rgba[4*k+2]=Math.min(255,(fa*a[4]+fb*b[4]+fc*c[4])*248);
-        rgba[4*k+3]=255;
-      }
-    }
-  });
-  const t=new T.DataTexture(rgba,w,h);
-  t.magFilter=T.LinearFilter;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
-  return t;
-}
-
-// Project the underside of the actual carved figure onto the stone bed.
-// Restrict to the first half metre: the higher parts of the figure already
-// cast conventional shadows. At the plinth, height controls the penumbra.
-function underside(figure){
-  const w=512,h=128,mask=new Uint8Array(w*h);
-  figure?.traverse(mesh=>{
-    if(!mesh.isMesh)return;
-    const g=mesh.geometry,p=g.attributes.position,id=g.index?.array;
-    for(let i=0;i<(id?.length??p.count);i+=3){
-      const a=id?id[i]:i,b=id?id[i+1]:i+1,c=id?id[i+2]:i+2;
-      const ya=p.getY(a),yb=p.getY(b),yc=p.getY(c);
-      if(Math.min(ya,yb,yc)>-2.48)continue;
-      const u=(p.getZ(a)+18)*w/12-.5,v=(p.getX(a)+22.25)*h/3.5-.5;
-      const bx=(p.getZ(b)-p.getZ(a))*w/12,by=(p.getX(b)-p.getX(a))*h/3.5;
-      const cx=(p.getZ(c)-p.getZ(a))*w/12,cy=(p.getX(c)-p.getX(a))*h/3.5;
-      const den=bx*cy-by*cx;
-      if(Math.abs(den)<1e-7)continue;
-      const l=Math.max(0,Math.ceil(u+Math.min(0,bx,cx))),r=Math.min(w-1,u+Math.max(0,bx,cx));
-      const t=Math.max(0,Math.ceil(v+Math.min(0,by,cy))),d=Math.min(h-1,v+Math.max(0,by,cy));
-      for(let y=t;y<=d;y++)for(let x=l;x<=r;x++){
-        const f=((x-u)*cy-(y-v)*cx)/den,s=((y-v)*bx-(x-u)*by)/den;
-        if(f<0||s<0||f+s>1)continue;
-        const gap=Math.max(0,2.98+ya+(yb-ya)*f+(yc-ya)*s);
-        mask[x+y*w]=Math.max(mask[x+y*w],255*Math.exp(-gap*6));
-      }
-    }
-  });
-  const tex=new T.DataTexture(mask,w,h,T.RedFormat);
-  tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
-  tex.generateMipmaps=true;tex.needsUpdate=true;
-  return tex;
-}
-
-// Keep the court's grain and weathering. Only the masonry below this
-// cut receives the cool bounce from the well and a low glossy tide line.
 function seepage(grotto){
-  const contact=underside(grotto.parent.getObjectByName('ruins-reclining'));
   for(const mesh of grotto.children){
     const base=mesh.material;
     if(base.name!=='rock'&&base.name!=='stone')continue;
@@ -436,8 +374,7 @@ function seepage(grotto){
     m.customProgramCacheKey=()=>base.customProgramCacheKey()+'-well-limestone';
     m.onBeforeCompile=(shader,renderer)=>{
       base.onBeforeCompile(shader,renderer);
-      shader.uniforms.bedContact={value:contact};
-      shader.fragmentShader='uniform sampler2D bedContact;\n'+shader.fragmentShader
+      shader.fragmentShader=shader.fragmentShader
         .replace('vec4 grit=texture2D',`
           // The exposed shelf weathers along its drainage paths, not in
           // vertical streaks projected from the adjoining wall.
@@ -473,18 +410,6 @@ function seepage(grotto){
           reflectedLight.indirectDiffuse+=diffuseColor.rgb*below*
             (cool+vec3(.149,.34,.32)*spill*max(0.,wallN.y-wallN.x*.54));
           reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.57,.73,.82),below);
-          if(shelf>.5){
-            vec2 coord=(loc.zx+vec2(18.,22.25))/vec2(12.,3.5);
-            float contact=.56*textureLod(bedContact,coord,1.35).r
-              +.30*textureLod(bedContact,coord,3.06).r+.14*textureLod(bedContact,coord,4.).r;
-            float clear=1.-.94*contact;
-            reflectedLight.indirectDiffuse+=diffuseColor.rgb*
-              (vec3(.172,.29,.27)*max(0.,wallN.x)+vec3(.284,.31,.298)*max(0.,wallN.y));
-            reflectedLight.indirectDiffuse*=clear;
-            reflectedLight.directDiffuse*=clear;
-            reflectedLight.indirectSpecular*=clear;
-            reflectedLight.directSpecular*=clear;
-          }
         `);
     };
     mesh.material=m;
@@ -539,8 +464,7 @@ function floatingLeaves(root,r){
 
 function pool(root,r){
   const wakes=Array.from({length:4},()=>new T.Vector3(-16,-11,-10));
-  const figure=root.getObjectByName('ruins-reclining');
-  const uniforms={time:{value:0},wakes:{value:wakes},image:{value:figure?relief(figure):null}};
+  const uniforms={time:{value:0},wakes:{value:wakes}};
   // The bright opening in the vault shares coordinates with the deck
   // cut-out. Rays towards the far cheek return dark stone instead of sky.
   const material=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
@@ -554,7 +478,6 @@ function pool(root,r){
       varying vec3 p;
       uniform float time;
       uniform vec3 wakes[4];
-      uniform sampler2D image;
       vec2 ripple(vec2 center,float t,float scale){
         vec2 d=p.xz-center;
         float l=length(d),u=l-t*scale,phase=u*49.;
@@ -563,12 +486,6 @@ function pool(root,r){
       float openSky(vec2 q){
         vec2 dist=min(q-vec2(-21.93,-17.72),vec2(-17.8,-9.8)-q);
         return smoothstep(-.21,.36,min(dist.x,dist.y));
-      }
-      vec4 readRelief(vec2 q){
-        vec2 uv=(q+vec2(18.,3.105))/vec2(12.,3.2);
-        vec4 colour=texture2D(image,uv);
-        colour.a*=step(0.,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
-        return colour;
       }
       void main(){
         vec2 u=p.xz;
@@ -582,13 +499,10 @@ function pool(root,r){
         vec2 ceiling=u+ray.xz*2.755/max(.054,ray.y);
         float sky=openSky(ceiling);
         vec3 reflection=mix(vec3(.022,.05,.046),vec3(.361,.519,.59),sky);
-        float h=max(.025,-ray.x);
-        vec4 shape=readRelief(p.zy+ray.zy*max(.0,p.x+19.85)/h);
-        float wall=mix(-19.85,shape.r*4.-22.5,shape.a*.61);
-        shape=readRelief(p.zy+ray.zy*max(0.,p.x-wall)/h);
-        float mask=shape.a*smoothstep(.06,.34,-ray.x);
-        vec3 stone=vec3(.014,.019,.018)+shape.g*vec3(.33,.296,.253)+shape.b*vec3(.044,-.037,-.088);
-        reflection=mix(reflection,stone,mask);
+        // The opposite outcrop interrupts the skylight along the west bank.
+        float ledge=p.y+ray.y*max(.0,p.x+20.18)/max(.025,-ray.x);
+        reflection=mix(reflection,vec3(.047,.058,.055),
+          smoothstep(.06,.34,-ray.x)*(1.-smoothstep(-1.43,-.51,ledge)));
         float fresnel=.082+.835*pow(1.-clamp(dot(n,eye),0.,1.),3.7);
         float sun=pow(clamp(dot(ray,normalize(vec3(-.708,1.,.508))),0.,1.),332.)*sky;
         vec3 bottom=mix(vec3(.012,.028,.026),vec3(.021,.078,.063),openSky(u+vec2(-2.2,1.58)));

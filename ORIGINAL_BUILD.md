@@ -1,6 +1,6 @@
 # 暗潮行动 · UNDERTOW 自制公开版
 
-《暗潮行动》公开版保留霜林荒寺的团队竞技。游戏仍使用原有昵称、背包与设置存储键。
+《暗潮行动》公开版保留霜林遗宫的团队竞技。游戏仍使用原有昵称、背包与设置存储键。
 
 ## 第一人称握持与动作
 
@@ -54,10 +54,10 @@ python3 tools/prepare_public_release.py
 
 ## 素材来源
 
-霜林荒寺的部分造像、纹理和环境贴图含外部来源。请查阅[造像许可与地图说明](PUBLIC_RELEASE.md)和[共用纹理来源](assets/classic/CREDITS.md)。历史开发记录包含其他版本的信息。
+霜林遗宫的部分纹理和环境贴图含外部来源。请查阅[地图说明](PUBLIC_RELEASE.md)和[共用纹理来源](assets/classic/CREDITS.md)。历史开发记录包含其他版本的信息。
 
 ## 大厅与界面
 
-使用雨港行动员主视觉和原创矢量字标。大厅展示荒寺简报，底部可查看成员与房间消息，进入对局时显示实际加载进度。
+使用雨港行动员主视觉和原创矢量字标。大厅展示遗宫简报，底部可查看成员与房间消息，进入对局时显示实际加载进度。
 
 主要入口为 index.html、scripts/operations.js、styles/operations.css、styles/ops-armory.css 和 styles/ops-match.css。浏览器界面测试在 tools/test_operations_browser.mjs，测试环境需提供 Playwright Core 和 Chrome。可通过 CF_PLAYWRIGHT 指定本机 Playwright Core 入口。

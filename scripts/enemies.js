@@ -643,14 +643,14 @@ export class Enemy {
     const stepX = gp.x - before.x, stepZ = gp.z - before.z;
     const moveSide = moved > 1e-4 ? (stepX * Math.cos(yaw) - stepZ * Math.sin(yaw)) / moved : 0;
     const moveForward = moved > 1e-4 ? (stepX * Math.sin(yaw) + stepZ * Math.cos(yaw)) / moved : 1;
-    // 瞄准俯仰：>0 = 目标比自己低（骨架把它加在枪的俯仰上，身体朝向不受影响）
-    const wantPitch = Math.atan2((gp.y + 1.5) - (player.pos.y + 1.35), Math.max(dist, 1));
-    this.aimPitch += (Math.max(-0.22, Math.min(0.22, wantPitch)) - this.aimPitch) * k(6);
     // 端枪程度：进入交战距离就据枪，退远了回到低姿
     const wantAim = (canSee || this.awareness.memory > 0) && dist < this.fireRange ? 1 : 0;
     this.aimLevel += (wantAim - this.aimLevel) * k(1.6);
     this.crouching = !this.airborne && ((this.reloadT > 0 && speedNow < 1.25) ||
       (this.stanceT > 0 && canSee && speedNow < .72));
+    // 瞄准俯仰：>0 = 目标比自己低（骨架把它加在枪的俯仰上，身体朝向不受影响）
+    const wantPitch = Math.atan2((gp.y + (this.crouching ? 1.08 : 1.50)) - (player.pos.y + (player.eyeH ?? 1.62)), Math.max(dist, 1));
+    this.aimPitch += (Math.max(-0.22, Math.min(0.22, wantPitch)) - this.aimPitch) * k(6);
     this.rig.animate(dt, {
       moved,                          // 本帧实际走过的路程 → 步频/步幅
       speed: speedNow,
@@ -1619,7 +1619,7 @@ export class EnemyManager {
         else if (e.coverT <= 0) e.coverGoal = null;
         const goal = moveGoal || remembered;
         this.navigation?.update(goal);
-        e.update(dt, { pos: visible ? player.pos : remembered },
+        e.update(dt, { pos: visible ? player.pos : remembered, eyeH: visible ? player.eyeH : undefined },
           this.enemies, true, visible, moveGoal || (!visible ? remembered : null));
         if(this.navigation && !e.airborne)e.group.position.y=this.navigation.heightAt(e.group.position.x,e.group.position.z,e.group.position.y);
       }

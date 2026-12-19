@@ -29,3 +29,25 @@ export function closestBulletPass(start,end,listener,speed=715) {
   }
   return pass;
 }
+
+// Use a sample from *inside* this frame's travel interval. A close incoming
+// round can otherwise be entirely behind the eye by the next render. Take
+// its last readable approach, never bend the line or change time of impact.
+export function enemyExposure(tracer, camera, previous, travel) {
+  const {start,dir,distance}=tracer;
+  const contact=previous<distance && travel>=distance;
+  if(previous>=distance || travel<=previous)return travel;
+  if(!camera)return contact?distance:travel;
+  const eye=camera.position,back=camera.matrixWorld.elements;
+  // A side-on or receding round should still reach a visible wall on time.
+  if(dir.x*back[8]+dir.y*back[9]+dir.z*back[10]<.6)return contact?distance:travel;
+  const x=eye.x-start.x,y=eye.y-start.y,z=eye.z-start.z;
+  const along=x*dir.x+y*dir.y+z*dir.z;
+  const offsetSq=Math.max(0,x*x+y*y+z*z-along*along);
+  if(offsetSq<12.25 && along>previous && along<=distance+.1){
+    const approach=along-Math.max(.94,Math.sqrt(offsetSq)*1.52);
+    if(previous<approach && approach<travel)return approach;
+  }
+  // If a frame jumped across a solid surface, show the tip meeting it once.
+  return contact?distance:travel;
+}

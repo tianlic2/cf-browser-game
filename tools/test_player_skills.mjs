@@ -17,7 +17,9 @@ assert.doesNotMatch(skills, /ultimate: Object\.freeze\([^}]*energy/,
 assert.doesNotMatch(skills, /infiniteAmmo: true|killExtend|maxExtends/,
   'the old infinite-ammo and kill-extension effects are removed');
 assert.doesNotMatch(main,/PLAYER_SKILL_RULES\.dash|playerSkills\.dash/,'super jump and dash velocity are removed');
-assert.match(main,/if\(!flying\)player\.vel\.y -= GRAVITY/,'flight suspends gravity');
+assert.match(main,/const exactVertical=!flying && !!mapData\?\.exactJumpMotion;/);
+assert.match(main,/if\(!flying && !exactVertical\)player\.vel\.y -= GRAVITY/,'flight suspends ordinary gravity');
+assert.match(main,/if\(exactVertical\)player\.vel\.y -= GRAVITY/,'the second gravity path is also gated by flight');
 assert.match(main, /function skillPlacementAtCrosshair\(kind = 'cover'\)/,
   'cover and cage share the crosshair placement resolver');
 assert.match(main, /function skyCagePlacementAtCrosshair\(\)/,
@@ -36,7 +38,7 @@ assert.match(skills, /if \(!cage\.landed\)[\s\S]*dropDuration[\s\S]*_activateCag
   'the real cage falls before colliders activate');
 assert.match(skills, /barrier\.health -= Math\.max\(1, damage \|\| 1\)/,
   'each intercepted enemy shot damages the hit barrier face');
-assert.match(main, /interceptEnemyShot\(mz, eye, e\.damage, from\)/,
+assert.match(main, /interceptEnemyShot\(from,obstruction\?\.point\|\|mz,e\.damage\)[\s\S]*?if\(!obstruction&&!coverHit\)[\s\S]*?interceptEnemyShot\(start,obstruction\?\.point/,
   'enemy barrier checks start at the body eyeline so a protruding muzzle cannot bypass a cage wall');
 assert.match(skills, /_segmentBarrierHit\(barrierOrigin \|\| from, to\)/,
   'the interceptor supports a collision-safe shooter origin separately from the rendered muzzle');

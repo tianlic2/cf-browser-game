@@ -1,5 +1,5 @@
-import { enemyRoundProfile } from './enemy_ballistics.js';
-import { createEnemyTracerMaterial, bindEnemyTracer } from './enemy_tracer_material.js';
+import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
+import { createEnemyTracerMaterial, bindEnemyTracer } from './enemy_tracer_material.js?v=approach-1';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
 import { TransportImpactFragments } from './transport_impact_fragments.js?v=coat-flake-1';
 import { cargoPaintAtHit } from './transport_stack_paint.js?v=coat-flake-1';
@@ -178,7 +178,7 @@ export class ImpactVfx {
     }
 
     // The two presentations reuse the same forty moving slots.
-    this.tracerCursor = 0;this.enemyShotSerial=0;this.pendingImpacts=[];
+    this.tracerCursor = 0;this.pendingImpacts=[];
     this.tracerGeometry = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
     this.enemyTracerGeometry=new THREE.PlaneGeometry(1,1);
     this.enemyTracerMaterial=createEnemyTracerMaterial();
@@ -240,9 +240,11 @@ export class ImpactVfx {
     this.markSurface.baked.needsUpdate = true;
   }
 
-  _placeTracer(tracer) {
-    // Give the tracer a small head start so even a single 60 Hz frame shows it.
-    const travel = tracer.t * tracer.speed + TRACER_HEAD_START;
+  _placeTracer(tracer,previousTime=tracer.t) {
+    const now=tracer.t*tracer.speed+TRACER_HEAD_START;
+    const travel=tracer.kind==='enemy'
+      ? enemyExposure(tracer,this.camera,previousTime*tracer.speed+TRACER_HEAD_START,now)
+      : now;
     const head = Math.min(tracer.distance, travel);
     const tail = Math.max(0, travel - tracer.segment);
     if (tail >= tracer.distance || head <= tail + .002) {
@@ -253,6 +255,8 @@ export class ImpactVfx {
     this._tracerPoint(tracer,head,this.tracerHead);
     const length=this.tracerHead.distanceTo(this.tracerTail);
     this.tracerMid.copy(this.tracerHead).add(this.tracerTail).multiplyScalar(.5);
+    tracer.exposedHead=head;
+    tracer.exposedTail=tail;
     tracer.mesh.position.copy(this.tracerMid);
     tracer.mesh.quaternion.setFromUnitVectors(this.tracerUp,
       this.tracerVector.copy(this.tracerHead).sub(this.tracerTail).normalize());
@@ -302,17 +306,14 @@ export class ImpactVfx {
       item.distance=total;
     }
     item.kind = kind;
-    item.speed = kind === "enemy" ? 175 : 235;
-    item.segment = kind === "enemy" ? 1.25 : 1.65;
-    item.radius = kind === "enemy" ? .012 : .009;
     if(kind==='enemy'){
       const profile=enemyRoundProfile(options.weaponId);
       item.speed=options.speed||profile.speed;item.segment=profile.segment;item.radius=profile.radius;
       item.mesh.geometry=this.enemyTracerGeometry;item.mesh.material=this.enemyTracerMaterial;
-      item.opacity=(this.enemyShotSerial++%3===0)?.96:.53;
       item.arrivalTime=Math.max(0,item.distance-TRACER_HEAD_START)/item.speed;
       item.life=(item.distance+item.segment-TRACER_HEAD_START)/item.speed;
     }else{
+      item.speed=235;item.segment=1.65;item.radius=.009;
       item.mesh.geometry=this.tracerGeometry;
       item.mesh.material=item.playerMaterial;
       item.life=Math.min(.32,Math.max(.055,(item.distance+item.segment-TRACER_HEAD_START)/item.speed));
@@ -623,10 +624,14 @@ export class ImpactVfx {
       }
     }
     for (const tracer of this.tracers) {
-      if (tracer.t >= tracer.life) continue;
-      tracer.t += dt;
-      if (tracer.t >= tracer.life) tracer.mesh.visible = false;
-      else this._placeTracer(tracer);
+      // A terminal exposure is held for one render only. Long pauses and
+      // pool cleanup must never resurrect a shot or delay its impact.
+      if (tracer.t >= tracer.life) { tracer.mesh.visible=false;continue; }
+      const previous=tracer.t;
+      tracer.t+=dt;
+      const contact=tracer.kind==='enemy' && previous<tracer.arrivalTime && dt<=.05;
+      if (tracer.t >= tracer.life && !contact) tracer.mesh.visible=false;
+      else this._placeTracer(tracer,previous);
     }
     if (this.camera) this.viewRotation.setFromMatrix4(this.camera.matrixWorldInverse);
     for (const p of this.particles) {
@@ -687,7 +692,7 @@ export class ImpactVfx {
       marks: this.markCount,
       active: this.particles.filter((p) => p.t < p.life).length,
       splinters:this.woodFragments?.mesh.count??0,paintChips:this.paintFragments?.mesh.count??0,
-      tracers: this.tracers.filter((p) => p.t < p.life).length,
+      tracers: this.tracers.filter((p) => p.mesh.visible).length,
     };
   }
 }

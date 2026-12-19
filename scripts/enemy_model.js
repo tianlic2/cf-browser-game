@@ -371,7 +371,7 @@ function mergeAll(parts) {
 
 // ---------- 挂枪常量 ----------
 export const RIFLE_LEN = 0.92;
-const RIFLE_HALF = RIFLE_LEN / 2;
+const FALLBACK_MUZZLE = new THREE.Vector3(0, .02, RIFLE_LEN / 2 + .03);
 const RIFLE_YAW = Math.PI / 2;   // AK 枪口在本体 -x，+90° → 指向本组 +z
 
 // 两个握点（相对枪心、在枪自身坐标系里）：扣扳机的手在下后方，托举手在护木上
@@ -665,8 +665,10 @@ export class SoldierRig {
       map: enemyMuzzleTexture, color: 0xffc876, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false,
     })) : null;
+    // Both the sprite and the world shot sample this one mount-local point.
+    this.muzzleLocal = this.muzzleFlash?.position || new THREE.Vector3();
+    this.muzzleLocal.copy(FALLBACK_MUZZLE);
     if (this.muzzleFlash) {
-      this.muzzleFlash.position.set(0, 0.02, RIFLE_HALF + 0.03);
       this.muzzleFlash.scale.set(0.30, 0.30, 1);
       this.muzzleFlash.visible = false;
       this.mount.add(this.muzzleFlash);
@@ -715,6 +717,9 @@ export class SoldierRig {
     if (this.rifle) this.mount.remove(this.rifle);
     this.rifle = template ? template.clone(true) : null;
     if (this.rifle) this.mount.add(this.rifle);
+    const muzzle = template?.userData.enemyMuzzle;
+    if (muzzle) this.muzzleLocal.fromArray(muzzle);
+    else this.muzzleLocal.copy(FALLBACK_MUZZLE);
     // 枪的朝向由 animate() 每帧写死（倒地时还要叠 RIFLE_DEATH_YAW），所以这里把模板上
     // 已经烘好的角度记下来当基准：不同枪的 GLB 原始朝向不同，目录按「枪口朝本组 +z」
     // 各自烘了一个角度，不能一律用 RIFLE_YAW。
@@ -822,7 +827,7 @@ export class SoldierRig {
     // Read the local matrices written by animate(), including the torso lean
     // and firing impulse. No scene/world matrix refresh is needed here.
     this.chest.updateMatrix();this.spine.updateMatrix();
-    out.set(0, 0.02, RIFLE_HALF + 0.03)
+    out.copy(this.muzzleLocal)
       .applyMatrix4(this.mount.matrix).applyMatrix4(this.chest.matrix)
       .applyMatrix4(this.spine.matrix);
     return out;
@@ -998,7 +1003,7 @@ export class SoldierRig {
       carry.pitch + (aimed.pitch - carry.pitch) * k,
       FOX_RUN_UPPER.mountPitch, upperRunW)
       + (pose.weaponPitch || 0) - kick * 0.10
-      - aimPitch * (0.35 + 0.65 * k) + blind * 0.30;   // 注意是**减**：↑符号约定见文件头，负 pitch = 抬枪口
+      + aimPitch * (0.35 + 0.65 * k) + blind * 0.30;   // +Z 枪管绕 X 正转时朝下。
     // 致命伤时持枪节点已隐藏；仍更新挂点姿势，让双臂的 IK 顺畅过渡到松手状态。
     if (db > 0.001) {
       this.mountPos.lerp(_mountDeadP, db);

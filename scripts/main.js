@@ -3,7 +3,7 @@ import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivit
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
 import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
 import { consumeGraphicsRecovery, installGraphicsRecovery } from './graphics_recovery.js?v=edge-stability-1';
-import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js?v=pass-audio-2';
+import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js?v=approach-1';
 import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise, duckTransition, applyDuckTransition } from './player_jump_motion.js?v=cf-duck-jump-1';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
@@ -14,7 +14,7 @@ import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=pass-field-4";
 import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
-import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ruins-1";
+import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=approach-1";
 import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
 import { setTransportHandSurfaces } from './transport_hand_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
@@ -34,7 +34,7 @@ import { BioMode } from "./bio_mode.js?v=jump-feel-1";
 import { Zone13Presentation } from "./zone13_presentation.js?v=initial-eight-1";
 import { BIO_INITIAL_ZOMBIES, BIO_NPC_COUNT, refillTwoMagazines, bioDamageBadges } from "./bio_rules.js?v=initial-eight-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
-import { ImpactVfx } from "./impact_vfx.js?v=combat-surfaces-2";
+import { ImpactVfx } from "./impact_vfx.js?v=approach-1";
 import { BrowseCharacter } from "./browse_character.js";
 import { BrowseCamera } from "./browse_camera.js";
 import { loadFoxSoldier, cloneFoxForVisit } from "./fox_soldier.js?v=npc-natural-2";
@@ -54,7 +54,7 @@ import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
   skinsFor, findSkin, isSkinned, skinLabel, paintSkin, modelOf, allModelSkins,
 } from "./skins.js?v=editions-1";
-import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=atelier-1";
+import { buildGunCatalog, worldModel, enemyModel, randomGunRoll } from "./guncatalog.js?v=approach-1";
 import { Chat } from "./chat.js";
 import { makeBlobShadow } from "./blobshadow.js";
 // IBL 去蓝的唯一实现（规则、推导与**实测的剂量–反应**都在 envtame.js 的文件头）
@@ -1837,7 +1837,7 @@ function updateOnlineRound(dt) {
     moveSide: directional ? (dx*Math.cos(yaw)-dz*Math.sin(yaw))/moved : 0,
     moveForward: directional ? (dx*Math.sin(yaw)+dz*Math.cos(yaw))/moved : 1,
     crouching: peer.rig.transportMotion && peer.crouching, aim: 1,
-    aimPitch: onlinePeerTarget.pitch || 0, blind: 0, flinch: peer.flinch, dead: false, scan: 0 });
+    aimPitch: -(onlinePeerTarget.pitch || 0), blind: 0, flinch: peer.flinch, dead: false, scan: 0 });
   peer.eyeline.copy(peer.group.position);
   peer.eyeline.y += peer.crouching ? 1.22 : 1.68;
   peer.applyFlash(dt);
@@ -4893,7 +4893,7 @@ function updateSmokes(dt) {
 const _seg = new THREE.Vector3();
 const _mz = new THREE.Vector3();   // 敌人枪口（_seg 被 smokeBlocks 占用，别混用）
 const _whiz = new THREE.Vector3(); // 打偏的弹道掠耳点（enemiesShoot 专用）
-const _enemyMissDir = new THREE.Vector3();
+const _enemyShotDir = new THREE.Vector3();
 const _enemyTraceEnd = new THREE.Vector3();
 const _playerTraceStart = new THREE.Vector3();
 const _playerTraceEnd = new THREE.Vector3();
@@ -6053,41 +6053,48 @@ function enemiesShoot() {
     const hitProb = Math.max(0.05, Math.min(0.95,
       baseHit * shooterStability * focus *
       Math.max(0.5, 1 - pSpeed * 0.05) * ENEMY_TUNING.acc));
-    if (Math.random() < hitProb) {
-      // 枪口只负责画面起点；屏障判定必须从仍在敌人碰撞胶囊内的 eyeline 开始。
-      // 否则敌人贴着笼壁时枪管能穿出薄墙，muzzle -> player 整段位于笼外而绕过拦截。
-      const coverHit = playerSkills.interceptEnemyShot(mz, eye, e.damage, from);
-      const hitAheadOfMuzzle = coverHit &&
-        (coverHit.x - mz.x) * (eye.x - mz.x) + (coverHit.y - mz.y) * (eye.y - mz.y) +
-        (coverHit.z - mz.z) * (eye.z - mz.z) > 0;
-      emitEnemyRound(coverHit && !hitAheadOfMuzzle ? from : mz, coverHit || eye, e.gunId,{hit:!coverHit});
-      if (coverHit) {
-        sfx.skill(playerSkills.lastInterceptKind === 'cage' ? 'cageHit' : 'coverHit', coverHit);
-        continue;
-      }
-      damagePlayer(e.damage, true, e);
-    } else {
-      // 打偏：子弹从耳边掠过。取「玩家眼睛沿弹道反向那一点」再**横向挪开**——
-      // 正贴着耳朵反而是「打中了」的听感，挪开半米才是「擦过去」。
-      // 水平面的垂直方向 `(-dz, dx)` 是 `dir` 在 xz 平面上的法向。
-      const ox = -dir.z, oz = dir.x;
-      const off = (Math.random() < 0.5 ? -1 : 1) * (Math.random()<.7 ? .25+Math.random()*1.25 : 1.8+Math.random()*2);
-      _whiz.set(eye.x + ox * off, eye.y + (Math.random() - 0.5) * 0.5, eye.z + oz * off);
-      // Resolve walls from the shooter capsule before asking a protruding muzzle
-      // or a cage face to describe the visible segment.
-      _enemyMissDir.copy(_whiz).sub(from).normalize();
-      raycaster.set(from,_enemyMissDir);raycaster.far=140;
-      const missHit=raycaster.intersectObjects(losMeshes,false)[0];
-      _enemyTraceEnd.copy(missHit?.point || from).addScaledVector(_enemyMissDir,missHit?0:90);
-      const coverHit=playerSkills.interceptEnemyShot(mz,_enemyTraceEnd,e.damage,from);
-      const end=coverHit || _enemyTraceEnd;
-      const ahead=(end.x-mz.x)*_enemyMissDir.x+(end.y-mz.y)*_enemyMissDir.y+(end.z-mz.z)*_enemyMissDir.z>0;
-      const tracer=emitEnemyRound(ahead?mz:from,end,e.gunId);
-      if(coverHit){
-        sfx.skill(playerSkills.lastInterceptKind==='cage'?'cageHit':'coverHit',coverHit);
-      }else if(missHit){
-        queueEnemyImpact(missHit,_enemyMissDir,tracer);
-      }
+    const direct=Math.random()<hitProb;
+    if(!direct){
+      // Offset in the horizontal plane even on a steep staircase.
+      const off=(Math.random()<.5?-1:1)*(Math.random()<.7?.25+Math.random()*1.25:1.8+Math.random()*2);
+      const lateral=off/Math.max(.001,Math.hypot(dx,dz));
+      _whiz.set(eye.x-dz*lateral,eye.y+(Math.random()-.5)*.5,eye.z+dx*lateral);
+    }
+
+    // Check the short segment INSIDE the rig first. A barrel poking through
+    // a thin wall or cage must not shoot out of it. At point-blank range
+    // avoid firing backwards from a muzzle already past the target.
+    const aim=direct?eye:_whiz;
+    let start=mz,obstruction=null,coverHit=null;
+    if(_enemyShotDir.subVectors(aim,mz).dot(dir)<=0)start=from;
+    const reach=_enemyShotDir.subVectors(start,from).length();
+    if(reach>.0001){
+      _enemyShotDir.multiplyScalar(1/reach);
+      raycaster.set(from,_enemyShotDir);raycaster.far=reach;
+      obstruction=raycaster.intersectObjects(losMeshes,false)[0];
+      coverHit=playerSkills.interceptEnemyShot(from,obstruction?.point||mz,e.damage);
+      if(obstruction||coverHit)start=from;
+    }
+
+    // The visible round, its closest pass and the impact all use this ray.
+    // Only a blocked or overextended gun falls back to the body origin.
+    if(!obstruction&&!coverHit){
+      const range=_enemyShotDir.subVectors(aim,start).length();
+      _enemyShotDir.multiplyScalar(1/Math.max(.0001,range));
+      raycaster.set(start,_enemyShotDir);raycaster.far=direct?range:140;
+      obstruction=raycaster.intersectObjects(losMeshes,false)[0];
+      if(!obstruction&&!direct)_enemyTraceEnd.copy(start).addScaledVector(_enemyShotDir,90);
+      coverHit=playerSkills.interceptEnemyShot(start,obstruction?.point||(direct?eye:_enemyTraceEnd),e.damage);
+    }
+    const end=coverHit||obstruction?.point||(direct?eye:_enemyTraceEnd);
+    const hit=direct&&!coverHit&&!obstruction;
+    const tracer=emitEnemyRound(start,end,e.gunId,{hit});
+    if(coverHit){
+      sfx.skill(playerSkills.lastInterceptKind==='cage'?'cageHit':'coverHit',coverHit);
+    }else if(obstruction){
+      queueEnemyImpact(obstruction,_enemyShotDir,tracer);
+    }else if(hit){
+      damagePlayer(e.damage,true,e);
     }
   }
 }
@@ -9555,9 +9562,9 @@ async function init() {
       wardState: () => mapData?.wards?.stats() ?? null,
       enemyRoundFx: (start,end,weapon='ak') => emitEnemyRound(new THREE.Vector3(...start),new THREE.Vector3(...end),weapon),
       enemyBulletState: () => ({played:enemyFlybyPlayed,occluded:enemyFlybyBlocked,
-        impacts:impactVfx.pendingImpacts.length,tracers:impactVfx.tracers.filter(t=>t.kind==='enemy'&&t.t<t.life).map(t=>({
+        impacts:impactVfx.pendingImpacts.length,tracers:impactVfx.tracers.filter(t=>t.kind==='enemy'&&t.mesh.visible).map(t=>({
           start:t.start.toArray(),end:t.end.toArray(),head:Math.min(t.distance,t.t*t.speed+.42),speed:t.speed,
-          segment:t.segment,radius:t.radius,visible:t.mesh.visible,position:t.mesh.position.toArray()}))}),
+          exposedHead:t.exposedHead,exposedTail:t.exposedTail,segment:t.segment,radius:t.radius,visible:t.mesh.visible,position:t.mesh.position.toArray()}))}),
       playerTracerEnabled: () => playerTracerEnabled(currentId,activeSkinId(currentId)),
       clearImpactFx: () => impactVfx.clear(),
       stepImpactFx: dt => impactVfx.update(dt),

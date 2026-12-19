@@ -9,10 +9,10 @@ assert.match(main, /const terminalImpact = impacts\[impacts\.length - 1\]/,
   'player tracer must derive its endpoint from the resolved hit sequence');
 assert.match(main, /impactVfx\.tracer\(_playerTraceStart,_playerTraceEnd,"player",\{launchDirection:_playerTraceLaunchDir\}\)/,
   'player shots must emit a tracer from the first-person muzzle area');
-assert.match(main, /emitEnemyRound\(coverHit && !hitAheadOfMuzzle \? from : mz, coverHit \|\| eye, e\.gunId/,
-  'enemy hits trace from muzzle or from eyeline when cover blocks behind the muzzle');
-assert.match(main,/raycaster\.set\(from,_enemyMissDir\)[\s\S]*?queueEnemyImpact\(missHit,_enemyMissDir,tracer\)/,
-  'misses are clipped from the shooter capsule and impacts arrive with their visual projectile');
+assert.match(main,/raycaster\.set\(from,_enemyShotDir\);raycaster\.far=reach;[\s\S]*?interceptEnemyShot\(from,obstruction\?\.point\|\|mz,e\.damage\)/,
+  'test the near wall and cage from the shooter before tracing beyond a protruding barrel');
+assert.match(main,/_enemyShotDir\.subVectors\(aim,start\)[\s\S]*?raycaster\.set\(start,_enemyShotDir\)[\s\S]*?emitEnemyRound\(start,end,e\.gunId,\{hit\}\)[\s\S]*?queueEnemyImpact\(obstruction,_enemyShotDir,tracer\)/,
+  'the aim, actual projectile, flyby and surface impact share the same muzzle ray');
 
 assert.match(vfx, /this\.markLimit = 144/,
   'bullet marks must use a bounded circular instanced pool');

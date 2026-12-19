@@ -9,7 +9,7 @@ export function createEnemyTracerMaterial() {
     toneMapped:false, side:THREE.DoubleSide, forceSinglePass:true,
     uniforms:{
       viewport:{value:new THREE.Vector4()}, nearPlane:{value:.1},
-      phase:{value:new THREE.Vector2(0,1)}, intensity:{value:1},
+      phase:{value:new THREE.Vector2(0,1)},
     },
     vertexShader:`
       uniform vec4 viewport;
@@ -42,15 +42,15 @@ export function createEnemyTracerMaterial() {
         vec2 along=extent>1e-5?delta/extent:vec2(1.,0.);
         vec2 across=vec2(-along.y,along.x);
         float radius=length(modelViewMatrix[0].xyz)*projectionMatrix[1][1]*viewport.w*.5;
-        profile=vec4(min(radius/vec2(a.w,b.w),vec2(8.)),1./a.w,1./b.w);
+        profile=vec4(min(radius/vec2(a.w,b.w),vec2(2.45)),1./a.w,1./b.w);
         span=vec4(mix(phase.xx,phase.yy,interval),-tail.z,-head.z);
-        float pad=3.+3.*mix(profile.x,profile.y,uv.x);
+        float pad=7.+2.*mix(profile.x,profile.y,uv.x);
         vec4 pos=mix(a,b,uv.x);
         pos.xy+=pos.w*2.*pad*(along*(2.*uv.x-1.)+across*(2.*uv.y-1.))/viewport.zw;
         gl_Position=pos;
       }`,
     fragmentShader:`
-      uniform float intensity;
+      uniform vec4 viewport;
       varying vec4 pixelEnds;
       varying vec4 profile;
       varying vec4 span;
@@ -64,22 +64,25 @@ export function createEnemyTracerMaterial() {
         float d2=dot(offset,offset);
         float along=s*profile.w/mix(profile.z,profile.w,s);
         float t=mix(span.x,span.y,along);
-        float tip=smoothstep(.22,.94,t);
-        float outerRadius=mix(profile.x,profile.y,s);
-        float localRadius=outerRadius*mix(.40,1.,tip);
-        // Filter a narrow bright core and a wider amber fringe against
-        // one pixel. Subpixel coverage falls with range on both lobes.
-        float variance=localRadius*localRadius;
-        float core=exp(-.5*d2/(.19+.48*variance));
-        float fringe=exp(-.5*d2/(.69+1.8*variance));
-        float energy=smoothstep(0.,.18,t)*(.20+.80*tip);
-        float coverage=localRadius/(localRadius+.135);
-        float eyeFade=smoothstep(.13,.55,mix(span.z,span.w,along));
-        float alpha=(.86*core+.22*fringe)*energy*coverage*eyeFade*intensity;
-        if(alpha<.003)discard;
-        vec3 amber=mix(vec3(.84,.28,.065),vec3(1.,.53,.15),tip);
-        vec3 colour=mix(amber,vec3(1.,.92,.72),core*tip);
-        gl_FragColor=vec4(colour,min(.97,alpha));
+        float tip=smoothstep(.34,1.,t);
+        float focus=1.-smoothstep(1.,11.,sqrt(len2));
+        float eye=mix(span.z,span.w,along);
+        float radius=mix(profile.x,profile.y,s);
+        // Keep a filtered filament even when 4 mm covers a fraction of
+        // one sample. Head-on rounds get a small glint, not a fake offset.
+        float footprint=clamp(viewport.w/800.,.88,1.55);
+        float sigma=footprint*(.52+.24*tip+.33*focus)+radius*(.17+.17*tip);
+        float core=exp(-.5*d2/(sigma*sigma));
+        float falloff=sigma*2.45;
+        float fringe=exp(-.5*d2/(falloff*falloff));
+        float energy=smoothstep(.0,.32,t)*(.34+.66*sqrt(max(t,0.)));
+        float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
+        float alpha=(core+.40*fringe)*energy*coverage;
+        if(alpha<.004)discard;
+        // Warm amber stays distinguishable on backlit skies and wet decks.
+        vec3 copper=mix(vec3(.83,.16,.018),vec3(1.,.33,.038),tip);
+        vec3 colour=mix(copper,vec3(1.,.93,.72),core*(.38+.62*tip));
+        gl_FragColor=vec4(colour,min(.985,alpha));
         #include <colorspace_fragment>
       }`,
   });
@@ -90,6 +93,5 @@ export function bindEnemyTracer(renderer,camera,tracer,material) {
   renderer.getCurrentViewport(uniforms.viewport.value);
   uniforms.nearPlane.value=camera.near;
   uniforms.phase.value.set(tracer.tailPhase,tracer.headPhase);
-  uniforms.intensity.value=tracer.opacity;
   material.uniformsNeedUpdate=true;
 }

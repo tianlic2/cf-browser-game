@@ -506,7 +506,10 @@ export class FoxSoldierRig extends ClassicSoldierRig {
     this.chest.worldToLocal(W);
     this.mount.position.copy(W);
     this.mount.position.z -= this.kick * .025;
-    this.mount.rotation.set(-(this._lastPose?.aimPitch || 0) * .65 - this.kick * .035, 0, 0);
+    // The hidden driver has a forward spine lean. Subtract it so the
+    // +Z barrel follows the target's downward-positive pitch in body space.
+    const pitch = (this._lastPose?.aimPitch || 0) - this.spine.rotation.x;
+    this.mount.rotation.set(pitch - this.kick * .035, 0, 0);
     this.mount.updateMatrix();
   }
 

@@ -5,7 +5,7 @@ import {finishWorld} from './editions/world.js';
 // 「掉在地上」和「端在敌人手里」的是**世界模型**，需要另一套归一化：
 //   - 地面掉落物：沿用玩家那把的尺寸与朝向就够（它只是躺在那儿自转）
 //   - 敌人手持：枪口必须朝本组 +z —— 骨架的正面 = 朝向 = 枪口方向（见 enemy_model.js），
-//     并统一缩到 RIFLE_LEN，因为 enemy_model 的枪口锚点是写死的 RIFLE_HALF + 0.03
+//     并统一缩到 RIFLE_LEN，再从枪管最前端提取该型号的枪口位置。
 //
 // 全部变体在启动时从**玩家已加载的枪**派生，不再额外拉 GLB
 // （旧实现为了敌人单独又下载了一份 ak47.glb，那份已经删掉）。
@@ -230,10 +230,33 @@ export function worldModel(id, skinId) {
   return pick(id, skinId, "world");
 }
 
-// 敌人手持用的模型（枪口朝 +z、已缩到 RIFLE_LEN、已压暗）。交给 SoldierRig.setRifle()，
-// 它会自己再 clone(true) 一份 —— 同上，克隆体不需要 userData。
+// The detached template's world matrix already includes centering, scale and
+// barrel yaw. Its world space here is the future parent mount's local space.
+// Take the centre of the last 8 mm of the muzzle brake. Box centre avoids
+// bias from duplicated UV seams and uneven triangulation on either side.
+function muzzleInMount(rifle) {
+  const front = new THREE.Box3().setFromObject(rifle, true).max.z;
+  if (!Number.isFinite(front)) return null;
+  const ring = new THREE.Box3(), vertex = new THREE.Vector3();
+  rifle.traverseVisible(node => {
+    if (!node.isMesh) return;
+    const positions = node.geometry.attributes.position;
+    for (let i = 0; i < positions.count; i++) {
+      vertex.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
+      if (vertex.z >= front - .008) ring.expandByPoint(vertex);
+    }
+  });
+  if (ring.isEmpty()) return null;
+  return ring.getCenter(vertex).setZ(front + .006).toArray();
+}
+
+// The first request measures a given weapon/skin once. All future spawns
+// copy the three coordinates, including after changing a pooled actor's gun.
 export function enemyModel(id, skinId) {
-  return pick(id, skinId, "enemy");
+  const rifle = pick(id, skinId, "enemy");
+  if (rifle && rifle.userData.enemyMuzzle === undefined)
+    rifle.userData.enemyMuzzle = muzzleInMount(rifle);
+  return rifle;
 }
 
 // Draw from complete backpack configurations, not merely weapon IDs. This is

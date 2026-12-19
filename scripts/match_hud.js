@@ -26,29 +26,43 @@ export function updateHeading(yaw){
   readout.textContent=String(Math.round(bearing)%360).padStart(3,'0');
 }
 
-const pips=document.getElementById('magPips');
-export function updateMagazine(rounds,capacity,melee,reloading,reserve){
-  const panel=document.getElementById('ammoPanel');
-  panel.hidden=melee;
-  if(melee)return;
-  const total=Math.min(40,Math.max(1,capacity));
-  const filled=Math.ceil(total*Math.min(1,rounds/capacity));
-  if(pips.childElementCount!==total){
-    pips.replaceChildren(...Array.from({length:total},()=>document.createElement('i')));
-  }
-  Array.from(pips.children).forEach((pip,i)=>pip.classList.toggle('off',i>=filled));
-  const low=rounds<=Math.ceil(capacity*.27);
-  panel.classList.toggle('low',low);
-  const cue=document.getElementById('magCue');
-  cue.classList.toggle('urgent',rounds===0 && !reloading);
-  cue.textContent=reloading?'RELOADING':rounds===0?(reserve===0?'EMPTY':'R — RELOAD'):low?'LOW AMMO':'';
+const pips = document.getElementById('magPips');
+const panel = document.getElementById('ammoPanel');
+const cue = document.getElementById('magCue');
+const mode = document.getElementById('weaponMode');
+
+export function updateReloadMeter(fraction) {
+  cue.style.setProperty('--reload', Math.min(1, Math.max(0, fraction)));
 }
 
-const health=document.getElementById('vitals');
-export function updateVitals(hp,max){
-  health.classList.toggle('on',hp<max);
-  health.classList.toggle('crit',hp/max<=.3);
-  Array.from(document.getElementById('hpFill').children).forEach((pip,i)=>pip.classList.toggle('off',i>=Math.ceil(10*hp/max)));
+export function updateMagazine(rounds, capacity, def, reloading, reserve) {
+  const melee = def.type === 'melee', grenade = def.type === 'grenade';
+  panel.dataset.kind = def.type;
+  mode.textContent = melee ? '近战' : grenade ? '投掷' : def.fullAuto ? '全自动' : '单发';
+  const total = melee ? 0 : Math.min(40, Math.max(1, capacity));
+  const filled = melee ? 0 : Math.ceil(total * Math.min(1, rounds / capacity));
+  if (pips.childElementCount !== total)
+    pips.replaceChildren(...Array.from({length: total}, () => document.createElement('i')));
+  for (let i = 0; i < total; i++) pips.children[i].classList.toggle('off', i >= filled);
+
+  const low = !melee && !grenade && rounds <= Math.ceil(capacity * .27);
+  panel.classList.toggle('low', low);
+  const loading = !melee && !grenade && !!reloading;
+  if (loading && !panel.classList.contains('loading')) updateReloadMeter(0);
+  panel.classList.toggle('loading', loading);
+  cue.classList.toggle('urgent', rounds === 0 && !loading);
+  cue.textContent = loading ? '换弹中' : rounds === 0 ? (grenade ? '已用尽' : reserve === 0 ? '弹药耗尽' : '空仓') : low ? '弹量不足' : '';
+}
+
+const health = document.getElementById('vitals');
+const meter = document.getElementById('hpFill');
+export function updateVitals(hp, max) {
+  const fraction = Math.max(0, Math.min(1, hp / max));
+  health.classList.toggle('on', fraction < 1);
+  health.classList.toggle('crit', fraction <= .3);
+  health.style.setProperty('--life', fraction);
+  meter.setAttribute('aria-valuemax', max);
+  meter.setAttribute('aria-valuenow', Math.round(hp));
 }
 let noticeTimer;
 export function matchNotice(title,detail,duration=1100){

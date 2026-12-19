@@ -7,7 +7,7 @@ import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js?v=ap
 import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise, duckTransition, applyDuckTransition } from './player_jump_motion.js?v=cf-duck-jump-1';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
-import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_hud.js';
+import {updateHeading, updateMagazine, updateReloadMeter, updateVitals, matchNotice} from './match_hud.js';
 // ===== 霜林荒寺 · 团队竞技 =====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
@@ -269,7 +269,6 @@ document.getElementById("crosshairCustomColor")?.addEventListener("input", event
   applyCrosshairColor(event.currentTarget.value, true);
 });
 const hpVal = document.getElementById("hpVal");
-const hpFill = document.getElementById("hpFill");
 const ammoVal = document.getElementById("ammoVal");
 const ammoMag = document.getElementById("ammoMag");
 const ammoReserve = document.getElementById("ammoReserve");
@@ -4369,7 +4368,7 @@ function fire() {
 // 与 `WEAPON_DEFS` 里 M4/USP 那两张「本作自配」的弹道表同性质，别在文档里写成「与 CF 一致」。
 function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   kills++;
-  matchNotice("ELIMINATED", enemyName || "敌人");
+  matchNotice("击杀", enemyName || "敌人");
   const coverHealthBefore = playerSkills.cover.health;
   playerSkills.onKill();
   if (playerSkills.cover.active && playerSkills.cover.health > coverHealthBefore)
@@ -4522,6 +4521,7 @@ function updateReload(dt) {
     return;
   }
   WEAPON_STATE.reloadT += dt;
+  updateReloadMeter(WEAPON_STATE.reloadT / WEAPON_STATE.reloadDur);
   if (WEAPON_STATE.reloadT >= WEAPON_STATE.reloadDur) {
     const take =
       Math.min(WEAPON_STATE.magSize - WEAPON_STATE.mag, WEAPON_STATE.reserve);
@@ -4780,7 +4780,7 @@ function beginDeath(killer, byEnemy = true) {
   playerSkills.cancelTransient(player);
   hideStreakCallout();
   dead = true;
-  matchNotice("YOU WERE KILLED","RESPAWNING…",1400);
+  matchNotice("已阵亡","等待复活",1400);
   // 当帧清掉待发射，同时把击杀者和其队友送入短暂的战后转移：击杀者换位/找掩体，
   // 其他人继续巡逻搜索。不得把玩家尸体的实时坐标继续当成活目标。
   enemyManager.loseTarget(killer, player.pos);
@@ -5293,8 +5293,6 @@ function bindHudAction(id, handler) {
   return button;
 }
 
-bindHudAction("hudBackpackBtn", () => toggleBackpack());
-bindHudAction("hudChatBtn", () => chat.open());
 bindHudAction("hudPauseBtn", () => {
   if (state !== "playing") return;
   openGameMenu();
@@ -5521,8 +5519,7 @@ function gameStart() {
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
   viewport.style.visibility = 'visible';
-  document.querySelector('.rb-side.rb-a .rb-team').textContent = 'BLUE';
-  document.querySelector('.rb-side.rb-b .rb-team').textContent = 'RED';
+  document.getElementById('combatName').textContent = playerNickname;
   document.getElementById('limitVal').textContent = TDM_LIMIT;
   document.querySelector('.hud-match-details').firstChild.textContent = '敌人数 ';
   matchPaused = false;
@@ -5637,13 +5634,13 @@ function gameStart() {
   showScoreboard(false);
   document.getElementById("gameover").classList.add("hidden");
   menu.classList.add("hidden");
-  matchNotice('NEW ROUND', 'FIRST TO '+TDM_LIMIT+' · '+roundTimeEl.textContent, 1500);
+  matchNotice('团队竞技', '率先击杀 '+TDM_LIMIT+' 人获胜', 1500);
   hud.classList.remove("hidden");
   updateHpHud();
   updateAmmoHud();
   updateScoreHud();
   updateTimerHud();
-  showToast('团队竞技开始');
+  showToast("");
   refillEnemies();
 }
 
@@ -5693,7 +5690,6 @@ function updateAmmoHud() {
   // 有皮肤就写「AWM-紫电」（CF 的英雄级武器就是这么印在 HUD 上的），原厂只写枪名。
   // 这段判断现在收进 gunDisplayName()，与拾取/丢弃 toast、击杀信息条共用一份。
   document.getElementById("weaponName").textContent = gunDisplayName(currentId);
-  document.getElementById("manualBoltHint").hidden = currentId !== 'hbr7';
   const badge = document.getElementById("bpBadge");
   if (badge) { badge.textContent = curBp + 1; badge.title = "背包 " + (curBp + 1); }
   const iconId = weaponIconId(currentId);
@@ -5722,16 +5718,20 @@ function updateAmmoHud() {
     ammoFill.classList.toggle("low", !playerSkills.combatProfile().infiniteAmmo && WEAPON_STATE.mag <= 6);
   }
   const capacity=def.type==='grenade' ? cur().state.maxCount : WEAPON_STATE?.magSize || 1;
-  updateMagazine(ammoMag.textContent==='∞' ? Infinity : Number(ammoMag.textContent), capacity, def.type==='melee', WEAPON_STATE?.reloading, Number(ammoReserve.textContent));
+  updateMagazine(ammoMag.textContent==='∞' ? Infinity : Number(ammoMag.textContent), capacity, def, WEAPON_STATE?.reloading, Number(ammoReserve.textContent));
   if(/^\d+$/.test(ammoMag.textContent)) ammoMag.textContent=ammoMag.textContent.padStart(2,"0");
-  if(/^\d+$/.test(ammoReserve.textContent)) ammoReserve.textContent=ammoReserve.textContent.padStart(3,"0");
   if (backpackOpen()) updateBackpackLoadout();
   updateScoreHud();
 }
 function updateScoreHud() {
-  teamScoreVal.textContent = kills;
-  enemyScoreVal.textContent = enemyScore;
+  updateTeamScore(teamScoreVal, kills);
+  updateTeamScore(enemyScoreVal, enemyScore);
   aceBadge.classList.toggle("active", kills > 0 && kills >= Math.max(0, ...roster.map(r => r.kills)));
+}
+function updateTeamScore(element, score) {
+  if (element.textContent === String(score)) return;
+  element.textContent = score;
+  element.parentElement.style.setProperty('--score', Math.min(1, score / TDM_LIMIT));
 }
 function updateTimerHud() {
   const t = Math.max(0, Math.ceil(timeLeft));

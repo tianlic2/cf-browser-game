@@ -69,6 +69,7 @@ assets/ui/field/general.svg
 assets/ui/field/gold-head.svg
 assets/ui/field/grenade.svg
 assets/ui/field/head.svg
+assets/ui/field/index-digits.woff
 assets/ui/field/lieutenant-colonel.svg
 assets/ui/field/lieutenant-general.svg
 assets/ui/field/major-general.svg
@@ -350,6 +351,7 @@ styles/ops-match.css
 styles/room.css
 tools/bake_impact_marks.mjs
 tools/build_bullet_flyby_audio.py
+tools/build_field_digits.py
 tools/build_field_insignia.py
 tools/build_field_type.py
 tools/build_gamebanana_weapons.py

@@ -61,6 +61,16 @@ try{
  assert.match(match.blue,/^\d+$/);
  assert.match(match.red,/^\d+$/);
  assert.ok(match.enemies>0,'Missing TDM opponents');
+ assert.deepEqual(await p.evaluate(()=>({
+   mapVisible:!!document.querySelector('#minimap')?.getClientRects().length,
+   hints:document.querySelectorAll('.match-hint,.match-keys').length,
+   crests:document.querySelectorAll('.match-strip svg.rb-team').length,
+   name:document.getElementById('combatName').textContent,
+   hp:document.getElementById('hpFill').getAttribute('aria-valuenow'),
+   pips:document.querySelectorAll('#magPips i:not(.off)').length,
+ })),{mapVisible:false,hints:0,crests:2,name:'试装员',
+      hp:await p.locator('#hpVal').textContent(),pips:Number(await p.locator('#ammoMag').textContent())});
+ assert.ok(loaded.has('assets/ui/field/index-digits.woff'));
  assert(!fonts.some(x=>x[1]==='error'));
  assert.ok(loaded.has('scripts/ruins_map.js'));
  assert.ok(loaded.has('assets/ui/field/ruins-dawn.webp'));

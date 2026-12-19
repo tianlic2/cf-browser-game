@@ -43,7 +43,7 @@ assert.doesNotMatch(html + lobby, /crossfire|穿越火线|战术突击|TACTICAL 
 for (const id of [
   'nicknameGate', 'nicknameInput', 'nicknameEnter', 'lobbyNickname', 'modernPlayerName',
   'hudMuteBtn', 'hudFullscreenBtn', 'hudPauseBtn', 'hudSession',
-  'hudBackpackBtn', 'hudChatBtn', 'enemyMinus', 'enemyCountVal', 'enemyPlus', 'mlDiff',
+  'hpVal', 'hpFill', 'ammoMag', 'ammoReserve', 'weaponMode', 'enemyMinus', 'enemyCountVal', 'enemyPlus', 'mlDiff',
   'opsMembers', 'opsRoster', 'roomEnemyList', 'roomPlayerList', 'opsChat', 'roomChatLog', 'roomChatInput',
   'opsLoadout', 'renameNicknameBtn', 'nicknameCancel',
 ]) assert.match(html, new RegExp(`id="${id}"`), `modern shell contains #${id}`);
@@ -70,8 +70,9 @@ assert.match(main, /localStorage\.setItem\("tactical\.nickname", clean\)/,
   'nickname is persisted locally');
 assert.match(main, /shellParams\.get\("debugAutoStart"\) === "1"/,
   'automated gameplay can bypass the first-run gate');
-assert.match(main, /bindHudAction\("hudBackpackBtn", \(\) => toggleBackpack\(\)\)/);
-assert.match(main, /bindHudAction\("hudChatBtn", \(\) => chat\.open\(\)\)/);
+assert.doesNotMatch(html, /match-hint|manualBoltHint|hudBackpackBtn|hudChatBtn/);
+assert.match(main, /e\.code === "KeyB" && !e\.repeat\) toggleBackpack\(\)/);
+assert.match(main, /if \(chat\.handleKey\(e\)\) return/);
 assert.match(main, /bindHudAction\("hudPauseBtn", \(\) => \{[\s\S]*?openGameMenu\(\);\s*toggleMatchPause\(\);/);
 assert.match(main, /sfx\.setMuted\(!sfx\.muted\)/);
 assert.match(main, /requestFullscreen\(\)/);

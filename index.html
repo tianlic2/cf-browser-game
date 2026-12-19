@@ -11,7 +11,7 @@
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
     <link rel="stylesheet" href="./styles/game.css?v=undertow-e9e907971e89" />
-    <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-a0079ed485e0" />
+    <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-e3e3959479ef" />
     <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
     <link rel="stylesheet" href="./styles/room.css?v=undertow-d70b2947f09f" />
     <link rel="stylesheet" href="./styles/graphics-recovery.css?v=undertow-a57ab67422f7" />
@@ -22,7 +22,7 @@
     <link rel="preload" as="image" href="./assets/ui/field/ruins-dawn.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-fa3355ce0efe" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
-    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-5beacab50db9" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-724e03f9b4a1" />
     <script defer src="./scripts/operations.js?v=undertow-dc9fd2ead739"></script>
   </head>
   <body>
@@ -133,8 +133,6 @@
         <button id="hudPauseBtn" type="button" aria-label="暂停游戏" aria-pressed="false" title="暂停游戏">Ⅱ</button>
       </div>
       <div class="hud-session" id="hudSession">本地 · 单人对局</div>
-      <div class="match-hint"><span class="match-keys"><kbd>1–3</kbd> 切换武器 <kbd>R</kbd> 换弹 <span id="manualBoltHint" hidden><kbd>F</kbd> 拉栓 </span><kbd>Tab</kbd> 战绩</span>
-        <button id="hudBackpackBtn" type="button"><kbd>B</kbd> 背包</button><button id="hudChatBtn" type="button"><kbd>↵</kbd> 聊天</button></div>
       <div class="crosshair" id="crosshair">
         <span class="x x-top"></span>
         <span class="x x-bottom"></span>
@@ -144,10 +142,16 @@
       </div>
       <!-- 顶部：团队竞技比分 + 回合倒计时（时间到按比分判胜负） -->
       <div class="match-strip">
-        <div class="rb-side rb-a"><span class="rb-team">BLUE</span><b id="teamScoreVal">0</b></div>
-        <time id="roundTime">10:00</time>
-        <div class="rb-side rb-b"><b id="enemyScoreVal">0</b><span class="rb-team">RED</span></div>
-        <span hidden id="limitVal">40</span><span class="hud-match-details">敌人数 <b id="enemyNumVal">8</b></span>
+        <div class="rb-side rb-a"><svg class="rb-team" viewBox="0 0 48 40" role="img" aria-label="我方">
+          <path d="M1 4 18 9 24 3 30 9 47 4 40 14 30 17 24 28 18 17 8 14Z M7 18 17 21 24 32 31 21 41 18 35 28 24 38 13 28Z"/>
+          <path d="M20 12 24 10 28 12 24 17Z" fill="#042438"/>
+        </svg><b id="teamScoreVal">0</b></div>
+        <div class="rb-clock"><time id="roundTime">10:00</time><small>目标 <span id="limitVal">40</span></small></div>
+        <div class="rb-side rb-b"><b id="enemyScoreVal">0</b><svg class="rb-team" viewBox="0 0 48 40" role="img" aria-label="敌方">
+          <path d="M3 1 17 10 24 6 31 10 45 1 40 18 31 23 34 15 24 19 14 15 17 23 8 18Z M8 22 19 27 24 21 29 27 40 22 34 33 24 39 14 33Z"/>
+          <path d="M20 30 24 28 28 30 24 34Z" fill="#391317"/>
+        </svg></div>
+        <span class="hud-match-details">敌人数 <b id="enemyNumVal">8</b></span>
       </div>
       <!-- 右上：击杀信息条 -->
       <div class="killfeed" id="killfeed"></div>
@@ -184,15 +188,20 @@
         </div>
       </div>
 
-      <!-- 左下：人物轮廓、AC / HP。AC=0 表示当前未装备护甲。 -->
-      <div class="h-health" id="vitals"><span class="h-k">生命值</span>
-        <div class="h-hp-row"><strong id="hpVal" class="h-hp-n">100</strong><div id="hpFill" class="h-hp-bar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="h-health" id="vitals" aria-label="生命值">
+        <div class="h-hp-row">
+          <svg class="h-cross" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 1H16V8H23V16H16V23H8V16H1V8H8Z" fill="currentColor"/></svg>
+          <strong id="hpVal" class="h-hp-n">100</strong>
+          <div class="h-identity"><span class="h-k">HP</span><span id="combatName" dir="auto"></span></div>
+        </div>
+        <div id="hpFill" class="h-hp-bar" role="meter" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"></div>
         <span id="armorVal" hidden>0</span><span id="aceBadge" hidden></span>
       </div>
       <div class="h-ammo" id="ammoPanel"><div id="magCue" class="h-cue"></div>
         <span id="hudWeaponIcon" aria-hidden="true"></span>
         <div class="h-ammo-row" id="ammoVal"><strong id="ammoMag" class="h-ammo-n">30</strong><span id="ammoReserve" class="h-ammo-r">90</span></div>
-        <div class="h-pips" id="magPips"></div><div class="h-wname" id="weaponName">AK-47</div>
+        <div class="h-pips" id="magPips" aria-hidden="true"></div>
+        <div class="h-weapon"><span class="h-mode" id="weaponMode"></span><span class="h-wname" id="weaponName">AK-47</span></div>
         <div hidden><span id="bpBadge"></span><span id="ammoFill"></span></div>
       </div>
       <div id="skillHud" class="skill-hud" aria-label="玩家技能" hidden>
@@ -562,6 +571,7 @@
           "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=undertow-15a2afca8b6c",
           "./scripts/impact_vfx.js?v=approach-1": "./scripts/impact_vfx.js?v=approach-1&build=undertow-e295257225af",
           "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-bb43684471a2",
+          "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
           "./scripts/navigation.js?v=ruins-1": "./scripts/navigation.js?v=ruins-1&build=undertow-233e29202c3c",
           "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-cb90619b80c6",
           "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
@@ -586,6 +596,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-e3df1c05ee96"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-f6584089dcb2"></script>
   </body>
 </html>

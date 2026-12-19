@@ -16,9 +16,9 @@ import { overgrowth } from './ruins_ivy.js?v=palace-3';
 import { memorial } from './ruins_memorial.js?v=palace-2';
 
 import { buildLibrary } from './ruins_library.js?v=palace-2';
-import { buildGrotto } from './ruins_grotto.js?v=palace-3';
+import { buildGrotto, courtThickness } from './ruins_grotto.js?v=palace-4';
 import { estateEvents } from './ruins_events.js?v=palace-2';
-import { ramparts, buildHeights } from './ruins_heights.js?v=palace-3';
+import { ramparts, buildHeights } from './ruins_heights.js?v=palace-4';
 import { buildPalace } from './ruins_palace.js?v=palace-3';
 
 import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-3';
@@ -55,7 +55,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   // The west vault supplies its own roof, stair treads and submerged bed.
   for(const [a,b,c,d] of [[-28,28,-39,-19.5],[-28,28,-3.5,39],
       [-28,-22.5,-19.5,-3.5],[-13.5,28,-19.5,-3.5]]){
-    k.hit((a+b)*.5,-.15,(c+d)*.5,b-a,.3,d-c);
+    k.hit((a+b)*.5,-courtThickness/2,(c+d)*.5,b-a,courtThickness,d-c);
     k.face([[a,0,d],[b,0,d],[b,0,c],[a,0,c]],'court');
   }
   // Continue the hillside behind the other three walls, never over the abyss.

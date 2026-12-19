@@ -1,7 +1,7 @@
 // The high eastern footway hangs on trestles mortised into the living rock.
 // The western outer court keeps the path centred on the old pine clear.
 import * as T from 'three';
-import {ashlar} from './ruins_grotto.js?v=palace-3';
+import {ashlar} from './ruins_grotto.js?v=palace-4';
 
 const pi=Math.PI, sides=[-1,1];
 const ash=['stone',0xd2d2c9], grey=['stone',0xa6ada4], shade=['stone',0x717974];

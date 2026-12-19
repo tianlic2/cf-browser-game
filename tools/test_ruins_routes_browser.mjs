@@ -109,6 +109,29 @@ try {
   const valid=s=>s.id==='ruins'&&s.props&&s.clean&&s.active&&s.colliders>0&&s.navNodes>0&&s.obstacles>0&&
     s.game.state==='playing'&&!s.game.paused&&s.game.locked&&s.loopErrors===0;
   assert(valid(report.start),JSON.stringify(report.start));
+  // Downward foot probes cannot see a missing vertical face at a landing.
+  // Shoot across each top step, both straight on and from inside the flight.
+  report.landings=await page.evaluate(async()=>{
+    const T=await import('/vendor/three/build/three.module.js');
+    const stone=__tactical.obstacles().filter(m=>m.isMesh&&m.parent?.name==='ruins-grotto');
+    const ray=new T.Raycaster(),bad=[];
+    let count=0;
+    for(const [cx,end,dir] of [[-18,-3.5,-1],[-15.67,-19.5,1]]){
+      for(const dx of [-1.07,-.8,-.4,0,.4,.8,1.07])for(const offset of [0,dx?dx*.25:.25]){
+        for(const y of [-.178,-.09,-.04,-.001,.02,.5,1.62]){
+          ray.ray.origin.set(cx+dx-offset,y,end+dir*.25);
+          ray.ray.direction.set(offset,0,-dir*.25).normalize();
+          ray.far=Math.hypot(.25,offset)+.015;
+          const hit=ray.intersectObjects(stone,false)[0];
+          count++;
+          if(y<0 ? !hit||Math.abs(hit.point.z-end)>.001||hit.object.userData.impactSurface!=='stone' : hit)
+            bad.push({cx,end,dx,offset,y,hit:hit?.point.toArray()});
+        }
+      }
+    }
+    return {count,bad};
+  });
+  assert.deepEqual(report.landings.bad,[],'broken or obstructed grotto landing');
   report.court=await page.evaluate(()=>{
     const {scene}=__tactical;
     const ground=scene.getObjectByName('ruins-grounds'),eaves=scene.getObjectByName('ruins-joinery');

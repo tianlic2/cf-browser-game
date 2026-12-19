@@ -3,6 +3,7 @@
 // of the open light well so that the rock wall is revealed across the pool.
 import * as T from 'three';
 
+export const courtThickness=.30;
 const floor=-3.24,water=-3.105,wet=['stone',0x7b9596],chalk=['stone',0xc4c6af],
   slate=['stone',0x9caba6],vein=['rock',0xa4b6b3],soil=['rock',0x676e62],
   moss=['moss',0xaabda4],bark=['rock',0x987856];
@@ -29,6 +30,10 @@ export function ashlar(k,x,y,z,w,h,d,mat,r,wear=.025){
 function flight(k,cx,end,dir,r){
   const tread=.35,rise=.18,width=2.2;
   const along=i=>end+dir*tread*i;
+  // The court supplies the horizontal surface and the solid slab. Close
+  // its exposed edge down past the first tread, facing into this flight.
+  const rim=(side,y)=>[cx+side*dir*width/2,y,end];
+  k.face([rim(-1,-courtThickness),rim(1,-courtThickness),rim(1,0),rim(-1,0)],slate);
   for(let i=0;i<18;i++){
     const z=along(i+.5),top=-rise*(i+1);
     k.hit(cx,(top+floor-.2)/2,z,width,top-floor+.2,tread);

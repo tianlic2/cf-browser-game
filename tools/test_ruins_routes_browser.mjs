@@ -25,7 +25,7 @@ const paths={
   bellEast:[[-15.8,0,9],[-15.8,0,-8]],
   westLane:[[-13,0,17],[-13,0,-18]],
   outerWest:[[-24,0,18],[-24,0,-19]],
-  boundaryStones:[[-18,0,16],[-18,0,5.6]],
+  bellApproach:[[-18,0,16],[-18,0,5.6]],
   cloister:[[19.5,0,17],[19.5,.136,8],[19.5,.136,-8],[19.5,0,-16]],
   outerEast:[[25,0,19],[25,0,-23]],
   moon:[[0,0,-35],[0,0,-25]],
@@ -42,8 +42,13 @@ const paths={
   grotto:[[-18,.12,-2.64],[-18,-3.24,-11.5],[-15.67,-3.24,-11.5],[-15.67,0,-20.16]],
   terrace:[[-19.38,-2.98,-16.9],[-19.38,-2.98,-12.3],[-19.93,-2.98,-10.6],[-19.93,-2.98,-8.2]],
   westDoor:[[-12.95,0,-20.16],[-12.95,1.28*3/7,-14],[-8,1.28,-14]],
+  westTerrace:[[-21.18,-2.98,-16.8],[-21.18,-2.98,-7.55]],
+  forecourt:[[5.56,0,9.4],[5.56,0,2.5]],
+  bellCrossing:[[-20.71,0,14.19],[-19.342,0,13.543],[-15.66,0,11.806],[-14.2,0,11.12]],
+  formerTowers:[[-17.5,0,-22.92],[-13.97,0,-24.16],[-13.3,0,-29.74],[-17.42,0,-29.6],
+    [-21.23,0,-29.23],[-24.87,0,-29.24],[-25.56,0,-22.16],[-22.14,0,-23.5]],
   grove:[[-15.67,0,-20.16],[-15.67,0,-26.8],[-15.67,0,-32]],
-  ramparts:[[-24,0,-19],[-24,0,-26.8],[-11,0,-26.8]],
+  pineCourt:[[-24,0,-19],[-24,0,-26.8],[-11,0,-26.8]],
   cliff:[[25,0,13.765],[30,0,13.765],[30,0,-13.765],[25,0,-13.765]],
   lookout:[[30,0,0],[32.4,0,0]],
   tileFoot:[[15.3,0,15.9],[15.3,.252,13.48]],
@@ -94,7 +99,7 @@ try {
   const status=()=>page.evaluate(()=>{
     const t=__tactical,{id,colliders,navNodes,obstacles}=t.mapState();
     const active=['ruins-estate','ruins-court','ruins-gate','ruins-sanctum','ruins-cloister','ruins-belfry','ruins-forest','ruins-memorial',
-      'ruins-library','ruins-ramparts','ruins-bell-casting','ruins-landscape','ruins-grotto','ruins-heights'].every(name=>{
+      'ruins-library','ruins-bell-casting','ruins-landscape','ruins-grotto','ruins-heights'].every(name=>{
       let node=t.scene.getObjectByName(name);
       if(!node)return false;
       for(;node;node=node.parent)if(!node.visible)return false;
@@ -102,7 +107,7 @@ try {
     });
     const groups=['ruins-throne','ruins-treasury','ruins-campaign-walls','ruins-archive-drum'];
     const props=groups.every(name=>t.scene.getObjectByName(name)?.children.length);
-    const retired=['ruins-clay-scan','ruins-palace-gilt-image','ruins-reclining','ruins-reliquary','ruins-pagodas'];
+    const retired=['ruins-clay-scan','ruins-palace-gilt-image','ruins-reclining','ruins-reliquary','ruins-pagodas','ruins-ramparts'];
     const clean=retired.every(name=>!t.scene.getObjectByName(name))&&!t.wardState;
     return {id,active,props,clean,colliders,navNodes,obstacles,game:t.gameMenuState(),loopErrors:t.loopErrors()};
   });
@@ -133,6 +138,21 @@ try {
     return {count,bad};
   });
   assert.deepEqual(report.landings.bad,[],'broken or obstructed grotto landing');
+  // Check the full map: relief panels were separate bullet obstacles.
+  report.cleared=await page.evaluate(async positions=>{
+    const {THREE:T,colliders,obstacles}=__tactical;
+    const {sweepGrenade}=await import('/scripts/grenades.js');
+    const solids=colliders(),meshes=obstacles();
+    const blocked=[];
+    for(const [x,y,z] of positions)for(const h of [.18,1.25]){
+      const a=new T.Vector3(x,y+h,z+1.19),b=new T.Vector3(x,y+h,z-1.19);
+      const ray=new T.Raycaster(a,new T.Vector3(0,0,-1),0,2.38);
+      const hit=ray.intersectObjects(meshes,false)[0],grenade=sweepGrenade(a,b,solids,.085,-21);
+      if(hit||grenade)blocked.push({x,y,z,h,mesh:hit?.object.name,brush:grenade?.t});
+    }
+    return blocked;
+  },[...paths.formerTowers,...paths.bellCrossing.slice(1,3),[5.56,0,5.87],[-20.7,-2.98,-13.5]]);
+  assert.deepEqual(report.cleared,[]);
   report.court=await page.evaluate(()=>{
     const {scene}=__tactical;
     const ground=scene.getObjectByName('ruins-grounds'),eaves=scene.getObjectByName('ruins-joinery');
@@ -241,7 +261,7 @@ try {
       samples[key]={count,bad,narrow};
     }
     return samples;
-  },Object.fromEntries(['library','cliff','lookout','grotto','terrace','westDoor','grove','ramparts','descent','treasury',
+  },Object.fromEntries(['library','cliff','lookout','grotto','terrace','westDoor','grove','pineCourt','westTerrace','forecourt','bellCrossing','formerTowers','descent','treasury',
     'aisle','westFlight','eastFlight','lamps','throneCircuit'].map(key=>[key,report.walks.filter(w=>w.name===key).flatMap(w=>w.walk.flatMap(l=>l.samples))])));
   console.log('probe',JSON.stringify(Object.fromEntries(Object.entries(report.probe).map(([k,x])=>[k,[x.count,x.bad.length,x.narrow.length]]))));
   await page.evaluate(()=>{

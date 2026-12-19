@@ -500,7 +500,7 @@ async function ensureMapLoaded(onProgress) {
   const beforeMap = new Set(scene.children);
   const { background, environment, fog } = scene;
   try {
-    const { buildRuinsMap } = await import('./ruins_map.js?v=palace-4');
+    const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
     onProgress(.12);
     cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
     onProgress(1);

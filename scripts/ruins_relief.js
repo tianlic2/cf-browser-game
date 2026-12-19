@@ -84,20 +84,6 @@ function vessel(batch,x,y,z,s){
 }
 
 export function courtRelief(root,[bronze],obstacles){
-  const cast=relief(bronze,'casting',false);
-  vessel(cast,5.56,0,5.87,1);
-  cast.finish(root.getObjectByName('ruins-walls'),obstacles);
-  const stele=relief(bronze,'casting',false);
-  for(const [x,z,h] of [[-15.66,11.806,2.34],[-19.342,13.543,1.19]]){
-    for(const s of [-1,1]){
-      const n=h>2?4:2;
-      for(let j=0;j<n;j++){
-        const y=.32+.16+(h-.32)*(j+.5)/n;
-        stele.plate(x,y,z+s*.296,s<0?Math.PI:0,1.046,(h-.32)/n-.013,j%2?mask:scroll,.021,26,11);
-      }
-    }
-  }
-  stele.finish(root.getObjectByName('ruins-belfry'),obstacles);
   const trim=relief(bronze,'casting',false);
   for(let i=0;i<6;i++){
     const x=(i-2.5)*.79,z=-16.23+Math.abs(i-2.5)*.133;

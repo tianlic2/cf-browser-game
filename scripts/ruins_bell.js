@@ -260,25 +260,9 @@ function eaves(k,upper){
   }
 }
 
-function boundaryStones(k){
-  for(const [x,z,h] of [[-15.66,11.806,2.34],[-19.342,13.543,1.19]]){
-    k.solid(x,.16,z,1.79,.32,1.12,stain).walkable=false;
-    k.solid(x,.32+h/2,z,1.36,h,.56,'stone').walkable=false;
-    for(const s of dirs){
-      k.box(x,.32+h/2,z+s*.282,1.16,h-.16,.023,stain);
-      for(const f of dirs){
-        k.box(x+.548*f,.32+h/2,z+s*.302,.043,h-.203,.052,'bronze');
-        k.box(x,.32+h/2+f*(h/2-.132),z+s*.297,1.105,.062,.051,'bronze');
-        k.box(x,.32+h/2+f*(h/2-.052),z+s*.289,1.272,.069,.076,'stone');
-      }
-    }
-  }
-}
-
 export function buildBelfry(k,close=()=>{}){
   greatBell(k,close);
   lowerCourt(k);
   framing(k,false);framing(k,true);
   eaves(k,false);eaves(k,true);
-  boundaryStones(k);
 }

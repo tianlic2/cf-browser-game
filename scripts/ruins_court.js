@@ -1,4 +1,3 @@
-import {squareDing} from './ruins_regalia.js?v=palace-2';
 // The east walk has lost the middle roof bays. Its southern gable
 // came down outwards when the column at the garden end split.
 import {post,canopy} from './ruins_gate.js?v=palace-2';
@@ -247,7 +246,6 @@ export function courtDetails(k){
     for(const [x,z] of [[7.54,22.46],[6.34,27.74],[6.54,-6.51],[4.0,13.56],[24.11,24.52],[9.2,-21.66]])
       scatter(k,s*x,z,23,1.17);
   }
-  squareDing(k,5.56,0,5.87,1);
   for(const [x,z] of [[-9.47,3.72],[9.34,6.03],[22.69,-.25],[13.77,21.13],[-15.14,29.1]]){
     // Isolated ends of fallen purlins lie in the remains of their tile bed.
     scatter(k,x,z,56,2.5);

@@ -3,7 +3,7 @@
 import * as T from 'three';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {makeKit} from './foundry_kit.js';
-import {palaceRelief} from './ruins_relief.js?v=palace-3';
+import {palaceRelief} from './ruins_relief.js?v=palace-5';
 import {hallOptics} from './ruins_palace_optics.js?v=palace-3';
 import {palaceLight} from './ruins_palace_light.js?v=palace-3';
 import {throne} from './ruins_regalia.js?v=palace-2';

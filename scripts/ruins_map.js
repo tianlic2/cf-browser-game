@@ -8,20 +8,20 @@ import { estateFinish } from './ruins_finish.js?v=palace-3';
 import { gate } from './ruins_gate.js?v=palace-2';
 import { buildSanctum } from './ruins_sanctum.js?v=palace-3';
 import { hallDaylight } from './ruins_daylight.js?v=palace-3';
-import { buildBelfry } from './ruins_bell.js?v=palace-2';
+import { buildBelfry } from './ruins_bell.js?v=palace-5';
 import { plantForest, trees } from './ruins_forest.js?v=palace-3';
 
-import { cloister, walls, courtDetails } from './ruins_court.js?v=palace-2';
+import { cloister, walls, courtDetails } from './ruins_court.js?v=palace-5';
 import { overgrowth } from './ruins_ivy.js?v=palace-3';
 import { memorial } from './ruins_memorial.js?v=palace-2';
 
 import { buildLibrary } from './ruins_library.js?v=palace-2';
-import { buildGrotto, courtThickness } from './ruins_grotto.js?v=palace-4';
+import { buildGrotto, courtThickness } from './ruins_grotto.js?v=palace-5';
 import { estateEvents } from './ruins_events.js?v=palace-2';
-import { ramparts, buildHeights } from './ruins_heights.js?v=palace-4';
-import { buildPalace } from './ruins_palace.js?v=palace-3';
+import { buildHeights } from './ruins_heights.js?v=palace-5';
+import { buildPalace } from './ruins_palace.js?v=palace-5';
 
-import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-3';
+import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-5';
 import {bakeHallOcclusion,shadeHall} from './ruins_hall_occlusion.js?v=palace-3';
 import {joinery} from './ruins_joinery.js?v=palace-3';
 import {dawn} from './ruins_dawn.js?v=palace-3';
@@ -80,8 +80,6 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   cloister(k);close('cloister');
   walls(k);courtDetails(k);close('walls');
   const updatePool=buildGrotto(k,root);close('grotto');
-  // Keep the opposite sides in separate batches for frustum culling.
-  ramparts(k);close('ramparts');
   const updateHeights=buildHeights(k,root);close('heights');
   for(const [x,z,r,h] of trees){
     const trunk=k.hit(x,h*.25,z,2*r,h*.5,2*r);

@@ -4,7 +4,7 @@
 import * as T from 'three';
 
 function projectHall(parts,slope){
-  const size=320,plane=size/32;
+  const size=480,plane=size/32;
   const heights=new Float32Array(size*size);
   const q=new T.Vector3();
   for(const mesh of parts){
@@ -39,6 +39,7 @@ function projectHall(parts,slope){
     const threshold=j*2+2;
     let sum=0;
     for(let h=-1;h<=1;h++)for(let k=-1;k<=1;k++){
+      if(i%size+k<0||i%size+k>=size||i+h*size<0||i+h*size>=heights.length)continue;
       if(heights[i+h*size+k]<threshold)sum+=(h?1:2)*(k?1:2);
     }
     data[i*4+j]=Math.round(sum*255/16);
@@ -63,7 +64,7 @@ const sample=`
 // share one draw and use the existing scene depth. The sky, a character
 // in a doorway and the painted field then see the same shaft at the jamb.
 function dustyAir(root,uniforms){
-  const count=20,radius=5.45;
+  const count=20,radius=6.42;
   const pos=[],faces=[];
   for(let i=0;i<count;i++){
     const z=(2*(i+.5)/count-1)*radius,r=Math.sqrt(radius*radius-z*z);
@@ -89,27 +90,28 @@ function dustyAir(root,uniforms){
     fragmentShader:sample+`
       varying vec3 point,local;
       void main(){
-        vec3 q=local/vec3(5.41,3.41,4.93);
+        vec3 q=local/vec3(6.4,3.28,5.89);
         float density=1.-smoothstep(.26,1.,dot(q,q));
         vec3 ray=point-cameraPosition;
         float d=length(ray);
         vec3 direction=ray/max(.01,d);
         float sun=max(0.,dot(direction,normalize(vec3(hallSlope.x,1.,hallSlope.y))));
         float angle=max(.5,abs((viewMatrix*vec4(direction,0.)).z));
-        float opacity=throughBay(point)*density*smoothstep(.12,1.04,d)
-          *(.006+.008*sun*sun)/angle;
-        gl_FragColor=vec4(.94,.815,.644,opacity);
+        float light=throughBay(point);
+        float opacity=density*smoothstep(.35,1.8,d)*light*(.008+.025*sun*sun)/angle;
+        gl_FragColor=vec4(1.,.843,.641,opacity);
       }`});
   const air=new T.Mesh(g,m);
   air.name='ruins-lit-air';
-  air.position.set(-.8,4.82,-13.8);
+  air.position.set(-1.37,4.02,-14.28);
   air.renderOrder=2;root.add(air);
 }
 
 export function hallDaylight(root,sun){
   const slope=new T.Vector2(sun[0]/sun[1],sun[2]/sun[1]);
   root.updateMatrixWorld(true);
-  const parts=[...root.getObjectByName('ruins-sanctum').children,...root.getObjectByName('ruins-library').children,
+  const parts=[...root.getObjectByName('ruins-joinery').children,
+    ...root.getObjectByName('ruins-sanctum').children,...root.getObjectByName('ruins-library').children,
     root.getObjectByName('ruins-landscape')];
   const uniforms={hallSlope:{value:slope},hallDaylight:{value:projectHall(parts,slope)}};
   dustyAir(root,uniforms);

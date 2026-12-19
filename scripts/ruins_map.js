@@ -4,37 +4,37 @@ import * as T from 'three';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import { makeKit } from './foundry_kit.js';
 import { indexStaticBrushes } from './brush_collision.js?v=ruins-1';
-import { estateFinish } from './ruins_finish.js?v=palace-2';
+import { estateFinish } from './ruins_finish.js?v=palace-3';
 import { gate } from './ruins_gate.js?v=palace-2';
-import { buildSanctum } from './ruins_sanctum.js?v=palace-2';
-import { hallDaylight } from './ruins_daylight.js?v=palace-2';
+import { buildSanctum } from './ruins_sanctum.js?v=palace-3';
+import { hallDaylight } from './ruins_daylight.js?v=palace-3';
 import { buildBelfry } from './ruins_bell.js?v=palace-2';
-import { plantForest, trees } from './ruins_forest.js?v=palace-2';
+import { plantForest, trees } from './ruins_forest.js?v=palace-3';
 
 import { cloister, walls, courtDetails } from './ruins_court.js?v=palace-2';
-import { overgrowth } from './ruins_ivy.js?v=palace-2';
+import { overgrowth } from './ruins_ivy.js?v=palace-3';
 import { memorial } from './ruins_memorial.js?v=palace-2';
 
 import { buildLibrary } from './ruins_library.js?v=palace-2';
-import { buildGrotto } from './ruins_grotto.js?v=palace-2';
+import { buildGrotto } from './ruins_grotto.js?v=palace-3';
 import { estateEvents } from './ruins_events.js?v=palace-2';
-import { ramparts, buildHeights } from './ruins_heights.js?v=palace-2';
-import { buildPalace } from './ruins_palace.js?v=palace-2';
+import { ramparts, buildHeights } from './ruins_heights.js?v=palace-3';
+import { buildPalace } from './ruins_palace.js?v=palace-3';
 
-import {hallOptics} from './ruins_palace_optics.js?v=palace-2';
-import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-2';
-import {dawn} from './ruins_dawn.js?v=palace-2';
+import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-3';
+import {bakeHallOcclusion,shadeHall} from './ruins_hall_occlusion.js?v=palace-3';
+import {joinery} from './ruins_joinery.js?v=palace-3';
+import {dawn} from './ruins_dawn.js?v=palace-3';
 
 const bounds={hw:36,hl:39};
-const sunPosition=[-45,39,-57];
+const sunPosition=[-53,32,-58];
 
 export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const world=new T.Group();world.name='ruins-estate';
   const root=new T.Group();root.name='ruins-grounds';world.add(root);
   const colliders=[],obstacles=[],topdown=[];
   const skyURL=new URL('../assets/transport-materials/sky/',import.meta.url);
-  const reflection={};
-  const [{materials,bake},sheets,sky]=await Promise.all([estateFinish(reflection),
+  const [{materials,bake},sheets,sky]=await Promise.all([estateFinish(),
     reliefMaps(),
     new T.CubeTextureLoader()
     .loadAsync(['px','nx','py','ny','pz','nz'].map(face=>new URL(face+'.webp',skyURL).href))]);
@@ -63,7 +63,15 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
     k.face([[a,0,d],[b,0,d],[b,0,c],[a,0,c]],'court');
   close('court');
   gate(k);close('gate');
-  await buildSanctum(k,root);close('sanctum');
+  // Keep the high relief and its ray tree separate from the main structure.
+  const details=makeKit(root,materials,colliders,obstacles,topdown);
+  const craft=joinery(details,sheets[3].map);
+  await buildSanctum(k,root,craft);close('sanctum');
+  const eaves=details.flush('joinery',true,indexMasonry);
+  eaves.name='ruins-joinery';
+  craft.finish(eaves,obstacles);
+  const hall=[...root.getObjectByName('ruins-sanctum').children,...eaves.children];
+  shadeHall(hall,bakeHallOcclusion(hall));
   const updateLibrary=buildLibrary(k,root);close('library');
   const updateDust=hallDaylight(root,sunPosition);
   onProgress(.52);
@@ -90,7 +98,6 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   // Keep underground masonry out of the outdoor contact/vegetation bake.
   const updatePalace=buildPalace(world,materials,colliders,obstacles,sheets);
   courtRelief(root,sheets,obstacles);
-  const courtLight=hallOptics(root,reflection,true);
   dawn(root,sunPosition,sky);
   indexStaticBrushes(colliders,bounds);
   const player=[[0,0,35],[-3,0,34],[3,0,34],[-5.7,0,35],[5.7,0,35],[0,0,37]];
@@ -103,10 +110,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,
     footSupportRadius:.1,smoothGroundTransitions:true,groundSnap:.19,
     uphillViewRecovery:3.6,downhillViewRecovery:3.6,
-    beforeRender(renderer,scene,camera,force,ms){
-      courtLight(renderer,scene,camera,force,ms);
-      updatePalace.beforeRender(renderer,scene,camera,force,ms);
-    },
+    beforeRender:updatePalace.beforeRender,
     update(t,dt,camera){
       // Both arms turn before this depth. Neither has line of sight
       // to the courtyard. Keep the ravine visible during fall recovery.
@@ -120,7 +124,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       updatePool(t,dt,camera);
       updatePalace(t,camera);
     },
-    environment:sky,background:sky,fog:new T.FogExp2(0xb8c7d5,.0205),
-    renderLook:{sunPosition,sunIntensity:4.76,sunColor:0xffd297,exposure:1.07,
-      hemiIntensity:1.83,hemiSky:0xc9dfff,hemiGround:0x8f8282}};
+    environment:sky,background:sky,fog:new T.FogExp2(0xa6b7cb,.0187),
+    renderLook:{sunPosition,sunIntensity:4.03,sunColor:0xffdeb5,exposure:1.025,
+      hemiIntensity:1.88,hemiSky:0xc4d7f3,hemiGround:0x948b85}};
 }

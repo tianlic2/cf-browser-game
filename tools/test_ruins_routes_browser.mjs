@@ -110,33 +110,33 @@ try {
     s.game.state==='playing'&&!s.game.paused&&s.game.locked&&s.loopErrors===0;
   assert(valid(report.start),JSON.stringify(report.start));
   report.court=await page.evaluate(()=>{
-    const {renderer:r,scene,camera,THREE:T}=__tactical;
-    const ground=scene.getObjectByName('ruins-grounds').userData;
-    const state=()=>[r.getRenderTarget()===null,r.autoClear,r.xr.enabled,r.shadowMap.enabled,r.getScissorTest(),
-      r.getScissor(new T.Vector4()).toArray(),r.getViewport(new T.Vector4()).toArray(),
-      camera.projectionMatrix.toArray(),camera.matrixWorld.toArray()];
-    const before=state(),eye=camera.clone(),capture=(force=false)=>ground.polish(r,scene,eye,force,16);
-    eye.position.set(0,1.62,9);eye.lookAt(0,1,-8);
-    capture(true);const still=ground.surfaceStats();
-    capture();capture();const cached=ground.surfaceStats();
-    eye.rotateY(.8);capture();const moved=ground.surfaceStats();
-    eye.position.y=-12;capture();const below=ground.surfaceStats();
-    eye.copy(camera);capture(true);
+    const {scene}=__tactical;
+    const ground=scene.getObjectByName('ruins-grounds'),eaves=scene.getObjectByName('ruins-joinery');
+    const court=scene.getObjectByName('ruins-court').children[0];
+    const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <aomap_fragment>'};
+    court.material.onBeforeCompile(shader);
+    const mirror=!!ground.userData.polish||'floorMap' in shader.uniforms||shader.fragmentShader.includes('floorProjection');
+    const fixedRays=!!scene.getObjectByName('ruins-eave-rays');
+    const hallProgram={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'};
+    const paint=eaves.getObjectByName('ruins-painted-ties');
+    paint.material.onBeforeCompile(hallProgram);
+    const field=hallProgram.uniforms.hallVolume.value;
+    const occupied=field.image.data.reduce((n,b)=>n+Number(b!==0),0);
+    const triangles=eaves.children.reduce((sum,m)=>sum+(m.geometry.index||m.geometry.attributes.position).count/3,0);
     const relief=[];
     scene.traverse(m=>{
-      if(!m.isMesh||!['intaglio','casting','dragon'].includes(m.material.name))return;
+      if(!m.isMesh||!['intaglio','casting','dragon','polychrome'].includes(m.material.name))return;
       const {position,normal,uv}=m.geometry.attributes;
       if(![position,normal,uv].every(a=>a.array.every(Number.isFinite)))throw Error(m.name+' invalid relief');
       relief.push(m.name);
     });
-    return {before,after:state(),still,cached,moved,below,relief,hdr:r.extensions.has('EXT_color_buffer_float')};
+    return {mirror,fixedRays,occupied,triangles,relief,paint:paint.material.map.image.width,
+      batches:eaves.children.length,volume:field.isData3DTexture,daylight:!!scene.getObjectByName('ruins-lit-air')};
   });
   const court=report.court;
-  assert.deepEqual(court.before,court.after);
-  assert.equal(court.still.frames,court.cached.frames);
-  assert.equal(court.moved.frames,court.still.frames+Number(court.hdr));
-  assert(court.still.active===court.hdr&&!court.below.active&&court.moved.failed===0&&court.still.width<=512);
-  for(const part of ['casting','intaglio','dragon'])assert(court.relief.includes('ruins-'+part));
+  assert(!court.mirror&&!court.fixedRays&&court.daylight&&court.volume&&court.occupied>1000);
+  assert(court.paint>=1024&&court.triangles>0&&court.triangles<80000&&court.batches<=8);
+  for(const part of ['casting','intaglio','dragon','painted-ties'])assert(court.relief.includes('ruins-'+part));
   report.nav=await page.evaluate(()=>{
     const t=__tactical,g=t.enemyManager.navigation,spawns=t.mapState().spawns;
     const all=[...spawns.player,...spawns.enemy];

@@ -384,10 +384,19 @@ function mountains(root){
   const mass=new T.Mesh(mesh,new T.MeshBasicMaterial({side:T.DoubleSide,map:woodedSlope(),alphaTest:.34,vertexColors:true}));
   // Keep the far ridge distinguishable from the sky even at the far gate.
   mass.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 ridgePos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n ridgePos=position;');
+    shader.fragmentShader='varying vec3 ridgePos;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
       #if defined( USE_FOG ) && defined( FOG_EXP2 )
       float hillAir=1.-exp(-fogDensity*fogDensity*.205*vFogDepth*vFogDepth);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.744,.807,.898),hillAir*.92);
+      vec3 ray=normalize(ridgePos-cameraPosition);
+      float band=ray.y+.033*sin(15.*ray.x)+.017*sin(27.*ray.z+9.*ray.x);
+      float mist=exp(-110.*(band-.259)*(band-.259))*(.34+.13*sin(38.*ray.x+ray.y*11.));
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.755,.821,.908),mist);
+      float sun=pow(max(.0,dot(ray,normalize(vec3(-53.,32.,-58.)))),52.);
+      gl_FragColor.rgb+=sun*vec3(.238,.177,.122);
       #endif`);
   };
   mass.name='ruins-mountain-ridges';root.add(mass);

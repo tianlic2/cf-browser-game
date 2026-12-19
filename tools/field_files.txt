@@ -27,6 +27,7 @@ assets/impact-marks/surface.png
 assets/lingyin/palace-bronze.webp
 assets/lingyin/palace-dragons.webp
 assets/lingyin/palace-landscape.webp
+assets/lingyin/palace-polychrome.webp
 assets/lingyin/palace-procession.webp
 assets/lingyin/runtime-textures/forest-atlas.webp
 assets/lingyin/temple-textures/courtyard-albedo.webp
@@ -295,8 +296,10 @@ scripts/ruins_forest.js
 scripts/ruins_gate.js
 scripts/ruins_geometry.js
 scripts/ruins_grotto.js
+scripts/ruins_hall_occlusion.js
 scripts/ruins_heights.js
 scripts/ruins_ivy.js
+scripts/ruins_joinery.js
 scripts/ruins_library.js
 scripts/ruins_map.js
 scripts/ruins_memorial.js

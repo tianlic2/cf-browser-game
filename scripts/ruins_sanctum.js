@@ -159,6 +159,11 @@ function screen(k,a,b,plane,side,sign,index) {
       box(m,top-.374-i*.452,0,w-.128,.045,.064,'wood');
     }
     if(!broken)for(const s of sides){
+      for(const y of [sill+.72,top-.285]){
+        const u=m+s*(w*.5-.109);
+        box(u,y,0,.056,.061,.116,brass);
+        k.beam(xyz(u,y,.042),xyz(u-s*.175,y+(y>4?-.182:.182),.042),.023,.021,lacquer);
+      }
       k.beam(xyz(m,sill+1.95,.042),xyz(m+s*w*.33,sill+1.53,.042),.045,.035,'teal');
       k.beam(xyz(m,sill+1.08,.042),xyz(m+s*w*.33,sill+1.53,.042),.045,.035,'teal');
     }
@@ -253,6 +258,12 @@ function frame(k) {
           k.pipe([x-.12*i,y,at],[x-.162*i,y,at],.056,brass,6,.036);
         }
       }
+      if(s>0)for(const y of [2.063,3.548,4.208]){
+        for(let j=-3;j<=3;j++){
+          const at=p+.303*j;
+          k.pipe([x-.072*i,y,at],[x-.103*i,y,at],.045,brass,8,.017);
+        }
+      }
       k.ring(x-.15*i,2.86,p-.803*s,.132,.021,'bronze','x',12);
       k.box(x-.117*i,2.994,p-.803*s,.111,.189,.129,'bronze');
     }
@@ -261,7 +272,7 @@ function frame(k) {
 
 // Both roofs have the same horizontal ridge axis. On moving uphill, the
 // perimeter shrinks equally on all four sides so adjacent hips meet exactly.
-function hipRoof(k,upper){
+function hipRoof(k,upper,craft){
   const halfX=upper?9.66:12.92,halfZ=upper?5.16:8.42;
   const run=halfZ-(upper?0:3.34),base=upper?9.22:5.97,rise=upper?3.58:1.89;
   const rows=8;
@@ -311,14 +322,18 @@ function hipRoof(k,upper){
         // Rounded cover tiles span the joints. Taper the rows toward the
         // short ridge and close the undersides at the fallen edges.
         if(i&&(!upper||across||j<6)){
-          const crown=(j,o)=>at(i+o,j,o?.004:.071);
-          for(const s of sides){
-            const h=.214*s;
-            k.face([crown(j,0),crown(j,h),crown(j+1,h),crown(j+1,0)],'ridge');
+          // Four facets carry a narrow glazed highlight around a rounded
+          // crest. Preserve both the broken border and the hip taper.
+          const crown=(j,o)=>at(i+.237*Math.sin(o),j,.006+.096*Math.cos(o));
+          const segments=across?4:2;
+          for(let t=0;t<segments;t++){
+            const a=pi*(t/segments-.5),b=a+pi/segments;
+            k.face([crown(j,a),crown(j,b),crown(j+1,b),crown(j+1,a)],'ridge');
           }
         }
       }
       if(!lost(i,0)){
+        craft.tile(at,i,across,sign);
         k.beam(at(i,0,-.23),at(i+1,0,-.23),.18,.22,'red');
         if(i%2===0)k.beam(at(i+.5,.099,-.312),at(i+.5,2.8,-.286),.117,.17,ash);
         if(i%3===0)k.beam(at(i+.05,.07,-.039),at(i+.05,.34,-.039),.117,.101,'ridge');
@@ -611,7 +626,7 @@ async function landscapeScreen(k,root){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
-  const art=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.78,color:0xffdfa5,emissiveMap:tex,emissive:0xffc580,emissiveIntensity:.39}));
+  const art=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.78,color:0xffdfa5,emissiveMap:tex,emissive:0xffcf83,emissiveIntensity:.407}));
   art.material.onBeforeCompile=s=>{
     s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
@@ -620,19 +635,22 @@ async function landscapeScreen(k,root){
       float silk=.74+.24*cos(vMapUv.x*6.28-3.1)+.056*cos(vMapUv.x*75.4);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.34,.55,.11)))*vec3(1.1,.87,.58),.51);
       diffuseColor.rgb*=silk*(1.-.36*rim);
-      totalEmissiveRadiance*=1.21*silk*(1.-.58*rim);
+      vec3 parchment=vec3(dot(totalEmissiveRadiance,vec3(.33,.58,.09)))*vec3(1.33,.89,.43);
+      totalEmissiveRadiance=mix(totalEmissiveRadiance,parchment,.64)*1.04*silk*(1.-.53*rim);
+      totalEmissiveRadiance*=.85+.4*(1.-vMapUv.x);
     `);
   };
   art.name='ruins-landscape';art.receiveShadow=true;root.add(art);
 }
 
-export async function buildSanctum(k,root) {
+export async function buildSanctum(k,root,craft) {
   terrace(k);
   eastStair(k);westStair(k);
   balustrade(k);
   frame(k);
-  hipRoof(k,false);
-  hipRoof(k,true);
+  craft.facade();
+  hipRoof(k,false,craft);
+  hipRoof(k,true,craft);
   tornBay(k);
   fallenEave(k);
   fallenShutters(k);

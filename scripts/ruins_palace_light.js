@@ -197,7 +197,7 @@ const stoneLight=`
       #endif
       vec2 slope=N.xz*.107+pores*.033;
       float edge=pow(1.-clamp(V.y,0.,1.),3.);
-      float weight=(.152+.287*edge)*(.28+.72*intact)*(.64+.53*polish);
+      float weight=(.057+.116*edge)*(.16+.84*intact)*(.56+.49*polish);
       vec3 wash=vec3(.115,.124,.135);
       if(floorGain>.0){
         vec4 proj=floorProjection*vec4(p.x,-16.2,p.z,1.);
@@ -206,7 +206,7 @@ const stoneLight=`
         float mask=smoothstep(.0,.055,min(border.x,border.y));
         vec2 perturb=mat2(viewMatrix[0].xy,viewMatrix[2].xy)*slope;
         uv+=vec2(.51,.95)*perturb+vec2(.0,.003)*pores.y;
-        float level=max(.5,1.45+1.35*(1.-polish)+roughnessFactor*.96+log2(float(textureSize(floorMap,0).x)/720.));
+        float level=max(1.7,2.16+1.57*(1.-polish)+roughnessFactor*.96+log2(float(textureSize(floorMap,0).x)/720.));
         vec2 blur=vec2(0.,.012+.022*(1.-polish)+.018*edge);
         vec3 mirror=textureLod(floorMap,uv,level).rgb*.39;
         mirror+=.214*(textureLod(floorMap,uv+blur,level+.64).rgb+textureLod(floorMap,uv-blur,level+.64).rgb);

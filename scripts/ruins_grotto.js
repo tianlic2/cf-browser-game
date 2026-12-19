@@ -526,7 +526,7 @@ function pool(root,r){
         reflection=mix(reflection,vec3(.068,.118,.129),
           smoothstep(.06,.34,-ray.x)*(1.-smoothstep(-1.43,-.51,ledge)));
         float fresnel=.082+.835*pow(1.-clamp(dot(n,eye),0.,1.),3.7);
-        float sun=pow(clamp(dot(ray,normalize(vec3(-45.,39.,-57.))),0.,1.),332.)*sky;
+        float sun=pow(clamp(dot(ray,normalize(vec3(-53.,32.,-58.))),0.,1.),332.)*sky;
         vec3 bottom=mix(vec3(.012,.028,.026),vec3(.021,.078,.063),openSky(u+vec2(-2.2,1.58)));
         bottom*=.48+.52*smoothstep(-19.13,-18.21,u.x+tilt.y);
         float opacity=.58+.41*fresnel;

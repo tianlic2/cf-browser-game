@@ -5,9 +5,10 @@ import {indexTransportMesh} from './transport_geometry_index.js';
 
 export async function reliefMaps(){
   const loader=new T.TextureLoader();
-  return Promise.all(['bronze','procession','dragons'].map(async name=>{
+  return Promise.all(['bronze','procession','dragons','polychrome'].map(async name=>{
     const map=await loader.loadAsync(new URL('../assets/lingyin/palace-'+name+'.webp',import.meta.url).href);
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    if(name==='polychrome')return {map};
     const grid=document.createElement('canvas');
     grid.width=256;grid.height=Math.round(256*map.image.height/map.image.width);
     const ctx=grid.getContext('2d');
@@ -44,7 +45,7 @@ function relief(sheet,kind,indoors){
       color:carved?0xbeb9b7:dragon?0xc7ac94:0xfff7e7,fog:!indoors});
     if(!indoors){
       m.emissiveMap=sheet.map;
-      m.emissive.setRGB(.33,.34,.275);
+      m.emissive.setRGB(.149,.153,.137);
     }
     if(indoors){
       // Local raking light from the overhead lanterns. No sky specular
@@ -98,11 +99,6 @@ export function courtRelief(root,[bronze],obstacles){
   }
   stele.finish(root.getObjectByName('ruins-belfry'),obstacles);
   const trim=relief(bronze,'casting',false);
-  for(const [a,b] of [[-5.1,-3.96],[-3.95,0],[0,3.95],[3.95,7.3],[7.3,10.6]]){
-    const n=Math.ceil((b-a)/1.44);
-    for(let i=0;i<n;i++)trim.plate(a+(i+.5)*(b-a)/n,5.09,-7.664,0,(b-a)/n-.019,.324,scroll,.021,24,8);
-  }
-  for(let i=0;i<16;i++)trim.plate(-4.6+i*.99,5.313,-7.631,0,.989,.095,key,.005,24,2);
   for(let i=0;i<6;i++){
     const x=(i-2.5)*.79,z=-16.23+Math.abs(i-2.5)*.133;
     for(const s of [-1,1])trim.plate(x,3.42+s*1.37,z+.112,0,.686,.151,scroll,.006,16,4);

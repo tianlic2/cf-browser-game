@@ -1,9 +1,9 @@
 import * as T from 'three';
 import {palaceVisibility} from './ruins_palace_visibility.js?v=palace-2';
 
-// Only static architecture appears in the floor reflection. The lower pavement has its own reflected eye.
+// Only the underground gallery has a polished floor. The court has no mirror pass.
 // There are no screen effects, shadows or recursive reflectors in this pass.
-
+const stoneY=-16.2;
 const appearance={
   red:[.122,.019,.009],wood:[.089,.041,.024],dark:[.021,.014,.01],
   teal:[.021,.076,.07],brick:[.051,.041,.032],stone:[.274,.246,.195],
@@ -46,42 +46,13 @@ function proxyMaterial(key,field){
   });
 }
 
-// The courtyard uses the same clipped camera and state restoration as the
-// vault. Only silhouettes that reach the wet flags enter the daylight pass.
-function daylightProxy(m){
-  const leaf=m.name==='ruins-canopy',art=m.name==='ruins-landscape';
-  if(m.material.name==='casting')return;
-  if(!leaf&&!art&&!['ruins-sanctum','ruins-walls','ruins-gate','ruins-cloister'].includes(m.parent.name)
-    &&m.name!=='ruins-venerable-trees')return;
-  const src=m.material;
-  if(!art&&!leaf&&!['red','dark','teal','wood','roof','bronze','stone','gold','ridge','paving'].includes(src.name)
-    &&m.name!=='ruins-venerable-trees')return;
-  const mat=new T.MeshBasicMaterial({vertexColors:!!m.geometry.attributes.color,side:T.DoubleSide,
-    map:leaf||art?src.map:null,alphaTest:leaf?.34:0});
-  if(src.color)mat.color.copy(src.color);
-  if(!mat.map)mat.color.multiply(new T.Color(...({
-    red:[.32,.055,.035],wood:[.14,.077,.045],teal:[.046,.17,.146],roof:[.18,.23,.27],
-    bronze:[.34,.28,.19],stone:[.29,.31,.32],gold:[.87,.62,.34]
-  }[src.name]||[.085,.072,.063])));
-  return mat;
-}
-
-export function hallOptics(group,uniforms,outside=false){
-  const stoneY=outside?0:-16.2;
+export function hallOptics(group,uniforms){
   const mirror=new T.PerspectiveCamera(),space=new T.Scene();
   const materials=new Map(),proxies=new Map();
   group.updateWorldMatrix(true,true);
-  const cull=outside?null:palaceVisibility(group);
+  const cull=palaceVisibility(group);
   group.traverse(m=>{
-    if(!m.isMesh||m.material.transparent)return;
-    if(outside){
-      const mat=daylightProxy(m);
-      if(!mat)return;
-      const proxy=new T.Mesh(m.geometry,mat);
-      proxy.matrix.copy(m.matrixWorld);proxy.matrixAutoUpdate=false;space.add(proxy);
-      return;
-    }
-    if(!['ruins-palace-shell','ruins-processional-hall','ruins-palace-coffer','ruins-throne','ruins-treasury',
+    if(!m.isMesh||m.material.transparent||!['ruins-palace-shell','ruins-processional-hall','ruins-palace-coffer','ruins-throne','ruins-treasury',
       'ruins-campaign-walls','ruins-palace'].includes(m.parent.name))return;
     const key=m.material.name;
     if(!materials.has(key))materials.set(key,['dragon','casting','intaglio'].includes(key)?m.material:proxyMaterial(key,uniforms.litVault));
@@ -89,8 +60,7 @@ export function hallOptics(group,uniforms,outside=false){
     o.matrix.copy(m.matrixWorld);o.matrixAutoUpdate=false;
     proxies.set(m,o);space.add(o);
   });
-  space.background=outside?new T.Color(1.14,1.27,1.39):new T.Color(.013,.012,.014);
-  if(outside)space.fog=new T.FogExp2(0xb5c5cf,.025);
+  space.background=new T.Color(.013,.012,.014);
   const opt={type:T.HalfFloatType,minFilter:T.LinearMipmapLinearFilter,generateMipmaps:true};
   const floor=new T.WebGLRenderTarget(1,1,opt);
   const noPlanes=[];
@@ -128,10 +98,10 @@ export function hallOptics(group,uniforms,outside=false){
   const suspend=()=>{gain.value=0;last=-Infinity;};
   function capture(renderer,scene,camera,force=false,frameMs){
     const {x,y,z}=camera.position;
-    if(!group.visible||!group.parent?.visible||!camera.isPerspectiveCamera||(outside?y<.12||y>8||Math.abs(x)>17||z< -8||z>29:y>= -3.1))return suspend();
+    if(!group.visible||!group.parent?.visible||!camera.isPerspectiveCamera||y>= -3.1)return suspend();
     camera.updateWorldMatrix(true,false);
-    cull?.(camera);
-    if((!outside&&y> -3.45)||!renderer.extensions.has('EXT_color_buffer_float'))return suspend();
+    cull(camera);
+    if(y> -3.45||!renderer.extensions.has('EXT_color_buffer_float'))return suspend();
     // The driver can discard the render target on a lost context.
     // Rebuild once the renderer has restored its internal state.
     if(renderer.getContext().isContextLost()){
@@ -150,11 +120,11 @@ export function hallOptics(group,uniforms,outside=false){
     // limits of both floors, including frames that reuse the last capture.
     const hall=Math.min(x+16.45,20.45-x,z+13.5,33.25-z);
     const treasury=Math.min(x+29.45,-14.6-x,z-2.9,17.08-z);
-    const feather=T.MathUtils.smoothstep(outside?Math.min(17-Math.abs(x),z+8,29-z,8-y):Math.max(hall,treasury),0,outside?3:.89)
+    const feather=T.MathUtils.smoothstep(Math.max(hall,treasury),0,.89)
       *T.MathUtils.smoothstep(1/Math.hypot(1,zoom)+.04-dir.y,0,.08);
     const visible=feather>0&&y>stoneY+.11;
     if(!visible)return suspend();
-    const width=Math.min(outside?(state.limited?320:512):state.limited?448:768,Math.max(256,Math.round(targetWidth/96)*48));
+    const width=Math.min(state.limited?448:768,Math.max(256,Math.round(targetWidth/96)*48));
     const height=Math.min(768,Math.max(128,Math.round(width*targetHeight/Math.max(1,targetWidth))));
     const shift=prev.distanceToSquared(camera.position),turn=lastDir.dot(dir);
     const dirty=force||last===-Infinity||width!==floor.width||height!==floor.height||
@@ -163,8 +133,7 @@ export function hallOptics(group,uniforms,outside=false){
     // during pure rotation. Stay well inside the overscan, even when scoped.
     const angle=.045/Math.max(1,zoom,Math.abs(camera.projectionMatrix.elements[0]));
     const moved=shift>.00008||turn<1-.5*angle*angle;
-    const hz=outside?(state.limited?8:16):(state.limited?12:24);
-    const renderFloor=dirty||(moved&&now-last>1/hz);
+    const renderFloor=dirty||(moved&&now-last>1/(state.limited?12:24));
     if(!renderFloor){gain.value=feather;return;}
     const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel();
     const clear=renderer.autoClear,scissor=renderer.getScissorTest(),xr=renderer.xr.enabled;
@@ -176,7 +145,7 @@ export function hallOptics(group,uniforms,outside=false){
       renderer.xr.enabled=false;renderer.autoClear=true;renderer.shadowMap.enabled=false;
       renderer.clippingPlanes=noPlanes;
       if(!projection(camera))return suspend();
-      cull?.(mirror,proxies);
+      cull(mirror,proxies);
       floor.setSize(width,height);renderer.setRenderTarget(floor);
       renderer.render(space,mirror);
       floorMap.value=floor.texture;

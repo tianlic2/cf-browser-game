@@ -1,6 +1,6 @@
 import * as T from 'three';
 
-export async function estateFinish(reflection){
+export async function estateFinish(){
   const loader=new T.TextureLoader(),cache=new Map(),materials={};
   const base=new URL('../assets/lingyin/temple-textures/',import.meta.url);
   function texture(file,srgb=false){
@@ -17,7 +17,7 @@ export async function estateFinish(reflection){
     paving:['courtyard',0xb9b8b0,.92,.61],
     stone:['stone',0xb4b9bf,.83,.74],rock:['stone',0x858074,.96,1.1],
     plaster:['plaster',0xfbf2da,.98,.69],brick:['courtyard',0x8d7867,1,.86],
-    wood:['wood',0xc7b49f,.89,.55],red:['wood-red',0xf9bbac,.68,.6],teal:['wood-teal',0x9fc3bd,.75,.58],
+    wood:['wood',0xc7b49f,.89,.55],red:['wood-red',0xe9beb9,.74,.6],teal:['wood-teal',0x9fc3bd,.75,.58],
     ridge:['stone',0x777973,.88,.6],roof:['roof',0x7990a4,.65,.79],
     bronze:['stone',0x948869,.48,.38,.56],gold:['stone',0xffc865,.51,.36,.53],
     dark:['wood',0x63594e,.87,.42],moss:['forest-ground',0x728345,1,.6],soil:['forest-ground',0xab9574,1,.64]
@@ -30,7 +30,7 @@ export async function estateFinish(reflection){
       normalScale:new T.Vector2(strength,strength)});
     materials[id]=m;m.name=id;
   }));
-  const maps={reflection,wear:{value:grainMap()},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
+  const maps={wear:{value:grainMap()},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
   for(const [id,mat] of Object.entries(materials))ageMaterial(mat,id,maps);
   return {materials,bake(brushes){maps.contact.value=groundMap(brushes);}};
 }
@@ -102,16 +102,14 @@ function ageMaterial(m,id,maps){
   const timber=['wood','red','teal'].includes(id);
   const ground=id==='court',floor=id==='paving',alloy=id==='bronze'||id==='gold';
   const lime=id==='plaster'||id==='brick';
-  const kind=alloy?'alloy':id==='ridge'?'ridge':timber||floor||ground||lime||id==='roof'?id:'mineral';
+  const kind=alloy?'alloy':id==='ridge'||id==='stone'?id:timber||floor||ground||lime||id==='roof'?id:'mineral';
   m.customProgramCacheKey=()=> 'ruins-'+kind;
   m.onBeforeCompile=shader=>{
-    if(ground)Object.assign(shader.uniforms,maps.reflection);
     Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:maps.contact,
       earthColor:maps.earth,earthDetail:maps.earthNormal});
     shader.vertexShader='varying vec3 vGarden;\n'+shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nvGarden=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader=`varying vec3 vGarden;
-      ${ground?'uniform sampler2D floorMap; uniform mat4 floorProjection; uniform float floorGain;':''}
       uniform sampler2D grainPattern,courtMask,earthColor,earthDetail;
       `+shader.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
@@ -130,9 +128,17 @@ function ageMaterial(m,id,maps){
       float damp=0.;
       ${timber?`
         float stripped=smoothstep(.551,.668,roughPatch*.73+grit.b*.27+foot*.072);
+        ${id==='red'?`
+        float flakes=smoothstep(.592,.679,.42*grit.r+.22*seep.r+.36*grit.b+.065*foot);
+        float exposed=1.-smoothstep(4.6,6.4,loc.y);
+        stripped=mix(stripped,flakes,.82*exposed);
+        `:''}
         vec3 oak=vec3(.098,.061,.034)*(.42+.87*grit.b);
-        diffuseColor.rgb=mix(diffuseColor.rgb*${id==='red'?'1.84':id==='teal'?'1.95':'1.45'},oak,stripped);
+        diffuseColor.rgb=mix(diffuseColor.rgb*${id==='red'?'1.59':id==='teal'?'1.95':'1.45'},oak,stripped);
         diffuseColor.rgb+=vec3(.013,.008,.005);
+        ${id==='red'?`
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.258,.185,.124)*(.55+.52*grit.a),flakes*.69*exposed);
+        `:''}
         diffuseColor.rgb*=mix(.62,1.04,smoothstep(.08,.98,grit.b*.68+seep.r*.32));
         diffuseColor.rgb*=.70+.43*grit.b+.29*seep.g-.26*foot;
         `:alloy?`
@@ -180,10 +186,10 @@ function ageMaterial(m,id,maps){
         diffuseColor.rgb*=mix(vec3(1.),vec3(.54,.67,.36),bedMoss*verge);
         diffuseColor.rgb=mix(soil,diffuseColor.rgb,paving);
         float rain=seep.g*.54+grit.g*.21+grit.r*.15+.1*seep.r;
-        damp=paving*smoothstep(.449,.581,rain)*smoothstep(.15,.8,shade);
-        diffuseColor.rgb*=mix(vec3(.61,.63,.62),vec3(.53,.66,.81),paving);
+        damp=paving*smoothstep(.414,.628,rain)*smoothstep(.15,.8,shade);
+        diffuseColor.rgb*=mix(vec3(.61,.63,.62),vec3(.64,.735,.848),paving);
         `:''}
-        diffuseColor.rgb*=shade*(1.-.51*damp);
+        diffuseColor.rgb*=shade*(1.-.38*damp);
         ${floor?`
           vec2 aisle=abs(loc.xz-vec2(0.,-14.));
           float interior=(1.-smoothstep(4.9,7.,aisle.y))*(1.-smoothstep(9.,11.45,aisle.x));
@@ -196,39 +202,69 @@ function ageMaterial(m,id,maps){
     `)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=clamp(roughnessFactor+(grit.g-.45)*.15,.36,.98);
-      roughnessFactor=mix(roughnessFactor,.24+.13*grit.r,damp);`)
+      ${ground||floor?`
+      float polished=smoothstep(.42,.74,grit.r*.71+grit.g*.29);
+      roughnessFactor=mix(max(roughnessFactor,.78),.69-.18*polished,damp);
+      `:''}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       ${ground?`
       vec3 soilN=texture2D(earthDetail,dirtUV).xyz*2.-1.;
       normal=normalize(mix(normalize(tbn*vec3(soilN.xy*.72,soilN.z)),normal,paving));
-      normal=normalize(mix(normal,nonPerturbedNormal,damp*.81));`:''}
+`:''}
     `)
     .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-      ${ground?`
-      if(floorGain>.001 && damp>.015){
-        vec4 clipPt=floorProjection*vec4(loc,1.);
-        vec2 uvWet=clipPt.xy/max(.001,clipPt.w);
-        vec2 border=min(uvWet,1.-uvWet);
-        float weight=smoothstep(.005,.058,min(border.x,border.y))*floorGain;
-        vec3 slope=inverseTransformDirection(normal,viewMatrix);
-        uvWet+=slope.xz*.054+(grit.rg-.5)*vec2(.007,.019);
-        vec3 reflected=textureLod(floorMap,uvWet,1.8-1.36*damp).rgb;
-        float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
-        float film=damp*weight*shade;
-        reflectedLight.directSpecular*=1.-.79*film;
-        reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,
-          reflected*vec3(.86,.92,1.)*(.077+.39*rim),film);
+      ${ground||floor?`
+      // Porous stone darkens with moisture. Limit glints to broken
+      // microfacets, keeping mortar and soil matte at grazing angles.
+      reflectedLight.indirectSpecular*=.19+.16*damp;
+      reflectedLight.directSpecular*=.21+.27*damp;
+      `:''}
+      ${timber||floor||alloy||id==='stone'?`
+      // Warm light returned by the pierced west wall, the silk screen and
+      // the sunlit landing. Each term falls off in the original world frame.
+      if(abs(loc.x)<12. && abs(loc.z+14.)<11. && loc.y>0.){
+        vec3 N=inverseTransformDirection(normal,viewMatrix);
+        vec3 silk=vec3(clamp(loc.x,-2.11,2.11),3.3,-15.86)-loc;
+        vec3 slit=vec3(-4.72,3.68,-16.72)-loc;
+        float warm=max(0.,dot(N,normalize(silk))+.18)/(1.+.39*dot(silk,silk));
+        float west=max(0.,dot(N,normalize(slit))+.29)/(1.+.11*dot(slit,slit));
+        vec3 doorway=vec3(0.,2.14,-6.35)-loc;
+        float threshold=max(.0,dot(N,normalize(doorway))+.3)/(1.+.083*dot(doorway,doorway));
+        vec3 bounce=(vec3(1.,.575,.241)*(2.16*warm+1.94*west)+vec3(.68,.58,.47)*threshold);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce;
+        ${floor?`
+        vec2 bayDist=abs(abs(loc.xz-vec2(0.,-14.))-vec2(4.44,3.34));
+        float contact=1.-smoothstep(.23,1.1,length(bayDist));
+        reflectedLight.indirectDiffuse*=1.-.62*contact;
+        reflectedLight.indirectDiffuse+=vec3(.039,.021,.008)*warm*shade;
+        `:''}
+        ${id==='stone'?`
+        float steps=step(abs(loc.x),3.81)*step(3.77,-loc.z)*step(-loc.z,7.04)*step(loc.y,1.284);
+        float riser=smoothstep(.012,.139,mod(loc.y+.002,.16));
+        float bevel=smoothstep(.31,.72,N.y)*(1.-smoothstep(.86,1.,N.y));
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*steps*(bevel*vec3(.53,.45,.37)
+          +vec3(.26,.245,.224)*(.27+.73*riser)*max(0.,N.z));
+        `:''}
       }
       `:''}
       ${id==='ridge'||id==='roof'||timber?`
       float eaves=1.-smoothstep(3.,13.,length((loc-vec3(0.,5.7,-7.88))*vec3(.68,1.,1.5)));
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.48,.41,.31)*eaves;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.52,.46,.401)*eaves;
+      `:''}
+      ${id==='ridge'||id==='roof'?`
+        vec3 tileN=inverseTransformDirection(normal,viewMatrix);
+        vec3 eye=normalize(cameraPosition-loc);
+        float skyFacing=clamp(tileN.y*.76+.37,0.,1.);
+        float sheen=pow(1.-clamp(dot(eye,tileN),0.,1.),2.);
+        float worn=smoothstep(.18,.73,grit.r*.77+seep.g*.23);
+        reflectedLight.indirectSpecular+=vec3(.046,.061,.079)*skyFacing*sheen*(.37+.84*worn);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.54,.69,.84)*skyFacing;
       `:''}
       ${timber||alloy?`
       // A warm floor bounce keeps the lower brackets readable in deep shade.
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.33,.253,.179)*(1.-smoothstep(1.,11.,loc.y));
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.284,.237,.192)*(1.-smoothstep(1.,11.,loc.y));
       float lanternWell=1.-smoothstep(1.7,5.,length(loc-vec3(0.,8.,-15.86)));
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.38,.28,.17)*lanternWell;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.79,.512,.296)*lanternWell;
       `:''}
     `);
   };

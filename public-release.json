@@ -1,6 +1,6 @@
 {
-  "files": 497,
-  "bytes": 21869472,
+  "files": 500,
+  "bytes": 22375804,
   "largest": [
     [
       1428763,
@@ -43,12 +43,12 @@
       "assets/lingyin/palace-procession.webp"
     ],
     [
-      433148,
-      "scripts/main.js"
+      494076,
+      "assets/lingyin/palace-polychrome.webp"
     ],
     [
-      369002,
-      "assets/lingyin/temple-textures/stone-normal.webp"
+      433148,
+      "scripts/main.js"
     ]
   ],
   "base": "125196f1befacb34105fb3bdcc0a108582ae9702",

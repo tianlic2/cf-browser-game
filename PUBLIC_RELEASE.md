@@ -60,11 +60,11 @@
 
 `node tools/test_transport_dynamics_browser.mjs` 在独立公开包验证动态、真实键盘移动、开火/换弹与错误采集，输出 `/private/tmp/cf-transport-dynamics/after/` 下的截图、游玩视频与报告。重点检查 GPU 海水像素随时间变化、滴水真实接地，以及地图保持 754 个碰撞体、54 个弹道障碍。
 
-## 2026-11-23 敌人弹道与掠过声
+## 敌人弹道与掠过声
 
-敌人使用高速细亮迹，取消运输船粗亮尾与烟尾。近失弹按截断后的真实射线、耳朵高度、距离和传播延时触发，地图墙面与技能屏障阻断隔墙掠过声；撞墙效果在视觉弹道抵达后播放。六段 CC0 短音效约 85KB，来源与处理记录位于 `audio/impacts/flyby/`。素材为声音设计录音，不宣称已独立核实为实弹现场采集。
+敌人使用高速细亮迹，取消运输船粗亮尾与烟尾。近失弹按截断后的真实射线、耳朵高度、距离和传播延时触发，地图墙面与技能屏障阻断隔墙掠过声；撞墙效果在视觉弹道抵达后播放。六段近身掠过音效共 49,944 字节，采用 Sinclair Gurny 和 Ryan Quinn 的 [C3GD 户外实弹录音](https://doi.org/10.5281/zenodo.22286299)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名。保留原速，经过剪辑、均衡和淡出。耳边的移动由游戏依据弹道模拟。[来源和重建方法](audio/impacts/flyby/CREDITS.md)
 
-`test_enemy_ballistics.mjs`、`test_battlefield_bullets.mjs`、`test_player_skills.mjs`、`test_enemy_weapon_variety.mjs` 通过。独立公开包在运输船和黑色城镇验证六段解码、正式 NPC 射偏、近失弹调度、左右声像、实际墙体遮挡和连续触发回收，页面/资源错误为零。亮迹复用 40 条池，近失弹最多 6 个声音节点并按 75ms 节流，不新增光源、后处理或复杂枪械下载。本机 Chrome 1280×720/DPR1 验证；声像通过离线双声道能量比较，不等同于真实耳机主观试听验收。
+运行 `node tools/test_enemy_ballistics.mjs` 检查弹道和声音传播时间。安装浏览器依赖后，运行 `node tools/test_flyby_mix_browser.mjs` 渲染立体声，运行 `node tools/test_enemy_flyby_browser.mjs transport,ruins` 验证 NPC 射偏、墙体遮挡和声音回收。近失弹最多占用 6 个声音节点，触发间隔至少 75 毫秒。
 
 GitHub Pages 公开版保留 AK、M4、巴雷特三个主武器背包、沙鹰、凤凰斧与投掷物；HBR-7、炫金雷神、屠龙、额外模型皮肤及本地导入只留在本机。
 

@@ -5,7 +5,7 @@ import { CF_VANILLA } from './cf_vanilla_catalog.js';
 // 架构（两句话）：
 //   ① **现实里存在的声音**（枪声 / 脚步 / 命中 / 爆炸 / 倒地 / 拉栓 /
 //      **空枪干击 / 开镜退镜 / 按钮与页签 / 面板开合**）走 `audio/`
-//      里的 CC0 真实录音（逐文件署名见 `audio/CREDITS.txt`）；
+//      里的 CC0 与 CC BY 实录（逐文件署名见 `audio/CREDITS.txt`）；
 //   ② 命中标记保持合成；每杀确认音使用短金属采样，连杀使用 CF 经典英文男声采样。
 //      连杀是明确例外：固定的人声演绎才是还原目标，不使用系统 TTS 或电子音阶。
 //      announcer/ 的游戏语音不是 CC0，来源与归属单列在 audio/CREDITS.txt。
@@ -159,6 +159,7 @@ const SAMPLES = {
   hurt:         ["impacts/hurt"],
   brass:        ["impacts/brass_1", "impacts/brass_2", "impacts/brass_3",
                  "impacts/brass_4", "impacts/brass_5"],
+  // C3GD downrange recordings, CC BY 4.0. See impacts/flyby/CREDITS.md for attribution.
   whiz: ['impacts/flyby/pass_1.wav','impacts/flyby/pass_2.wav','impacts/flyby/pass_3.wav'],
   bullet_crack: ['impacts/flyby/crack_1.wav','impacts/flyby/crack_2.wav','impacts/flyby/crack_3.wav'],
   bodyfall:     ["foley/bodyfall"],
@@ -525,9 +526,10 @@ export class SFX {
     for (const ext of cands) {
       last = base + stem + ext;
       try {
-        // These two files were replaced in place. Version only their requests so
+        // These files were replaced in place. Version only their requests so
         // an already-played local build cannot reuse the old decoded HTTP body.
         const request = id.startsWith('hbr7_') ? last + "?v=hbr7-recordings-3"
+          : (id==='bullet_crack'||id==='whiz') ? last+'?v=pass-field-4'
           : (id==="sw_scope_in"||id==="sw_scope_out") ? last+"?v=scope-210018-1" : last;
         const res = await fetch(request);
         if (!res.ok) throw new Error("HTTP " + res.status);
@@ -591,7 +593,7 @@ export class SFX {
     const buf = this._pick(id);
     if (!buf) return null;
     const c = this.ctx;
-    const t = c.currentTime + (o.delay || 0);
+    const t = (o.emittedAt ?? c.currentTime) + (o.delay || 0);
     const src = c.createBufferSource();
     src.buffer = buf;
     const rate = (o.rate == null ? 1 : o.rate) *
@@ -633,13 +635,30 @@ export class SFX {
       const pn = this.panner(o.x, o.y == null ? 0 : o.y, o.z);
       spatial=pn;cleanupNodes.push(pn);
       if(o.hrtf)pn.panningModel='HRTF';
-      if(o.nearField){pn.refDistance=1;pn.rolloffFactor=.35;}
+      if(o.nearField){pn.refDistance=1;pn.rolloffFactor=o.motion ? .10 : .35;}
       if(o.motion && pn.positionX){
-        const d=o.motion,lead=.004,before=Math.min(d.before??4,(d.speed||715)*lead),after=d.after??8;
-        for(const [axis,v,dir] of [['X',o.x,d.x],['Y',o.y,d.y],['Z',o.z,d.z]]){
-          pn['position'+axis].setValueAtTime(v-dir*before,t);
-          pn['position'+axis].linearRampToValueAtTime(v,t+lead);
-          pn['position'+axis].linearRampToValueAtTime(v+dir*after,t+lead+after/(d.speed||715));
+        // The pressure front has its own precise arrival. Let the audible wake
+        // build up beside the ear and drift back along the clipped trajectory.
+        const p=o.motion,after=p.after??8,speed=p.speed||715;
+        const before=Math.min(p.before??4,p.distance*1.8,speed*o.attack);
+        const crest=t+o.attack+.011;
+        const wakeTime=s=>crest+s/speed+(Math.hypot(s,p.distance)-p.distance)/343
+          +.044*s/(s+1.7*p.distance);
+        for(const [param,v,dir] of [[pn.positionX,p.x,p.dx],[pn.positionY,p.y,p.dy],[pn.positionZ,p.z,p.dz]]){
+          param.setValueAtTime(v-dir*before,t);
+          param.linearRampToValueAtTime(v,crest);
+          for(const s of [p.distance,3*p.distance,after]){
+            if(s>after)continue;
+            param.linearRampToValueAtTime(v+dir*s,wakeTime(s));
+            if(s===after)break;
+          }
+        }
+        // A nearby wall cuts the wake short. Keep the release continuous as
+        // the impact recedes beyond the end of the recorded tail.
+        if(after<8){
+          const end=wakeTime(after);
+          gain.gain.setValueAtTime(vol,end);
+          gain.gain.linearRampToValueAtTime(.0001,end+.028+.026*after);
         }
       }
       gain.connect(pn);
@@ -719,7 +738,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if ((h.hbr7 || h.method==='flyby') && h.at>this.ctx.currentTime) h.cancelPending();
+      if ((h.hbr7 || h.method==='flyby' || h.method==='enemyReport') && h.at>this.ctx.currentTime) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -1075,8 +1094,11 @@ export class SFX {
     const profile = weaponShotProfile(null,gunId,gunSkin);
     const dist = this._dist3(x, y, z);
     const far = dist > 25;
+    // Keep the weapon's original clip, rate and window. Let the muzzle
+    // report travel to the listener separately from the airborne round.
+    const delay=profile.crack>0?0:dist/343;
     this._playMapped("enemyShoot", {
-      ...profile.options,
+      ...profile.options, delay, schedule:'enemyReport',
       kind: far ? "far" : "near",
       x, y, z, vol: profile.options.vol * (far ? 0.72 : 1),
       lowpass: this._absorb(dist),
@@ -1208,31 +1230,40 @@ export class SFX {
     }, () => this._impactSynth(kind));
   }
 
-  // Actual completed near-pass: short pressure snap plus a restrained moving air tail.
+  // Prioritize the moving air even if only one voice remains for this pass.
   // Pitch stays at the recorded speed. Missing recordings stay silent.
   bulletFlyby(pass) {
     if(!this.ready()||!pass||pass.distance<.12||pass.distance>2.5)return false;
     const now=this.ctx.currentTime;
     if(now-(this._lastFlybyAt??-Infinity)<.075 || (this._flybyVoices||0)>=6)return false;
-    this._lastFlybyAt=now;
-    const close=Math.max(0,1-pass.distance/2.5),motion={x:pass.dx,y:pass.dy,z:pass.dz,speed:pass.speed,before:pass.before,after:pass.after};
+    const d=pass.distance,near=1/(1+(d/.94)**1.7);
+    const fade=x=>{const u=Math.max(0,Math.min(1,x));return u*u*(3-2*u);};
+    const edge=fade((2.5-d)/.45);
     let played=0;
-    const play=(id,vol,attack,moving)=>{
-      if(this._voices>=this.maxVoices || (this._flybyVoices||0)>=6)return;
-      const h=this._sample(id,{x:pass.x,y:pass.y,z:pass.z,vol,rate:1,rateJitter:0,volJitter:0,
-        wet:0,hrtf:true,nearField:true,lowpass:9000+close*9000,
-        delay:Math.max(0,pass.delay-attack),schedule:'flyby',motion:moving?motion:null});
+    const play=(id,point,vol,attack,lowpass,motion=null)=>{
+      if(vol<.001||this._voices>=this.maxVoices || (this._flybyVoices||0)>=6)return;
+      const h=this._sample(id,{x:point.x,y:point.y,z:point.z,vol,rate:1,rateJitter:0,volJitter:0,
+        wet:0,hrtf:true,nearField:true,lowpass,emittedAt:now,attack,
+        delay:Math.max(0,point.delay-attack),schedule:'flyby',motion});
       if(!h)return;
       this._flybyVoices=(this._flybyVoices||0)+1;
       const ended=h.src.onended;h.src.onended=()=>{this._flybyVoices--;ended();};played++;
     };
-    if(pass.supersonic)play('bullet_crack',.18+.26*close,.004,false);
-    if(pass.distance<1.6)play('whiz',.16+.30*close,.004,true);
+    const snap=pass.supersonic&&(pass.shock===undefined?pass:pass.shock);
+    const airCutoff=pass.supersonic?2000+9700*near:1500+4400*near;
+    play('whiz',pass,(.055+.62*near)*edge,.008,airCutoff,pass);
+    if(snap)play('bullet_crack',snap,(.014+.115*near)*edge,.0015,3900+5100*near);
+    if(played)this._lastFlybyAt=now;
     this._lastFlyby={...pass,played};
-    this._note('flyby',{id:pass.supersonic?'bullet_crack':'whiz'},played?'sample':'missing',0);
+    this._note('flyby',{id:'whiz'},played?'sample':'missing',0);
     return played>0;
   }
-  cancelFlybys(){this.cancelScheduled('flyby',.01);this._lastFlybyAt=-Infinity;}
+  cancelFlybys(){
+    this.cancelScheduled('flyby',.01);
+    // Only retract unheard gun reports. Never truncate a report already playing.
+    for(const h of this._scheduled)if(h.method==='enemyReport'&&h.at>this.ctx.currentTime)h.cancelPending();
+    this._lastFlybyAt=-Infinity;
+  }
   whiz(x,y,z){
     return this.bulletFlyby({x,y,z,distance:this._dist3(x,y,z),dx:0,dy:0,dz:-1,delay:0,supersonic:true});
   }

@@ -1,65 +1,73 @@
 {
-  "sources": {
-    "pass": {
-      "page": "https://freesound.org/people/GO_s0unds123/sounds/730351/",
-      "author": "GO_s0unds123",
-      "license": "CC0-1.0",
-      "title": "Bullet Fly By",
-      "url": "https://cdn.freesound.org/previews/730/730351_15855556-hq.mp3",
-      "sha256": "4fb3d6f9abba140ba34b8adf6fa400c7ee3f7498b753954e6de78508d605980d"
-    },
-    "crack": {
-      "page": "https://freesound.org/people/craigsmith/sounds/675948/",
-      "author": "craigsmith",
-      "license": "CC0-1.0",
-      "title": "S20-43 Heavy ammunition bullets flying overhead & hitting things",
-      "url": "https://cdn.freesound.org/previews/675/675948_2524442-hq.mp3",
-      "sha256": "1e56750cfd3a0bc0335a24c075360914b35ce93645433d64df26a20648ea7b42"
-    }
+  "dataset": {
+    "title": "Certus Caliber Classification Gunshot Dataset (C3GD)",
+    "authors": [
+      "Sinclair Gurny",
+      "Ryan Quinn"
+    ],
+    "page": "https://doi.org/10.5281/zenodo.22286299",
+    "paper": "https://doi.org/10.48550/arXiv.2606.18135",
+    "license": "CC-BY-4.0",
+    "terms": "https://creativecommons.org/licenses/by/4.0/",
+    "event": "nj_farm_2",
+    "distance_m": 84,
+    "azimuth_deg": 0
   },
   "cues": {
     "pass_1": {
-      "source": "pass",
-      "start": 5.204541666666667,
-      "end": 5.39,
-      "attack": 0.004,
-      "sha256": "92b810b2c4b49d201bbf265f56d4069d0af7f27714d8cc58e32cc0061347dde2"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-calla_AKG-4fjlchfg107s_1-1.wav",
+      "source_sha256": "7e283f5323fd9acad55c8522eaf4559bf736cbe3da0dc6a6c202e82119574d8e",
+      "start": 0.092,
+      "end": 0.222,
+      "attack": 0.008,
+      "peak": 0.042438,
+      "sha256": "8e37b2a6b67390edbc539bfa6536dd5c63ac9226a22dbdeaf706bc1a826d386a"
     },
     "pass_2": {
-      "source": "pass",
-      "start": 6.7720416666666665,
-      "end": 6.96,
-      "attack": 0.004,
-      "sha256": "9b8c64a3204336131060120c308c996eae3d336c1b4a48164ac99b68d68ad17b"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-calla_AKG-4fjlchfg107s_1-2.wav",
+      "source_sha256": "ac1b878fb9a924990adf44eabb3bd49e6d7cbd8daa8b8745805099c83e8494d6",
+      "start": 0.092,
+      "end": 0.222,
+      "attack": 0.008,
+      "peak": 0.022396,
+      "sha256": "bc755c84afea8eff0730b20a5ea05ca66d207f3544e96ea0414be2e845819522"
     },
     "pass_3": {
-      "source": "pass",
-      "start": 9.5144375,
-      "end": 9.68,
-      "attack": 0.004,
-      "sha256": "166493322ce564bcb353a361c0940dcc8bd15b5e44eb0abeacba8404fc114ca7"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-calla_AKG-4fjlchfg107s_1-4.wav",
+      "source_sha256": "71a334942cb7fdc8c4925ead67a7c3f4d5f58175f440b54ee761ccbd74bd787c",
+      "start": 0.092,
+      "end": 0.222,
+      "attack": 0.008,
+      "peak": 0.041125,
+      "sha256": "53903027be0592a9001122e0ef56a316e1a3c8735542bd8a0ffc77cf379ca05f"
     },
     "crack_1": {
-      "source": "crack",
-      "start": 0.071,
-      "end": 0.191,
-      "attack": 0.00198,
-      "sha256": "7056ede751749c03108e094be087682749020d04af4e5826438b49512ab8b874"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-bluebell_COMICA-g0lloh71ako8_1-1.wav",
+      "source_sha256": "4a956730561e139c1519ded3216e1cb3c91f1f6c25caa1d67f43d488181d0783",
+      "start": 0.0985,
+      "end": 0.141,
+      "attack": 0.0015,
+      "peak": 0.001979,
+      "sha256": "6ed0c77af7230e4f6c205160602742ac60469a3b9cc723a5039627547a69d06b"
     },
     "crack_2": {
-      "source": "crack",
-      "start": 1.0595,
-      "end": 1.174,
-      "attack": 0.004,
-      "sha256": "94b05d1832909e509a1d210305c9e4a8e4820a21dc67dd5be62168fd1b27cfb4"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-bluebell_COMICA-g0lloh71ako8_1-2.wav",
+      "source_sha256": "e048d0b59f5bebd4902abe05612d818f9c14a665594476315c57abc0078969de",
+      "start": 0.0985,
+      "end": 0.141,
+      "attack": 0.0015,
+      "peak": 0.002771,
+      "sha256": "89493bf28e0fbc155661bd51acdd7ce94fcd546e79a3204ba08e6388c4fd48f7"
     },
     "crack_3": {
-      "source": "crack",
-      "start": 2.0824374999999997,
-      "end": 2.194,
-      "attack": 0.004,
-      "sha256": "8ea7776cd4a88c60a145d4b117e416e74de4ab4b9fa8e182a1780e1cf1809a8f"
+      "file": "13-nj_farm_2-savage_magpul_hunter_110-bluebell_COMICA-g0lloh71ako8_1-4.wav",
+      "source_sha256": "296dfa6de595eeb4b2811bd4b495010b54b6cc155458ffabd85154af1c431ce6",
+      "start": 0.0985,
+      "end": 0.141,
+      "attack": 0.0015,
+      "peak": 0.002479,
+      "sha256": "8ed210a086ac5c1cdcf012fd9812ffe4c8dad5696197a4f6131bcfc94983e0bc"
     }
   },
-  "processing": "Mono 48 kHz, high-pass rumble removal, short equal-power fades, level normalization; no pitch/time change. Designed effects, not verified live-fire field recordings."
+  "processing": "Mono 48 kHz PCM. Native-speed cuts of early live-fire audio, fixed EQ, fades and gain. Source times and playback anchors in seconds. The field recordings have no isolated shockwave labels."
 }

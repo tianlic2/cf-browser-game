@@ -3,7 +3,7 @@ import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivit
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
 import { installBrowserShortcutGuard } from './browser_shortcuts.js?v=edge-stability-1';
 import { consumeGraphicsRecovery, installGraphicsRecovery } from './graphics_recovery.js?v=edge-stability-1';
-import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js';
+import { enemyRoundProfile, closestBulletPass } from './enemy_ballistics.js?v=pass-audio-2';
 import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeakRise, duckTransition, applyDuckTransition } from './player_jump_motion.js?v=cf-duck-jump-1';
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
@@ -11,7 +11,7 @@ import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_
 // ===== CrossFire FPS - 主游戏（运输船 · 团队竞技 · CF 手感）=====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
-import { SFX } from "./audio.js?v=xuanhai-theatre-glass-1";
+import { SFX } from "./audio.js?v=pass-field-4";
 import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
 import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=ruins-1";
@@ -5954,6 +5954,13 @@ const enemyPassPoint=new THREE.Vector3(),enemyPassDirection=new THREE.Vector3();
 let enemyFlybyBlocked=0,enemyFlybyPlayed=0;
 function listenerEye(){return enemyEar.set(player.pos.x,
   player.pos.y+player.eyeH+player.landingView+player.stepLift,player.pos.z);}
+function passOccluded(point,ear){
+  enemyPassPoint.set(point.x,point.y,point.z);
+  enemyPassDirection.copy(ear).sub(enemyPassPoint).normalize();
+  enemyFlybyRay.set(enemyPassPoint,enemyPassDirection);
+  enemyFlybyRay.near=.015;enemyFlybyRay.far=Math.max(.015,point.distance-.02);
+  return playerSkills.occludesSound(enemyPassPoint,ear)||enemyFlybyRay.intersectObjects(obstacleFlat,false).length>0;
+}
 function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   mapData?.siteEvents?.shot(start,time);
   const profile=enemyRoundProfile(weaponId);
@@ -5961,13 +5968,10 @@ function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   if(hit || dead || state!=='playing')return tracer;
   const ear=listenerEye(),pass=closestBulletPass(start,end,ear,profile.speed);
   if(!pass)return tracer;
-  enemyPassPoint.set(pass.x,pass.y,pass.z);
-  enemyPassDirection.copy(ear).sub(enemyPassPoint).normalize();
-  enemyFlybyRay.set(enemyPassPoint,enemyPassDirection);
-  enemyFlybyRay.near=.015;enemyFlybyRay.far=Math.max(.015,pass.distance-.02);
-  if(enemyFlybyRay.intersectObjects(obstacleFlat,false).length || playerSkills.occludesSound(enemyPassPoint,ear)){
-    enemyFlybyBlocked++;return tracer;
-  }
+  if(passOccluded(pass,ear)){enemyFlybyBlocked++;return tracer;}
+  // At the edge of cover the upstream snap can be hidden even when the
+  // crossing itself is clear. Only the exposed wake should reach the ears.
+  if(pass.shock&&passOccluded(pass.shock,ear))pass.shock=null;
   if(sfx.bulletFlyby(pass))enemyFlybyPlayed++;
   return tracer;
 }
@@ -6573,6 +6577,7 @@ function showGameMenuHome() {
 }
 function openGameMenu() {
   if (state !== "playing") return;
+  sfx.cancelFlybys();
   cancelAllSkillPreviews();
   const wasOpen = gameMenuOpen();
   closeBackpack();

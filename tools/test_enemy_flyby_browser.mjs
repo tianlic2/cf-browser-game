@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import {stat,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
-const root=process.env.CF_PUBLIC_ROOT || '/private/tmp/cf-public-release';
-const evidence='/private/tmp/cf-flyby-evidence';await mkdir(evidence,{recursive:true});
+const local=process.argv.includes('--local');
+const root=local?process.cwd():resolve(process.env.CF_PUBLIC_ROOT||'.');
+const origin=local?'http://127.0.0.1:8050/':'https://tianlic2.github.io/cf-browser-game/';
+const evidence=resolve(process.env.FLYBY_OUT||'artifacts/flyby-field','game');await mkdir(evidence,{recursive:true});
 const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json',
 '.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.glb':'model/gltf-binary',
 '.woff':'font/woff','.woff2':'font/woff2','.wav':'audio/wav','.mp3':'audio/mpeg','.m4a':'audio/mp4'};
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const report=[];
 try{
- for(const map of (process.argv[2]?.split(',') || ['transport'])){
+ for(const map of (process.argv.slice(2).find(v=>!v.startsWith('--'))?.split(',') || ['transport'])){
   const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],requests=[];let bytes=0;
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
@@ -21,15 +23,15 @@ try{
    document.exitPointerLock=()=>{owner=null;document.dispatchEvent(new Event('pointerlockchange'))};});
   await page.route('**/*',async route=>{
    const url=new URL(route.request().url());requests.push(url.pathname);
-   if(url.hostname!=='tianlic2.github.io')return route.abort();
-   const rel=decodeURIComponent(url.pathname).replace(/^\/cf-browser-game\//,'');
+   if(!url.href.startsWith(origin))return route.abort();
+   const rel=decodeURIComponent(url.pathname.slice(new URL(origin).pathname.length));
    const path=resolve(root,rel||'index.html');
    try{const s=await stat(path);if(!path.startsWith(root+'/')||!s.isFile())throw Error('missing');bytes+=s.size;
     await route.fulfill({path,contentType:mime[extname(path)]||'application/octet-stream'});
    }catch{await route.fulfill({status:404,body:'missing'});}
   });
   const start=Date.now();
-  await page.goto('https://tianlic2.github.io/cf-browser-game/?debug=public-release');
+  await page.goto(origin+(local?'?debug':'?debug=public-release'));
   await page.waitForFunction(()=>window.__tactical?.ready() || document.querySelector('#bootScreen.is-error'),null,{timeout:150000});
   assert.equal(await page.locator('#bootScreen.is-error').count(),0,await page.locator('#bootScreen').textContent().catch(()=>''));
   console.log(map,'boot ready');
@@ -38,15 +40,18 @@ try{
   const bootMs=Date.now()-start,bootBytes=bytes;
   const lobby=await page.evaluate(()=>({packs:__tactical.lobbyData().inventory?.packs?.length,
    maps:[...document.querySelectorAll('[data-map]')].filter(n=>!n.hidden).map(n=>n.dataset.map)}));
-  assert.deepEqual(lobby.maps,['transport','blacktown']);
-  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['transport','blacktown','lingyin']);
+  if(!local){
+  assert.deepEqual(lobby.maps,['transport','blacktown','ruins']);
+  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['transport','blacktown','lingyin','ruins']);
   assert(!requests.some(p=>/harbor_|\/hbr7\/|\/m4_ironbeast\/|\/kukri_dragon\/|\/assets\/local\/(?!fox_npc)/.test(p)), 'no complex weapon downloads');
+  }else assert(lobby.maps.includes(map));
   if(map==='lingyin')await page.locator('[data-mode="browse"]').click();
   if(map!=='transport')await page.locator(`[data-map="${map}"]`).click();
   console.log(map,'starting map');
   await page.locator('#startBtn').click();
   await page.waitForFunction(()=>document.querySelector('#mapLoadScreen.is-error') || (__tactical.mapState().colliders>0 && __tactical.gameMenuState().state==='playing'),null,{timeout:180000});
   assert.deepEqual(errors,[]);
+  assert.equal(await page.evaluate(()=>__tactical.mapState().id),map);
   await page.evaluate(()=>document.querySelector('#viewport').requestPointerLock());
   await page.waitForTimeout(1500);
   await page.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);t.pause();t.clearImpactFx();});
@@ -64,7 +69,15 @@ try{
     t.sfx.updateListener({x:0,y:40+t.EYE,z:0},0);});
   const bank=await page.evaluate(()=>{const t=__tactical;return ['whiz','bullet_crack'].map(id=>({id,
    clips:(t.sfx._buffers.get(id)||[]).map(b=>{const x=b.getChannelData(0);return {duration:b.duration,peak:Math.max(...x),samples:x.length}})}));});
-  assert(bank.every(b=>b.clips.length===3&&b.clips.every(c=>c.peak>.3&&c.duration<.27)),'six short decoded recordings');
+  for(const b of bank){
+    const seconds=b.id==='whiz'?.130:.0425;
+    assert(b.clips.length===3&&b.clips.every(c=>c.peak>.3&&Math.abs(c.duration-seconds)<.001),
+      'both banks decode the new field recordings');
+  }
+  // The screenshot shot may still be fading. Wait for onended to remove
+  // its two handles before counting the next round's scheduled voices.
+  await page.evaluate(()=>__tactical.sfx.cancelFlybys());
+  await page.waitForFunction(()=>__tactical.audioState().flyby.active===0,null,{timeout:3000});
   const synthetic=await page.evaluate(()=>{
    const t=__tactical,y=40+t.EYE;
    t.sfx.cancelFlybys();t.enemyRoundFx([.6,y,-20],[.6,y,20],'cfv_m4a1');
@@ -76,10 +89,20 @@ try{
   const round=synthetic.state.tracers[0];assert.equal(round.speed,880);assert(round.radius<.006&&round.segment<5);
   assert(synthetic.audio.last.played===2&&Math.abs(synthetic.audio.last.distance-.6)<.001);
   assert(synthetic.scheduled.length===2&&synthetic.scheduled.every(s=>s.delay>.015&&s.delay<.04),'audio reaches the near-pass point with the projectile');
+  assert(synthetic.audio.last.shock.z<0&&synthetic.audio.last.shock.delay<synthetic.audio.last.delay);
   assert(synthetic.moved.tracers[0].head>20,'fast, moving streak rather than a slow laser');
   await page.waitForTimeout(350);
   const expired=await page.evaluate(()=>{__tactical.stepImpactFx(.5);return {fx:__tactical.enemyBulletState(),audio:__tactical.audioState().flyby}});
   assert.equal(expired.fx.tracers.length,0);assert.equal(expired.audio.active,0,'short-lived audio nodes drain');
+  const wide=await page.evaluate(()=>{
+   const t=__tactical,y=40+t.EYE;
+   t.enemyRoundFx([-2,y,-20],[-2,y,20],'ak');
+   const sounds=Array.from(t.sfx._scheduled).filter(h=>h.method==='flyby')
+     .map(h=>({air:t.sfx._buffers.get('whiz').includes(h.src.buffer),model:h.panner.panningModel}));
+   t.sfx.cancelFlybys();t.clearImpactFx();
+   return sounds;
+  });
+  assert(wide.some(s=>s.air&&s.model==='HRTF'),'a 2 m miss still carries directional air');
   const rejected=await page.evaluate(()=>{const t=__tactical,y=40+t.EYE,played=t.enemyBulletState().played;
    t.sfx.cancelFlybys();t.enemyRoundFx([4,y,-20],[4,y,20],'ak');
    t.enemyRoundFx([.5,y,-20],[.5,y,-2],'ak');t.enemyRoundFx([0,y,-20],[0,y,0],'ak');
@@ -126,9 +149,20 @@ try{
     const active=t.audioState().flyby.active;t.sfx.cancelFlybys();t.clearImpactFx();return {active,pool:t.enemyBulletState().tracers.length};});
   assert(budget.active<=6&&budget.pool===0,'bounded voices and clean reset under bursts');
   await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>__tactical.audioState().flyby.active),0);
+  const pending=await page.evaluate(()=>{
+    const t=__tactical,s=t.sfx,y=40+t.EYE;
+    s.updateListener({x:0,y,z:0},0);
+    s.enemyShoot(.4,y,-65,'ak');
+    t.enemyRoundFx([.4,y,-65],[.4,y,6],'ak');
+    const pending=Array.from(s._scheduled).filter(h=>['flyby','enemyReport'].includes(h.method));
+    s.cancelFlybys();
+    return pending.map(h=>({method:h.method,delay:h.delay,stopped:h.stopped}));
+  });
+  assert.equal(pending.length,3);assert(pending.every(h=>h.stopped));
+  assert(pending.find(h=>h.method==='enemyReport').delay>.18);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({map,bank,round,scheduled:synthetic.scheduled,occluded,stereo,actual:{played:actual.after-actual.before,delay:actual.audio.last.delay},budget,errors}));
-  report.push({map,bank,round,stereo,occluded,budget,visual});await context.close();
+  report.push({map,bank,round,stereo,occluded,wide,budget,visual,actual,synthetic,pending,errors});await context.close();
  }
  await writeFile(resolve(evidence,'report.json'),JSON.stringify(report,null,2));
  console.log('PASS: NPC tracer speed/lifetime, decoded recordings, arrival scheduling, stereo direction, real-wall occlusion, real NPC miss and burst cleanup.');

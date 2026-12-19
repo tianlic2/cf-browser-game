@@ -1,7 +1,7 @@
 音频素材署名 / Audio asset credits
 =================================
 
-本目录的素材按来源分别列示。Freesound 录音适用所列 CC0；用户提供的大厅音乐、击杀参考视频与第四节 CF 游戏语音、第五节 CF AK 音效、第八节 M4A1-C 音效及第九节巴雷特音效不据此宣称 CC0 或商用授权。
+本目录的素材按来源分别列示。Freesound 录音适用所列 CC0。近身掠过声单独采用 CC BY 4.0。用户提供的大厅音乐、击杀参考视频与第四节 CF 游戏语音、第五节 CF AK 音效、第八节 M4A1-C 音效及第九节巴雷特音效不据此宣称 CC0 或商用授权。
 
 除第五、八、九节保留原 WAV 外，已有转码文件都是**单声道**（除 lobby_theme 为立体声），每个 stem 出两份：
   <stem>.ogg  —— Ogg Vorbis。Chrome / Firefox / Edge 走这一份。
@@ -19,6 +19,15 @@
 游戏不再加载。
 `impacts/kill_confirm.wav` 也走同一条单文件 WAV 加载路径，来源见第十节。
 
+
+------------------------------------------------------------
+近身掠过声 / Live-fire recordings (CC BY 4.0)
+------------------------------------------------------------
+impacts/flyby/pass_1..3.wav and crack_1..3.wav
+Certus Caliber Classification Gunshot Dataset (C3GD) by Sinclair Gurny and Ryan Quinn
+https://doi.org/10.5281/zenodo.22286299
+https://creativecommons.org/licenses/by/4.0/
+原速截取、均衡、音量调整与淡出，来源及切点见 impacts/flyby/CREDITS.md 和 provenance.json。
 
 ------------------------------------------------------------
 一、CC0 真实录音（Freesound）
@@ -57,8 +66,6 @@ impacts/headshot             <- freesound.org/s/660769/  (Headshot sound by MadP
 impacts/hurt                 <- freesound.org/s/547209/  (Voice_AdultMale_PainGrunts_09.wav by MrFossy)  CC0  [grunts.mp3]
 impacts/brass_1..5           <- freesound.org/s/210102/  (Brass bullet shell casing drop onto concrete, multiple takes by GrayJoy)  CC0  [brass.mp3]
 impacts/whiz (legacy, not used for enemy flybys) <- freesound.org/s/855248/ by qubodup, CC0; original author does not verify the sound cause.
-impacts/flyby/pass_1..3       <- freesound.org/s/730351/ by GO_s0unds123, CC0
-impacts/flyby/crack_1..3      <- freesound.org/s/675948/ by craigsmith, CC0 archival sound effects; see impacts/flyby/CREDITS.md and provenance.json.
 
 foley/bodyfall               <- freesound.org/s/504626/  (BODY FALL - V HVY - DIRT by leonelmail)  CC0  [bodyfall.mp3]
 foley/c4_explode             <- freesound.org/s/482993/  (large explosion 1 by V-ktor)  CC0  [explosion_a.mp3]

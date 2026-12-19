@@ -17,6 +17,10 @@ try{
  p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(-750))}});
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
  p.on('request',r=>{if(/assets\/local\/|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
+ // Exercise the existing Lv.5 collection and the unpainted comparison rifle.
+ await p.addInitScript(()=>localStorage.setItem('undertow.weapon-progress.v1',JSON.stringify({
+   version:1,xp:{ak:7000,cfv_m4a1:7000,barrett:7000,cfv_deagle:7000},looks:{'cfv_m4a1/stock':1},fx:2
+ })));
  await p.addInitScript(()=>{let owner=null;Object.defineProperty(document,'pointerLockElement',{get:()=>owner});
    HTMLElement.prototype.requestPointerLock=function(){owner=this;document.dispatchEvent(new Event('pointerlockchange'));return Promise.resolve()};
    document.exitPointerLock=()=>{owner=null;document.dispatchEvent(new Event('pointerlockchange'))};
@@ -35,6 +39,9 @@ try{
  await p.evaluate(()=>__tactical.pause());
  const tick=n=>p.evaluate(n=>{for(let i=0;i<n;i++)__tactical.simulationStep(.025)},n);
  const checks={};
+ // The south spawn has a level approach. The former test point now
+ // overlaps courtyard cover, which returns thrown gear to the player's feet.
+ const strip=[0,34];
  const spawn=await p.evaluate(()=>__tactical.player.pos.toArray());
  const names=['classic','stock','stock','imperial','eclipse','aurora','thunder','imperial'];
  const primaries=['ak','cfv_m4a1','barrett','cfv_m4a1','ak','cfv_m4a1','cfv_m4a1','barrett'];
@@ -170,11 +177,11 @@ try{
    await p.keyboard.press('b');
    if(n!==2&&!baking)await backpack(n);
    await p.keyboard.press(String(n));await tick(65);
-   await p.evaluate(()=>{
-     const t=__tactical;t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);
+   await p.evaluate(([x,z])=>{
+     const t=__tactical;t.player.pos.set(x,.0254,z);t.player.vel.set(0,0,0);
      t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
      t.player.yaw=Math.PI;t.player.pitch=-.081;
-   });
+   },strip);
    await tick(24);
    for(const k of [1,2,3]){
      await p.keyboard.press(String(k));await tick(60);
@@ -194,17 +201,17 @@ try{
      if(n===4&&k===1)await dropAndRecover();
      if(k<3&&(n!==8||k===1))await fireReload(n,k);
      if(n!==2 && k===3){
-       await p.evaluate(()=>{
+       await p.evaluate(([x,z])=>{
          const t=__tactical;let e;
          t.scene.traverse(o=>{if(o.userData.enemy&&!o.userData.enemy.dead)e=o.userData.enemy});
-         t.player.pos.set(7,.0254,-15);t.player.yaw=Math.PI;t.player.pitch=-.081;
+         t.player.pos.set(x,.0254,z);t.player.yaw=Math.PI;t.player.pitch=-.081;
          // The pickup test moved the player. With RAF paused, the normal
          // camera-follow pass won't run between placement and the sweep.
          t.player.vel.set(0,0,0);
          t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
-         e.group.position.set(7,.0254,-13.75);e.group.rotation.y=Math.PI;e.group.updateMatrixWorld(true);
+         e.group.position.set(x,.0254,z+1.25);e.group.rotation.y=Math.PI;e.group.updateMatrixWorld(true);
          e.health=1;window.actor=e;t.simulationStep(.025);t.camera.updateMatrixWorld(true);
-       });
+       },strip);
        await p.mouse.down();await tick(2);await p.mouse.up();await tick(6);
        const hit=await frame(n+'-hit',n,k);
        assert(await p.evaluate(()=>actor.dead));
@@ -216,6 +223,22 @@ try{
      }
    }
  }
+ // One real bullet through the live damage and enemy death path must
+ // credit the M4, independently of the preceding axe eliminations.
+ await p.keyboard.press('1');await tick(65);
+ const xp=await p.evaluate(([x,z])=>{
+   const t=__tactical;let e;
+   t.scene.traverse(o=>{if(o.userData.enemy&&!o.userData.enemy.dead)e=o.userData.enemy});
+   t.player.pos.set(x,0,z);t.player.yaw=Math.PI;t.player.pitch=-.20;
+   t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
+   e.group.position.set(x,0,z+1.8);e.group.rotation.y=Math.PI;e.health=1;
+   e.group.updateMatrixWorld(true);t.simulationStep(.025);t.camera.updateMatrixWorld(true);
+   return t.weaponProgress().xp;
+ },strip);
+ await p.mouse.down();await tick(1);await p.mouse.up();await tick(4);
+ const credited=await p.evaluate(()=>__tactical.weaponProgress().xp);
+ assert.ok(credited.cfv_m4a1>=xp.cfv_m4a1+100,JSON.stringify({xp,credited}));
+ assert.equal(credited.cfv_deagle,xp.cfv_deagle);
  assert.equal(cards.size,13);assert.deepEqual(finishes,cards);
  checks.combinations=[...cards].sort();
  assert.equal(await p.evaluate(()=>__tactical.loopErrors()),0);

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "serve": "python3 -m http.server 8017 --bind 127.0.0.1",
-    "test": "node tools/test_public_deploy_boundary.mjs && node tools/test_modern_shell.mjs && node tools/test_ruins_rendering.mjs && node tools/test_palace_props.mjs"
+    "test": "node tools/test_public_deploy_boundary.mjs && node tools/test_modern_shell.mjs && node tools/test_ruins_rendering.mjs && node tools/test_palace_props.mjs && node tools/test_weapon_progression.mjs"
   },
   "type": "module"
 }

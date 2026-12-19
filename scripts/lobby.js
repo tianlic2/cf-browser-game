@@ -419,8 +419,10 @@ export class Lobby {
     inventory.packs.forEach((pack,i)=>{
       const b=el('button',i===this._storagePack?'inventory-pack-tab active':'inventory-pack-tab',String(i+1));
       b.type='button';b.setAttribute('aria-label',`背包 ${i+1}`);b.setAttribute('aria-pressed',String(i===this._storagePack));
+      if(pack.lock){b.title=pack.lock;b.classList.add('forge-locked');b.setAttribute('aria-label',b.getAttribute('aria-label')+' '+pack.lock)}
       b.onclick=()=>{this._storagePack=i;this._renderPane('storage');};tabs.append(b);
     });left.append(tabs);
+    const lock=inventory.packs[this._storagePack].lock;
     const labels={primary:'主武器',secondary:'副武器',melee:'近身武器'};
     const picture=(item,alt='')=>{const box=el('div','inventory-weapon-image');if(item.image){const img=document.createElement('img');img.src=item.image;img.alt=alt;box.append(img);}return box;};
     for(const slot of Object.keys(labels)) {
@@ -440,14 +442,14 @@ export class Lobby {
     const focusCopy=el('div','inventory-focus-copy');
     focusCopy.append(el('small',null,`CURRENT LOADOUT · ${labels[this._storageSlot]}`));
     focusCopy.append(el('strong',null,selected.name));
-    focusCopy.append(el('span',null,`背包 ${this._storagePack+1} · 当前装备`));
+    focusCopy.append(el('span',null,lock||`背包 ${this._storagePack+1} · 当前装备`));
     focus.append(focusVisual,focusCopy);right.append(focus);
     const grid=el('div','inventory-grid');
     for(const item of inventory.choices[this._storageSlot] || []) {
       const equipped=item.id===selected.id&&item.skin===selected.skin;
       const b=el('button',equipped?'inventory-item active':'inventory-item');b.type='button';
-      b.dataset.weapon=item.id;b.dataset.skin=item.skin;b.disabled=!inventory.editable;
-      b.setAttribute('aria-pressed',String(equipped));b.append(picture(item),el('strong',null,item.name),el('small',null,equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
+      b.dataset.weapon=item.id;b.dataset.skin=item.skin;b.disabled=!inventory.editable||!!lock||item.locked;
+      b.setAttribute('aria-pressed',String(equipped));b.append(picture(item),el('strong',null,item.name),el('small',null,item.locked?'主武器 Lv.5 解锁':lock?'背包未解锁':equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
       b.onclick=()=>{if(this._onEquip?.(this._storagePack,this._storageSlot,item.id,item.skin)){this._onUiSound?.('switch');this._renderPane('storage');}};
       grid.append(b);
     }

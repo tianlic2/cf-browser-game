@@ -1,3 +1,7 @@
+import {createProgress, weapons as tracks, stats as upgrades, title as evolutionName} from './progression.js';
+import {hue,theme,evolutionMotion} from './evolution.js';
+import {cue} from './evolution_effects.js';
+import {installWorkshop,notifyProgress,showRewards,displayModel} from './workshop.js';
 import {editionPacks} from './editions/catalog.js';
 import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivity.js?v=jump-sensitivity-1';
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
@@ -961,7 +965,7 @@ function nextShotSpread(def, combat = playerSkills.combatProfile()) {
     onGround: player.onGround, crouching: player.crouching, sneaking: player.sneaking,
     horizontalSpeed: Math.hypot(player.vel.x, player.vel.z), verticalSpeed: player.vel.y,
     runSpeed: RUN_SPEED, jumpVelocity: JUMP_VEL, landingImpact: player.viewDip,
-  }) * combat.moveSpreadScale;
+  }) * combat.moveSpreadScale * (1-(ability(def.id)?.movement||0)/100);
   return shotSpreadTangent(def, moving, WEAPON_STATE.inaccPenalty, player.crouching,
     spreadAimScale(currentId, combat));
 }
@@ -1079,6 +1083,10 @@ function loadDedicatedUiModel(id) {
 }
 
 function weaponUiPreviewSource(id, skinId) {
+  if(tracks[id]&&progress.allowed(id,skinId)){
+    const lv=appearance(id,skinId);
+    if(lv!==1&&lv!==5)return displayModel(id,skinId,lv);
+  }
   if (Object.hasOwn(dedicatedUiModels, id)) return dedicatedUiModels[id];
   return worldModel(id, skinId) || classicNades[id]?.projectile() || owned[id]?.gun;
 }
@@ -1506,6 +1514,19 @@ let deathWatchdog = 0;
 // 闪光弹白屏
 let flashT = 0, flashDur = 0, flashIntensity = 0;
 
+const progress=createProgress({
+  getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
+});
+function appearance(id,skin){
+  return progress.look(id,skin,state==='playing'?progress.life(id):progress.rank(id));
+}
+function ability(id){
+  return tracks[id]?upgrades(id,progress.life(id)):null;
+}
+function lockReason(index){
+  const b=editionPacks[index-3];
+  return b&&!progress.packOpen(index)?tracks[b.primary].name+' 达到 Lv.5 解锁':'';
+}
 const sfx = new SFX();
 const editions = PUBLIC_DEPLOY
   ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx)
@@ -1704,7 +1725,7 @@ function bindRoster(e) {
 // 必须**当场解开绑定**：敌人对象是池化的，下一条命会复用同一个对象，
 // 若旧条目还攥着它，就会出现两个条目指向同一具身体、战绩串号。
 function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
-  if(killDetails.sourceId)editions?.award(killDetails.sourceId,killDetails.sourceSkin,enemy.group.position,time,headshot);
+  killDetails={...killDetails,position:enemy.group.position.clone()};
   if (enemy.roster) {
     enemy.roster.deaths++;
     enemy.roster.enemy = null;
@@ -2027,6 +2048,15 @@ const BACKPACKS = [
   ]),
 ];
 let curBp = 0;
+const activePackKey='cf.activeBackpack.v1';
+try{
+  const n=Number(localStorage.getItem(activePackKey));
+  if(Number.isInteger(n)&&BACKPACKS[n]&&progress.packOpen(n))curBp=n;
+}catch{}
+function rememberPack(index){
+  curBp=index;
+  try{localStorage.setItem(activePackKey,String(index))}catch{}
+}
 
 // 副武器种类由背包选，皮肤仍按枪型共用；近战装备不变。
 const GEAR_SKIN = { deagle: STOCK, knife: STOCK };
@@ -2053,12 +2083,12 @@ for (const id of PRIMARY_IDS) if (!loadoutChoices.primary.some(c=>c.id===id))
   loadoutChoices.primary.push({id,skin:DEFAULT_SKIN[id] || STOCK});
 let savedLoadouts = LOADOUT_DEFAULT.packs.map(b=>({secondarySkin:STOCK,...b}));
 function validLoadoutChoice(slot,id,skin) {
-  return loadoutChoices[slot]?.some(c=>c.id===id && c.skin===skin) || false;
+  return progress.allowed(id,skin) && loadoutChoices[slot]?.some(c=>c.id===id && c.skin===skin) || false;
 }
 try {
   const saved=JSON.parse(localStorage.getItem(LOADOUT_STORAGE_KEY));
   if (Array.isArray(saved)) savedLoadouts=savedLoadouts.map((fallback,i)=>{
-    const b=saved[i]; if (!b || typeof b!=='object') return fallback;
+    const b=saved[i]; if (!b || typeof b!=='object'||!progress.packOpen(i)) return fallback;
     const p=validLoadoutChoice('primary',b.primary,b.skin);
     const s=validLoadoutChoice('secondary',b.secondary,b.secondarySkin || STOCK);
     const m=validLoadoutChoice('melee','knife',b.meleeSkin);
@@ -2069,14 +2099,20 @@ try {
 } catch { /* Keep default loadouts when storage is unavailable or invalid. */ }
 function resetLoadout() {
   BACKPACKS.forEach((b, i) => {
-    Object.assign(b, savedLoadouts[i]);
+    const saved=savedLoadouts[i], base=LOADOUT_DEFAULT.packs[i];
+    if(!progress.packOpen(i)){Object.assign(b,base);return}
+    if(!progress.allowed(saved.primary,saved.skin))Object.assign(saved,base);
+    if(!progress.allowed(saved.secondary,saved.secondarySkin))saved.secondarySkin=STOCK;
+    if(!progress.allowed('knife',saved.meleeSkin))saved.meleeSkin=STOCK;
+    Object.assign(b,saved);
   });
+  if(!progress.packOpen(curBp))rememberPack(0);
   GEAR_SKIN.deagle = LOADOUT_DEFAULT.gear.deagle;
   GEAR_SKIN.knife = LOADOUT_DEFAULT.gear.knife;
 }
 resetLoadout();
 function setBackpackLoadout(index,slot,id,skin) {
-  if (state === 'playing' || !BACKPACKS[index] || !validLoadoutChoice(slot,id,skin)) return false;
+  if (state === 'playing' || !BACKPACKS[index] || !progress.packOpen(index) || !validLoadoutChoice(slot,id,skin)) return false;
   const b=BACKPACKS[index];
   if(slot==='primary') { b.primary=id;b.skin=skin; }
   else if(slot==='secondary') { b.secondary=id;b.secondarySkin=skin; }
@@ -2110,7 +2146,7 @@ function activeSkinId(id) {
     // 这条命捡来的枪用**它自己带进来的**皮肤。按 id 比对是必需的：捡来的枪型与背包
     // 那把常常不同（捡了敌人的 M4 而背包 1 是 AK），不比对就会把 AK 的皮肤套到 M4 上。
     if (lifePickup.primary && lifePickup.primary.id === id) return lifePickup.primary.skin;
-    return BACKPACKS[curBp].skin;
+    return BACKPACKS[curBp].primary===id?BACKPACKS[curBp].skin:DEFAULT_SKIN[id] || STOCK;
   }
   if (def.slot === "secondary")
     return lifePickup.secondary?.id === id ? lifePickup.secondary.skin : (BACKPACKS[curBp].secondarySkin || GEAR_SKIN[id]);
@@ -2160,13 +2196,14 @@ function startingReserve(id, stats, skinId = activeSkinId(id)) {
 }
 function magazineSizeFor(id, skinId = activeSkinId(id)) {
   if (id === "m4" && skinId === "ironbeastgold") return IRONBEAST_MAG_SIZE;
-  return WEAPON_DEFS[id]?.stats.magSize ?? 0;
+  return ability(id)?.mag ?? WEAPON_DEFS[id]?.stats.magSize ?? 0;
 }
 function syncMagazineCapacity(id, skinId = activeSkinId(id), freshLoadout = false) {
   const st = owned[id]?.state;
   if (!st || WEAPON_DEFS[id]?.type === "grenade" || WEAPON_DEFS[id]?.type === "melee") return;
   const nextSize = magazineSizeFor(id, skinId);
   st.magSize = nextSize;
+  st.reloadDur=WEAPON_DEFS[id].stats.reload/(1+(ability(id)?.handling||0)/100);
   if (freshLoadout) {
     st.mag = nextSize;
     st.reserve = startingReserve(id, WEAPON_DEFS[id].stats, skinId);
@@ -2181,7 +2218,7 @@ function syncMagazineCapacity(id, skinId = activeSkinId(id), freshLoadout = fals
 // （枪是黑的），可菜单却高亮着一个不存在的项，看起来像皮肤丢了。
 function skinForGun(gunId, wantedSkin) {
   const list = skinsFor(gunId);
-  if (list.some((s) => s.id === wantedSkin)) return wantedSkin;
+  if (progress.allowed(gunId,wantedSkin) && list.some((s) => s.id === wantedSkin)) return wantedSkin;
   return DEFAULT_SKIN[gunId] || STOCK;
 }
 
@@ -2192,6 +2229,10 @@ function gunDisplayName(id, skinId) {
   const def = WEAPON_DEFS[id];
   if (!def) return "枪械";
   const sid = skinId === undefined ? activeSkinId(id) : skinId;
+  if(tracks[id]&&(sid===tracks[id].base||tracks[id].paths[sid])){
+    const lv=appearance(id,sid);
+    if(lv>1)return tracks[id].name+' · '+evolutionName(id,lv,sid);
+  }
   const selectedSkin = sid ? findSkin(id, sid) : null;
   if (selectedSkin?.displayName) return selectedSkin.displayName;
   if (sid && isSkinned(id, sid)) return def.name + "-" + skinLabel(id, sid);
@@ -2214,7 +2255,8 @@ function applySkinTo(id, skinId) {
   entry.glowMats = paintSkin(entry.group, id, skinId) || [];
   // 枪口焰是**单例**（muzzleShot/muzzleLight 由 attachMuzzleTo 在切枪时重新挂载），
   // 所以这里只改颜色，不重建、不重新挂载。
-  const mz = skin.muzzle;
+  const lookLevel=appearance(id,skinId);
+  const mz = lookLevel>=4&&progress.fx?hue(id,skinId,lookLevel):skin.muzzle;
   muzzleShot.material.color.setHex(mz !== undefined ? mz : DEFAULT_MUZZLE.sprite);
   muzzleLight.color.setHex(mz !== undefined ? mz : DEFAULT_MUZZLE.light);
 }
@@ -2763,6 +2805,7 @@ function switchToSecondary() {
 // 这个程序化入口也会顺手把面板收掉，而它在测试里是拿来改状态的、不该带 UI 副作用。
 function switchBackpack(i) {
   if (!BACKPACKS[i]) return false;
+  if(!progress.packOpen(i)){showToast(lockReason(i));return false}
   if (!canSwapBackpack()) {
     sfx.empty();
     showToast(swapBlockReason());
@@ -2779,7 +2822,7 @@ function switchBackpack(i) {
   const same = i === curBp;
   // 纯粹的「按了一下自己正在用的背包」、手上也没有捡来的枪：无副作用，照旧收起面板
   if (same && !hadPickup && !hadEmptySlot) return true;
-  curBp = i;
+  rememberPack(i);
   // 换背包顺手把「主武器已丢空」的标记清掉。
   // 不清的话会出现「按 G 丢了 AK，再 B+2 切到背包 2，手上还是空的」—— 面板明明写着
   // 背包 2 是 M4 却拿不到，看着像坏了。放这里也没有被滥用的余地：能换背包就意味着
@@ -2863,7 +2906,7 @@ function previewBackpack(i) {
     row.classList.toggle("active", n === previewBp);
     row.classList.toggle("equipped", n === curBp);
   }
-  document.getElementById("bpCurrent").textContent = bpStatusText("查看背包 " + (previewBp + 1) + " · 已装备 " + (curBp + 1));
+  document.getElementById("bpCurrent").textContent = lockReason(previewBp) || bpStatusText("查看背包 " + (previewBp + 1) + " · 已装备 " + (curBp + 1));
   updateBackpackLoadout();
 }
 function backpackOpen() {
@@ -2891,8 +2934,9 @@ function updateBackpack() {
     row.dataset.bp = String(i);
     row.type = "button";
     row.textContent = String(i + 1);
-    row.disabled = false;
-    row.title = "背包 " + (i + 1) + " · " + gunDisplayName(bp.primary, bp.skin);
+    row.classList.toggle("forge-locked",!!lockReason(i));
+    row.setAttribute("aria-disabled",String(!!lockReason(i)));
+    row.title = lockReason(i) || "背包 " + (i + 1) + " · " + gunDisplayName(bp.primary, bp.skin);
     if (i === 9) row.title += " · 数字键 0";
     row.setAttribute("aria-label", row.title);
     row.setAttribute("aria-pressed", String(i === curBp));
@@ -2944,7 +2988,7 @@ function updateBackpackLoadout() {
     const card = document.createElement("div");
     card.className = "bp-weapon-card bp-slot-" + slot + (absent ? " is-empty" : "");
     card.dataset.weapon = id;
-    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label;
+    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label + (tracks[id]?"  ·  Lv."+progress.rank(id):"");
     const name = document.createElement("div");name.className = "bp-weapon-name";
     name.textContent = absent ? (slot === "throwable" ? "已使用" : "未装备") : gunDisplayName(id, skin);
     card.append(type, name);
@@ -3058,12 +3102,12 @@ function slotEmptyHint(slot) {
 //      · 玩家按 G 丢的：必须把**丢的那一刻**的 mag/reserve 传进来，否则「丢枪 → 原地
 //        捡回来」就成了一次免费补弹（本作唯一的补弹途径必须还是 R）。
 function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle = null) {
-  const tpl = worldModel(id, skin);
+  const tpl = lifecycle?.enemyDrop?worldModel(id,skin):weaponUiPreviewSource(id,skin);
   if (!tpl) return null;
   const d = WEAPON_DEFS[id];
   // 没给快照就满弹（见上面的口径）。`count`（投掷物）不走这条路 —— 掉落物只有枪，
   // 刀与投掷物没有「地上的枪」这个表示（见 dropWeapon 的槽位守卫）。
-  const mag = ammo && Number.isFinite(ammo.mag) ? ammo.mag : magazineSizeFor(id, skin);
+  const mag = ammo && Number.isFinite(ammo.mag) ? ammo.mag : (lifecycle?.enemyDrop?d.stats.magSize:magazineSizeFor(id,skin));
   const reserve = ammo && Number.isFinite(ammo.reserve) ? ammo.reserve : (d.stats.reserve ?? 0);
   // 三层容器，缺一层都不行：
   //   root —— 世界位置（玩家掉枪每帧自转；敌人掉枪保持死亡时朝向）
@@ -3476,10 +3520,10 @@ function lobbyStorageRows() {
     const skin = findSkin(gunId, skinId);
     return {
       slot,
-      gun: (skin && skin.displayName) || (def && def.name) || "—",
+      gun: gunDisplayName(gunId,skinId),
       // `skinLabel` 对原厂返回「原厂」、对皮肤返回它的中文名，与右下角 HUD 的
       // `gunDisplayName`（「AK-47-老兵」）是同一份数据的两种排版，不会打架。
-      skin: skinLabel(gunId, skinId),
+      skin: tracks[gunId]?"Lv."+progress.rank(gunId):skinLabel(gunId, skinId),
       // 「模型」徽章的判据是 `modelOf` 有没有值，**不是**「skinId ≠ stock」——
       // 原厂也是 stock，但原厂确实有对应的 GLB（见 AGENTS.md「原厂必须留着」）。
       model: !!modelOf(gunId, skinId),
@@ -3503,12 +3547,12 @@ function lobbyInventoryData() {
         (source.userData?.previewSource || 'world-model')+':'+id+':'+skin,
         scene.environment,id==='knife');
     } catch { /* Names still allow equipping while models load. */ }
-    return {id,skin,name:gunDisplayName(id,skin),image};
+    return {id,skin,name:gunDisplayName(id,skin),image,locked:!progress.allowed(id,skin)};
   };
   return {
     current:curBp,
     editable:state !== 'playing',
-    packs:BACKPACKS.map(b=>({primary:describe(b.primary,b.skin),
+    packs:BACKPACKS.map((b,i)=>({lock:lockReason(i),primary:describe(b.primary,b.skin),
       secondary:describe(b.secondary,b.secondarySkin || STOCK),melee:describe('knife',b.meleeSkin)})),
     choices:Object.fromEntries(Object.entries(loadoutChoices).map(([slot,items])=>
       [slot,items.map(({id,skin})=>describe(id,skin))])),
@@ -3557,6 +3601,7 @@ function applyScope(stage, audioWeaponId = currentId) {
   const previousStage = scopeStage;
   scopeStage = stage;
   scoped = stage > 0;
+  scopeEl.classList.toggle('sun-scope',scoped&&currentId==='barrett'&&appearance(currentId,activeSkinId(currentId))===7);
   const scarReflex = scoped && currentId === 'scar';
   scopeEl.classList.toggle("hidden", !scoped || scarReflex);
   scopeEl.classList.toggle("x2", !scarReflex && stage === 2); // 二级镜：镜筒更窄、分划更密
@@ -4164,7 +4209,7 @@ function bulletImpactSequence(hits, options = {}) {
     if (enemy) {
       if (enemy.dead || seenEnemies.has(enemy)) continue;
       seenEnemies.add(enemy);
-      impacts.push({ ...hit, damageMultiplier, penetratedWood });
+      impacts.push({ ...hit, damageMultiplier, penetratedWood, throughEnemy:seenEnemies.size>1 });
       if (!penetratesEnemies) break;
       continue;
     }
@@ -4257,6 +4302,9 @@ function fire() {
   // 枪口焰：只在这里「触发」，涨消由 animateWeapon 每帧推进（见 updateMuzzleFlash）。
   // 旧写法是 `setTimeout(..., 55)` —— 既不受 pause() 影响、又与帧率脱钩：60fps 下正好
   // 一帧多就没了，掉一帧就整发不显示；连发时多个定时器还会互相踩着关灯。
+  progress.shot(def.id);
+  const shotSkin=activeSkinId(def.id);
+  if(appearance(def.id,shotSkin)>=5&&progress.fx)cue(sfx,theme(def.id,shotSkin),'shot');
   triggerMuzzleFlash(def);
 
   // 移动/跳跃时所有枪械都在准心周围真实散布；不开镜狙击枪另外保留腰射圆环。
@@ -4312,7 +4360,7 @@ function fire() {
         if (damageEnemyByPlayer(enemy,dmg,head,dir)) {
           if(head)spawnHeadshotBurst(h.point,dir);
           onEnemyDeath(enemy, head, gunDisplayName(def.id), golden,
-            { penetratedWood:h.penetratedWood,sourceId:def.id,sourceSkin:activeSkinId(def.id) });
+            { penetratedWood:h.penetratedWood||h.throughEnemy,sourceId:def.id,sourceSkin:activeSkinId(def.id) });
         }
         else {
           addHitMark(head ? "head" : "hit", { golden: golden });
@@ -4332,7 +4380,7 @@ function fire() {
   WEAPON_STATE.inaccPenalty = bloomAfterShot(def, WEAPON_STATE.inaccPenalty);
   const supportScale = !player.onGround ? 1.10 : player.crouching ? .88 : 1;
   const scopeScale = scoped && currentId === 'scar' ? SCAR_SCOPE_RECOIL_SCALE : 1;
-  const recoilScale = supportScale * scopeScale * skillCombat.recoilScale;
+  const recoilScale = supportScale * scopeScale * skillCombat.recoilScale * (1-(ability(def.id)?.handling||0)/100);
   const lateral = applyShotRecoil(WEAPON_STATE, def, recoilScale);
   syncRecoil();
   triggerKick(currentId, -Math.tanh(lateral / .32), recoilScale);
@@ -4376,6 +4424,13 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   if (time - lastKillAt > STREAK_WINDOW) streakCount = 0;
   streakCount++;
   lastKillAt = time;
+  const {sourceId:id,sourceSkin:skin,position,penetratedWood}=killDetails;
+  if(state==='playing'&&id){
+    const event=progress.kill(id,headshot,penetratedWood,streakCount);
+    const lv=appearance(id,skin),stage=lv===7?progress.stage():0;
+    if(position)editions?.award(id,skin,position,time,headshot,lv,stage,progress.fx);
+    if(event)notifyProgress(event,progress,stage,sfx);
+  }
   // 敌人的反应。三档互斥，按「连杀 > 爆头 > 普通击杀」只挑一档入场 ——
   // chat 的优先级队列本来也能合并，但在这里先选一次更省，也让意图更直白。
   chat.taunt(streakCount >= 2 ? "multikill" : headshot ? "headshot" : "kill", { name: enemyName });
@@ -4769,6 +4824,7 @@ function normAngle(a) {
 
 // 进入死亡视角：**不再当帧瞬移**。先把镜头交给击杀者，DEATH_DELAY 秒后才真正复活。
 function beginDeath(killer, byEnemy = true) {
+  progress.death();
   sfx.cancelFlybys();
   kn57InspectT = null;
   cancelMelee();cancelGrenade();
@@ -4887,6 +4943,7 @@ function cancelDeath() {
 }
 
 function respawnPlayer() {
+  progress.spawn();
   clearFlash();
   playerSkills.cancelTransient(player);
   setScoped(false);
@@ -4923,10 +4980,10 @@ function respawnPlayer() {
   player.groundY = 0;
   player.lastSafeGround = null;
   player.invuln = TDM_RESPAWN;
-  const respawnPrimary = equippedPrimary();
   for (const k in owned) {
     const d = owned[k].def.stats;
-    const magSize = k === respawnPrimary ? magazineSizeFor(k, activeSkinId(k)) : (d.magSize ?? 0);
+    const magSize = magazineSizeFor(k);
+    owned[k].state.reloadDur = (d.reload||0)/(1+(ability(k)?.handling||0)/100);
     owned[k].state.magSize = magSize;
     owned[k].state.mag = magSize;
     owned[k].state.reserve = startingReserve(k, d);
@@ -5190,6 +5247,7 @@ function quitMatchToLobby() {
   hud.classList.add("hidden"); gameover.classList.add("hidden");
   menu.classList.remove("hidden"); viewport.classList.remove("active");
   viewport.style.visibility = 'hidden';
+  resetLoadout();
   if (lobby) { lobby.setResume(false); lobby.refresh(); }
   releasePointerLock('lobby');
 }
@@ -5522,6 +5580,8 @@ function gameStart() {
   sfx.cancelCombatVoices(); sfx.cancelFlybys();
   hideStreakCallout();
   state = "playing";
+  progress.begin();
+  document.getElementById("forgeToast").hidden=true;
   playerSkills.resetMatch();
   document.getElementById('skillHud').hidden = !playerSkillsRuntimeEnabled();
   clearShotEffects(); editions?.clear(); sfx.cancelFlybys();
@@ -5586,10 +5646,10 @@ function gameStart() {
   // initRoster()/refillEnemies() 都没跑」的半截状态里（同 #deathScreen 那次事故，
   // 见死亡流程那节的注释）。旧 index.html 被缓存时这里就是 null。
   if (killfeed) killfeed.innerHTML = "";
-  const startingPrimary = equippedPrimary();
   for (const k in owned) {
     const d = owned[k].def.stats;
-    const magSize = k === startingPrimary ? magazineSizeFor(k, activeSkinId(k)) : (d.magSize ?? 0);
+    const magSize = magazineSizeFor(k);
+    owned[k].state.reloadDur = (d.reload||0)/(1+(ability(k)?.handling||0)/100);
     owned[k].state.magSize = magSize;
     owned[k].state.mag = magSize;
     owned[k].state.reserve = startingReserve(k, d);
@@ -5640,6 +5700,7 @@ function gameStart() {
 
 // result: "win" | "lose" | "draw"
 function endTDM(result) {
+  if(state==="over")return;
   sfx.cancelCombatVoices(); sfx.cancelFlybys();
   if (result === true) result = "win";
   if (result === false) result = "lose";
@@ -5664,8 +5725,10 @@ function endTDM(result) {
   // 「open」状态而 HUD 已经隐藏（跟着失锁再收一次也行，但那时输入框已经没意义了）。
   chat.cancel();
   chat.clear();
-  // 结算只切换画面，不再播放旧版临时合成的四音符提示音。
+  // 结算经验只发一次。仅在武器升阶时播放升级提示。
   renderGameover(result);
+  showRewards(progress.finish(result==='win',equippedPrimary()),sfx,(id,skin,lv)=>
+    weaponPreview(renderer,displayModel(id,skin,lv),'reward:'+id+':'+skin,scene.environment));
   gameover.classList.remove("hidden");
   hud.classList.add("hidden");
   releasePointerLock('match-end');
@@ -5686,8 +5749,10 @@ function updateAmmoHud() {
   const badge = document.getElementById("bpBadge");
   if (badge) { badge.textContent = curBp + 1; badge.title = "背包 " + (curBp + 1); }
   const iconId = weaponIconId(currentId);
-  if (hudWeaponIcon.dataset.weapon !== iconId) {
-    const skinId = activeSkinId(currentId);
+  const skinId=activeSkinId(currentId);
+  const finish=skinId+':'+appearance(currentId,skinId);
+  if (hudWeaponIcon.dataset.weapon !== iconId || hudWeaponIcon.dataset.finish !== finish) {
+    hudWeaponIcon.dataset.finish=finish;
     hudWeaponIcon.innerHTML = combatWeaponIcon(currentId, "hud-gun-icon", skinId);
     hudWeaponIcon.dataset.weapon = iconId;
   }
@@ -6657,6 +6722,10 @@ function animateWeapon(dt) {
     reloading?{span:st.reloadDur,empty:st.mag===0}:
     deploy?{span:switchState.dur-switchState.holster}:undefined);
   if(classicNades[vid])v.gun.visible=!toss?.thrown&&(st.count>0);
+  if(tracks[vid]&&(deploy||reloading)){
+    const skin=activeSkinId(vid);
+    evolutionMotion(v,skin,appearance(vid,skin));
+  }
   viewArms.sample(v);
   v.muzzle(_muzzleLocal);
   muzzleLight.position.copy(_muzzleLocal);
@@ -6671,7 +6740,8 @@ function animateWeapon(dt) {
   // 枪口焰的涨消。放在最后：它不改枪/手的位姿，但要用本帧的 dt。
   if(editions){
     const action=vid==='knife' && (meleeHold||meleeState);
-    editions.pose(vid,activeSkinId(vid),time,camera,action?KNIFE[action.kind].interval:0);
+    const skin=activeSkinId(vid),lv=appearance(vid,skin);
+    editions.pose(vid,skin,time,camera,action?KNIFE[action.kind].interval:0,lv,lv===7?progress.stage():0,progress.fx);
   }
   updateMuzzleFlash(dt);
 }
@@ -7027,6 +7097,12 @@ async function init() {
     // 那个模块不许 import 音频对象，而且声音只许挂在页签的 click 上、不许进 show()。
     onUiSound: (kind) => sfx.ui(kind),
   });
+  installWorkshop({progress,sfx,refresh:()=>{resetLoadout();lobby.refresh()},equip:(id,skin)=>{
+    const pistol=id==='cfv_deagle';
+    const index=pistol?curBp:LOADOUT_DEFAULT.packs.findIndex(b=>b.primary===id&&b.skin===skin);
+    if(!setBackpackLoadout(index,pistol?'secondary':'primary',id,skin))return false;
+    rememberPack(index);lobby.refresh();return true;
+  }});
   buildMenuMatch();
   // 敌人数量步进器（菜单里没有指针锁定，这是**唯一**能点选的地方）。
   // 直接改 enemyTarget —— 菜单与对局共用一个数据源，所以对局里 +/- 的结果
@@ -7133,7 +7209,7 @@ async function init() {
     // Local team matches draw the eight complete backpack configurations,
     // including both M4 skins as distinct weapons. Public deployment retains
     // only its publishable AK/M4/Barrett subset and never requests local assets.
-    const allowedPacks = (PUBLIC_DEPLOY ? BACKPACKS.slice(0,3) : BACKPACKS.slice(0,8))
+    const allowedPacks = (PUBLIC_DEPLOY ? LOADOUT_DEFAULT.packs.slice(0,3) : BACKPACKS.slice(0,8))
       .map(pack => ({ id: pack.primary, skin: pack.skin }));
     const r = randomGunRoll(allowedPacks);
     const d = WEAPON_DEFS[r.id];
@@ -7142,8 +7218,8 @@ async function init() {
       rifle: enemyModel(r.id, r.skin),
       gunId: r.id,
       gunSkin: r.skin,
-      weaponName: gunDisplayName(r.id, r.skin),
-      magSize: magazineSizeFor(r.id, r.skin),
+      weaponName: d.name,
+      magSize: d.stats.magSize,
       // 栓动狙在任何地图都必须单发停顿，不能借步枪点射逻辑连发。
       fireMul: (d && d.enemyFireMul) || 1,
       sniperCadence: sniper ? d.stats.boltTime : 0,
@@ -7395,6 +7471,7 @@ async function init() {
         name: document.getElementById("weaponName").textContent,
       }),
       setSkin: (weaponId, skinId) => {
+        if(!progress.allowed(weaponId,skinId))return null;
         // 测试与调试入口：直接改配装再刷漆。**换皮肤现在只剩这一条程序化路径**
         // （面板里的皮肤行与 `[` / `]` 已按用户要求删除，见 updateBackpack 上方那段注释）。
         // **注意它不写 LOADOUT_DEFAULT** —— 这是刻意的：这样「先 beginGame() 再 setSkin()」
@@ -7762,7 +7839,7 @@ async function init() {
         const yaw = enemy.group.rotation.y;
         const killed = damageEnemyByPlayer(enemy, enemy.health + 1, !!headshot,
           { x: -Math.sin(yaw), z: -Math.cos(yaw) });
-        if (killed) onEnemyDeath(enemy, !!headshot, enemyWeaponName(enemy), false);
+        if (killed) onEnemyDeath(enemy, !!headshot, gunDisplayName(currentId), false,{sourceId:currentId,sourceSkin:activeSkinId(currentId)});
         return killed;
       },
       enemyCorpses: () => enemyManager.corpses.map((enemy) => ({
@@ -7929,6 +8006,7 @@ async function init() {
         enemyManager.enemies[Math.max(0, index | 0)] || null),
       killSelf: () => damagePlayer(100000, false, null),
       endTDM,
+      weaponProgress:()=>({xp:JSON.parse(progress.exportSave()).xp,stage:progress.stage(),life:progress.life(currentId),look:appearance(currentId,activeSkinId(currentId)),saved:progress.saved}),
       forceFire: () => fire(),
       startReload: () => startReload(),
       isReloading: () => WEAPON_STATE.reloading,

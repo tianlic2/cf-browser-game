@@ -1,0 +1,87 @@
+#forge {
+  --muted:#a5b6c3;--line:#c3dffa26;--orange:#ff7847;
+  width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;
+  margin:0;padding:0 clamp(16px,4vw,86px);overflow:auto;
+  color:#f4f8fb;background:linear-gradient(110deg,#06121af7,#111e2bef),url(../assets/ui/field/palace-lobby.webp) center/cover;
+  font:500 clamp(13px,1.04vw,19px)/1.5 system-ui,sans-serif;border:none;
+}
+#forge[open]{display:grid;grid-template-rows:auto minmax(510px,1fr) auto}
+#forge::backdrop{background:#030b12}
+#forge *{box-sizing:border-box}
+#forge :is(button,select){border:1px solid var(--line);color:inherit;background:#b6dfff08;font:inherit;padding:.48em .9em;cursor:pointer}
+#forge select{background:#142433}
+#forge button:not(:disabled):hover,#forge button[aria-pressed=true]{background:#deefff14;border-color:var(--accent);color:white}
+#forge button:disabled{cursor:not-allowed;color:#85939d}
+#forge button:focus-visible{outline:2px solid #ffb085;outline-offset:2px}
+#forge small,.fw-foot,#forge label{font-size:.87em;color:var(--muted)}
+.fw-top,.fw-foot,.fw-split,#fwActions,.fw-stage footer,#fwSeries{display:flex;align-items:center;gap:.6em}
+.fw-top{height:clamp(66px,10vh,115px);border-bottom:1px solid var(--line)}
+.fw-top h2{font-size:1.7em;letter-spacing:.05em;margin:0}
+.fw-top>span{font:600 .8em monospace;letter-spacing:.2em;color:var(--orange)}
+.fw-top label{margin-left:auto}
+#forge #fwClose{font:300 2em/1 system-ui;background:none;border:none;padding:.1em .2em;margin-left:.6em}
+.fw-layout{display:grid;grid-template-columns:clamp(138px,14vw,270px) minmax(0,1fr) clamp(229px,21vw,425px);grid-template-rows:minmax(0,1fr) clamp(90px,13vh,154px);gap:clamp(12px,2.4vh,30px) 1.6vw;padding:3vh 0 1.4vh}
+#fwList,#fwInfo{display:flex;flex-direction:column;gap:clamp(5px,1vh,15px);justify-content:center}
+#fwList>small{letter-spacing:.18em;padding-bottom:.6em}
+#forge #fwList button,#forge #fwPath button{position:relative;text-align:left;display:grid;gap:.42em;padding:.8em 1em}
+#fwList button b,#fwPath b{font-size:1.14em}
+#fwList button small,#fwPath small{font:600 .85em monospace;letter-spacing:.055em}
+#fwList button[aria-pressed=true]:before{content:'';position:absolute;width:3px;top:0;bottom:0;background:var(--accent)}
+#fwList i,#fwInfo i,#forgeRewards i{display:block;height:3px;background:linear-gradient(90deg,var(--tier,var(--accent)) var(--fill),#b2d7f62e var(--fill))}
+.fw-stage{isolation:isolate;overflow:hidden;position:relative;background:radial-gradient(ellipse at 52% 48%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 68%);border-block:1px solid var(--line)}
+.fw-stage:before{position:absolute;inset:0;content:'';background-image:linear-gradient(#dfecff0e 1px,transparent 1px),linear-gradient(90deg,#dfecff0e 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(#000,transparent 83%);z-index:-1}
+.fw-stage:after{content:'';position:absolute;z-index:-1;left:15%;right:15%;top:76%;height:7%;background:#02070b9c;border-radius:50%;filter:blur(14px)}
+#fwCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;z-index:0}
+#fwCanvas:active{cursor:grabbing}
+#fwSeries,.fw-stage footer,#fwReset{position:absolute;z-index:1}
+#fwSeries,#fwReset{top:1.1em}
+#fwReset{right:0}
+.fw-stage footer{bottom:1em;width:100%;justify-content:space-between;flex-wrap:wrap}
+#forge .fw-stage button{font-size:.91em;background:#0d1928ad}
+#forge .fw-stage button[aria-pressed=true]{color:var(--accent);background:#192939}
+#fwInfo{padding:1.55vw;background:linear-gradient(135deg,#24364494,#101d2966);border-left:1px solid var(--line);gap:clamp(4px,.95vh,14px)}
+#fwInfo>small{color:var(--accent);font-weight:700;letter-spacing:.12em}
+#fwInfo h1{margin:0;font-size:2.05em;line-height:1.24}
+#fwInfo p{margin:0 0 .4em;color:#c3d3de;font-size:.94em}
+.fw-split,.fw-foot{justify-content:space-between}
+.fw-split span{font:500 .9em monospace}
+#fwInfo i{margin:0 0 .8em}
+.fw-stat{display:grid;grid-template-columns:1fr .66fr .7fr;align-items:center}
+.fw-stat b,.fw-stat span{text-align:right;font:600 1em monospace}
+.fw-stat span{color:#7bdcc2;font-size:.9em}
+#forge #fwEquip{margin-top:.65em;font-weight:750;background:var(--orange);color:#101921;padding:.7em}
+#forge #fwEquip:disabled{background:#273643;color:#b4c1cc}
+#fwInfo label{text-align:center;cursor:pointer}
+#forge input{accent-color:var(--orange);vertical-align:middle}
+#fwPath{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);gap:.64vw}
+#forge #fwPath button{border-top:2px solid var(--tier);background:linear-gradient(130deg,color-mix(in srgb,var(--tier) 9%,transparent),transparent);align-content:center}
+#forge #fwPath button[aria-pressed=true]{outline:1px solid var(--tier);outline-offset:-1px;background:color-mix(in srgb,var(--tier) 16%,transparent)}
+#fwPath small{color:var(--tier)}
+#fwPath span{font-size:.8em;color:#bbcbd6}
+.fw-foot{padding:1vh 0 2vh}
+#fwGuide{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(560px,92vw);z-index:5;background:#102030;padding:2em;box-shadow:0 0 0 100vmax #02070bd9;border:1px solid var(--line);max-height:90vh;overflow:auto}
+#fwGuide button{float:right}
+#fwGuide h2{margin-top:0}
+#fwGuide p{line-height:1.8;color:#d3e4ed}
+#menu .forge-locked,#backpack .forge-locked{position:relative;color:#9bafbf;opacity:.72}
+.forge-locked:after{content:'';position:absolute;right:2px;top:6px;width:7px;height:6px;background:#c7ac76;border-radius:1px}
+.forge-locked:before{content:'';position:absolute;right:3px;top:2px;width:5px;height:6px;border:1px solid #c7ac76;border-radius:4px}
+#forgeToast{position:absolute;right:4vw;bottom:23vh;color:#fff;padding:.65em 1.5em;border-left:2px solid var(--tier);text-align:left;background:linear-gradient(90deg,#06131aeb,#0718239e);animation:forge-in .32s ease-out;pointer-events:none}
+#forgeToast b,#forgeToast span{display:block}
+#forgeToast b{color:var(--tier);font:700 20px monospace;letter-spacing:.1em;margin:.2em}
+#forgeToast span{font-size:12px}
+#gameover .go-profile:has(#forgeRewards:not([hidden])) .go-operative{display:none}
+#forgeRewards{padding:14px 18px;flex:1;min-height:95px;overflow:auto;color:#f6faff;background:linear-gradient(135deg,#192f40,#0a1520)}
+#forgeRewards header,#forgeRewards div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+#forgeRewards small{color:#92aabb}
+#forgeRewards div{margin-top:12px}
+#forgeRewards strong,#forgeRewards p{color:var(--tier,#ffd599);font:600 12px system-ui}
+#forgeRewards i{width:100%;animation:forge-in .65s ease-out}
+#forgeRewards img{width:100%;height:76px;object-fit:contain;animation:forge-in .8s ease-out}
+#scope.sun-scope .sc-housing{outline:2px solid #ffd782;filter:drop-shadow(0 0 6px #f89535)}
+@keyframes forge-in{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
+@media(max-width:1160px){#menu.ops #lobbyTabs{gap:1.4vw}#menu.ops .lobby-top{gap:2vw}.fw-stage footer small,.fw-top>span{display:none}}
+@media(max-width:920px),(max-height:680px){#forge{font-size:12px;padding-inline:12px}.fw-layout{gap:8px;padding-top:10px;grid-template-columns:123px minmax(320px,1fr) 197px}#forge #fwPath button{padding:.42em}#fwActions{gap:3px}#forge .fw-stage button{padding:.52em}.fw-foot{padding-bottom:5px}#fwInfo{padding:10px}.fw-top{height:48px}#forge[open]{grid-template-rows:auto minmax(447px,1fr) auto}}
+
+#menu .inventory-item:disabled:not(.active) > small{visibility:visible;color:#d7ba83}
+#menu .inventory-item:disabled:not(.active){opacity:.83}

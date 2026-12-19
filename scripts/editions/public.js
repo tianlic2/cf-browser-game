@@ -1,3 +1,5 @@
+import {evolutionRig} from '../evolution.js';
+import {bursts} from '../evolution_effects.js';
 import * as T from 'three';
 import {makeFinish} from './atelier.js';
 
@@ -26,6 +28,7 @@ function bind(id,view,glass){
     mount.makeScale(length,length,-length).setPosition(0,h,-start);
     if(blade)mount.set(length,0,0,0, 0,0,length,start, 0,-length,0,0, 0,0,0,1);
   }
+  const evolve=evolutionRig(view);
   const parts=view.parts.map(mesh=>({mesh,stock:mesh.material}));
   const looks=new Map();
   for(const {id:skin} of editionSkins(id)){
@@ -49,21 +52,22 @@ function bind(id,view,glass){
     if(blade)sweep=axeSweep(view);
   }
   let previous;
-  return (skin,time,rotation,interval,pulse)=>{
+  return (skin,time,rotation,interval,pulse,lv,stage,fx)=>{
     const look=looks.get(skin);
     if(previous!==skin){
       parts.forEach(({mesh,stock},i)=>mesh.material=look?look.materials[i]:stock);
-      if(arcs)arcs.root.visible=skin==='thunder';
       previous=skin;
     }
-    sweep?.(skin,view.clip,view.seconds/view.duration(view.clip),interval,time);
+    if(arcs)arcs.root.visible=skin==='thunder'&&fx>0;
+    evolve?.(skin,lv,time,stage,fx);
+    sweep?.(fx?skin:'stock',view.clip,view.seconds/view.duration(view.clip),interval,time);
     if(!look)return;
     const {u}=look;
     const select=view.clip==='select',phase=select?T.MathUtils.clamp(view.seconds/view.duration('select'),0,1):0;
     const glow=Math.sin(Math.PI*phase);
     u.royalBasis.value.setFromMatrix4(rotation);
     u.chronos.value=time;u.laurel.value=pulse;u.tide.value.set(phase,glow);
-    if(skin==='thunder'){
+    if(skin==='thunder'&&fx){
       const charge=.14+.86*(interval?Math.sin(Math.PI*view.seconds/view.duration(view.clip)):glow);
       arcs.update(time,charge);
     }
@@ -73,6 +77,7 @@ function bind(id,view,glass){
 export function publicEditions(scene,sound){
   installEditionCards();
   const glass=sceneGlass(),rigs=new Map(),rotation=new T.Matrix4();
+  const burst=bursts(scene);
   const fx={
     imperial:createRegaliaFX(scene),solar:createRegaliaFX(scene,'solar'),
     star:createRegaliaFX(scene,'star'),moon:createRegaliaFX(scene,'moon'),
@@ -88,16 +93,20 @@ export function publicEditions(scene,sound){
   let current=null;
   return {
     bind(id,view){if(view&&frames[id])rigs.set(id,bind(id,view,glass))},
-    pose(id,skin,time,camera,interval=0){
-      current=skin;
+    pose(id,skin,time,camera,interval=0,lv=1,stage=0,intensity=2){
+      current=intensity?skin:null;
       const run=rigs.get(id);
       if(!run)return;
       rotation.makeRotationFromQuaternion(camera.quaternion);
-      run(skin,time,rotation,interval,effect(id,skin)?.pulse?.(time)||0);
+      run(skin,time,rotation,interval,effect(id,skin)?.pulse?.(time)||0,lv,stage,intensity);
     },
     capture(renderer){if(current==='aurora')glass.capture(renderer)},
-    award(id,skin,pos,time,head){effect(id,skin)?.award(pos,time,head)},
-    update(time,camera){for(const e of pool)e.update(time,camera)},
-    clear(){current=null;for(const e of pool)e.clear()},
+    award(id,skin,pos,time,head,lv=5,stage=0,intensity=2){
+      if(!intensity)return;
+      effect(id,skin)?.award(pos,time,head);
+      burst.play(id,skin,pos,time,lv,stage,intensity,head);
+    },
+    update(time,camera){burst.update(time);for(const e of pool)e.update(time,camera)},
+    clear(){current=null;burst.clear();for(const e of pool)e.clear()},
   };
 }

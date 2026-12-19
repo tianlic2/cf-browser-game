@@ -240,6 +240,8 @@ scripts/enemy_model.js
 scripts/enemy_outline.js
 scripts/enemy_tracer_material.js
 scripts/envtame.js
+scripts/evolution.js
+scripts/evolution_effects.js
 scripts/field_gloves.js
 scripts/field_hands.js
 scripts/field_timing.js
@@ -285,6 +287,7 @@ scripts/original_grain.js
 scripts/player_flight.js
 scripts/player_jump_motion.js
 scripts/player_skills.js
+scripts/progression.js
 scripts/public_weapons.js
 scripts/render_budget.js
 scripts/ruins_bell.js
@@ -332,6 +335,7 @@ scripts/viewmodel_bob.js
 scripts/viewmodel_look_inertia.js
 scripts/weapon_preview.js
 scripts/weapon_tuning.js
+scripts/workshop.js
 styles/boot.css
 styles/edition_cards.css
 styles/game.css
@@ -343,6 +347,7 @@ styles/operations.css
 styles/ops-armory.css
 styles/ops-match.css
 styles/room.css
+styles/workshop.css
 tools/bake_impact_marks.mjs
 tools/build_bullet_flyby_audio.py
 tools/build_field_digits.py
@@ -484,6 +489,8 @@ tools/test_unity_skin_motion_preview.mjs
 tools/test_unity_skin_preview.mjs
 tools/test_viewmodel_bob.mjs
 tools/test_weapon_asset_admission.mjs
+tools/test_weapon_evolution_browser.mjs
+tools/test_weapon_progression.mjs
 tools/test_weapon_tuner_preview.mjs
 tools/three_test_loader.mjs
 vendor/three/build/three.module.js

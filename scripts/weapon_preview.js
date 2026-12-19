@@ -14,6 +14,7 @@ if(publicDeployment()){
 // using the existing WebGL context; never reparent/dispose a live weapon.
 const cache = new Map();
 export function weaponPreview(renderer, source, key, environment, compact = false, bind = null) {
+  if(source?.userData.evolution)key+=':'+source.userData.evolution;
   const card=cards.get(key.split(':').slice(-2).join(':'));
   if(card)return card;
   if (!source) return null;

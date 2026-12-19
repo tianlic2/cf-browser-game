@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Render the public sound bank from mathematical signals, without sampled inputs.
+"""Build the public sound bank. See audio/original/README.md for recording credits.
 
-    python3 tools/build_original_audio.py
+    python3 tools/build_original_audio.py --recordings /path/to/licensed-clips
 
 Python 3.9+, NumPy, SciPy and FFmpeg with libmp3lame. Times are seconds and frequencies Hz.
 Every cue has a distinct stable random seed. Adding a cue will not change others.
@@ -185,19 +185,22 @@ def detonator(kind):
         pressure = noise(t,245,6400)*decay(t,1.01,.045,.055)
         return .74*unit(.82*clack(t,323,2800)+.34*pressure*(1+.06*noise(t,4,24))+
                          .15*noise(t,130,970)*decay(t,.21,.04))
-    flash = kind == 'flash'
-    t = clock(.75 if flash else 2.82)
-    y = noise(t,570,13500)*decay(t,.014) + 1.25*noise(t,87,2150)*decay(t,.041)
-    if flash:
+    if kind == 'flash':
+        t = clock(.75)
+        y = noise(t,570,13500)*decay(t,.014) + 1.25*noise(t,87,2150)*decay(t,.041)
         y += .047*ring(t,2731,[1,1.6],[1,.3],.10,.013)
         return .78*np.tanh(room(y,1.02,.28,.43))
-    y += 2.1*pitch_drop(t,138,35,.03)*decay(t,.18)
-    y += 1.31*noise(t,34,160)*decay(t,.265,0,.013)
-    for at, amp in [(.055,.73),(.105,.64),(.202,.55),(.294,.26),(.474,.18),(.781,.14)]:
-        y += amp*noise(t,51,970)*decay(t,.12,at,.005)
-    for _ in range(24):
-        y += .065*noise(t,630,6800)*decay(t,.015,rng.uniform(.23,1.25))
-    return .92*np.tanh(room(y,3.8,.57,1.88)*.86)
+    # Keep the recorded transient and the outdoor returns. Add a short
+    # low-frequency pressure pulse, then sparse grit above the falling tail.
+    blast = recording('explosion_2.mp3', 36, 15500)
+    t = clock(2.12)
+    y = np.zeros_like(t)
+    add_at(y, unit(blast), 0, 1.15)
+    y += .41*pitch_drop(t,123,43,.034)*decay(t,.15,.009,.006)
+    y += .08*noise(t,52,260)*decay(t,.26,.028,.015)
+    for _ in range(14):
+        y += .024*noise(t,1100,7800)*decay(t,.009,rng.uniform(.17,.90))
+    return .90*np.tanh(room(y,2.1,.15,1.05)*1.45)
 
 
 def flyby(air):
@@ -333,114 +336,76 @@ def reward(name):
     return .66*unit(np.tanh(room(y,.66,.22,.21)*.83))
 
 
-# Short radio callouts. Values per articulation are three formant frequencies,
-# source amplitude, high-frequency frication and the frication's centre.
-# Consonant and vowel transitions are interpolated, with separate pitch contours.
-PHONES = {
-    '_': (420, 1400,2450, 0,0,2700),
-    't': (370, 1850,2780, 0,.51,4820),
-    'd': (360, 1750,2750,.21,.35,3520),
-    'g': (320, 1670,2270,.19,.34,1950),
-    'k': (280, 1650,2390, 0,.58,2440),
-    's': (330, 1910,2800, 0,.70,5590),
-    'th':(440, 1670,2740, 0,.33,2430),
-    'f': (440, 1160,2450, 0,.32,3270),
-    'v': (340, 1200,2450,.36,.22,2470),
-    'n': (250, 1680,2470,.62,.02,1560),
-    'r': (450, 1290,1630,.75,.02,1400),
-    'ae':(720, 1730,2510,1,.03,1630),
-    'ah':(738, 1140,2470,1,.03,1340),
-    'e': (540, 1840,2530,1,.03,1900),
-    'eh':(443, 2020,2660,.96,.02,2250),
-    'i': (290, 2310,2960,.91,.02,2390),
-    'ih':(397, 1900,2550,.91,.02,1910),
-    'o': (515,  860,2430,1,.02,980),
-    'u': (320,  787,2270,.96,.02,960),
-    'a': (542, 1370,2430,.82,.02,1450),
-    'h': (655, 1250,2370,.2,.65,1140),
-}
-# Hand-scored durations in milliseconds. The calls count the streak explicitly.
-COUNTS = {
-    2: ('t49 u245',      '_46 d44 ah134 u89 n92', [116,151,134,121,129,82]),
-    3: ('th86 r72 i192', '_54 d41 ah120 u78 n88', [106,161,122,106,125,80]),
-    4: ('f82 o146 r89',  '_67 d34 ah131 u94 n105',[147,143,108,105,130,78]),
-    5: ('f112 ah158 ih80 v84','_37 d46 ah98 u79 n94',[122,140,105,103,124,89]),
-    6: ('s82 ih157 _34 k31 s86','_51 d34 ah127 u80 n93',[117,166,117,108,135,86]),
-    7: ('s84 e120 v64 a55 n82','_36 d41 ah105 u95 n115',[130,161,114,115,142,91]),
-    8: ('e105 eh78 i90 _47 t54','_94 d46 ah155 u90 n107',[131,156,116,102,141,72]),
-}
+# Original filenames and track numbers identify the source takes on itch.io.
+CALLS = {2:'03. Double Kill', 3:'04. Triple Kill', 4:'05. Dominating',
+         5:'02. Rampage', 6:'06. Unstoppable', 7:'26. Eradication', 8:'24. Annihilation'}
 
 
-def speak(number):
-    if number == 'pain':
-        line = 'h48 ah82 a80 h91'
-    elif number == 'throw':
-        line = 'g48 r68 ih73 n72 eh140 ih60 d32 _56 ah155 u110 _31 t56'
-    else:
-        count, ending, pitches = COUNTS[number]
-        line = count+' '+ending
-    names, durations = [], []
-    for mark in ('_33 '+line+' _50').split():
-        name = mark.rstrip('0123456789')
-        names.append(name)
-        durations.append(int(mark[len(name):])*.001)
-    edges = np.cumsum([0]+durations)
-    mid = (edges[:-1]+edges[1:])*.5
-    t = clock(edges[-1]+.21)
-    # Hold the articulator in place for the centre of each phone, interpolate
-    # quickly towards the next one. Maintain a continuous glottal phase.
-    breaks = np.stack([mid-np.array(durations)*.23, mid+np.array(durations)*.23],1).flatten()
-    def envelope(vals):
-        return np.interp(t,breaks,np.repeat(vals,2))
-    f1,f2,f3,voice,hiss,centre = [envelope(v) for v in zip(*(PHONES[n] for n in names))]
-    if number==8:
-        # Start with an open /ei/. Moving up from a neutral resting posture
-        # before phonation would introduce an audible spurious consonant.
-        f1[t<mid[1]],f2[t<mid[1]],f3[t<mid[1]] = PHONES[names[1]][:3]
-        voice[t<mid[1]] = np.clip((t[t<mid[1]]-.032)/.011,0,1)
-    nasal = envelope([float(n=='n') for n in names])
-    if number == 'pain':
-        f0 = np.interp(t,[0,.12,.28],[142,122,82])
-    elif number == 'throw':
-        f0 = np.interp(t,[0,.22,.34,.44,.55,.7],[132,155,178,140,165,111])
-    else:
-        m = edges[names.index('d')]
-        f0 = np.interp(t,[0,m*.43,m-.07,m,m+.095,m+.31],pitches)
-    f0 += 2.6*np.sin(TAU*5.4*t) + 1.05*noise(t,8,160)
-    # Harmonic excitation with a slowly changing spectral envelope. Smooth
-    # spectral tilt and breath keep the pitched part below the plosives.
-    phase = TAU*np.cumsum(f0)/SR
-    tone = np.zeros_like(t)
-    energy = np.zeros_like(t)
-    for n in range(1,49):
-        f = n*f0
-        g = (.18/n + .93/np.sqrt(1+((f-f1)/51)**4)
-             + (1-nasal*.86)*.58/np.sqrt(1+((f-f2)/78)**4)
-             + (1-nasal*.89)*.34/np.sqrt(1+((f-f3)/103)**4)
-             + .11/np.sqrt(1+((f-3500)/141)**4))/(1+.00033*f)
-        tone += np.sin(n*phase)*g
-        energy += g*g
-    tone /= np.sqrt(energy+.01)
-    breath = noise(t,165,3200)*(.105+.068*np.sin(phase))
-    s = (tone+breath)*voice
-    high = np.clip((centre-1700)/4000,0,1)
-    s += hiss*((1-high)*noise(t,1320,5480)+high*noise(t,3710,8740))
-    s *= (1+.048*noise(t,5,28))*np.clip((edges[-1]-t)/.132,0,1)**.32
-    # Add stop bursts. Maintain the consonant/noise onsets in the same voice.
-    for name,at in zip(names, edges):
-        if name in ('k','d','t','g'):
-            s += .42*noise(t,890,6400)*decay(t,.006,at+.008)
-    if number == 'pain':
-        return .67*unit(band(s,94,3800))
-    radio = band(np.tanh(.76*s),103,6500)
-    radio += (.00 if number==8 else .024)*noise(t,1700,6500)*(puff(t,.021,.01)+puff(t,edges[-1]-.012,.01))
-    if number!=8:
-        radio += .046*ring(t,1298,[1,1.49],[1,.4],.019,.006)
-    if number not in ('throw',8):
-        # A short resonant tag grows brighter as the count rises.
-        radio += .21*ring(t,115+8*number,[1,2.03,3.01],[1,.55,.31],.046,.001)
-    add_at(radio, radio.copy(), .081, .051)
-    return .79*unit(room(radio,.54,.16,.23))
+def recording(filename, lo, hi):
+    import subprocess
+    raw = subprocess.check_output([FFMPEG, '-v','error','-i',str(RECORDINGS/filename),
+                                   '-ar',str(SR),'-ac','1','-f','f32le','-'])
+    return band(np.frombuffer(raw, '<f4').astype(float), lo, hi)
+
+
+def spoken(filename, kind):
+    # Match level across performances without speeding up the delivery.
+    lo, hi = {'announcer':(86,13500),'throw':(135,10000),'pain':(100,8350)}[kind]
+    x = recording(filename, lo, hi)
+    frame = SR//100
+    env = np.sqrt(np.mean(x[:len(x)//frame*frame].reshape(-1,frame)**2, axis=1))
+    active = np.flatnonzero(env > env.max()*.027)
+    x = x[max(0,active[0]-2)*frame:(active[-1]+7)*frame].copy()
+    if kind=='announcer':
+        # Leave space for the kill confirmation; tame the recorded reverb.
+        x += .25*band(x,1400,4300)
+        x *= np.clip(np.arange(len(x))[::-1]/(.16*SR),0,1)
+    level = np.percentile(env[env > env.max()*.1], 75)
+    target = {'announcer':.22, 'throw':.33, 'pain':.29}[kind]
+    x = .83*np.tanh(x*target/level)
+    x[:96] *= np.linspace(0,1,96)
+    return x
+
+
+def combat(kind):
+    if kind=='throw':
+        t=clock(.30)
+        sleeve = noise(t,190,1580)*puff(t,.064,.033)
+        air = noise(t,800,5100)*puff(t,.102,.046)
+        return .78*unit(.32*sleeve+.16*air+.80*clack(t,1250,4720,.014)
+                        +.30*ring(t,2150,[1,1.83,2.51],[1,.43,.16],.042,.028))
+    if kind=='bounce':
+        t=clock(.27)
+        shell = ring(t,rng.uniform(670,825),[1,1.78,3.18,4.42],[1,.69,.49,.21],.034)
+        contact = .72*noise(t,140,1750)*decay(t,.014)
+        rattle = clack(t,1630,4800,rng.uniform(.019,.038),.42)
+        return .87*unit(room(shell+contact+rattle,.78,.14,.18))
+    if kind=='strike':
+        t=clock(.21)
+        thump = pitch_drop(t,rng.uniform(170,225),66,.017)*decay(t,.050)
+        punch = noise(t,110,720)*decay(t,.031)
+        fabric = noise(t,1050,6200)*decay(t,.019,.002)+.37*noise(t,350,2400)*puff(t,.049,.021)
+        return .86*np.tanh(1.34*thump+.65*punch+.38*fabric)
+    if kind=='marker':
+        t=clock(.105)
+        return .62*unit(.40*noise(t,1400,7200)*decay(t,.008)
+                        +ring(t,1310,[1,1.61,2.32],[1,.58,.29],.014)
+                        +.32*clack(t,625,2800,.012))
+    raise ValueError(kind)
+
+
+def combat_bank():
+    render('arms/frag',detonator,'frag')
+    render('arms/release',combat,'throw')
+    for i in range(1,4):
+        render(f'impacts/bounce_{i}',combat,'bounce')
+        render(f'impacts/strike_{i}',combat,'strike')
+    render('interface/marker',combat,'marker')
+    for n, name in CALLS.items():
+        render(f'radio/{n}',spoken,name+'.wav','announcer')
+    render('radio/throw',spoken,'throw.ogg','throw')
+    for key, take in [('pain',5), ('pain_2',6), ('pain_3',4)]:
+        render('radio/'+key,spoken,f'pain_{take}.mp3','pain')
 
 
 def score():
@@ -565,7 +530,7 @@ def build():
             render(f'arms/{model}_shot_{i}',report,model)
         for action_name in ['release','seat','rack']+(['open','close'] if model=='side' else []):
             render(f'arms/{model}_{action_name}',action,model,action_name)
-    for kind in ('frag','flash','smoke','pin'):
+    for kind in ('flash','smoke','pin'):
         render(f'arms/{kind}',detonator,kind)
     for kind in ('cut','thrust','heavy','draw'):
         render(f'arms/axe_{kind}',blade_motion,kind)
@@ -581,9 +546,10 @@ def build():
     for i in range(1,4):
         render(f'impacts/wake_{i}',flyby,True)
         render(f'impacts/snap_{i}',flyby,False)
-    for cue in [*COUNTS,'pain','throw']:
-        render(f'radio/{cue}',speak,cue)
     render('interface/sounding_line',score,loop=True)
+
+
+def save_manifest():
     (BANK/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
     print(f'{len(manifest)} files, {sum(m["bytes"] for m in manifest.values()):,} bytes')
 
@@ -593,7 +559,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ffmpeg',default='ffmpeg',help='FFmpeg executable with libmp3lame')
     parser.add_argument('--out', type=Path, default=BANK, help='output directory for an isolated rebuild')
+    parser.add_argument('--recordings',type=Path,required=True)
+    parser.add_argument('--combat-only',action='store_true',help='update a previously built bank')
     args = parser.parse_args()
+    RECORDINGS = args.recordings
     FFMPEG = args.ffmpeg
     BANK = args.out
-    build()
+    if args.combat_only:
+        manifest.update(json.loads((BANK/'manifest.json').read_text()))
+    else:
+        build()
+    combat_bank()
+    save_manifest()

@@ -29,5 +29,7 @@
 
 [地图与素材说明](PUBLIC_RELEASE.md) · [自制模型、声音与测试](ORIGINAL_BUILD.md)
 
+连杀播报选自 VoiceBosch 的 [WARLORD](https://voicebosch.itch.io/warlord-announcer-audio-pack)，经剪辑、均衡与电平调整，改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。手雷喊话、受击与爆炸录音及制作说明见[声音署名](audio/original/README.md)。
+
 - 主殿坐像、卧佛及展示坐像的[地图海报](assets/map-posters/ruins.jpg)使用或展示了 Scan the World 的 [Clay Seated Buddha at The British Museum, London](https://zenodo.org/records/21377428) 衍生作品，按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 署名、非商业使用、相同方式共享。详见[原始许可](assets/lingyin/BUDDHA-SCAN-LICENSE.md)、[坐像改动](assets/lingyin/hall-preview/ruins-icon.md)和[卧佛改动](assets/lingyin/hall-preview/ruins-nirvana.md)。
 - [地宫主佛](assets/lingyin/hall-preview/ruins-palace.md)为独立建模。运行时使用分级几何、分区可见性和静态碰撞索引。

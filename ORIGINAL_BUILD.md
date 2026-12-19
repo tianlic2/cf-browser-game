@@ -28,7 +28,7 @@ AK 和巴雷特的右手离开握把后从侧面接拉柄。M4A1 左手沿护木
 | 角色 | scripts/sentinel_uniform.js、enemy_model.js、npc_gait.js、fox_idle.js。fox_soldier.js 仅保留调用接口。|
 | 视模和世界模型 | scripts/original_forging.js、original_grain.js、original_armory.js、field_hands.js、field_gloves.js。手部在本项目 HBR-7 手套的建模代码上重新适配。|
 | 皮肤和卡面 | scripts/editions、tools/field_studio.js。运行 `node tools/render_field_studio.mjs ../studio` 在新目录生成 13 张卡和封面。|
-| 角色、枪械与环境音 | [自制音库配方](audio/original/README.md) 和 scripts/original_audio_bank.js。|
+| 角色、枪械与环境音 | [音库配方与录音许可](audio/original/README.md) 和 scripts/original_audio_bank.js。|
 | UI | tools/build_field_insignia.py 生成矢量徽章，tools/build_field_type.py 以 FontTools 封装自绘字形。中文仍由系统字体显示。|
 | 游戏反馈 | tools/bake_impact_marks.mjs 生成弹痕。 |
 

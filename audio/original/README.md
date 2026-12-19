@@ -1,31 +1,23 @@
-# 公开版原创音库
+# 公开版音库
 
-本目录由 `tools/build_original_audio.py` 从确定性噪声、振荡器、滤波器和手写时序生成。脚本没有输入音频、外部乐器库、语音模型或操作系统朗读依赖。NumPy 和 SciPy 负责运算，FFmpeg 将大厅的立体声循环曲目压缩为 MP3。
+100 条音频中有 99 条 48 kHz 单声道 PCM WAV 和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
 
-## 文件与事件
+## 录音署名与改编
 
-| 内容 | 文件数 | 工作方式 |
-|---|---:|---|
-| arms | 34 | 四种武器各三段开火变体。弹匣、枪机、滑套、战斧和投掷物按各自触发点独立发声。 |
-| impacts | 30 | 弹壳、墙面、近战、倒地、跳弹均有独立变体。三段气流和三段激波由真实弹道分开调度。 |
-| steps | 6 | 六段石地脚步声，供玩家和对手共用。对手脚步按位置播放。 |
-| interface | 11 | 按键、瞄镜、空仓、击杀与爆头反馈，另有 16 小节、36 秒的原创大厅循环曲《Sounding Line》。 |
-| radio | 9 | 共振峰合成英文口令。二至八连杀依次播报 Two down 至 Eight down，投出破片手雷时播放 Grenade out，另有受伤短音。 |
+- **连杀播报**由 VoiceBosch 录制和制作，选自 [WARLORD – Announcer Audio Pack](https://voicebosch.itch.io/warlord-announcer-audio-pack)。原作与本目录的改编音频 `radio/2.wav` 至 `radio/8.wav` 均按 [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) 发布。按顺序采用 03 Double Kill、04 Triple Kill、05 Dominating、02 Rampage、06 Unstoppable、26 Eradication、24 Annihilation。改动包括转单声道、重采样、裁剪、均衡、电平匹配及尾音淡出。运行时不变调。此许可适用于这些改编录音。
+- **破片手雷喊话**来自 Kenney 的 [Voiceover Pack](https://opengameart.org/content/voiceover-pack-40-lines)，男声 Jeffrey M. Smith，CC0。将 [war_fire_in_the_hole.ogg](https://github.com/kapishdima/soundcn/blob/7cbfbb3f56e8548b81fb26410bdcea657447d087/assets/kenney_voiceover-pack/Male/war_fire_in_the_hole.ogg) 保存为 `throw.ogg`。裁剪、滤波、匹配音量后生成 `radio/throw.wav`。
+- **受击短声**选自 megaboots 的 [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds)，CC0。使用 3grunt1、3grunt3、2yell1 三条剪辑，源文件依次为 `pain_5.mp3`、`pain_6.mp3`、`pain_4.mp3`。裁剪、均衡、匹配音量后输出 `radio/pain.wav`、`pain_2.wav`、`pain_3.wav`。
+- **爆炸**采用 qubodup 的 [M67 Fragmentation Grenade Explosion 3](https://freesound.org/s/67472/)，CC0。以 `explosion_2.mp3` 为底，叠加低频冲击、散落碎屑与短反射，输出 `arms/frag.wav`。
+- 上述受击与爆炸的中间文件选自 [CORDITE 音频目录](https://github.com/Bassman8K/cordite/tree/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio)，[剪辑记录](https://github.com/Bassman8K/cordite/blob/fabba7cfb1af8825e5c6127999bcce943b14a465/scripts/make-audio.mjs)及[署名](https://github.com/Bassman8K/cordite/blob/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/CREDITS.txt)。[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。
 
-共 90 个音频文件，其中 89 个为 48 kHz 单声道 16 位 PCM WAV，1 个为 48 kHz 立体声 MP3。每个文件的配方、时长、声道数、大小和 SHA-256 见 `manifest.json`。文件名参与种子计算，新增变体不会改变其他文件。
+## 重建
 
-`scripts/original_audio_bank.js` 把游戏事件对应到自制文件。M4A1 与沙漠之鹰由动作表中的事件键和动作时序驱动，事件键只用于查表。声音缺失、枪口传播延时、HRTF 空间声、菜单静音、闪光闷音、声道预算和中断撤回由 `scripts/audio.js` 管理。
-
-## 重建与验证
-
-在站点根目录运行。可用 `--ffmpeg` 指定含 libmp3lame 的 FFmpeg 路径。可用 `--out` 指定另一个空目录来验证重建。开发环境为 NumPy 2.0.2、SciPy 1.13.1 和 FFmpeg 7.1.1，其他版本的编码器可能使摘要发生变化。
+将以上 12 个录音源放入同一个目录，WARLORD 的 WAV 保留下载时的文件名。其余音效和大厅循环曲《Sounding Line》由工具从噪声、振荡器及滤波器生成。使用 Python 3.9+、NumPy 2.0.2、SciPy 1.13.1、含 libmp3lame 的 FFmpeg 7.1。不同编码器版本可能改变摘要。
 
 ```sh
-python3 tools/build_original_audio.py --out ../audio-rebuilt
+python3 tools/build_original_audio.py --recordings ../takes --out ../audio-rebuilt
 diff -rq -x README.md audio/original ../audio-rebuilt
 node tools/test_original_audio_browser.mjs ../audio-browser.json
 ```
 
-浏览器测试使用 Google Chrome 及 playwright-core。也可将环境变量 `CF_PLAYWRIGHT` 指向已安装的 `playwright-core/index.mjs` 的绝对路径。测试在独立浏览器内拦截请求并从站点目录提供文件，不会发布或修改线上内容。
-
-合成口令有电子音色。上述测试覆盖解码、动作、声像及并发，不评价真人感，也不保证任意设备上听感优于其他版本。
+可指定 `--ffmpeg`，或用 `--combat-only` 在已有音库内仅重建战斗反馈。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。

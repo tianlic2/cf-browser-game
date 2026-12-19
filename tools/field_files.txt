@@ -121,6 +121,7 @@ audio/original/arms/m4_shot_1.wav
 audio/original/arms/m4_shot_2.wav
 audio/original/arms/m4_shot_3.wav
 audio/original/arms/pin.wav
+audio/original/arms/release.wav
 audio/original/arms/side_close.wav
 audio/original/arms/side_open.wav
 audio/original/arms/side_rack.wav
@@ -134,6 +135,9 @@ audio/original/impacts/blade_1.wav
 audio/original/impacts/blade_2.wav
 audio/original/impacts/body_1.wav
 audio/original/impacts/body_2.wav
+audio/original/impacts/bounce_1.wav
+audio/original/impacts/bounce_2.wav
+audio/original/impacts/bounce_3.wav
 audio/original/impacts/brass_1.wav
 audio/original/impacts/brass_2.wav
 audio/original/impacts/brass_3.wav
@@ -151,6 +155,9 @@ audio/original/impacts/slice_3.wav
 audio/original/impacts/snap_1.wav
 audio/original/impacts/snap_2.wav
 audio/original/impacts/snap_3.wav
+audio/original/impacts/strike_1.wav
+audio/original/impacts/strike_2.wav
+audio/original/impacts/strike_3.wav
 audio/original/impacts/wake_1.wav
 audio/original/impacts/wake_2.wav
 audio/original/impacts/wake_3.wav
@@ -165,6 +172,7 @@ audio/original/interface/close.wav
 audio/original/interface/confirm.wav
 audio/original/interface/dry.wav
 audio/original/interface/hit.wav
+audio/original/interface/marker.wav
 audio/original/interface/open.wav
 audio/original/interface/precision.wav
 audio/original/interface/sounding_line.mp3
@@ -180,6 +188,8 @@ audio/original/radio/6.wav
 audio/original/radio/7.wav
 audio/original/radio/8.wav
 audio/original/radio/pain.wav
+audio/original/radio/pain_2.wav
+audio/original/radio/pain_3.wav
 audio/original/radio/throw.wav
 audio/original/steps/stone_1.wav
 audio/original/steps/stone_2.wav

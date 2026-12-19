@@ -113,14 +113,14 @@
     "sha256": "a2f27d77098f7563b61db51a310aba2be852ffb87e9ba422b66c3a77dcffd15d"
   },
   "arms/frag.wav": {
-    "bytes": 270764,
+    "bytes": 203564,
     "channels": 1,
-    "duration": 2.82,
+    "duration": 2.12,
     "parameters": [
       "frag"
     ],
     "recipe": "detonator",
-    "sha256": "22e8f2edad78ff059a69dc192fffbbc2939cfa616e3a5d19543af315d1540fc0"
+    "sha256": "af2b21d99baebfc5c329f000d9f67c1cabea0c25445a694ee68e2300ae70df25"
   },
   "arms/heavy_rack.wav": {
     "bytes": 48346,
@@ -258,6 +258,16 @@
     "recipe": "detonator",
     "sha256": "6d3460af2f8cd9cacc3374b8ac1e2a7f2ce9ca166d273028282e3ece9823134d"
   },
+  "arms/release.wav": {
+    "bytes": 28844,
+    "channels": 1,
+    "duration": 0.3,
+    "parameters": [
+      "throw"
+    ],
+    "recipe": "combat",
+    "sha256": "f779b1b546b573dfc8fac86b348f69d723026f3a1fd400faaa01ab5fe006d088"
+  },
   "arms/side_close.wav": {
     "bytes": 14680,
     "channels": 1,
@@ -392,6 +402,36 @@
     ],
     "recipe": "impact",
     "sha256": "5925200efaaaa50027151b5c02e47fbb47438c602492cfdd284024c177b98dfa"
+  },
+  "impacts/bounce_1.wav": {
+    "bytes": 25964,
+    "channels": 1,
+    "duration": 0.27,
+    "parameters": [
+      "bounce"
+    ],
+    "recipe": "combat",
+    "sha256": "b9b1d7f9e92a208115aa04f5e7e628eda835fb4fd4dbb4914a01d386d1245bfc"
+  },
+  "impacts/bounce_2.wav": {
+    "bytes": 25964,
+    "channels": 1,
+    "duration": 0.27,
+    "parameters": [
+      "bounce"
+    ],
+    "recipe": "combat",
+    "sha256": "3350a02129541af1f9d8342f45ab88e0667578637e8fca2ab418c61c28f0b00f"
+  },
+  "impacts/bounce_3.wav": {
+    "bytes": 25964,
+    "channels": 1,
+    "duration": 0.27,
+    "parameters": [
+      "bounce"
+    ],
+    "recipe": "combat",
+    "sha256": "6b0e23e99d286fda7ec20cd7a1633dca8af88bdfb7587f268aa544cfb7445b9a"
   },
   "impacts/brass_1.wav": {
     "bytes": 42092,
@@ -563,6 +603,36 @@
     "recipe": "flyby",
     "sha256": "5e41e3545e1f3f1f5f99bca7ba10306fd453deebdbf2fbc83b7d5d60515c802b"
   },
+  "impacts/strike_1.wav": {
+    "bytes": 20204,
+    "channels": 1,
+    "duration": 0.21,
+    "parameters": [
+      "strike"
+    ],
+    "recipe": "combat",
+    "sha256": "6e44e74d2418d864e276989c56a29576aeefa1b36cd9abbfcc96a3fccfac8a89"
+  },
+  "impacts/strike_2.wav": {
+    "bytes": 20204,
+    "channels": 1,
+    "duration": 0.21,
+    "parameters": [
+      "strike"
+    ],
+    "recipe": "combat",
+    "sha256": "8df435b5d9d173f068e4fa3f88d96d3f6116374d7f461b69495f78ce70c168a4"
+  },
+  "impacts/strike_3.wav": {
+    "bytes": 20204,
+    "channels": 1,
+    "duration": 0.21,
+    "parameters": [
+      "strike"
+    ],
+    "recipe": "combat",
+    "sha256": "400aac808745c8b99d70c03e8ef3ceca636915205e86299cb919a0dbbc24529a"
+  },
   "impacts/wake_1.wav": {
     "bytes": 22604,
     "channels": 1,
@@ -703,6 +773,16 @@
     "recipe": "reward",
     "sha256": "764f314990ac0b1ec2a273427407c21a5f3b64a7112321b011818e18e91d5115"
   },
+  "interface/marker.wav": {
+    "bytes": 10124,
+    "channels": 1,
+    "duration": 0.105,
+    "parameters": [
+      "marker"
+    ],
+    "recipe": "combat",
+    "sha256": "032c46d6788482af9582b0e12c5dadbef01e912b7a376a64b7e47a69809e6b8d"
+  },
   "interface/open.wav": {
     "bytes": 11852,
     "channels": 1,
@@ -762,94 +842,125 @@
     "sha256": "a6dd373ffa24ffd406cec80bcab91f15828df45611e5778d8540580dda263d13"
   },
   "radio/2.wav": {
-    "bytes": 95276,
+    "bytes": 107564,
     "channels": 1,
-    "duration": 0.992,
+    "duration": 1.12,
     "parameters": [
-      2
+      "03. Double Kill.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "f385c3c7acdb81c46c0400faeb10253518485a46ee4a5ff53af2926dbf4e64c5"
+    "recipe": "spoken",
+    "sha256": "14eef74f4a84de3f8368f6cc13e26000f5fae10b0ffe264fe15e9747a7fb6f6b"
   },
   "radio/3.wav": {
-    "bytes": 98348,
+    "bytes": 125804,
     "channels": 1,
-    "duration": 1.024,
+    "duration": 1.31,
     "parameters": [
-      3
+      "04. Triple Kill.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "23e5a78b4363d8edc86eaa5d6df56c61e85b34c559da2d5c5b183fe5ce8a2e19"
+    "recipe": "spoken",
+    "sha256": "676115b0e201a744586943ea4a1392d893f67804b96931e57f206ffec6426d15"
   },
   "radio/4.wav": {
-    "bytes": 99980,
+    "bytes": 97964,
     "channels": 1,
-    "duration": 1.041,
+    "duration": 1.02,
     "parameters": [
-      4
+      "05. Dominating.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "35ebe8bd90802203e430254156752abc216c5e63853bb12a529ea0dd82fdc63b"
+    "recipe": "spoken",
+    "sha256": "fc1d5c9c1f13f609750574859fdc67ec69098c4d9b9b2c1935e5965b190fdddc"
   },
   "radio/5.wav": {
-    "bytes": 103820,
+    "bytes": 124844,
     "channels": 1,
-    "duration": 1.081,
+    "duration": 1.3,
     "parameters": [
-      5
+      "02. Rampage.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "dc288e1e4be372e3072cdc7fedadcfb146fd4c98957b3956922763a83d9a8590"
+    "recipe": "spoken",
+    "sha256": "8c275957f0ffff6a06158ebf903147f5d5b07b1bf918f7c52c92a68a77d21bec"
   },
   "radio/6.wav": {
-    "bytes": 102572,
+    "bytes": 138284,
     "channels": 1,
-    "duration": 1.068,
+    "duration": 1.44,
     "parameters": [
-      6
+      "06. Unstoppable.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "b0d2eb5cedc1ce04a1c65d5dfcbad3556f9bc9a1361593e3a3cc757645db90ab"
+    "recipe": "spoken",
+    "sha256": "59f34ae67f8bbe7dd08891759602e99d082a225cd33f5d227a20491034138346"
   },
   "radio/7.wav": {
-    "bytes": 104684,
+    "bytes": 145964,
     "channels": 1,
-    "duration": 1.09,
+    "duration": 1.52,
     "parameters": [
-      7
+      "26. Eradication.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "d5b6a98e242eba6d4902c7189c8d9f9e20f27a308c96f36fe492c45904645375"
+    "recipe": "spoken",
+    "sha256": "b7788ae30e1e3133a9fa46b353fe2dc5fed82251c1dbd37e77664612830e7a7f"
   },
   "radio/8.wav": {
-    "bytes": 111308,
+    "bytes": 160364,
     "channels": 1,
-    "duration": 1.159,
+    "duration": 1.67,
     "parameters": [
-      8
+      "24. Annihilation.wav",
+      "announcer"
     ],
-    "recipe": "speak",
-    "sha256": "e566859730aa96d1b18a3738fa2c017cd7e8f3c633efc8a119406d8eeb24f7f3"
+    "recipe": "spoken",
+    "sha256": "c9c60a9aa7abf97adc1bc7d0423d165098840ee1ae66194f2bdc7c84a3e12823"
   },
   "radio/pain.wav": {
-    "bytes": 57068,
+    "bytes": 36602,
     "channels": 1,
-    "duration": 0.594,
+    "duration": 0.3808125,
     "parameters": [
+      "pain_5.mp3",
       "pain"
     ],
-    "recipe": "speak",
-    "sha256": "c7fa730f4dfd28a2924b9f4406ef5badf0194762c26628583e7b42808b7eec7a"
+    "recipe": "spoken",
+    "sha256": "8579228914369380c98cac0b631ad8200fa5d87bf61c588c2c20d89cbde2093f"
+  },
+  "radio/pain_2.wav": {
+    "bytes": 47416,
+    "channels": 1,
+    "duration": 0.49345833333333333,
+    "parameters": [
+      "pain_6.mp3",
+      "pain"
+    ],
+    "recipe": "spoken",
+    "sha256": "0a4214b6e01be30e0542bdfe0eb84fc9db222d99ae1ed4a5c8c633871f8bacb7"
+  },
+  "radio/pain_3.wav": {
+    "bytes": 41308,
+    "channels": 1,
+    "duration": 0.42983333333333335,
+    "parameters": [
+      "pain_4.mp3",
+      "pain"
+    ],
+    "recipe": "spoken",
+    "sha256": "983386d94f3efadb1fe9f25881b5d09ea07699752cc2268186fa64d7e07df8d6"
   },
   "radio/throw.wav": {
-    "bytes": 114668,
+    "bytes": 123884,
     "channels": 1,
-    "duration": 1.194,
+    "duration": 1.29,
     "parameters": [
+      "throw.ogg",
       "throw"
     ],
-    "recipe": "speak",
-    "sha256": "dc53816baf23f3bb0bda5abdd3f95aa691ca202f6042e857bcb55f7fe0c06202"
+    "recipe": "spoken",
+    "sha256": "9f8a168048f1be315f8a68f8618b4e2c211939032d6a87a96fe79f96004841d8"
   },
   "steps/stone_1.wav": {
     "bytes": 31436,

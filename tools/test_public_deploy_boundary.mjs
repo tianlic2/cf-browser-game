@@ -34,7 +34,12 @@ for(const [path,hash] of Object.entries(media)){
   if(path.startsWith('assets/edition-cards/'))cards++;
 }
 const cues=new Set(Object.values(SAMPLES).flat());
-assert.equal(cues.size,90);
+assert.equal(cues.size,100);
+for (const n of [2,3,4,5,6,7,8]) {
+  const clip=bank['radio/'+n+'.wav'];
+  assert.equal(clip.recipe,'spoken');
+  assert.ok(main.includes(n+': "'+clip.parameters[0].slice(4,-4).toUpperCase()+'"'));
+}
 for(const file of cues)assert.ok(Object.hasOwn(bank,file),'Missing audio cue '+file);
 assert.equal(Object.keys(bank).length,sounds);
 assert.equal(cards,13);

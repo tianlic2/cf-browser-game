@@ -1836,11 +1836,10 @@ function pushKillFeed(killer, weapon, victim, headshot, foe, weaponId, weaponSki
   setTimeout(() => row.remove(), 6500);
 }
 
-// Classic English titles match the first five announcer calls. Higher streaks
-// show an explicit count; the counter remains uncapped independently of voice clips.
+// Match the recorded calls. The HUD counter continues above the last clip.
 const STREAK_TITLES = {
-  2: "DOUBLE KILL", 3: "MULTI KILL", 4: "ULTRA KILL", 5: "UNBREAKABLE",
-  6: "UNBELIEVABLE", 7: "7 KILLS", 8: "8 KILLS", 9: "9 KILLS",
+  2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "DOMINATING", 5: "RAMPAGE",
+  6: "UNSTOPPABLE", 7: "ERADICATION", 8: "ANNIHILATION", 9: "9 KILLS",
 };
 const STREAK_TITLE_MAX = 9;   // 超过它就改用中文数字连杀
 
@@ -1856,7 +1855,7 @@ function cnNumber(n) {
   return String(n);
 }
 
-// 播报主文案。**单调且无上限**：n 越大文案一定越长/越靠后，绝不复用前档。
+// 超出录音范围后继续显示实际连杀数。
 function streakLabel(n) {
   if (!(n >= 2)) return "";
   if (n <= STREAK_TITLE_MAX) return STREAK_TITLES[n];
@@ -3847,19 +3846,8 @@ function throwGrenade() {
   cur().state.count--;
   actedThisLife = true; // 本回合已行动 → 锁定背包切换（CF 规则）
   cur().state.throwCd = st.throwCooldown;
-  sfx.throwGrenade();
-  // 「Fire in the hole!」——**就在出手这一帧喊**（用户指定的时机）。这一行在这里是刻意的：
-  // 本函数只在实体真正建出来那一帧被 `updateGrenadeAction()` 调到（判据是 `a.t >= a.releaseAt`），
-  // 所以它天然就是「丢出时」；而拉环那一声在更早的 `grenadePin()`（`a.t >= .3`），**不是这里**。
-  //
-  // **只有手雷喊**（用户 2026-10-10 定；这句台词本来也只是手雷的喊话）。判据取 `def.nade`
-  // 而不是 `currentId`：它就是下面 `grenadePool.push({ kind: def.nade })` 灌进去的那个字段，
-  // 也正是 `updateGrenades()` 里 `g.kind === "frag"` 用来分流爆炸的**同一个依据** ——
-  // 于是「喊」与「炸」不可能分叉（不会出现喊了手雷台词、炸出来的却是闪光）。
-  //
-  // 闪光 / 烟雾**故意留空**：这一条是给用户之后各自补素材的挂点，要加就照着上面那句再写一行
-  // `if (def.nade === "flash") sfx.xxx();`，**不必动投掷状态机**。`sfx.throwGrenade()` 只保留
-  // 调用边界，不再借用近战的合成挥风声。
+  // Entity release, separate from the pin pull and from the frag-only call.
+  sfx.throwGrenade(def.nade);
   if (def.nade === "frag") sfx.fireInTheHole();
   triggerKick(currentId); // 甩手投掷的后坐视感
 
@@ -4755,7 +4743,7 @@ function damagePlayer(amount, byEnemy = true, killer = null) {
   if (player.invuln > 0) return;
   player.hp -= amount;
   damageOverlay();
-  sfx.hurt();
+  sfx.hurt(amount, player.hp <= 0);
   if (killer) showHitDir(killer.group.position.x, killer.group.position.z);
   updateHpHud();
   if (player.hp <= 0) {
@@ -5162,7 +5150,7 @@ function toggleMatchPause() {
   if (matchPaused) { resumeFromGameMenu(); return; }
   matchPaused = true;
   clearBackpackInput();
-  sfx.cancelStreak(); sfx.cancelFlybys();
+  sfx.cancelCombatVoices(); sfx.cancelFlybys();
   updateGameMenu();
 }
 function refreshPlayerPosition() {
@@ -5194,7 +5182,7 @@ function quitMatchToLobby() {
   backpackResumePending = false;
   closeBackpack(); closeGameMenu(); clearBackpackInput();
   cancelDeath(); setScoped(false); clearFlash(); resetSwitchState();
-  sfx.cancelStreak(); sfx.cancelFlybys();
+  sfx.cancelCombatVoices(); sfx.cancelFlybys();
   for (const e of enemyManager.enemies) enemyManager.release(e);
   for (const c of enemyManager.corpses) enemyManager.release(c);
   enemyManager.enemies = []; enemyManager.corpses = [];
@@ -5540,7 +5528,7 @@ function gameStart() {
   matchPaused = false;
   closeGameMenu();
   closeBackpack();
-  sfx.cancelStreak(); sfx.cancelFlybys();
+  sfx.cancelCombatVoices(); sfx.cancelFlybys();
   hideStreakCallout();
   state = "playing";
   playerSkills.resetMatch();
@@ -5661,7 +5649,7 @@ function gameStart() {
 
 // result: "win" | "lose" | "draw"
 function endTDM(result) {
-  sfx.cancelStreak(); sfx.cancelFlybys();
+  sfx.cancelCombatVoices(); sfx.cancelFlybys();
   if (result === true) result = "win";
   if (result === false) result = "lose";
   if (result === "draw" && kills !== enemyScore) result = kills > enemyScore ? "win" : "lose";

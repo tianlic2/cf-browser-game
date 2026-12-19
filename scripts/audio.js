@@ -21,7 +21,7 @@ function weaponShotProfile(kind, id) {
     key, dedicated, syntheticFallback: !dedicated, crack:0,
     options: {
       id:id || kind || 'rifle', sample:gun.sample, kind:kind || 'rifle',
-      rate:1, window:gun.window, vol:gun.vol, volJitter:dedicated ? 0 : undefined,
+      rate:1, window:gun.window, vol:gun.vol, report:true, volJitter:dedicated ? 0 : undefined,
       rateJitter:0, wet:0,
     },
   };
@@ -59,6 +59,7 @@ export class SFX {
     this._preloadDone = false;
     this._decoder = null;        // OfflineAudioContext，纯解码器（AudioBuffer 与创建它的 context 无关）
     this._scheduled = new Set(); // 可取消的排程句柄（换弹 / 拉栓）
+    this._strikeAfter = this._painAfter = this._radioUntil = -Infinity;
     this._last = null;           // 最近一次发声尝试（?debug 读口）
     this._lpos = null;           // 听者位置（每帧由 updateListener 写）
     this._music = null;
@@ -99,6 +100,10 @@ export class SFX {
 
       out.connect(this.comp).connect(this.muffleNode).connect(this.ctx.destination);
       this.master = out;
+      // Make a little room for speech in loud reports only. Footsteps,
+      // near misses and damage cues keep their spatial and level references.
+      this.reports = this.ctx.createGain();
+      this.reports.connect(out);
 
       // 耳鸣是 4.4kHz 高频，过 700Hz 低通会被削没 —— 单独一条不经过 muffle 的总线
       this.hf = this.ctx.createGain();
@@ -155,7 +160,8 @@ export class SFX {
   }
 
   async _loadOne(dec, id, file) {
-    const url = './audio/original/' + file;
+    const revised = /^(?:radio\/|arms\/frag\.wav$)/.test(file);
+    const url = './audio/original/' + file + (revised ? '?v=field-voice-1' : '');
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -172,8 +178,8 @@ export class SFX {
   }
 
   // The pre-rendered shots, flybys, interface and explosions already have tails.
-  send(node, wet = 1) {
-    node.connect(this.master);
+  send(node, wet = 1, output = this.master) {
+    node.connect(output);
     if (!this.verb || wet <= 0) return;
     if (wet >= 1) { node.connect(this.verb); return; }
     const g = this.ctx.createGain();
@@ -249,6 +255,7 @@ export class SFX {
     }
     node.connect(gain);
 
+    const output = o.report && this.reports ? this.reports : this.master;
     if (o.hudBus) {
       // 固定的界面人声：不受距离、闪光低通或货舱混响影响。
       gain.connect(this.hf);
@@ -284,9 +291,9 @@ export class SFX {
         }
       }
       gain.connect(pn);
-      this.send(pn, o.wet == null ? 1 : o.wet);
+      this.send(pn, o.wet == null ? 1 : o.wet, output);
     } else {
-      this.send(gain, o.wet == null ? 1 : o.wet);
+      this.send(gain, o.wet == null ? 1 : o.wet, output);
     }
 
     // start(when, offset, duration)：duration 的单位是**缓冲秒**，所以输出 win 秒要乘 rate。
@@ -329,7 +336,8 @@ export class SFX {
   // 切枪、换弹、拉栓与近战动作不传 synthFn，素材缺失时保持静音。
   _playMapped(method, o, synthFn) {
     o = o || {};
-    const voiceLimit = this.maxVoices + (method === "kill" ? KILL_VOICE_RESERVE : 0);
+    const priority = method === "kill" || method === "hurt";
+    const voiceLimit = this.maxVoices + (priority ? KILL_VOICE_RESERVE : 0);
     if (this._voices >= voiceLimit) { this._note(method, o, "capped", 0); return false; }
     const h = this._sample(o.sample || o.id, o);
     if (h) { this._note(method, o, "sample", h.dur); return true; }
@@ -360,7 +368,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload'].includes(h.method)) h.cancelPending();
+      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice'].includes(h.method)) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -382,7 +390,23 @@ export class SFX {
       if ((h.method === "deploy" || h.method === "holster") && h.at > now) h.cancelPending();
     }
   }
-  cancelStreak() { this.cancelScheduled("streak", 0.015); }
+  cancelStreak() {
+    this.cancelScheduled("streak", .032);
+    this._radioUntil = -Infinity;
+  }
+  _makeSpeechSpace(voice) {
+    if (!this.reports) return;
+    const gain = this.reports.gain, now = this.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(voice ? .73 : 1, now, voice ? .016 : .045);
+    if (voice) gain.setTargetAtTime(1, voice.at + voice.dur - .12, .065);
+  }
+  cancelCombatVoices() {
+    this.cancelStreak();
+    this.cancelScheduled('playerVoice', .035);
+    this._makeSpeechSpace(null);
+    this._painAfter = this._strikeAfter = -Infinity;
+  }
 
   // ---- 闪光弹：听力闷住 / 耳鸣 ----
   // 快速闷住再缓慢回升（频率天然 >0，不会踩到 exponentialRamp 目标值为 0 的坑）
@@ -554,8 +578,8 @@ export class SFX {
   // 命中敌人（奖励标记音 —— 与 impact 的肉体采样同时响，CF 的手感就靠这一声）
   hit() {
     if (!this.ready()) return;
-    this._note("hit", null, "synth", 0);
-    this._hitSynth();
+    this._playMapped('hit', {id:'hit_marker',vol:.59,wet:0,rateJitter:.02,volJitter:.04},
+      () => this._hitSynth());
   }
 
   // The kill cue remains separate from the headshot and streak callouts.
@@ -568,11 +592,23 @@ export class SFX {
     }, () => this._killSynth());
   }
 
-  // 玩家受伤
-  hurt() {
-    if (!this.ready()) return;
-    this._playMapped("hurt", { id: "hurt", vol: 0.85, wet: 0.2, rateJitter: 0.04 },
-      () => this._hurtSynth());
+  // Keep a tactile first impact even when speech is busy. Coalesce pellets
+  // and simultaneous attackers, but allow a lethal impact to break through.
+  hurt(damage = 25, lethal = false) {
+    if (!this.ready() || !(damage > 0)) return false;
+    const now = this.ctx.currentTime;
+    if (!lethal && now < this._strikeAfter) return false;
+    this._strikeAfter = now + .055;
+    const force = Math.min(1, damage / 45);
+    const strike = this._playMapped('hurt', {
+      id:'hurt', vol:.48 + .27*force, wet:.04, rateJitter:.035, volJitter:.045,
+    }, () => this._hurtSynth());
+    if (now >= this._painAfter && now >= this._radioUntil && this._voices < this.maxVoices) {
+      const voice = this._sample('pain', {delay:.038, schedule:'playerVoice',
+        vol:.36 + .17*force, rateJitter:0, volJitter:.04, wet:.05});
+      if (voice) this._painAfter = now + Math.max(.78, voice.dur + .14);
+    }
+    return strike;
   }
 
   // 敌人使用与玩家相同的枪型采样/变调/截窗；距离只改变空间听感，
@@ -726,20 +762,24 @@ export class SFX {
   // SFX API retained for unavailable local-only weapons.
   ironbeastMelee() {}
 
-  throwGrenade() {
-    if (!this.ready()) return;
-    this._note("throwGrenade", null, "silent", 0);
+  throwGrenade(kind = 'frag') {
+    if (!this.ready()) return false;
+    return this._playMapped('throwGrenade', {id:'grenade_release', kind,
+      vol:.64, wet:.07, rateJitter:.035, volJitter:.05}, () => this._throwGrenadeSynth());
   }
 
-  // 'Grenade out' is a world voice. Only the release of a frag triggers it.
+  // Only frag grenades have a spoken warning. Don't talk over a streak.
   fireInTheHole() {
-    if (!this.ready()) return false;
-    const opts = {
-      id: "fireinthehole", kind: "nade",
-      vol: 0.8, volJitter: 0, rate: 1, rateJitter: 0, wet: 0.2,
-    };
-    const h = this._sample("fireinthehole", opts);
-    this._note("fireInTheHole", opts, h ? "sample" : "missing", h ? h.dur : 0);
+    if (!this.ready() || this.ctx.currentTime < this._radioUntil) return false;
+    this.cancelScheduled('playerVoice', .035);
+    const opts = {id:'fireinthehole', kind:'nade', schedule:'playerVoice',
+      vol:.69, volJitter:0, rate:1, rateJitter:0, wet:.07};
+    const h = this._sample(opts.id, opts);
+    if (h) {
+      this._painAfter = h.at + h.dur;
+      this._makeSpeechSpace(h);
+    }
+    this._note('fireInTheHole', opts, h ? 'sample' : 'missing', h ? h.dur : 0);
     return !!h;
   }
 
@@ -749,16 +789,18 @@ export class SFX {
   }
 
   grenadeBounce(p,speed) {
-    if(!this.ready())return;
-    const t=this.ctx.currentTime,o=this.ctx.createOscillator(),g=this.ctx.createGain();
-    o.type='triangle';o.frequency.setValueAtTime(220,t);o.frequency.exponentialRampToValueAtTime(85,t+.09);
-    g.gain.setValueAtTime(Math.min(.16,.025*speed),t);g.gain.exponentialRampToValueAtTime(.0001,t+.12);
-    o.connect(g);this.out3d(g,p.x,p.y,p.z,.15);o.start(t);o.stop(t+.13);
+    if (!this.ready() || !(speed > 1.2)) return false;
+    const energy = Math.min(1, speed/12);
+    return this._playMapped('grenadeBounce', {id:'grenade_bounce', x:p.x, y:p.y, z:p.z,
+      vol:.13+.62*energy, rate:1.08-.13*energy, rateJitter:.04, volJitter:.06,
+      lowpass:3600+6500*energy, wet:.18});
   }
 
   explosion(position) {
     if (!this.ready()) return;
-    this._playMapped("explosion", { id: "cf_grenade_explode", x:position?.x,y:position?.y,z:position?.z,vol: 1.0, wet: 0 },
+    const distance = position ? this._dist3(position.x,position.y,position.z) : 0;
+    this._playMapped("explosion", { id: "cf_grenade_explode", x:position?.x,y:position?.y,z:position?.z,
+      vol: .94, report:true, wet: 0, rateJitter:.012, volJitter:.035, lowpass:this._absorb(distance) },
       () => this._explosionSynth());
   }
 
@@ -830,19 +872,24 @@ export class SFX {
   // 连杀人声 / 奖励音调
   // ==========================================================================
 
-  // One radio voice at a time. Same-frame multikills coalesce within 40 ms.
+  // One announcer at a time. Same-frame multikills coalesce within 40 ms.
   streak(n) {
     if (!this.ready() || !Number.isFinite(n) || n < 2) return false;
-    this.cancelStreak();
     if (n > 8) return false;
+    this.cancelStreak();
     const id = "cf_streak_" + Math.floor(n);
     const opts = {
-      id, kind: "streak", vol: 0.65, volJitter: 0,
+      id, kind: "streak", vol: 0.56, volJitter: 0,
       rate: 1, rateJitter: 0, wet: 0, hudBus: true,
       delay: 0.04, schedule: "streak",
     };
     // 独立单声道人声不受枪声池抢占；前一句已收掉，不会持续叠加声部。
     const h = this._sample(id, opts);
+    if (h) {
+      this.cancelScheduled('playerVoice', .035);
+      this._radioUntil = h.at + h.dur;
+      this._makeSpeechSpace(h);
+    }
     this._note("streak", opts, h ? "sample" : "missing", h ? h.dur : 0);
     return !!h;
   }

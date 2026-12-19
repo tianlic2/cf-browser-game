@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,90);
+assert.equal(entries.length,100);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Array.from({length:6},(_,i)=>'steps/stone_'+(i+1)+'.wav'));
 for (const [file,info] of entries) {
@@ -56,13 +56,17 @@ try {
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length && buffers.length===90,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===Object.keys(bank).length,'unexpected decodes');
     const peaks=[];
     for(const [id,files] of Object.entries(SAMPLES)){
       const list=s._buffers.get(id);
       test(list.length===files.length,id+' variants');
-      for (const b of list) {
-        const info=bank[files[0]];
+      // Decodes resolve out of order. Compare the whole set, including
+      // the distinct lengths of the three pain takes.
+      const byLength=(a,b)=>a.duration-b.duration;
+      const expected=files.map(file=>bank[file]).sort(byLength);
+      for (const [i,b] of [...list].sort(byLength).entries()) {
+        const info=expected[i];
         test(b.numberOfChannels===info.channels,id+' channels');
         test(Math.abs(b.duration-info.duration)<.025,id+' duration '+b.duration);
         const data=b.getChannelData(0);
@@ -138,16 +142,33 @@ try {
     event(()=>s.deploy('melee',{weaponId:'knife'}),'axe_festa_put_up');
     for (const kind of ['heavy','light','thrust']) event(()=>s.melee(kind));
     event(()=>s.grenadePin(),'cf_grenade_pin');
+    for(const kind of ['frag','smoke','flash'])event(()=>s.throwGrenade(kind),'grenade_release');
+    event(()=>s.grenadeBounce({x:3,y:0,z:-2},7),'grenade_bounce');
+    event(()=>s.hit(),'hit_marker');
     event(()=>s.fireInTheHole(),'fireinthehole');
+    const active=lane=>[...s._scheduled].filter(h=>h.method===lane&&!h.stopped);
+    check(active('playerVoice').length===1,'frag warning');
+    event(()=>s.hurt(22),'hurt');
+    check(!s.hurt(22)&&active('playerVoice').length===1,'burst and speech gate');
+    s.cancelCombatVoices();
+    event(()=>s.hurt(22),'hurt');
+    check(active('playerVoice')[0]?.src.buffer.duration<.51,'short pain reaction');
     event(()=>s.explosion(),'cf_grenade_explode');
     event(()=>s.flashbang(0),'cf_grenade_flash');
     event(()=>s.smokeHiss(),'cf_grenade_smoke');
     for(const kind of ['click','switch','open','close'])event(()=>s.ui(kind),'ui_'+kind);
-    for(const f of ['headshot','headshotKill','kill','hurt','scopeIn','scopeOut','empty'])event(()=>s[f]());
+    for(const f of ['headshot','headshotKill','kill','scopeIn','scopeOut','empty'])event(()=>s[f]());
     check(event(()=>s.footstep(),'step').kind==='player','local footstep');
     check(event(()=>s.footstep(2,1,-5),'step').kind==='enemy','spatial footstep');
     for(let n=2;n<=8;n++)event(()=>s.streak(n),'cf_streak_'+n);
     check(!s.streak(9),'streak cap');
+    check(active('streak').length===1 && active('streak')[0].src.buffer===s._buffers.get('cf_streak_8')[0],'rapid streak priority');
+    check(!active('playerVoice').length&&!s.fireInTheHole(),'suppress competing speech');
+    await new Promise(resolve=>setTimeout(resolve,120));
+    check(s.reports.gain.value<.82,'gun report ducking');
+    s.cancelCombatVoices();
+    await new Promise(resolve=>setTimeout(resolve,220));
+    check(!active('streak').length&&s.reports.gain.value>.98,'pause restores the mix');
     return result;
   });
   await page.waitForFunction(()=>s.audioState().voices===0,null,{timeout:6000});

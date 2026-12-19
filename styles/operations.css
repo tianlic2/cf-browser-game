@@ -48,12 +48,23 @@
   content:"";display:block;position:absolute;inset:0;background:var(--ops-art) 62% 22%/cover no-repeat;
   mask-image:none;pointer-events:none;z-index:-2;opacity:1
 }
-#mapLoadScreen .boot-grid { background-image:var(--map-poster);background-position:center }
+#mapLoadScreen .boot-grid {
+  /* Keep the drifting artwork out of the loading dialog's scroll area. */
+  position:fixed;
+  /* Keep the lobby still underneath on a slow or failed artwork request. */
+  background-image:url("../assets/ui/field/ruins-dawn.webp"),var(--map-poster);
+  background-position:56% 44%,center
+}
 #bootScreen:after,#mapLoadScreen:after,#nicknameGate:after,#menu.ops:after {
   content:"";display:block;position:absolute;inset:0;z-index:-1;pointer-events:none;
   background:linear-gradient(90deg,#020a11a6,transparent 68%),linear-gradient(0deg,#040b10f2,transparent 45%),linear-gradient(180deg,#0510185c,transparent 18%)
 }
-#mapLoadScreen:after { background:linear-gradient(180deg,#050b12a3 0,transparent 20%,#03091211 34%,#030912af 73%,#02080dfa),linear-gradient(60deg,#020a12a6,transparent 60%) }
+#mapLoadScreen:after {
+  background:
+    radial-gradient(ellipse 31% 19% at 8% 0%,#02080dc4,transparent),
+    radial-gradient(ellipse 52% 51% at 4% 78%,#030a11eb,transparent 95%),
+    linear-gradient(180deg,#040a1299,transparent 17%,transparent 62%,#030a1154 78%,#02080df2)
+}
 .boot-screen .boot-frame {
   display:grid;align-content:stretch;gap:clamp(10px,1.85vh,26px);grid-template-columns:minmax(0,1fr);
   grid-template-rows:auto minmax(min-content,1fr) auto auto auto;height:100%;margin:0;padding:5vh var(--inset) 4vh;box-shadow:none

@@ -31,7 +31,10 @@ assert.match(main, /const MAP_ID = 'ruins'/);
 assert.match(main, /name: '霜林荒寺', poster: '\.\/assets\/map-posters\/ruins\.jpg'/);
 assert.match(main, /await import\('\.\/ruins_map\.js/);
 assert.ok((await stat(new URL('assets/map-posters/ruins.jpg', root))).size > 100_000,
-  'the temple has a local loading image');
+  'the temple has a local fallback poster');
+assert.match(html, /rel="preload" as="image" href="\.\/assets\/ui\/field\/ruins-dawn\.webp" fetchpriority="low"/);
+assert.match(skin, /#mapLoadScreen \.boot-grid\s*\{[^}]*ruins-dawn\.webp"\),var\(--map-poster\)/,
+  'the map loading screen layers its own artwork over the original poster');
 assert.match(main, /await image\.decode\(\)[\s\S]*?await prepareMap\(/,
   'poster is decoded before deferred map construction');
 assert.doesNotMatch(html + lobby, /crossfire|穿越火线|战术突击|TACTICAL STRIKE|TACTICAL ASSAULT/i,

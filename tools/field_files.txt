@@ -78,6 +78,7 @@ assets/ui/field/master-sergeant.svg
 assets/ui/field/ops-harbor.webp
 assets/ui/field/ops-mark.svg
 assets/ui/field/ops-word.svg
+assets/ui/field/ruins-dawn.webp
 assets/ui/field/second-lieutenant.svg
 assets/ui/field/sergeant.svg
 assets/ui/field/sfc.svg

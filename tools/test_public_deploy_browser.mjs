@@ -63,6 +63,13 @@ try{
  assert.ok(match.enemies>0,'Missing TDM opponents');
  assert(!fonts.some(x=>x[1]==='error'));
  assert.ok(loaded.has('scripts/ruins_map.js'));
+ assert.ok(loaded.has('assets/ui/field/ruins-dawn.webp'));
+ assert.ok(await p.evaluate(async()=>{
+   const art=new Image();
+   art.src='./assets/ui/field/ruins-dawn.webp';
+   await art.decode();
+   return art.naturalWidth>=1600 && Math.abs(art.naturalWidth/art.naturalHeight-16/9)<.01;
+ }),'temple loading artwork decodes as a widescreen image');
  for(const path of loaded){
    assert.doesNotMatch(path,/^(?:assets\/(?:local|classic|bio)\/|models\/|audio\/(?!original\/)|assets\/map-posters\/(?!ruins\.jpg$)|assets\/ui\/field\/ops-(?:transport|blacktown|lingyin)\.)/);
    assert.doesNotMatch(path,/^scripts\/(?:transport_(?!geometry_index\.js$)|classic_map\.|blacktown_|lingyin_|zone13_|bio_|browse_|multiplayer\.)/);

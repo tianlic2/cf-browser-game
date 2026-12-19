@@ -1,5 +1,5 @@
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
-import { createEnemyTracerMaterial, bindEnemyTracer } from './enemy_tracer_material.js?v=approach-1';
+import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=player-ray-1';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
 
 import * as THREE from "three";
@@ -159,11 +159,9 @@ export class ImpactVfx {
 
     // The two presentations reuse the same forty moving slots.
     this.tracerCursor = 0;this.pendingImpacts=[];
-    this.tracerGeometry = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
-    this.enemyTracerGeometry=new THREE.PlaneGeometry(1,1);
-    this.enemyTracerMaterial=createEnemyTracerMaterial();
-    this.tracerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(
-      new Float32Array(this.tracerGeometry.attributes.position.count*3).fill(1),3));
+    this.tracerGeometry=new THREE.PlaneGeometry(1,1);
+    this.enemyTracerMaterial=createTracerMaterial();
+    this.playerTracerMaterial=createTracerMaterial(true);
     this.smokeOrigin=new THREE.Vector3();
     this.smokeVelocity=new THREE.Vector3();
     this.tracers = [];
@@ -171,28 +169,23 @@ export class ImpactVfx {
     this.tracerMid = new THREE.Vector3();
     this.tracerHead = new THREE.Vector3();
     this.tracerTail = new THREE.Vector3();
-    this.tracerControl = new THREE.Vector3();
     this.tracerVector = new THREE.Vector3();
     for (let i = 0; i < 40; i++) {
-      const material = new THREE.MeshBasicMaterial({
-        color: 0xffd28a, vertexColors:true, transparent: true, opacity: 0,
-        depthWrite: false, blending: THREE.AdditiveBlending,
-      });
-      const mesh = new THREE.Mesh(this.tracerGeometry, material);
+      const mesh = new THREE.Mesh(this.tracerGeometry, this.playerTracerMaterial);
+      mesh.raycast=()=>{};
       mesh.visible = false;
       mesh.frustumCulled = false;
       mesh.renderOrder = 2;
       scene.add(mesh);
       const tracer={
-        mesh, playerMaterial:material, tailPhase:0, headPhase:1,
+        mesh, tailPhase:0, headPhase:1, opacity:1,
         start: new THREE.Vector3(), dir: new THREE.Vector3(),
-        end: new THREE.Vector3(), launchDir: new THREE.Vector3(),
-        pathPoints:Array.from({length:13},()=>new THREE.Vector3()),
-        pathLengths:new Float32Array(13),curved:false,
+        end: new THREE.Vector3(),
         distance: 0, t: 1, life: 0, speed: 0, segment: 0, radius: 0,
       };
       mesh.onBeforeRender=(renderer,scene,camera,geometry,activeMaterial)=>{
-        if(activeMaterial===this.enemyTracerMaterial)bindEnemyTracer(renderer,camera,tracer,activeMaterial);
+        if(activeMaterial===this.enemyTracerMaterial||activeMaterial===this.playerTracerMaterial)
+          bindTracer(renderer,camera,tracer,activeMaterial);
       };
       this.tracers.push(tracer);
     }
@@ -221,18 +214,19 @@ export class ImpactVfx {
   }
 
   _placeTracer(tracer,previousTime=tracer.t) {
-    const now=tracer.t*tracer.speed+TRACER_HEAD_START;
+    const player=tracer.kind==='player';
+    const now=tracer.t*tracer.speed+(player?tracer.initial:TRACER_HEAD_START);
     const travel=tracer.kind==='enemy'
       ? enemyExposure(tracer,this.camera,previousTime*tracer.speed+TRACER_HEAD_START,now)
-      : now;
+      : Math.min(now,tracer.distance);
     const head = Math.min(tracer.distance, travel);
-    const tail = Math.max(0, travel - tracer.segment);
+    const tail = Math.max(player?tracer.near:0, travel - tracer.segment);
     if (tail >= tracer.distance || head <= tail + .002) {
       tracer.mesh.visible = false;
       return;
     }
-    this._tracerPoint(tracer,tail,this.tracerTail);
-    this._tracerPoint(tracer,head,this.tracerHead);
+    this.tracerTail.copy(tracer.start).addScaledVector(tracer.dir,tail);
+    this.tracerHead.copy(tracer.start).addScaledVector(tracer.dir,head);
     const length=this.tracerHead.distanceTo(this.tracerTail);
     this.tracerMid.copy(this.tracerHead).add(this.tracerTail).multiplyScalar(.5);
     tracer.exposedHead=head;
@@ -247,17 +241,13 @@ export class ImpactVfx {
       tracer.tailPhase=1-(travel-tail)/tracer.segment;
       tracer.headPhase=1-(travel-head)/tracer.segment;
     }else{
-      tracer.mesh.material.opacity=.72*Math.min(1,Math.max(0,(tracer.life-tracer.t)/.045));
+      // Hold only the last exposed segment as a fading afterimage. The
+      // projectile never crosses its impact even if a frame skips contact.
+      tracer.tailPhase=0;
+      tracer.headPhase=1;
+      tracer.opacity=1-THREE.MathUtils.smoothstep(tracer.t,tracer.arrivalTime,tracer.life);
     }
     tracer.mesh.visible = true;
-  }
-
-  _tracerPoint(tracer,distance,out){
-    if(!tracer.curved)return out.copy(tracer.start).addScaledVector(tracer.dir,distance);
-    const lengths=tracer.pathLengths,points=tracer.pathPoints;
-    let i=1;while(i<lengths.length-1&&lengths[i]<distance)i++;
-    const a=lengths[i-1],b=lengths[i],f=b>a?(distance-a)/(b-a):0;
-    return out.copy(points[i-1]).lerp(points[i],f);
   }
 
   tracer(start, end, kind = "player",options={}) {
@@ -269,35 +259,25 @@ export class ImpactVfx {
     item.dir.copy(end).sub(start);
     item.distance = distance;
     item.dir.multiplyScalar(1 / item.distance);
-    item.curved=!!options.launchDirection;
-    if(item.curved){
-      item.launchDir.copy(options.launchDirection).normalize();
-      const chord=item.distance;
-      const controlDistance=Math.min(5.5,chord*.45,Math.max(.25,chord*.22));
-      this.tracerControl.copy(item.start).addScaledVector(item.launchDir,controlDistance);
-      let total=0;
-      for(let i=0;i<item.pathPoints.length;i++){
-        const t=i/(item.pathPoints.length-1),u=1-t,p=item.pathPoints[i];
-        p.copy(item.start).multiplyScalar(u*u)
-          .addScaledVector(this.tracerControl,2*u*t).addScaledVector(item.end,t*t);
-        if(i)total+=p.distanceTo(item.pathPoints[i-1]);
-        item.pathLengths[i]=total;
-      }
-      item.distance=total;
-    }
-    item.kind = kind;
+    item.kind=kind;
+    const profile=enemyRoundProfile(options.weaponId);
+    item.speed=options.speed||profile.speed;
+    item.radius=profile.radius;
+    item.opacity=1;
     if(kind==='enemy'){
-      const profile=enemyRoundProfile(options.weaponId);
-      item.speed=options.speed||profile.speed;item.segment=profile.segment;item.radius=profile.radius;
-      item.mesh.geometry=this.enemyTracerGeometry;item.mesh.material=this.enemyTracerMaterial;
-      item.arrivalTime=Math.max(0,item.distance-TRACER_HEAD_START)/item.speed;
-      item.life=(item.distance+item.segment-TRACER_HEAD_START)/item.speed;
+      item.segment=profile.segment;
+      item.mesh.material=this.enemyTracerMaterial;
+      item.arrivalTime=Math.max(0,distance-TRACER_HEAD_START)/item.speed;
+      item.life=(distance+item.segment-TRACER_HEAD_START)/item.speed;
     }else{
-      item.speed=235;item.segment=1.65;item.radius=.009;
-      item.mesh.geometry=this.tracerGeometry;
-      item.mesh.material=item.playerMaterial;
-      item.life=Math.min(.32,Math.max(.055,(item.distance+item.segment-TRACER_HEAD_START)/item.speed));
-      item.mesh.material.color.setHex(0xffd28a);
+      // Clip the camera end of the streak on the actual ray. The
+      // viewmodel and crosshair must not steer the world-space trail.
+      item.near=Math.min(.55,distance*.35);
+      item.initial=Math.min(distance,item.near+.56);
+      item.segment=item.speed*.009;
+      item.mesh.material=this.playerTracerMaterial;
+      item.arrivalTime=(distance-item.initial)/item.speed;
+      item.life=item.arrivalTime+.065;
     }
     item.t=0;
     this._placeTracer(item);

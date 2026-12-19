@@ -3,13 +3,13 @@ import * as THREE from 'three';
 // The mesh's Y axis joins the two moving endpoints; its X scale is the
 // existing world-space radius. Expand only the raster footprint in pixels.
 // This keeps a distant streak from disappearing between subpixel samples.
-export function createEnemyTracerMaterial() {
+export function createTracerMaterial(player=false) {
   return new THREE.ShaderMaterial({
-    name:'enemy-tracer-optical', transparent:true, depthWrite:false,
+    name:player?'player-tracer-optical':'enemy-tracer-optical', transparent:true, depthWrite:false,
     toneMapped:false, side:THREE.DoubleSide, forceSinglePass:true,
     uniforms:{
       viewport:{value:new THREE.Vector4()}, nearPlane:{value:.1},
-      phase:{value:new THREE.Vector2(0,1)},
+      intensity:{value:1},phase:{value:new THREE.Vector2(0,1)},
     },
     vertexShader:`
       uniform vec4 viewport;
@@ -50,6 +50,7 @@ export function createEnemyTracerMaterial() {
         gl_Position=pos;
       }`,
     fragmentShader:`
+      uniform float intensity;
       uniform vec4 viewport;
       varying vec4 pixelEnds;
       varying vec4 profile;
@@ -77,7 +78,7 @@ export function createEnemyTracerMaterial() {
         float fringe=exp(-.5*d2/(falloff*falloff));
         float energy=smoothstep(.0,.32,t)*(.34+.66*sqrt(max(t,0.)));
         float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
-        float alpha=(core+.40*fringe)*energy*coverage;
+        float alpha=(core+.40*fringe)*energy*coverage*intensity;
         if(alpha<.004)discard;
         // Warm amber stays distinguishable on backlit skies and wet decks.
         vec3 copper=mix(vec3(.83,.16,.018),vec3(1.,.33,.038),tip);
@@ -88,10 +89,11 @@ export function createEnemyTracerMaterial() {
   });
 }
 
-export function bindEnemyTracer(renderer,camera,tracer,material) {
+export function bindTracer(renderer,camera,tracer,material) {
   const uniforms=material.uniforms;
   renderer.getCurrentViewport(uniforms.viewport.value);
   uniforms.nearPlane.value=camera.near;
+  uniforms.intensity.value=tracer.opacity;
   uniforms.phase.value.set(tracer.tailPhase,tracer.headPhase);
   material.uniformsNeedUpdate=true;
 }

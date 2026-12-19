@@ -17,11 +17,11 @@ for(const [key,[yaw,pitch]] of Object.entries(expected)){
 assert.equal(tracerMuzzleKey('m4','classic'),'m4');
 assert.equal(tracerMuzzleKey('m4','ironbeastgold'),'ironbeast');
 const main=fs.readFileSync(new URL('../scripts/main.js',import.meta.url),'utf8');
-assert.match(main,/classicView\.muzzle\(_muzzleLocal\);cachePlayerMuzzle\(_muzzleLocal,'ak'\)/);
-assert.match(main,/barrettView\.muzzle\(_muzzleLocal\);cachePlayerMuzzle\(_muzzleLocal,'barrett'\)/);
-assert.match(main,/playerMuzzleKey===tracerKey/,'stale gun muzzle cache must be rejected');
-assert.match(main,/impactVfx\.tracer\(_playerTraceStart,_playerTraceEnd,"player",\{launchDirection:_playerTraceLaunchDir\}\)/);
+// Legacy preview calibration stays isolated from live hit detection.
+assert.doesNotMatch(main,/tracer_muzzle\.js|applyTracerLaunchCorrection|cachePlayerMuzzle/);
+assert.match(main,/impactVfx\.tracer\(origin,_playerTraceEnd,"player"/);
 const impact=fs.readFileSync(new URL('../scripts/impact_vfx.js',import.meta.url),'utf8');
-assert.match(impact,/p\.copy\(item\.start\).*addScaledVector\(item\.end,t\*t\)/s);
-assert.match(impact,/item\.pathLengths\[i\]=total/);
-console.log('tracer muzzle runtime checks passed');
+assert.doesNotMatch(impact,/launchDirection|pathPoints|tracerControl/);
+for(const part of ['head','tail'])
+  assert(impact.includes('.copy(tracer.start).addScaledVector(tracer.dir,'+part+')'));
+console.log('PASS player tracer follows the hitscan ray without viewmodel correction');

@@ -34,7 +34,9 @@ try{
  assert.equal(checks.map,'ruins');
  await p.evaluate(()=>{
    const t=__tactical,T=t.THREE,cam=t.camera,r=t.renderer,V=T.Vector3;
-   t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);
+   // Use the open forecourt. The old station at (7,-15) is inside
+   // the raised hall and masonry blocks the NPC's line of sight.
+   t.player.pos.set(3,0,3);t.player.vel.set(0,0,0);
    t.player.yaw=Math.PI;t.player.pitch=-.01;
    t.player.eyeH=t.EYE;t.player.landingView=t.player.stepLift=0;
    cam.position.copy(t.player.pos);cam.position.y+=t.player.eyeH;cam.rotation.set(-.01,Math.PI,0,'YXZ');
@@ -51,7 +53,7 @@ try{
        t.clearImpactFx();
        e.group.visible=type==='npc';
        if(type==='npc'){
-         e.group.position.set(4,.0254,-7);e.group.rotation.y=Math.PI-Math.atan2(3,8);e.eyeline.set(4,.0254+1.68,-7);
+         e.group.position.set(0,0,11);e.group.rotation.y=Math.PI-Math.atan2(3,8);e.eyeline.set(0,1.68,11);
          e.group.updateMatrixWorld(true);e.wantShoot=true;e.blindT=0;e.aimFocus=1;
          const rand=Math.random,shot=e.onShot; e.onShot=()=>true;Math.random=()=>.6;
          try{t.enemiesShoot()}finally{e.onShot=shot;Math.random=rand;e.wantShoot=false}
@@ -59,7 +61,7 @@ try{
          window.muzzleData={weapon:e.gunId,point:q.toArray(),flash:f?.toArray(),screen:q.clone().project(cam).toArray()};
        }else{
          const c=cam.position.clone(),a=c.clone(),b=c.clone();
-         if(type==='blocked'){a.add(new V(-7.4,.15,14));b.add(new V(10.6,.15,14))}
+         if(type==='blocked'){a.add(new V(-7.4,.15,39));b.add(new V(10.6,.15,39))}
          if(type==='cross'){a.add(new V(-9,.15,6));b.add(new V(9,.15,6))}
          if(type==='miss'){a.add(new V(.01,-.26,14));b.add(new V(-1.6,.26,-14))}
          if(type==='hit'){a.add(new V(1.9,-.24,8))}
@@ -105,7 +107,7 @@ try{
  checks.muzzle=await p.evaluate(()=>muzzleData);console.log(checks.muzzle);
  // The .6 random sequence selects a 1 m lateral offset and 5 cm rise.
  const round=checks['npc-start'].shots[0],a=round.start,b=round.end;
- const target=[7+8/Math.sqrt(73),checks['hit-60'].shots[0].end[1]+.05,-15+3/Math.sqrt(73)];
+ const target=[3+8/Math.sqrt(73),checks['hit-60'].shots[0].end[1]+.05,3+3/Math.sqrt(73)];
  const d=b.map((v,i)=>v-a[i]);
  const u=d.reduce((sum,v,i)=>sum+v*(target[i]-a[i]),0)/d.reduce((sum,v)=>sum+v*v,0);
  checks.missError=Math.hypot(...a.map((v,i)=>v+d[i]*u-target[i]));
@@ -120,7 +122,7 @@ try{
  const direct=checks['hit-60'];
  assert(direct.bright>6&&direct.rect[2]-direct.rect[0]<30,'head-on pulse must stay compact');
  assert.equal(checks['hit-end'].total,0);
- assert.equal(checks.blocked.total,0,'no brightening behind solid cargo');
+ assert.equal(checks.blocked.total,0,'no brightening behind the southern perimeter wall');
  // A changed fire position can put wall contact into frame two. The final
  // exposure must stop at the wall and be recycled by the very next render.
  const contact=checks['npc-contact'].shots;

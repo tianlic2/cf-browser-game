@@ -457,6 +457,7 @@ tools/test_player_jump_feel_browser.mjs
 tools/test_player_mode_move_speed.mjs
 tools/test_player_npc_names.mjs
 tools/test_player_skills.mjs
+tools/test_player_tracers_browser.mjs
 tools/test_public_deploy_boundary.mjs
 tools/test_public_deploy_browser.mjs
 tools/test_public_editions_browser.mjs

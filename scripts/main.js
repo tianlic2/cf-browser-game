@@ -24,7 +24,7 @@ import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=palace-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
-import { ImpactVfx } from "./impact_vfx.js?v=approach-1";
+import { ImpactVfx } from "./impact_vfx.js?v=player-ray-1";
 import { loadFoxSoldier } from "./fox_soldier.js?v=npc-natural-2";
 import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?v=kn57-bob-1";
 import { createLookInertiaState, lookInertiaScreenScale,
@@ -59,7 +59,6 @@ import { isHeadshotIntersection } from "./head_hit.js?v=ruins-1";
 import { createShotShakeState, resetShotShake, triggerShotShake, stepShotShake } from "./shot_feedback.js?v=gamebanana-admitted-1";
 import { createNpcNamePool } from './npc_names.js';
 import { npcRankForDifficulty } from './npc_ranks.js?v=1';
-import { applyTracerLaunchCorrection, tracerMuzzleKey, tracerMuzzleProfile } from './tracer_muzzle.js?v=1';
 import { WEAPON_TUNING } from './weapon_tuning.js?v=cfv-awp-damage-1';
 import { PlayerSkillSystem, PLAYER_SKILL_RULES } from './player_skills.js?v=enemy-flyby-1';
 
@@ -2413,9 +2412,8 @@ const VIEWMODEL_POSE_DEFAULTS = Object.freeze({
   // -Z, so no compensating offset/rotation/scale belongs here.
   kukri: WEAPON_TUNING.kukri.pose,
 });
-function playerTracerEnabled(weaponId, skinId) {
-  const key = weaponId === 'm4' && skinId === 'ironbeastgold' ? 'ironbeast' : weaponId;
-  return WEAPON_TUNING[key]?.effects?.tracer ?? false;
+function playerTracerEnabled(def) {
+  return def.slot === 'primary' || def.slot === 'secondary';
 }
 const KUKRI_ATTACK_SPEED_DEFAULTS = Object.freeze({ light: .87, heavy: .36 });
 const kukriAttackSpeedLive = { ...KUKRI_ATTACK_SPEED_DEFAULTS };
@@ -3707,16 +3705,8 @@ const _mz = new THREE.Vector3();   // 敌人枪口（_seg 被 smokeBlocks 占用
 const _whiz = new THREE.Vector3(); // 打偏的弹道掠耳点（enemiesShoot 专用）
 const _enemyShotDir = new THREE.Vector3();
 const _enemyTraceEnd = new THREE.Vector3();
-const _playerTraceStart = new THREE.Vector3();
 const _playerTraceEnd = new THREE.Vector3();
-const _playerMuzzleCamera = new THREE.Vector3();
-const _playerTraceLaunchDir = new THREE.Vector3();
 const _playerShotEuler = new THREE.Euler(0,0,0,'YXZ');
-let playerMuzzleKey = null;
-function cachePlayerMuzzle(point,key){
-  if(!key)return;
-  _playerMuzzleCamera.copy(point);playerMuzzleKey=key;
-}
 function smokeBlocks(ax, ay, az, bx, by, bz) {
   if (!smokes.length) return false;
   _seg.set(bx - ax, by - ay, bz - az);
@@ -4267,31 +4257,11 @@ function fire() {
   const continuesAfterImpact = terminalImpact &&
     (terminalImpact.woodEntry || (terminalImpact.object.userData.enemy && def.penetratesEnemies));
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
-  else _playerTraceEnd.copy(origin).addScaledVector(dir, 90);
-  const tracerKey=tracerMuzzleKey(currentId,activeSkinId(currentId));
-  const tracerProfile=tracerMuzzleProfile(currentId,activeSkinId(currentId));
-  if((tracerProfile&&playerMuzzleKey===tracerKey)||
-    (["scar","m200","akgold","kn57"].includes(currentId)&&playerMuzzleKey===currentId)||
-    (!scoped && currentId==='hbr7' && playerMuzzleKey===currentId)){
-    camera.updateMatrixWorld();
-    _playerTraceStart.copy(_playerMuzzleCamera);
-    if (currentId === 'hbr7') {
-      const scale = vmCamera.projectionMatrix.elements[5] / camera.projectionMatrix.elements[5];
-      _playerTraceStart.x *= scale;
-      _playerTraceStart.y *= scale;
-    }
-    _playerTraceStart.x+=tracerProfile?.offset.x||0;
-    _playerTraceStart.y+=tracerProfile?.offset.y||0;
-    _playerTraceStart.z+=tracerProfile?.offset.z||0;
-    _playerTraceStart.applyMatrix4(camera.matrixWorld);
-  } else if (scoped) _playerTraceStart.copy(origin).addScaledVector(dir, .28);
-  else {
-    camera.updateMatrixWorld();
-    _playerTraceStart.set(.18, -.18, -.52).applyMatrix4(camera.matrixWorld);
-  }
-  applyTracerLaunchCorrection(localShotDir,tracerProfile,_playerTraceLaunchDir).applyEuler(_playerShotEuler);
-  if (pellet === 0 && playerTracerEnabled(currentId,activeSkinId(currentId)))
-    impactVfx.tracer(_playerTraceStart,_playerTraceEnd,"player",{launchDirection:_playerTraceLaunchDir});
+  else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
+  // The viewmodel has a different FOV. Its muzzle is only for flash and
+  // lighting. Every pellet follows its own world-space damage ray.
+  if (playerTracerEnabled(def))
+    impactVfx.tracer(origin,_playerTraceEnd,"player",{weaponId:currentId});
   for (const h of impacts) {
     if (h.object.userData.enemy) {
       const enemy = h.object.userData.enemy;
@@ -6660,7 +6630,6 @@ function animateWeapon(dt) {
   if(classicNades[vid])v.gun.visible=!toss?.thrown&&(st.count>0);
   viewArms.sample(v);
   v.muzzle(_muzzleLocal);
-  cachePlayerMuzzle(_muzzleLocal,tracerMuzzleKey(vid,activeSkinId(vid)));
   muzzleLight.position.copy(_muzzleLocal);
   c.group.worldToLocal(_muzzleLocal);
   muzzleShot.position.copy(_muzzleLocal);
@@ -7208,10 +7177,12 @@ async function init() {
         impacts:impactVfx.pendingImpacts.length,tracers:impactVfx.tracers.filter(t=>t.kind==='enemy'&&t.mesh.visible).map(t=>({
           start:t.start.toArray(),end:t.end.toArray(),head:Math.min(t.distance,t.t*t.speed+.42),speed:t.speed,
           exposedHead:t.exposedHead,exposedTail:t.exposedTail,segment:t.segment,radius:t.radius,visible:t.mesh.visible,position:t.mesh.position.toArray()}))}),
-      playerTracerEnabled: () => playerTracerEnabled(currentId,activeSkinId(currentId)),
+      playerBulletState: () => impactVfx.tracers.filter(t=>t.kind==='player'&&t.mesh.visible).map(t=>({
+        start:t.start.toArray(),end:t.end.toArray(),speed:t.speed,head:t.exposedHead,tail:t.exposedTail,
+        position:t.mesh.position.toArray(),life:t.life,age:t.t,opacity:t.opacity})),
       clearImpactFx: () => impactVfx.clear(),
       stepImpactFx: dt => impactVfx.update(dt),
-      playerTracerEnabled: () => playerTracerEnabled(currentId, activeSkinId(currentId)),
+      playerTracerEnabled: () => playerTracerEnabled(activeWeaponDef()),
       activeWeaponConfig: () => activeWeaponDef(currentId),
       enemiesShoot,
       movementStep: (dt) => movePlayer(dt),

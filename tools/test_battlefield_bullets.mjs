@@ -7,8 +7,10 @@ const vfx = fs.readFileSync(new URL('../scripts/impact_vfx.js', import.meta.url)
 
 assert.match(main, /const terminalImpact = impacts\[impacts\.length - 1\]/,
   'player tracer must derive its endpoint from the resolved hit sequence');
-assert.match(main, /impactVfx\.tracer\(_playerTraceStart,_playerTraceEnd,"player",\{launchDirection:_playerTraceLaunchDir\}\)/,
-  'player shots must emit a tracer from the first-person muzzle area');
+assert.match(main,/impactVfx\.tracer\(origin,_playerTraceEnd,"player",\{weaponId:currentId\}\)/,
+  'the damage ray and tracer share the same world origin');
+assert.match(main,/else _playerTraceEnd\.copy\(origin\).addScaledVector\(dir, raycaster\.far\)/);
+assert.doesNotMatch(main,/applyTracerLaunchCorrection|_playerTraceLaunchDir/);
 assert.match(main,/raycaster\.set\(from,_enemyShotDir\);raycaster\.far=reach;[\s\S]*?interceptEnemyShot\(from,obstruction\?\.point\|\|mz,e\.damage\)/,
   'test the near wall and cage from the shooter before tracing beyond a protruding barrel');
 assert.match(main,/_enemyShotDir\.subVectors\(aim,start\)[\s\S]*?raycaster\.set\(start,_enemyShotDir\)[\s\S]*?emitEnemyRound\(start,end,e\.gunId,\{hit\}\)[\s\S]*?queueEnemyImpact\(obstruction,_enemyShotDir,tracer\)/,
@@ -32,7 +34,7 @@ assert.match(vfx, /normal\.dot\(incomingDirection\) > 0\) normal\.multiplyScalar
   'impact normals must face the shooter instead of pushing decals inside mirrored geometry');
 assert.match(vfx, /for \(let i = 0; i < 40; i\+\+\)/,
   'tracers must use a fixed-size object pool');
-assert.match(vfx, /const head = Math\.min\(tracer\.distance, travel\)[\s\S]*?const tail = Math\.max\(0, travel - tracer\.segment\)/,
+assert.match(vfx, /const head = Math\.min\(tracer\.distance, travel\)[\s\S]*?const tail = Math\.max\(player\?tracer\.near:0, travel - tracer\.segment\)/,
   'tracers must be moving short segments instead of full laser beams');
 assert.match(vfx, /for \(const tracer of this\.tracers\) \{ tracer\.t = tracer\.life; tracer\.mesh\.visible = false; \}/,
   'match cleanup must hide every pooled tracer');

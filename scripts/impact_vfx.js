@@ -1,5 +1,5 @@
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
-import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=player-ray-1';
+import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=muzzle-ray-2';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
 
 import * as THREE from "three";
@@ -93,6 +93,15 @@ function bloodCloudTexture() {
     ctx.fillStyle = g;
     ctx.fillRect(0,0,size,size);
   });
+}
+
+// Perspective compresses most of a forward shot into the last few pixels.
+// Invert that projection for both ends of the exposure, keeping the moving
+// segment on the fixed 3D muzzle-to-hit line, including at full range.
+function playerTraceDistance(tracer, fraction) {
+  const p = THREE.MathUtils.clamp(fraction, 0, 1);
+  return tracer.distance * (p * tracer.startDepth) /
+    ((1 - p) * tracer.endDepth + p * tracer.startDepth);
 }
 
 export class ImpactVfx {
@@ -214,13 +223,16 @@ export class ImpactVfx {
   }
 
   _placeTracer(tracer,previousTime=tracer.t) {
-    const player=tracer.kind==='player';
-    const now=tracer.t*tracer.speed+(player?tracer.initial:TRACER_HEAD_START);
-    const travel=tracer.kind==='enemy'
-      ? enemyExposure(tracer,this.camera,previousTime*tracer.speed+TRACER_HEAD_START,now)
-      : Math.min(now,tracer.distance);
-    const head = Math.min(tracer.distance, travel);
-    const tail = Math.max(player?tracer.near:0, travel - tracer.segment);
+    let head, tail, travel;
+    if (tracer.kind === 'player') {
+      head = playerTraceDistance(tracer, .4 + .6 * tracer.t / tracer.arrivalTime);
+      tail = playerTraceDistance(tracer, tracer.t / tracer.life);
+    } else {
+      travel = enemyExposure(tracer, this.camera, previousTime*tracer.speed+TRACER_HEAD_START,
+        tracer.t*tracer.speed+TRACER_HEAD_START);
+      head = Math.min(tracer.distance, travel);
+      tail = Math.max(0, travel - tracer.segment);
+    }
     if (tail >= tracer.distance || head <= tail + .002) {
       tracer.mesh.visible = false;
       return;
@@ -241,7 +253,7 @@ export class ImpactVfx {
       tracer.tailPhase=1-(travel-tail)/tracer.segment;
       tracer.headPhase=1-(travel-head)/tracer.segment;
     }else{
-      // Hold only the last exposed segment as a fading afterimage. The
+      // The tail catches up as the head fades at contact. The
       // projectile never crosses its impact even if a frame skips contact.
       tracer.tailPhase=0;
       tracer.headPhase=1;
@@ -270,14 +282,12 @@ export class ImpactVfx {
       item.arrivalTime=Math.max(0,distance-TRACER_HEAD_START)/item.speed;
       item.life=(distance+item.segment-TRACER_HEAD_START)/item.speed;
     }else{
-      // Clip the camera end of the streak on the actual ray. The
-      // viewmodel and crosshair must not steer the world-space trail.
-      item.near=Math.min(.55,distance*.35);
-      item.initial=Math.min(distance,item.near+.56);
-      item.segment=item.speed*.009;
       item.mesh.material=this.playerTracerMaterial;
-      item.arrivalTime=(distance-item.initial)/item.speed;
-      item.life=item.arrivalTime+.065;
+      item.startDepth=options.startDepth ?? 1;
+      item.endDepth=options.endDepth ?? 1;
+      // Visual exposure only. Hits and damage are still resolved immediately.
+      item.arrivalTime=.052+Math.min(.055,distance/item.speed);
+      item.life=item.arrivalTime+.035;
     }
     item.t=0;
     this._placeTracer(item);

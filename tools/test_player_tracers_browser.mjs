@@ -27,6 +27,27 @@ try{
  await p.waitForFunction(()=>window.__tactical?.gameMenuState().state==='playing');
  await p.waitForSelector('#bootScreen',{state:'detached'});await p.waitForTimeout(1800);
  await p.evaluate(()=>{document.getElementById('viewport').requestPointerLock();});
+ // Check a real click through the unpaused production render loop first.
+ await p.evaluate(()=>{
+   const t=__tactical,render=t.renderer.render;
+   window.liveFrames=[];
+   t.renderer.render=function(scene,...args){
+     const result=render.call(this,scene,...args);
+     if(scene===t.vmScene){
+       const [tr]=t.playerBulletState();
+       if(tr)window.liveFrames.push(tr);
+     }
+     return result;
+   };
+   window.restoreRenderer=()=>{t.renderer.render=render};
+ });
+ await p.mouse.click(720,450);
+ await p.waitForFunction(()=>window.liveFrames.length>=2,null,{timeout:10000});
+ const live=await p.evaluate(()=>{window.restoreRenderer();return window.liveFrames});
+ assert.equal(live[0].tail,0);
+ assert(live[1].head>live[0].head);
+ assert.deepEqual(live[0].start,live[1].start);
+ assert.deepEqual(live[0].end,live[1].end);
  const report=await p.evaluate(()=>{
    const t=__tactical,T=t.THREE,{camera,player,scene,renderer}=t;
    t.pause();
@@ -46,22 +67,27 @@ try{
      check(line,'no rendered player streak');
      function draw(visible){
        line.visible=visible;renderer.clear();renderer.render(scene,camera);
+       renderer.clearDepth();renderer.render(t.vmScene,t.vmCamera);
        const buffer=new Uint8Array(w*h*4);
        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,buffer);
        return buffer;
      }
      const off=draw(false),on=draw(true);
-     let changed=0,peak=0;
+     let changed=0,peak=0,x0=w,x1=0,y0=h,y1=0;
      for(let i=0;i<on.length;i+=4){
        const delta=Math.max(Math.abs(on[i]-off[i]),Math.abs(on[i+1]-off[i+1]),Math.abs(on[i+2]-off[i+2]));
-       if(delta>12)changed++;
+       if(delta>12){
+         changed++;
+         const x=(i/4)%w,y=Math.floor(i/(4*w));
+         x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+       }
        peak=Math.max(peak,delta);
      }
-     return {changed,peak};
+     return {changed,peak,span:changed?Math.hypot(x1-x0,y1-y0):0};
    }
    const results=[];
    for(const [id,speed,mode] of [['ak',715,'aim'],['cfv_m4a1',880,'move'],['cfv_deagle',330,'close'],
-        ['barrett',820,'scope'],['barrett',820,'hip'],['ak',715,'sky'],['ak',715,'wood']]){
+        ['barrett',820,'scope'],['barrett',820,'hip'],['ak',715,'sky'],['ak',715,'wood'],['ak',715,'pointblank']]){
      t.switchWeapon(id,true);t.clearSwitch();t.resetRecoil();t.clearImpactFx();
      check(t.curId()===id&&t.playerTracerEnabled(),id+' unavailable');
      const st=t.WEAPON_STATE;st.nextFireAt=0;st.boltT=0;st.cooldown=0;
@@ -72,39 +98,51 @@ try{
      camera.position.set(0,player.eyeH,12);camera.rotation.set(player.pitch,0,0,'YXZ');
      camera.updateMatrixWorld(true);
      let panel;
-     if(mode==='wood'){
+     if(mode==='wood'||mode==='pointblank'){
        panel=new T.Mesh(new T.BoxGeometry(3,3,.2),new T.MeshBasicMaterial({side:T.DoubleSide}));
-       panel.position.set(0,player.eyeH,9);panel.updateMatrixWorld(true);
-       panel.userData.bulletMaterial='wood';t.obstacles().push(panel);
+       panel.position.set(0,player.eyeH,mode==='wood'?9:11.55);panel.updateMatrixWorld(true);
+       panel.userData.bulletMaterial=mode==='wood'?'wood':'stone';t.obstacles().push(panel);
      }
-     const before=st.mag;shot=null;t.fire();
+     // Aim the random hip-fire sample into open space, away from the
+     // Barrett's wide muzzle brake. Keep the normal spread solver active.
+     const before=st.mag,random=Math.random;
+     shot=null;
+     if(mode==='hip'||mode==='move')Math.random=()=>.375;
+     try{t.fire()}finally{Math.random=random}
      if(panel){t.obstacles().pop();panel.geometry.dispose();panel.material.dispose()}
      check(shot&&before===st.mag+1,'no shot '+mode);
      const stop=shot.hits.find(h=>h.object.userData.bulletMaterial!=='wood');
      const distance=stop?.distance??shot.far;
      if(mode==='wood')check(shot.hits[0]?.object===panel&&distance>3.2,'wood stopped projectile');
      if(mode==='sky')check(distance===300,'sky unexpectedly blocked');
+     t.animateWeapon(1/60);camera.updateProjectionMatrix();t.vmCamera.updateProjectionMatrix();
+     t.flushPlayerTracers();
      const [tr]=t.playerBulletState();
-     check(tr&&tr.speed===speed&&vec(tr.start).distanceTo(shot.origin)<1e-6,'wrong start '+mode);
+     check(tr&&tr.speed===speed&&vec(tr.start).distanceTo(shot.origin)>.1,'wrong start '+mode);
+     const muzzle=t.fieldViews[id].muzzle(new T.Vector3()).project(t.vmCamera);
+     const start=vec(tr.start).project(camera);
+     check(Math.hypot(muzzle.x-start.x,muzzle.y-start.y)<1e-6,'misaligned muzzle '+mode);
      const target=shot.origin.clone().addScaledVector(shot.dir,distance);
      check(vec(tr.end).distanceTo(target)<1e-5,'wrong impact '+mode);
+     if(mode==='pointblank')check(distance<.5&&start.z<target.clone().project(camera).z,'behind wall');
+     const dir=target.clone().sub(vec(tr.start)),length=dir.length();dir.normalize();
      const inspect=()=>{
        const [a]=t.playerBulletState();
-       check(a&&a.head<=distance+.00001&&a.tail>=0&&a.head>a.tail,'invalid clipping '+mode);
-       const mid=shot.origin.clone().addScaledVector(shot.dir,(a.head+a.tail)*.5);
+       check(a&&a.head<=length+.00001&&a.tail>=0&&a.head>a.tail,'invalid clipping '+mode);
+       const mid=vec(tr.start).addScaledVector(dir,(a.head+a.tail)*.5);
        check(vec(a.position).distanceTo(mid)<1e-5,'off ray '+mode);
        return a;
      };
-     inspect();t.stepImpactFx(1/60);const first=inspect();
-     let visible;
-     if(mode==='aim'||mode==='close'||mode==='move'){
-       if(mode==='move')camera.position.x+=.085;
-       visible=pixels();
-       check(visible.changed>3&&visible.peak>28,'invisible '+mode+JSON.stringify(visible));
-     }
-     t.stepImpactFx(Math.max(0,tr.life-.032-first.age));
+     const launch=inspect();
+     check(launch.tail===0&&launch.head<length,'no launch '+mode);
+     t.stepImpactFx(1/60);const first=inspect();
+     check(first.tail>0&&first.head>launch.head,'stationary streak '+mode);
+     if(mode==='move')camera.position.x+=.085;
+     const visible=pixels();
+     check(visible.changed>18&&visible.peak>40&&visible.span>14,'invisible '+mode+JSON.stringify(visible));
+     t.stepImpactFx(tr.life-.016-first.age);
      const last=inspect();
-     check(Math.abs(last.head-distance)<1e-5&&last.opacity<1,'no fade at contact');
+     check(Math.abs(last.head-length)<1e-5&&last.opacity<1,'no fade at contact');
      t.stepImpactFx(.04);check(!t.playerBulletState().length,'tracer not retired');
      results.push({id,mode,distance,visible});
    }

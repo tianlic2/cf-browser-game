@@ -24,7 +24,7 @@ import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=palace-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
-import { ImpactVfx } from "./impact_vfx.js?v=player-ray-1";
+import { ImpactVfx } from "./impact_vfx.js?v=muzzle-ray-2";
 import { loadFoxSoldier } from "./fox_soldier.js?v=npc-natural-2";
 import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?v=kn57-bob-1";
 import { createLookInertiaState, lookInertiaScreenScale,
@@ -3359,7 +3359,7 @@ function updateMatchUi() {
 
 function activateMap(selected) {
   if (state === "playing" || !selected) return false;
-  impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
+  clearShotEffects(); editions?.clear(); sfx.cancelFlybys();
   mapData = selected;
 
   mapData.setActive?.(true);
@@ -3706,6 +3706,37 @@ const _whiz = new THREE.Vector3(); // 打偏的弹道掠耳点（enemiesShoot �
 const _enemyShotDir = new THREE.Vector3();
 const _enemyTraceEnd = new THREE.Vector3();
 const _playerTraceEnd = new THREE.Vector3();
+const pendingPlayerTraces = [];
+const traceMuzzle = new THREE.Vector3(), traceTarget = new THREE.Vector3();
+
+function clearShotEffects() {
+  pendingPlayerTraces.length = 0;
+  impactVfx.clear();
+}
+
+// Wait for this frame's recoil pose and both camera projections. Freeze the
+// launch point once so subsequent mouse motion cannot steer a round in flight.
+function flushPlayerTracers() {
+  if (!pendingPlayerTraces.length) return;
+  camera.updateMatrixWorld(true);
+  vmCamera.updateMatrixWorld(true);
+  const vm = vmCamera.projectionMatrix.elements, world = camera.projectionMatrix.elements;
+  for (const {weaponId, end} of pendingPlayerTraces) {
+    const view = fieldViews[weaponId];
+    if (!view || weaponId !== vizId()) continue;
+    view.muzzle(traceMuzzle).applyMatrix4(vmCamera.matrixWorldInverse);
+    const endDepth = -traceTarget.copy(end).applyMatrix4(camera.matrixWorldInverse).z;
+    if (endDepth <= camera.near || traceMuzzle.z >= 0) continue;
+    // Match the flash pixel across the two FOVs. For a point-blank hit,
+    // pull the muzzle along that same sightline to the near side of the wall.
+    traceMuzzle.x *= vm[0] / world[0];
+    traceMuzzle.y *= vm[5] / world[5];
+    const startDepth = Math.min(-traceMuzzle.z, Math.max(camera.near * 1.01, endDepth * .6));
+    traceMuzzle.multiplyScalar(startDepth / -traceMuzzle.z).applyMatrix4(camera.matrixWorld);
+    impactVfx.tracer(traceMuzzle, end, "player", {weaponId, startDepth, endDepth});
+  }
+  pendingPlayerTraces.length = 0;
+}
 const _playerShotEuler = new THREE.Euler(0,0,0,'YXZ');
 function smokeBlocks(ax, ay, az, bx, by, bz) {
   if (!smokes.length) return false;
@@ -4258,10 +4289,8 @@ function fire() {
     (terminalImpact.woodEntry || (terminalImpact.object.userData.enemy && def.penetratesEnemies));
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
-  // The viewmodel has a different FOV. Its muzzle is only for flash and
-  // lighting. Every pellet follows its own world-space damage ray.
   if (playerTracerEnabled(def))
-    impactVfx.tracer(origin,_playerTraceEnd,"player",{weaponId:currentId});
+    pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone()});
   for (const h of impacts) {
     if (h.object.userData.enemy) {
       const enemy = h.object.userData.enemy;
@@ -5495,7 +5524,7 @@ function gameStart() {
   state = "playing";
   playerSkills.resetMatch();
   document.getElementById('skillHud').hidden = !playerSkillsRuntimeEnabled();
-  impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
+  clearShotEffects(); editions?.clear(); sfx.cancelFlybys();
   updateMatchUi();
   kills = 0;
   enemyScore = 0;
@@ -6897,6 +6926,7 @@ function loop(now) {
     if (vmCamera.fov !== vmFov) vmCamera.fov = vmFov;
     vmCamera.aspect = camera.aspect;
     vmCamera.updateProjectionMatrix();
+    flushPlayerTracers();
     syncVmLighting();
     // 显式清屏：renderer.autoClear 已关，而纹理背景走的是 boxMesh 路径
     // （depthWrite:false），它只重绘颜色、**不清深度**。不显式清，上一帧的深度会
@@ -7180,7 +7210,7 @@ async function init() {
       playerBulletState: () => impactVfx.tracers.filter(t=>t.kind==='player'&&t.mesh.visible).map(t=>({
         start:t.start.toArray(),end:t.end.toArray(),speed:t.speed,head:t.exposedHead,tail:t.exposedTail,
         position:t.mesh.position.toArray(),life:t.life,age:t.t,opacity:t.opacity})),
-      clearImpactFx: () => impactVfx.clear(),
+      clearImpactFx: clearShotEffects, flushPlayerTracers,
       stepImpactFx: dt => impactVfx.update(dt),
       playerTracerEnabled: () => playerTracerEnabled(activeWeaponDef()),
       activeWeaponConfig: () => activeWeaponDef(currentId),

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 export function createTracerMaterial(player=false) {
   return new THREE.ShaderMaterial({
     name:player?'player-tracer-optical':'enemy-tracer-optical', transparent:true, depthWrite:false,
+    defines:player?{PLAYER_TRACER:1}:{},
     toneMapped:false, side:THREE.DoubleSide, forceSinglePass:true,
     uniforms:{
       viewport:{value:new THREE.Vector4()}, nearPlane:{value:.1},
@@ -64,7 +65,11 @@ export function createTracerMaterial(player=false) {
         vec2 offset=pixel-axis*s;
         float d2=dot(offset,offset);
         float along=s*profile.w/mix(profile.z,profile.w,s);
-        float t=mix(span.x,span.y,along);
+        #ifdef PLAYER_TRACER
+          float t=mix(span.x,span.y,s);
+        #else
+          float t=mix(span.x,span.y,along);
+        #endif
         float tip=smoothstep(.34,1.,t);
         float focus=1.-smoothstep(1.,11.,sqrt(len2));
         float eye=mix(span.z,span.w,along);
@@ -78,6 +83,10 @@ export function createTracerMaterial(player=false) {
         float fringe=exp(-.5*d2/(falloff*falloff));
         float energy=smoothstep(.0,.32,t)*(.34+.66*sqrt(max(t,0.)));
         float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
+        #ifdef PLAYER_TRACER
+          energy=smoothstep(0.,.2,t)*(.72+.42*t);
+          coverage=1.;
+        #endif
         float alpha=(core+.40*fringe)*energy*coverage*intensity;
         if(alpha<.004)discard;
         // Warm amber stays distinguishable on backlit skies and wet decks.

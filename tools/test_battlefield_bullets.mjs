@@ -7,8 +7,10 @@ const vfx = fs.readFileSync(new URL('../scripts/impact_vfx.js', import.meta.url)
 
 assert.match(main, /const terminalImpact = impacts\[impacts\.length - 1\]/,
   'player tracer must derive its endpoint from the resolved hit sequence');
-assert.match(main,/impactVfx\.tracer\(origin,_playerTraceEnd,"player",\{weaponId:currentId\}\)/,
-  'the damage ray and tracer share the same world origin');
+assert.match(main,/pendingPlayerTraces\.push\(\{weaponId:currentId, end:_playerTraceEnd\.clone\(\)\}\)/,
+  'each shot must retain its own resolved end until the muzzle pose is ready');
+assert.match(main,/vmCamera\.updateProjectionMatrix\(\);\s*flushPlayerTracers\(\);/,
+  'resolve the muzzle after updating both camera projections');
 assert.match(main,/else _playerTraceEnd\.copy\(origin\).addScaledVector\(dir, raycaster\.far\)/);
 assert.doesNotMatch(main,/applyTracerLaunchCorrection|_playerTraceLaunchDir/);
 assert.match(main,/raycaster\.set\(from,_enemyShotDir\);raycaster\.far=reach;[\s\S]*?interceptEnemyShot\(from,obstruction\?\.point\|\|mz,e\.damage\)/,
@@ -34,8 +36,10 @@ assert.match(vfx, /normal\.dot\(incomingDirection\) > 0\) normal\.multiplyScalar
   'impact normals must face the shooter instead of pushing decals inside mirrored geometry');
 assert.match(vfx, /for \(let i = 0; i < 40; i\+\+\)/,
   'tracers must use a fixed-size object pool');
-assert.match(vfx, /const head = Math\.min\(tracer\.distance, travel\)[\s\S]*?const tail = Math\.max\(player\?tracer\.near:0, travel - tracer\.segment\)/,
-  'tracers must be moving short segments instead of full laser beams');
+assert.match(vfx, /head = playerTraceDistance\(tracer,[\s\S]*?tail = playerTraceDistance\(tracer,/,
+  'player tracer must advance both ends along the muzzle-to-hit line');
+assert.match(vfx, /head = Math\.min\(tracer\.distance, travel\)[\s\S]*?tail = Math\.max\(0, travel - tracer\.segment\)/,
+  'enemy tracers must use the original exposure length');
 assert.match(vfx, /for \(const tracer of this\.tracers\) \{ tracer\.t = tracer\.life; tracer\.mesh\.visible = false; \}/,
   'match cleanup must hide every pooled tracer');
 assert.match(vfx, /tracers: this\.tracers\.filter/,

@@ -24,7 +24,7 @@ import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=palace-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
-import { ImpactVfx } from "./impact_vfx.js?v=muzzle-ray-2";
+import { ImpactVfx } from "./impact_vfx.js?v=muzzle-ray-3";
 import { loadFoxSoldier } from "./fox_soldier.js?v=npc-natural-2";
 import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?v=kn57-bob-1";
 import { createLookInertiaState, lookInertiaScreenScale,
@@ -7209,7 +7209,7 @@ async function init() {
           exposedHead:t.exposedHead,exposedTail:t.exposedTail,segment:t.segment,radius:t.radius,visible:t.mesh.visible,position:t.mesh.position.toArray()}))}),
       playerBulletState: () => impactVfx.tracers.filter(t=>t.kind==='player'&&t.mesh.visible).map(t=>({
         start:t.start.toArray(),end:t.end.toArray(),speed:t.speed,head:t.exposedHead,tail:t.exposedTail,
-        position:t.mesh.position.toArray(),life:t.life,age:t.t,opacity:t.opacity})),
+        position:t.mesh.position.toArray(),arrival:t.arrivalTime,life:t.life,age:t.t,opacity:t.opacity})),
       clearImpactFx: clearShotEffects, flushPlayerTracers,
       stepImpactFx: dt => impactVfx.update(dt),
       playerTracerEnabled: () => playerTracerEnabled(activeWeaponDef()),

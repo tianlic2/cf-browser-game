@@ -77,17 +77,23 @@ export function createTracerMaterial(player=false) {
         // Keep a filtered filament even when 4 mm covers a fraction of
         // one sample. Head-on rounds get a small glint, not a fake offset.
         float footprint=clamp(viewport.w/800.,.88,1.55);
-        float sigma=footprint*(.52+.24*tip+.33*focus)+radius*(.17+.17*tip);
+        #ifdef PLAYER_TRACER
+          // Narrow, antialiased core with a faint halo. Suppress the stationary
+          // glint when a distant outgoing shot projects to less than a pixel.
+          float sigma=max(.43,footprint*(.34+.15*tip)+radius*.075);
+          float energy=smoothstep(0.,.24,t)*(.64+.52*t);
+          float coverage=1.-.96*focus;
+          float halo=.22;
+        #else
+          float sigma=footprint*(.52+.24*tip+.33*focus)+radius*(.17+.17*tip);
+          float energy=smoothstep(.0,.32,t)*(.34+.66*sqrt(max(t,0.)));
+          float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
+          float halo=.40;
+        #endif
         float core=exp(-.5*d2/(sigma*sigma));
         float falloff=sigma*2.45;
         float fringe=exp(-.5*d2/(falloff*falloff));
-        float energy=smoothstep(.0,.32,t)*(.34+.66*sqrt(max(t,0.)));
-        float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
-        #ifdef PLAYER_TRACER
-          energy=smoothstep(0.,.2,t)*(.72+.42*t);
-          coverage=1.;
-        #endif
-        float alpha=(core+.40*fringe)*energy*coverage*intensity;
+        float alpha=(core+halo*fringe)*energy*coverage*intensity;
         if(alpha<.004)discard;
         // Warm amber stays distinguishable on backlit skies and wet decks.
         vec3 copper=mix(vec3(.83,.16,.018),vec3(1.,.33,.038),tip);

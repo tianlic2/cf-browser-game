@@ -1,5 +1,5 @@
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
-import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=muzzle-ray-2';
+import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=muzzle-ray-3';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
 
 import * as THREE from "three";
@@ -95,9 +95,8 @@ function bloodCloudTexture() {
   });
 }
 
-// Perspective compresses most of a forward shot into the last few pixels.
-// Invert that projection for both ends of the exposure, keeping the moving
-// segment on the fixed 3D muzzle-to-hit line, including at full range.
+// Convert a fraction of the projected streak to metres along the shot.
+// Used only for the first exposure and its short fading tail.
 function playerTraceDistance(tracer, fraction) {
   const p = THREE.MathUtils.clamp(fraction, 0, 1);
   return tracer.distance * (p * tracer.startDepth) /
@@ -225,8 +224,12 @@ export class ImpactVfx {
   _placeTracer(tracer,previousTime=tracer.t) {
     let head, tail, travel;
     if (tracer.kind === 'player') {
-      head = playerTraceDistance(tracer, .4 + .6 * tracer.t / tracer.arrivalTime);
-      tail = playerTraceDistance(tracer, tracer.t / tracer.life);
+      // The leading point advances in metres, independent of perspective.
+      // Let the muzzle afterimage catch up over 32 ms, then keep only
+      // the last few milliseconds of travel on longer shots.
+      head = Math.min(tracer.distance, tracer.initial + tracer.speed * tracer.t);
+      tail = Math.min(playerTraceDistance(tracer, tracer.t / .032),
+        Math.max(0, head - tracer.segment));
     } else {
       travel = enemyExposure(tracer, this.camera, previousTime*tracer.speed+TRACER_HEAD_START,
         tracer.t*tracer.speed+TRACER_HEAD_START);
@@ -285,9 +288,12 @@ export class ImpactVfx {
       item.mesh.material=this.playerTracerMaterial;
       item.startDepth=options.startDepth ?? 1;
       item.endDepth=options.endDepth ?? 1;
-      // Visual exposure only. Hits and damage are still resolved immediately.
-      item.arrivalTime=.052+Math.min(.055,distance/item.speed);
-      item.life=item.arrivalTime+.035;
+      // Sample at most 1.5 ms of travel at launch, so even a shot
+      // shorter than one frame is visible without moving beyond the hit.
+      item.initial=Math.min(playerTraceDistance(item,.56), item.speed*.0015);
+      item.segment=Math.min(distance*.25, profile.segment);
+      item.arrivalTime=(distance-item.initial)/item.speed;
+      item.life=Math.max(.027, item.arrivalTime+.012);
     }
     item.t=0;
     this._placeTracer(item);

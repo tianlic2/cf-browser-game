@@ -35,7 +35,7 @@ try{
      const result=render.call(this,scene,...args);
      if(scene===t.vmScene){
        const [tr]=t.playerBulletState();
-       if(tr)window.liveFrames.push(tr);
+       if(tr||window.liveFrames.length)window.liveFrames.push(tr??null);
      }
      return result;
    };
@@ -45,9 +45,12 @@ try{
  await p.waitForFunction(()=>window.liveFrames.length>=2,null,{timeout:10000});
  const live=await p.evaluate(()=>{window.restoreRenderer();return window.liveFrames});
  assert.equal(live[0].tail,0);
- assert(live[1].head>live[0].head);
- assert.deepEqual(live[0].start,live[1].start);
- assert.deepEqual(live[0].end,live[1].end);
+ // At low frame rates the whole shot can finish between two renders.
+ if(live[1]){
+   assert(live[1].head>live[0].head);
+   assert.deepEqual(live[0].start,live[1].start);
+   assert.deepEqual(live[0].end,live[1].end);
+ }else assert(live[0].life<=.05);
  const report=await p.evaluate(()=>{
    const t=__tactical,T=t.THREE,{camera,player,scene,renderer}=t;
    t.pause();
@@ -135,16 +138,25 @@ try{
      };
      const launch=inspect();
      check(launch.tail===0&&launch.head<length,'no launch '+mode);
+     check(Math.abs(tr.arrival-(length-launch.head)/speed)<1e-6,'incorrect flight time '+mode);
+     check(tr.life<=Math.max(.028,tr.arrival+.013),'long lingering glow '+mode);
+     // At 30 Hz this can be the only visible frame of a close shot.
+     if(mode==='aim'||mode==='close'||mode==='pointblank'){
+       const flash=pixels();
+       check(flash.span>18&&flash.peak>50,'streak lost in muzzle flash '+mode);
+     }
      t.stepImpactFx(1/60);const first=inspect();
+     check(Math.abs(first.head-Math.min(length,launch.head+speed/60))<1e-5,'wrong speed '+mode);
      check(first.tail>0&&first.head>launch.head,'stationary streak '+mode);
      if(mode==='move')camera.position.x+=.085;
      const visible=pixels();
      check(visible.changed>18&&visible.peak>40&&visible.span>14,'invisible '+mode+JSON.stringify(visible));
-     t.stepImpactFx(tr.life-.016-first.age);
+     if(mode==='aim')check(visible.changed/visible.span<5,'oversized streak');
+     t.stepImpactFx(tr.life-.005-first.age);
      const last=inspect();
      check(Math.abs(last.head-length)<1e-5&&last.opacity<1,'no fade at contact');
      t.stepImpactFx(.04);check(!t.playerBulletState().length,'tracer not retired');
-     results.push({id,mode,distance,visible});
+     results.push({id,mode,distance,arrival:tr.arrival,visible});
    }
    proto.intersectObjects=cast;
    t.switchWeapon('knife',true);t.clearSwitch();check(!t.playerTracerEnabled(),'melee tracer');

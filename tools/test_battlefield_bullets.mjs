@@ -36,8 +36,8 @@ assert.match(vfx, /normal\.dot\(incomingDirection\) > 0\) normal\.multiplyScalar
   'impact normals must face the shooter instead of pushing decals inside mirrored geometry');
 assert.match(vfx, /for \(let i = 0; i < 40; i\+\+\)/,
   'tracers must use a fixed-size object pool');
-assert.match(vfx, /head = playerTraceDistance\(tracer,[\s\S]*?tail = playerTraceDistance\(tracer,/,
-  'player tracer must advance both ends along the muzzle-to-hit line');
+assert.match(vfx, /head = Math\.min\(tracer\.distance, tracer\.initial \+ tracer\.speed \* tracer\.t\)/,
+  'advance the player tracer in metres and stop at the real hit');
 assert.match(vfx, /head = Math\.min\(tracer\.distance, travel\)[\s\S]*?tail = Math\.max\(0, travel - tracer\.segment\)/,
   'enemy tracers must use the original exposure length');
 assert.match(vfx, /for \(const tracer of this\.tracers\) \{ tracer\.t = tracer\.life; tracer\.mesh\.visible = false; \}/,

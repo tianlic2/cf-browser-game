@@ -1,6 +1,6 @@
 {
-  "files": 493,
-  "bytes": 20655270,
+  "files": 497,
+  "bytes": 21869472,
   "largest": [
     [
       1428763,
@@ -27,6 +27,10 @@
       "assets/lingyin/palace-landscape.webp"
     ],
     [
+      653518,
+      "assets/lingyin/palace-bronze.webp"
+    ],
+    [
       639524,
       "assets/ui/field/ruins-dawn.webp"
     ],
@@ -35,20 +39,16 @@
       "AGENTS.md"
     ],
     [
+      540868,
+      "assets/lingyin/palace-procession.webp"
+    ],
+    [
       433148,
       "scripts/main.js"
     ],
     [
       369002,
       "assets/lingyin/temple-textures/stone-normal.webp"
-    ],
-    [
-      354166,
-      "assets/lingyin/palace-dragons.webp"
-    ],
-    [
-      307244,
-      "audio/original/arms/smoke.wav"
     ]
   ],
   "base": "125196f1befacb34105fb3bdcc0a108582ae9702",

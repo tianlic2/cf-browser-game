@@ -17,22 +17,31 @@ export function squareDing(k,x,y,z,s){
   for(const a of sides)for(const b of sides){
     box(a*.74,.54,b*.74,.24,.53,.24,aged,true);
     for(const h of [.34,.72,.8])box(a*.74,h,b*.74,.293,.056,.293,'bronze');
+    for(const h of [.39,.684])k.ring(x+a*.74*s,y+h*s,z+b*.74*s,.155*s,.014*s,edge,'y',12);
     box(a*.908,1.301,b*.908,.15,.94,.15,aged);
   }
   for(const a of sides){
     for(const t of sides)box(a*.752,1.955,t*.272,.154,.557,.133,aged,true);
     box(a*.752,2.216,0,.154,.12,.674,'bronze',true);
+    for(const sign of sides)for(const h of [1.819,2.134]){
+      box(a*.752,h,sign*.272,.169,.026,.154,edge);
+    }
+    box(a*.752,2.281,0,.104,.019,.6,edge);
     for(const cross of [false,true]){
       const part=(u,v,d,w,h,t,m,hard)=>cross?box(a*d,v,u,t,h,w,m,hard):box(u,v,a*d,w,h,t,m,hard);
       part(0,1.294,.88,1.89,.814,.127,aged,true);
       part(0,1.737,.92,2.03,.121,.19,'bronze',true);
       part(0,1.562,.951,1.81,.056,.052,edge);
-      for(const i of [-1,0,1])part(i*.814,1.25,.963,.066,.73,.075,'bronze');
+      for(const i of sides)part(i*.814,1.25,.963,.066,.73,.075,'bronze');
       for(const t of sides){
-        for(const [u,v,w,h] of [[.42,1.47,.576,.043],[.69,1.25,.046,.44],[.452,1.048,.483,.042],
-            [.231,1.171,.041,.271],[.371,1.295,.317,.042],[.52,1.24,.041,.143],[.439,1.178,.189,.033]])
-          part(u*t,v,.951,w,h,.041,'bronze');
-        for(let i=0;i<5;i++)part(t*(.116+i*.145),1.639,.96,.051,.052,.052,edge);
+        // A flanged seam, worn caps and a studded upper lip.
+        part(t*.854,1.266,.981,.041,.797,.052,edge);
+        for(const h of [.92,1.574,1.737])part(t*.878,h,.99,.181,.048,.071,'bronze');
+        for(let i=0;i<5;i++){
+          const u=t*(.104+i*.155);
+          const pin=d=>cross?[x+a*d*s,y+1.744*s,z+u*s]:[x+u*s,y+1.744*s,z+a*d*s];
+          k.pipe(pin(1.011),pin(1.042),.024*s,edge,8,.016*s);
+        }
       }
     }
   }
@@ -65,6 +74,13 @@ export function throne(k,{lamp}){
     box(s*2.917,1.958,23.55,.45,1.18,3.64,'red',true);
     for(const h of [1.57,2.55])box(s*2.917,h,23.55,.674,.151,3.87,'gold');
     for(let i=0;i<8;i++)box(s*2.917,2.069,21.958+i*.434,.497,.859,.113,'bronze');
+    for(const z of [21.94,24.69]){
+      const a=2+s*2.917;
+      for(const [lo,hi,r,t,m] of [[2.614,2.685,.215,.144,'bronze'],[2.685,2.81,.128,.182,ink],
+        [2.81,2.918,.182,.097,ink],[2.918,2.959,.102,.023,edge]])
+        k.pipe([a,Y+lo,z],[a,Y+hi,z],r,m,12,t);
+      k.ring(a,Y+2.789,z,.175,.014,edge);
+    }
     const x=2+s*3.61;
     solid(k,x,Y+.74,20.565,.442,1.48,.442,'bronze');
     for(const h of [.16,1.31,1.484])k.box(x,Y+h,20.565,.65,.11,.65,edge);

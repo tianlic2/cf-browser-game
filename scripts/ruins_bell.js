@@ -266,9 +266,10 @@ function boundaryStones(k){
     k.solid(x,.32+h/2,z,1.36,h,.56,'stone').walkable=false;
     for(const s of dirs){
       k.box(x,.32+h/2,z+s*.282,1.16,h-.16,.023,stain);
-      for(let i=0;i<5;i++){
-        const t=h*(.47+.21*Math.sin(17*i+z));
-        k.box(x+(i-2)*.182,h+.18-t/2,z+s*.296,.034,t,.013,'bronze');
+      for(const f of dirs){
+        k.box(x+.548*f,.32+h/2,z+s*.302,.043,h-.203,.052,'bronze');
+        k.box(x,.32+h/2+f*(h/2-.132),z+s*.297,1.105,.062,.051,'bronze');
+        k.box(x,.32+h/2+f*(h/2-.052),z+s*.289,1.272,.069,.076,'stone');
       }
     }
   }

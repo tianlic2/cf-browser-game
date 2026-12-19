@@ -223,7 +223,8 @@ export function recordVault(k,{lamp},flush){
           const u=x+.48*m;
           k.box(u,h+.224,37.804,.442,.341,.318,(i+m)%2?'wood':'dark');
           k.box(u,h+.224,37.637,.171,.094,.019,'bronze');
-          k.box(u,h+.224,37.619,.071,.024,.027,'gold');
+          k.box(u,h+.24,37.619,.091,.029,.027,'gold');
+          k.ring(u,h+.187,37.592,.041,.007,'bronze','z',8);
         }
       }
       k.hit(x,f+2.348,38.073,1.78,4.693,.798).walkable=false;
@@ -260,7 +261,14 @@ export function recordVault(k,{lamp},flush){
       const y=i*.43;
       box(y,.699,.542,.404,.104,(i+j)%2?'teal':'red');
       box(y,.761,.226,.126,.036,'bronze');
-      box(y,.794,.132,.048,.037,'gold');
+      box(y+.018,.794,.132,.048,.037,'gold');
+      for(const s of sides)box(y+s*.171,.762,.513,.016,.018,'bronze');
+      // A hinged bail hanging free below each label.
+      const point=t=>{
+        const u=.081*Math.cos(t),r=.811;
+        return [r*Math.sin(a)+u*Math.cos(a),y-.052-.072*Math.sin(t),r*Math.cos(a)-u*Math.sin(a)];
+      };
+      for(let n=0;n<6;n++)k.pipe(point(n*Math.PI/6),point((n+1)*Math.PI/6),.009,'gold',5);
     }
   }
   for(const s of sides)k.pipe([0,s*1.5,0],[0,s*1.591,0],.827,'bronze',16);

@@ -12,7 +12,7 @@ function fixed(k,...args){k.hit(...args).walkable=false;}
 
 // A sawn or fractured ashlar with independently spalled corners and a
 // narrow upper arris. Adjacent blocks share the same nominal course.
-function ashlar(k,x,y,z,w,h,d,mat,r,wear=.025){
+export function ashlar(k,x,y,z,w,h,d,mat,r,wear=.025){
   const a=w*.5,b=d*.5,edge=Math.min(wear,w*.2,d*.2,h*.26);
   const cut=()=>edge*r(.68,1.78);
   const corners=[[-a+cut(),-b],[-a,-b+cut()],[-a,b-cut()],[-a+cut(),b],
@@ -278,9 +278,22 @@ function rockwork(k,r){
     const courses=4+i%2;
     for(let j=0;j<courses;j++){
       const v=h/courses;
-      ashlar(k,x,-2.98+j*v,z,width,v,depth,[slate,vein,wet,soil][(i+j)%4],r,.117);
+      const shift=.071*(1+Math.sin(i*3+j*2.57));
+      ashlar(k,x-shift/2,-2.98+j*v,z,width-shift,v,depth,[slate,vein,wet,soil][(i+j)%4],r,.152);
     }
     outcrop(x,-2.99+h,z,width*.42,.31,depth*.41,vein);
+    // Split faces over the old joints. The live edge stays within the
+    // footprint of the collapsed shelf, away from the water crossing.
+    for(let n=0;n<8;n++){
+      const t=n/8,side=Math.sin(3.72*n+i)*.388;
+      const p=x+width/2-.106,z0=z+side;
+      const y=-2.98+t*h;
+      const facet=(u,v,d)=>[p+d,y+v,z0+u];
+      const poly=[facet(-.238,0,0),facet(-.142,.343,.006),facet(.173,.577,.038),
+        facet(.28,.151,.03),facet(.081,-.045,.006)];
+      const crest=facet(.024,.194,.123+.061*Math.sin(i+n));
+      for(let j=0;j<5;j++)k.face([poly[j],poly[(j+1)%5],crest],j===2&&n%3===0?wet:j%2?slate:vein);
+    }
   }
   // Separate the stream used for weathering from that of the wall roots.
   let seed=9017;
@@ -384,6 +397,13 @@ function seepage(grotto){
           vec4 grit=texture2D`)
         .replace('#include <metalnessmap_fragment>',`
           #include <metalnessmap_fragment>
+          float inWell=(1.-smoothstep(-.5,.03,loc.y))*smoothstep(-22.6,-20.1,loc.x);
+          float fissure=sin(13.*loc.y+7.4*seep.g+3.3*grit.r+1.9*loc.z);
+          vec3 schist=mix(vec3(.064,.085,.098),vec3(.282,.299,.277),.64*grit.r+.34*seep.g);
+          schist*=.39+.53*grit.r+.093*fissure;
+          diffuseColor.rgb=mix(diffuseColor.rgb,schist,inWell*.32);
+          float growth=smoothstep(.54,.697,seep.g*.47+grit.r*.53);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.046,.071,.024)*(.39+grit.a),growth*inWell*.59);
           float waterline=1.-smoothstep(-3.04,-2.56,loc.y+.23*(grit.g-.4)+.21*(seep.g-.48));
           float streak=smoothstep(.53,.71,grit.b*.66+seep.b*.34);
           float below=1.-smoothstep(-1.25,-.02,loc.y);
@@ -406,9 +426,11 @@ function seepage(grotto){
           float spill=penumbra*smoothstep(-21.53,-18.75,loc.x)*(1.-smoothstep(-18.,-14.2,loc.x));
           vec3 cool=vec3(.036,.173,.156)*max(0.,-wallN.y+.24)*waterline;
           reflectedLight.indirectSpecular*=1.-.69*below;
-          reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.32,.54,.58),below);
+          reflectedLight.indirectDiffuse*=mix(vec3(1.),vec3(.48,.66,.79),below);
           reflectedLight.indirectDiffuse+=diffuseColor.rgb*below*
-            (cool+vec3(.149,.34,.32)*spill*max(0.,wallN.y-wallN.x*.54));
+            (cool+vec3(.149,.34,.32)*spill*max(0.,wallN.y-wallN.x*.54)
+              +vec3(.32,.495,.519)*penumbra*smoothstep(-22.6,-20.1,loc.x)*(.4+.53*wallN.x+.29*wallN.y)
+              +vec3(.18,.254,.304)*smoothstep(-3.2,-.6,loc.y));
           reflectedLight.directDiffuse*=mix(vec3(1.),vec3(.57,.73,.82),below);
         `);
     };
@@ -501,10 +523,10 @@ function pool(root,r){
         vec3 reflection=mix(vec3(.022,.05,.046),vec3(.361,.519,.59),sky);
         // The opposite outcrop interrupts the skylight along the west bank.
         float ledge=p.y+ray.y*max(.0,p.x+20.18)/max(.025,-ray.x);
-        reflection=mix(reflection,vec3(.047,.058,.055),
+        reflection=mix(reflection,vec3(.068,.118,.129),
           smoothstep(.06,.34,-ray.x)*(1.-smoothstep(-1.43,-.51,ledge)));
         float fresnel=.082+.835*pow(1.-clamp(dot(n,eye),0.,1.),3.7);
-        float sun=pow(clamp(dot(ray,normalize(vec3(-.708,1.,.508))),0.,1.),332.)*sky;
+        float sun=pow(clamp(dot(ray,normalize(vec3(-45.,39.,-57.))),0.,1.),332.)*sky;
         vec3 bottom=mix(vec3(.012,.028,.026),vec3(.021,.078,.063),openSky(u+vec2(-2.2,1.58)));
         bottom*=.48+.52*smoothstep(-19.13,-18.21,u.x+tilt.y);
         float opacity=.58+.41*fresnel;

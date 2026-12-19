@@ -1,8 +1,8 @@
 // The archive is a shortcut under the maples. The through route below the
 // bridge remains open, including the old steps into the eastern hall door.
 import * as T from 'three';
-import {canopy,post} from './ruins_gate.js?v=palace-1';
-import {snapped,scree} from './ruins_wreckage.js?v=palace-1';
+import {canopy,post} from './ruins_gate.js?v=palace-2';
+import {snapped,scree} from './ruins_wreckage.js?v=palace-2';
 
 const ends=[-1,1], oak=['wood',0xd5af80], char=['wood',0x6e625b],
   clay=['red',0xb79b88], brass=['gold',0xb59668], paper=['plaster',0xf3d699];

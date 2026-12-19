@@ -1,6 +1,7 @@
 // The high eastern footway hangs on trestles mortised into the living rock.
 // The western outer court keeps the path centred on the old pine clear.
 import * as T from 'three';
+import {ashlar} from './ruins_grotto.js?v=palace-2';
 
 const pi=Math.PI, sides=[-1,1];
 const ash=['stone',0xd2d2c9], grey=['stone',0xa6ada4], shade=['stone',0x717974];
@@ -16,6 +17,8 @@ function block(k,x,y,z,w,h,d){
 // Broken battlements and truncated gate piers. Each remaining masonry
 // course supplies its own movement brush, including the staggered ends.
 export function ramparts(k){
+  let seed=124;
+  const chip=(a,b)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
   for(const [x,z,n,pier] of [[-22.14,-23.5,7,true],[-25.56,-22.16,3,false],
     [-24.87,-29.24,8,true],[-21.23,-29.23,4,false],[-17.42,-29.6,6,true],
     [-13.3,-29.74,2,false],[-13.97,-24.16,5,true],[-17.5,-22.92,3,false]]){
@@ -24,13 +27,14 @@ export function ramparts(k){
       const u=x+(pier?0:.143*i),y=.421*i+.21;
       const split=(i%2?.36:.59)*w;
       for(const [a,b] of [[0,split],[split,w]])
-        k.box(u+(a+b-w)/2,y,z,b-a-.009,.413,d,i%3===1?grey:i===n-1?wash:ash);
+        ashlar(k,u+(a+b-w)/2,y-.207,z,b-a-.009,.414,d,
+          i===n-1?wash:(i+Number(a>0))%3===1?grey:ash,chip,i===n-1?.114:.041);
       block(k,u,y,z,w,.42,d);
       if(pier&&i===1)k.box(x,y-.18,z,1.47,.11,1.36,shade);
     }
     for(let i=0;i<13;i++){
       const a=2.4*i,r=.07+.078*Math.sin(i*14)**2;
-      k.box(x+Math.sin(a)*1.06,.032,z+Math.cos(a)*.94,r*1.8,r*.68,r,i%3?grey:wash,a);
+      ashlar(k,x+Math.sin(a)*1.06,-.013,z+Math.cos(a)*.94,r*1.76,r*.79,r,i%3?grey:wash,chip,.034);
     }
   }
 }

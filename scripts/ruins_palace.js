@@ -1,15 +1,16 @@
 // Below the bell court, a split stair reaches the upper ambulatory or
 // the treasury. All distances are metres in the original estate frame.
 import * as T from 'three';
-import {indexMasonry} from './ruins_geometry.js?v=palace-1';
+import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {makeKit} from './foundry_kit.js';
-import {hallOptics} from './ruins_palace_optics.js?v=palace-1';
-import {palaceLight} from './ruins_palace_light.js?v=palace-1';
-import {throne} from './ruins_regalia.js?v=palace-1';
-import {treasury} from './ruins_palace_treasury.js?v=palace-1';
-import {palaceCanopy} from './ruins_palace_canopy.js?v=palace-1';
-import {palaceWalls} from './ruins_palace_walls.js?v=palace-1';
-import {palaceGallery,inlay,returnGate,recordVault} from './ruins_palace_gallery.js?v=palace-1';
+import {palaceRelief} from './ruins_relief.js?v=palace-2';
+import {hallOptics} from './ruins_palace_optics.js?v=palace-2';
+import {palaceLight} from './ruins_palace_light.js?v=palace-2';
+import {throne} from './ruins_regalia.js?v=palace-2';
+import {treasury} from './ruins_palace_treasury.js?v=palace-2';
+import {palaceCanopy} from './ruins_palace_canopy.js?v=palace-2';
+import {palaceWalls} from './ruins_palace_walls.js?v=palace-2';
+import {palaceGallery,inlay,returnGate,recordVault} from './ruins_palace_gallery.js?v=palace-2';
 
 const low=-16.2, high=-11.52, mid=-6.3, sill=-3.06;
 const shale=['stone',0x736e69],stone=['stone',0xcfc5b1],ivory=['stone',0xfff2d4];
@@ -256,25 +257,18 @@ function shell(k,m){
   gate(k,2,32.91,low,3.88,1.985);
 }
 
-export function buildPalace(root,materials,colliders,obstacles,dragons){
+export function buildPalace(root,materials,colliders,obstacles,sheets){
   const group=new T.Group();group.name='ruins-palace';root.add(group);
   const start=colliders.length;
   const light=palaceLight(materials);
-  dragons.colorSpace=T.SRGBColorSpace;dragons.anisotropy=4;
-  light.palette.dragon=new T.MeshBasicMaterial({name:'dragon',map:dragons,color:0xe8d3bb,
-    side:T.DoubleSide,fog:false,toneMapped:false});
+  // Keep the solid back beneath the sculpted surface.
+  light.palette.dragon=light.palette.red;
   const k=makeKit(group,light.palette,colliders,obstacles,[]),m=masonry(k);
   function flush(name){
     const part=k.flush(name,true,indexMasonry);part.name='ruins-'+name;
     for(const mesh of part.children){
       mesh.castShadow=false;
       const key=mesh.material.name;
-      if(key==='dragon'){
-        const {position,uv}=mesh.geometry.attributes;
-        const {min,max}=new T.Box3().setFromBufferAttribute(position);
-        for(let i=0;i<uv.count;i++)uv.setXY(i,(max.x-position.getX(i))/(max.x-min.x),
-          (position.getY(i)-min.y)/(max.y-min.y));
-      }
       mesh.userData.impactSurface=['red','wood','dark','teal','dragon'].includes(key)?'wood':
         ['bronze','gold','lamp'].includes(key)?'metal':'stone';
     }
@@ -290,6 +284,7 @@ export function buildPalace(root,materials,colliders,obstacles,dragons){
   palaceCanopy(k);const canopy=flush('palace-coffer');
   treasury(k);const vault=flush('treasury');
   throne(k,m);const seat=flush('throne');
+  palaceRelief(sheets,walls,vault,seat,obstacles);
   const deep=[shellPart,hall,walls,canopy,vault,seat,wheel,group.getObjectByName('ruins-lamps')];
   const lighting=light.finish(group,m.fixtures,colliders.slice(start));
   const update=(t,camera)=>{

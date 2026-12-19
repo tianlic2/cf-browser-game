@@ -24,8 +24,10 @@ assets/hud/FieldMono.woff
 assets/hud/FieldNine.woff
 assets/impact-marks/pigment.png
 assets/impact-marks/surface.png
+assets/lingyin/palace-bronze.webp
 assets/lingyin/palace-dragons.webp
 assets/lingyin/palace-landscape.webp
+assets/lingyin/palace-procession.webp
 assets/lingyin/runtime-textures/forest-atlas.webp
 assets/lingyin/temple-textures/courtyard-albedo.webp
 assets/lingyin/temple-textures/courtyard-normal.webp
@@ -285,6 +287,7 @@ scripts/public_weapons.js
 scripts/render_budget.js
 scripts/ruins_bell.js
 scripts/ruins_court.js
+scripts/ruins_dawn.js
 scripts/ruins_daylight.js
 scripts/ruins_events.js
 scripts/ruins_finish.js
@@ -307,6 +310,7 @@ scripts/ruins_palace_visibility.js
 scripts/ruins_palace_walls.js
 scripts/ruins_rafters.js
 scripts/ruins_regalia.js
+scripts/ruins_relief.js
 scripts/ruins_sanctum.js
 scripts/ruins_wreckage.js
 scripts/scar_light.js

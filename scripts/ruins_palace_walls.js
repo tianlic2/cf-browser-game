@@ -193,39 +193,14 @@ function archive(w,seed){
   }
 }
 
-// A campaign frieze in each upper bay. Bronze troops and standards
-// stand in front of the mountains, with crenellations in the foreground.
+// Recess the carved stone below the painted mountains. The inset panel
+// and its ray surface are built in palaceRelief with the same bay centres.
 function campaign(w,seed){
   landscape(w,seed,true);
-  const {k,p,box}=w;
-  const facing=seed%2?1:-1;
-  const stone=['stone',0x778886];
-  for(let i=-3;i<=3;i++){
-    const x=i*.681,base=1.456+.075*Math.sin(seed+i);
-    const pt=(u,v,d=.237)=>p(x+u*facing,base+v,d);
-    const coat=(seed+i)%3?'bronze':clay;
-    k.beam(pt(.213,.11),pt(.329,2.26),.034,.038,ochre);
-    k.face([pt(.329,2.53),pt(.256,2.2),pt(.406,2.2)],rim);
-    for(const sign of sides){
-      k.beam(pt(sign*.151,.024),pt(sign*.072,.51),.103,.088,shadow);
-      k.beam(pt(sign*.127,.97),pt(sign*.247,.736),.091,.093,coat);
-    }
-    k.beam(pt(.247,.736),pt(.262,.979),.081,.083,rim);
-    k.face([pt(-.218,.413),pt(.218,.413),pt(.157,1.034),pt(-.157,1.034)],coat);
-    k.pipe(pt(0,1.024),pt(0,1.267),.113,umber,8,.126);
-    k.pipe(pt(0,1.237),pt(0,1.42),.176,ochre,8,.037);
-    for(let j=0;j<5;j++)box(x,base+.507+j*.1,.262,.32-j*.017,.023,.068,ochre);
-    if((i+seed)%3===0){
-      const h=2.82+noise(i+seed)*.69;
-      k.beam(pt(-.263,.09,.18),pt(-.263,h,.18),.056,.042,ochre);
-      for(let j=0;j<8;j++){
-        const flag=(t,v)=>pt(-.263+t*.983,h-.1+Math.sin(t*7)*.081-t*.146-v*(.558-.29*t),.183);
-        k.face([flag(j/8,0),flag((j+1)/8,0),flag((j+1)/8,1),flag(j/8,1)],clay);
-      }
-    }
-  }
-  box(0,1.238,.224,5.411,.323,.166,stone);
-  for(let j=-6;j<=6;j++)box(j*.422,1.459,.248,.279,.136,.172,stone);
+  if(seed%2)return;
+  w.box(0,3.108,.167,5.32,3.53,.089,lapis);
+  w.border(0,3.108,5.52,3.71,[[0,.122],[.032,.255,umber],[.064,.289,rim],[.119,.214,soot]]);
+  for(const s of sides)w.box(0,3.108+1.91*s,.184,5.394,.082,.181,ochre);
 }
 
 export function palaceWalls(k){

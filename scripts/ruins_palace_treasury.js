@@ -1,5 +1,5 @@
 // West treasury, with cut-stone fretwork and four suspended lamps.
-import {squareDing} from './ruins_regalia.js?v=palace-1';
+import {squareDing} from './ruins_regalia.js?v=palace-2';
 const x=-21.8,z=13.19,floor=-16.2;
 const {sin,cos,PI}=Math,turn=2*PI,step=PI/4;
 const brass=['gold',0xc09064],gold=['gold',0xffefc8],ink=['teal',0x48636e],

@@ -1,8 +1,8 @@
-import {squareDing} from './ruins_regalia.js?v=palace-1';
+import {squareDing} from './ruins_regalia.js?v=palace-2';
 // The east walk has lost the middle roof bays. Its southern gable
 // came down outwards when the column at the garden end split.
-import {post,canopy} from './ruins_gate.js?v=palace-1';
-import {scree,slipped,snapped} from './ruins_wreckage.js?v=palace-1';
+import {post,canopy} from './ruins_gate.js?v=palace-2';
+import {scree,slipped,snapped} from './ruins_wreckage.js?v=palace-2';
 const signs=[-1,1],pi=Math.PI;
 const ash=['wood',0xbdb5a4],grey=['stone',0xbcb8a5],green=['bronze',0x91b59a];
 const fixed=(k,...args)=>{const b=k.hit(...args);b.walkable=false;return b;};

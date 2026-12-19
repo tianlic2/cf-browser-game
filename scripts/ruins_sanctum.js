@@ -1,7 +1,7 @@
 // A broken double-eaved hall. Axis +Z faces the gate. All stonework and
 // support surfaces are expressed in metres above the lower courtyard.
 import * as T from 'three';
-import {hallRafters} from './ruins_rafters.js?v=palace-1';
+import {hallRafters} from './ruins_rafters.js?v=palace-2';
 
 const centre=-14, floor=1.28, sides=[-1,1], pi=Math.PI;
 const slate=['stone',0xa5a293], ash=['wood',0x8d8273], lacquer=['red',0xb99e8f];
@@ -596,7 +596,12 @@ async function landscapeScreen(k,root){
       k.box(x+side*.343,y,plane+.083,.015,2.56,.016,'gold');
       k.box(x,y+side*1.366,plane,.76,.196,.209,'red');
       k.box(x,y+side*1.251,plane+.086,.71,.026,.034,'gold');
-      for(let j=-2;j<=2;j++)k.box(x+j*.14,y+side*1.376,plane+.107,.073,.065,.015,brass);
+      for(const t of sides){
+        const u=x+.373*t;
+        for(const h of [.886,1.055])k.pipe([u,y+side*h,plane+.108],
+          [u,y+side*(h+.142),plane+.108],.021,brass,8);
+        k.box(x+t*.311,y+side*1.224,plane+.101,.065,.073,.011,'gold');
+      }
     }
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
       positions.push(x+(a-.5)*.696,y+(b-.5)*2.522,plane+.08);
@@ -606,7 +611,18 @@ async function landscapeScreen(k,root){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();
-  const art=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.69,emissiveMap:tex,emissive:0xffffff,emissiveIntensity:.27}));
+  const art=new T.Mesh(g,new T.MeshStandardMaterial({map:tex,roughness:.78,color:0xffdfa5,emissiveMap:tex,emissive:0xffc580,emissiveIntensity:.39}));
+  art.material.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      vec2 inset=abs(fract(vMapUv*vec2(6.,1.))-.5);
+      float rim=smoothstep(.29,.51,max(inset.x,inset.y));
+      float silk=.74+.24*cos(vMapUv.x*6.28-3.1)+.056*cos(vMapUv.x*75.4);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.34,.55,.11)))*vec3(1.1,.87,.58),.51);
+      diffuseColor.rgb*=silk*(1.-.36*rim);
+      totalEmissiveRadiance*=1.21*silk*(1.-.58*rim);
+    `);
+  };
   art.name='ruins-landscape';art.receiveShadow=true;root.add(art);
 }
 

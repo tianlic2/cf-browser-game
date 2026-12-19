@@ -52,7 +52,7 @@ async function sprays(){
       }
     }
     g.closePath();
-    const colors=maple?['#ac4223','#c44d20','#db5720','#ea7326','#ed962b','#9b3020']:
+    const colors=maple?['#99201e','#cb3020','#d63114','#ec5022','#ed792b','#a91c13']:
       ['#b87418','#deb029','#f9cc38','#dfa526','#f3bf26','#f5dc5e','#e49b25'];
     g.fillStyle=colors[Math.floor(r()*colors.length)];g.fill();
     if(detail){
@@ -281,6 +281,26 @@ function grove(forest,wood,crown,distant,contact){
     }
   }
   for(const t of trees)tree(...t);
+  // Low, wind-bent bough over the western edge of the processional walk.
+  // Grow the shoots from one continuous limb, above head and weapon height.
+  const pick=stream(731);
+  const branch=[V(-8.55,3.09,7.8),V(-7.88,4.25,6.19),V(-7.94,4.56,4.89),
+    V(-6.3,5.28,3.51),V(-5.72,5.4,1.77),V(-4.64,5.8,.2),V(-4.28,5.88,-1.25)];
+  wood.bough(branch,[.33,.278,.208,.157,.098,.058,.012],11,bark);
+  for(let i=0;i<(branch.length-2)*4;i++){
+    const j=1+Math.floor(i/4);
+    const a=branch[j].clone().lerp(branch[j+1],(i%4)*.25);
+    const reach=pick(1.23,2.8)*(i%2?1:-1);
+    const b=a.clone().add(V(reach*.53,pick(.02,.84),pick(-.82,.26)));
+    const c=b.clone().add(V(reach*.47,pick(-.68,.7),pick(-1.22,-.25)));
+    wood.bough([a,b,c],[.065,.041,.005],5,bark);
+    for(let k=0;k<12;k++){
+      const angle=pick(0,TAU),size=pick(.59,1.42),t=pick(.06,1.03);
+      const p=b.clone().lerp(c,t).add(polar(angle,pick(.05,.66),pick(-.2,.23)));
+      crown.card(p,polar(angle+1.57,size),polar(angle,size*.68,pick(-1.2,.88)),
+        k%3,polar(angle,.39,.83).normalize(),new T.Color(1.18,.814,.52),.69);
+    }
+  }
   for(const s of [-1,1])for(const east of [false,true]){
     const edge=east?39:28;
     for(let u=-edge;u<edge;u+=r(4.1,8.5)){
@@ -332,19 +352,20 @@ function mountains(root){
   const points=[],rgb=[],uv=[],indices=[],rings=360;
   for(let layer=0;layer<3;layer++){
     const start=points.length/3;
-    const color=C([0x758b7b,0x637376,0x6d808a][layer]);
-    const mist=C([0xc4c8b0,0xbdc2b7,0xbfc4bf][layer]);
+    const color=C([0x314458,0x43596a,0x526577][layer]);
+    const mist=C([0xb9cedf,0xb7c7da,0xd5daed][layer]);
     const distance=[70,92,119][layer],p=layer*2.58;
     for(let i=0;i<=rings;i++){
       const a=TAU*i/rings;
       const slope=.084*Math.sin(3*a+p)+.057*Math.cos(7*a-p)+.027*Math.sin(14*a-p)
         +.015*Math.cos(29*a+p)+.008*Math.sin(57*a+p)+.004*Math.cos(89*a);
-      const h=distance*(.231+.129*layer+.053*Math.sin(a)+slope);
+      const h=distance*(.293+.147*layer+.053*Math.sin(a)+slope);
       const d=distance*(1+.058*Math.cos(6*a+p)+.021*Math.cos(16*a+p));
       for(let j=0;j<=4;j++){
         const t=j/4;
         const v=polar(a,d*(.885+.12*t+.032*Math.sin(11*a+t*7)),h*t-4*(1-t));
-        const mistDepth=(1-t)**2*(.59+.17*Math.sin(5*a+p));
+        const mistDepth=(1-t)**1.48*(.63+.24*Math.sin(5*a+p))
+          +.21*Math.exp(-36*(t-.54+.136*Math.sin(11*a+p))**2);
         const modulation=.85+.14*Math.sin(8*a+p)+.073*Math.cos(25*a-t*3);
         const tint=color.clone().multiplyScalar(modulation).lerp(mist,mistDepth);
         points.push(v.x,v.y,v.z);rgb.push(tint.r,tint.g,tint.b);
@@ -365,8 +386,8 @@ function mountains(root){
   mass.material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
       #if defined( USE_FOG ) && defined( FOG_EXP2 )
-      float hillAir=1.-exp(-fogDensity*fogDensity*.41*vFogDepth*vFogDepth);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.795,.827,.819),hillAir*.88);
+      float hillAir=1.-exp(-fogDensity*fogDensity*.205*vFogDepth*vFogDepth);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.744,.807,.898),hillAir*.92);
       #endif`);
   };
   mass.name='ruins-mountain-ridges';root.add(mass);
@@ -474,6 +495,16 @@ function garden(colliders,shrubs,litter,contact,fall,blades){
     }
   }
   regrowth(free,shrubs,blades,contact,leaf,clumps);
+  // Leaves caught against stair nosings and along the edge of the puddles.
+  for(let i=0;i<380;i++){
+    const x=r(-3.83,3.83),z=(i%5)*2-2.97+.32*x+.59*Math.sin(x*2.3)+r(-.58,.58);
+    leaf(x,z,r()<.51-.09*x?12:14,r(.73,1.5));
+  }
+  for(let i=0;i<196;i++){
+    const j=i%8,x=(i%3?1:-1)*r(.38,3.65),a=r(0,TAU),s=r(.109,.205);
+    const pos=V(x,.16*(j+1)+r(.007,.013),-4-.4*j+r(-.122,.069));
+    litter.card(pos,polar(a,s),polar(a+1.57,s,.005),r()<.48?12:14,up,white,.78);
+  }
 }
 
 // The outer drifts fill the old beds. At the edges the plants trail off
@@ -688,7 +719,7 @@ export async function plantForest(root,colliders){
     `);
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
-      .replace('#include <opaque_fragment>', 'outgoingLight+=.089*diffuseColor.rgb;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight+=vec3(.21,.143,.09)*diffuseColor.rgb;\n#include <opaque_fragment>');
   };
   leaf.customProgramCacheKey=()=> 'ruins-foliage';
   crown.attach(woodland,leaf,'canopy',true);

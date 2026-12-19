@@ -8,12 +8,6 @@ export const eventKey = (spec, event) => spec.id+':'+event;
 export const weaponSpec = id => (id==='cfv_m4a1'||id==='cfv_deagle')
   ? CF_VANILLA.find(spec => spec.id===id) : null;
 
-export const SHIP_STEPS = {
-  ship_steel: variants('steps/steel'),
-  ship_wood: variants('steps/wood'),
-  ship_wet: variants('steps/wet'),
-};
-
 export const SAMPLES = {
   cf_ak_fire:variants('arms/ak_shot'),
   cf_ak_out:wav('arms/ak_release'),

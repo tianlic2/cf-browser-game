@@ -1,12 +1,9 @@
 {
-  "name": "crossfire-browser-local",
+  "name": "undertow-frostfall",
   "private": true,
-  "type": "module",
   "scripts": {
-    "multiplayer:server": "node server/multiplayer-server.mjs",
-    "test:multiplayer": "node tools/test_multiplayer_server.mjs"
+    "serve": "python3 -m http.server 8017 --bind 127.0.0.1",
+    "test": "node tools/test_public_deploy_boundary.mjs && node tools/test_modern_shell.mjs && node tools/test_ruins_wards.mjs"
   },
-  "dependencies": {
-    "ws": "^8.18.3"
-  }
+  "type": "module"
 }

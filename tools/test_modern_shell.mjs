@@ -3,49 +3,51 @@ import { readFile, stat } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = (path) => readFile(new URL(path, root), 'utf8');
-const [html, css, bootCss, main, audio, lobby, multiplayer] = await Promise.all([
+const [html, css, bootCss, main, audio, lobby] = await Promise.all([
   read('index.html'), read('styles/game.css'), read('styles/boot.css'),
-  read('scripts/main.js'), read('scripts/audio.js'), read('scripts/lobby.js'), read('scripts/multiplayer.js'),
+  read('scripts/main.js'), read('scripts/audio.js'), read('scripts/lobby.js'),
 ]);
 
-assert.match(html, /<title>CrossFire<\/title>/);
-assert.match(html, /class="lobby-title">CrossFire<\/h1>/);
-assert.match(html, /class="lobby-logo"[^>]*>CF<\/span>/);
-assert.match(html, /SYSTEM DEPLOYMENT/);
-assert.match(html, /<h1>正在进入大厅<\/h1>/);
-assert.match(html, /团队竞技 · 经典生化 · 训练模式/);
+assert.match(html, /<title>暗潮行动 · UNDERTOW<\/title>/);
+assert.match(html, /class="lobby-id">[\s\S]*?aria-label="暗潮行动 UNDERTOW"/);
+assert.match(html, /class="ops-title">UNDERTOW<\/h1>/);
+assert.match(html, /class="ops-kicker">暗潮行动<\/p>/);
+assert.match(html, /正在进入大厅/);
+assert.doesNotMatch(html, /id="(?:mapSelect|modeSelect|opsInvite)"/);
+assert.match(html, /class="ops-mission">[\s\S]*?团队竞技/);
+assert.match(html, /id="lobbyMapName">霜林荒寺<\/h2>/);
+const locations = html.match(/<section class="ops-locations">([\s\S]*?)<\/section>/)?.[1];
+assert.ok(locations, 'lobby includes the battlefield brief');
+assert.equal(locations.match(/<img\b/g)?.length, 1, 'one battlefield poster');
+assert.match(locations, /src="\.\/assets\/map-posters\/ruins\.jpg"/);
+assert.match(locations, /class="ops-tactics">[\s\S]*?<p>[\s\S]*?护盾/);
+const skin = await read('styles/operations.css');
+assert.match(skin, /ops-word\.svg/);
+assert.match(skin, /ops-mark\.svg/);
+assert.match(await read('assets/ui/field/ops-word.svg'), /aria-label="UNDERTOW"/);
 assert.match(html, /id="mapLoadScreen"[\s\S]*id="mapLoadName"[\s\S]*id="mapLoadProgress"/,
   'selected map gets its own loading screen');
-assert.doesNotMatch(main.slice(main.indexOf('async function init()')), /await build(?:Classic|Blacktown|Bio|Lingyin)Map/,
-  'initial boot never constructs a map');
-for (const id of ['transport', 'blacktown', 'lingyin']) {
-  const poster = id === 'lingyin' ? 'lingyin-layout-v2' : id;
-  assert.match(main, new RegExp(`(?:${id}): \\{ name: '[^']+', poster: '\\./assets/map-posters/${poster}\\.jpg'`));
-  assert.ok((await stat(new URL(`assets/map-posters/${poster}.jpg`, root))).size > 100_000,
-    `${id} has a real local loading image`);
-}
-assert.ok((await stat(new URL('assets/map-posters/lingyin-layout-v2.jpg', root))).size < 600_000,
-  'new Lingyin loading artwork stays below the original loading-image byte budget');
-assert.match(main, /await image\.decode\(\)[\s\S]*await prepareSelectedMap\(id/,
+assert.match(main, /const MAP_ID = 'ruins'/);
+assert.match(main, /name: '霜林荒寺', poster: '\.\/assets\/map-posters\/ruins\.jpg'/);
+assert.match(main, /await import\('\.\/ruins_map\.js/);
+assert.ok((await stat(new URL('assets/map-posters/ruins.jpg', root))).size > 100_000,
+  'the temple has a local loading image');
+assert.match(main, /await image\.decode\(\)[\s\S]*?await prepareMap\(/,
   'poster is decoded before deferred map construction');
-assert.match(main, /selectedMapId = button\.dataset\.map;[\s\S]*updateMapChoiceUi\(\)/,
-  'map selection only changes lobby state');
-assert.doesNotMatch(html + lobby, /战术突击|TACTICAL STRIKE|TACTICAL ASSAULT/,
-  'player-facing branding uses CrossFire everywhere');
+assert.doesNotMatch(html + lobby, /crossfire|穿越火线|战术突击|TACTICAL STRIKE|TACTICAL ASSAULT/i,
+  'player-facing branding uses the current title');
 
 for (const id of [
   'nicknameGate', 'nicknameInput', 'nicknameEnter', 'lobbyNickname', 'modernPlayerName',
   'hudMuteBtn', 'hudFullscreenBtn', 'hudPauseBtn', 'hudSession',
-  'hudBackpackBtn', 'hudChatBtn',
+  'hudBackpackBtn', 'hudChatBtn', 'enemyMinus', 'enemyCountVal', 'enemyPlus', 'mlDiff',
+  'opsMembers', 'opsRoster', 'roomEnemyList', 'roomPlayerList', 'opsChat', 'roomChatLog', 'roomChatInput',
+  'opsLoadout', 'renameNicknameBtn', 'nicknameCancel',
 ]) assert.match(html, new RegExp(`id="${id}"`), `modern shell contains #${id}`);
 
-assert.match(html, /id="onlineRoomCode"[\s\S]*id="onlineServerUrl"[\s\S]*id="onlineCreateBtn"/,
-  'modern room exposes public room creation and join controls');
-assert.match(multiplayer, /class MultiplayerClient[\s\S]*sendState[\s\S]*shoot/,
-  'browser client exposes state and authoritative-shot transport');
 assert.match(html, /styles\/game\.css\?v=[a-z0-9-]+/i,
   'modern shell CSS has a cache-busting version');
-assert.match(html, /styles\/boot\.css\?v=deferred-map-loading-/,
+assert.match(html, /styles\/boot\.css\?v=[a-z0-9-]+/,
   'deployment CSS has a cache-busting version');
 
 assert.match(css, /#menu\.lobby[\s\S]*modern-room-grid[\s\S]*\.hud-utility/,
@@ -63,18 +65,18 @@ assert.match(main, /localStorage\.getItem\("tactical\.nickname"\)/,
   'nickname is restored locally');
 assert.match(main, /localStorage\.setItem\("tactical\.nickname", clean\)/,
   'nickname is persisted locally');
-assert.match(main, /debugAutoStart[\s\S]*VIEWMODEL_TUNER_ACTIVE/,
-  'automated gameplay and viewmodel QA bypass the first-run gate');
+assert.match(main, /shellParams\.get\("debugAutoStart"\) === "1"/,
+  'automated gameplay can bypass the first-run gate');
 assert.match(main, /bindHudAction\("hudBackpackBtn", \(\) => toggleBackpack\(\)\)/);
 assert.match(main, /bindHudAction\("hudChatBtn", \(\) => chat\.open\(\)\)/);
 assert.match(main, /bindHudAction\("hudPauseBtn", \(\) => \{[\s\S]*?openGameMenu\(\);\s*toggleMatchPause\(\);/);
 assert.match(main, /sfx\.setMuted\(!sfx\.muted\)/);
 assert.match(main, /requestFullscreen\(\)/);
-assert.match(main, /房间 \$\{multiplayer\.room\}[\s\S]*'本地'/,
-  'HUD distinguishes public-room and local sessions');
+assert.match(main, /const modeLabel = '团队竞技'[\s\S]*?hudSession\.textContent = '本地 · ' \+ modeLabel/,
+  'HUD identifies local team deathmatch');
 assert.match(audio, /setMuted\(muted\)[\s\S]*setTargetAtTime/,
   'mute control changes the real audio buses');
 assert.match(lobby, /play: "大厅"[\s\S]*arsenal: "武器图鉴"[\s\S]*storage: "仓库"/,
   'navigation labels match the modern lobby');
 
-console.log('PASS: modern lobby, public-room controls, deployment screen, match HUD, nickname flow, and functional HUD controls.');
+console.log('PASS: Frostfall Temple team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');

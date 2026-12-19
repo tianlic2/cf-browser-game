@@ -1,6 +1,6 @@
 // Run with node tools/test_enemy_tracer_visibility_browser.mjs. Routes the
 // isolated browser to the workspace. No server or current player is involved.
-const {chromium}=await import(process.env.CF_PLAYWRIGHT||'../lingyin-map/node_modules/playwright-core/index.mjs');
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 import {fileURLToPath} from 'node:url';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
@@ -25,13 +25,13 @@ try{
  const mime={'.svg':'image/svg+xml','.woff':'font/woff','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
- await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugMap=transport&debugMode=tdm');
- await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:180000});
+ await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugMap=ruins&debugMode=tdm');
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='ruins' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:180000});
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);document.getElementById('viewport').requestPointerLock();});
  await p.waitForTimeout(900);
  await p.evaluate(()=>__tactical.pause());
  const checks={map:await p.evaluate(()=>__tactical.mapState().id)};
- assert.equal(checks.map,'transport');
+ assert.equal(checks.map,'ruins');
  await p.evaluate(()=>{
    const t=__tactical,T=t.THREE,cam=t.camera,r=t.renderer,V=T.Vector3;
    t.player.pos.set(7,.0254,-15);t.player.vel.set(0,0,0);
@@ -131,6 +131,6 @@ try{
  }
  assert.equal(checks['npc-clear'].shots.length,0);
  assert.equal(await p.evaluate(()=>__tactical.loopErrors()),0);
- console.log('PASS transport muzzle, clipped pass, exposure and GPU visibility');
+ console.log('PASS ruins muzzle, clipped pass, exposure and GPU visibility');
 }finally{await Promise.all(browser.contexts().map(c=>c.close()));await browser.close()}
 

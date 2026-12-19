@@ -16,8 +16,7 @@ const retained = [
 const js = await read('preview/npc-motion.js');
 const unity = await read('preview/unity-skin-motion.js');
 const html = await read('preview/npc-motion.html');
-const game = [await read('scripts/main.js'), await read('scripts/enemies.js'),
-  await read('scripts/bio_mode.js')].join('\n');
+const game = [await read('scripts/main.js'), await read('scripts/enemies.js')].join('\n');
 
 for (const file of retained) {
   assert.ok((await stat(new URL(`assets/preview/human_soldier/${file}`, root))).size > 30_000);

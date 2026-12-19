@@ -3,14 +3,15 @@
 import {readFile, writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve, extname} from 'node:path';
-import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_CORE ?
-  pathToFileURL(resolve(process.env.PLAYWRIGHT_CORE)) : 'playwright-core');
+const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
+assert.equal(entries.length,90);
+assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
+  Array.from({length:6},(_,i)=>'steps/stone_'+(i+1)+'.wav'));
 for (const [file,info] of entries) {
   const bytes=await readFile('audio/original/'+file);
   assert.equal(bytes.length, info.bytes);
@@ -40,8 +41,7 @@ try {
   await page.goto(base);
   const stats=await page.evaluate(async bank=>{
     const {SFX}=await import('./scripts/audio.js');
-    const {createTransportStormAudio}=await import('./scripts/transport_weather.js');
-    const {SAMPLES, SHIP_STEPS}=await import('./scripts/original_audio_bank.js');
+    const {SAMPLES}=await import('./scripts/original_audio_bank.js');
     const s=new SFX();
     window.s=s;
     s.setMuted(true);
@@ -51,14 +51,14 @@ try {
       const p=dec.apply(this,args);
       p.then(b=>loaded.push(b));return p;
     };
-    await Promise.all([s.preload(),s.preload(),s.preloadShipSteps()]);
+    await Promise.all([s.preload(),s.preload()]);
     const state=s.audioState();
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===90,'unexpected decodes');
     const peaks=[];
-    for(const [id,files] of Object.entries({...SAMPLES,...SHIP_STEPS})){
+    for(const [id,files] of Object.entries(SAMPLES)){
       const list=s._buffers.get(id);
       test(list.length===files.length,id+' variants');
       for (const b of list) {
@@ -101,7 +101,6 @@ try {
       stereo.push(energy);
       test(energy[Number(x>0)]>1.15*energy[Number(x<0)],'direction '+x+' '+energy);
     }
-    window.weather=createTransportStormAudio();
     return {loaded:state.loadedStems,slots:state.loaded.length,
       peakRange:[Math.min(...peaks),Math.max(...peaks)],stereo};
   },bank);
@@ -145,30 +144,10 @@ try {
     event(()=>s.smokeHiss(),'cf_grenade_smoke');
     for(const kind of ['click','switch','open','close'])event(()=>s.ui(kind),'ui_'+kind);
     for(const f of ['headshot','headshotKill','kill','hurt','scopeIn','scopeOut','empty'])event(()=>s[f]());
-    for(const kind of ['wood','dry-steel','wet-steel','canvas'])event(()=>s.shipStep(kind,1,false));
+    check(event(()=>s.footstep(),'step').kind==='player','local footstep');
+    check(event(()=>s.footstep(2,1,-5),'step').kind==='enemy','spatial footstep');
     for(let n=2;n<=8;n++)event(()=>s.streak(n),'cf_streak_'+n);
     check(!s.streak(9),'streak cap');
-    const decoded=[];
-    const decode=AudioContext.prototype.decodeAudioData;
-    AudioContext.prototype.decodeAudioData=function(...args){
-      const p=decode.apply(this,args);p.then(b=>decoded.push(b));return p;
-    };
-    for(let i=0;i<150&&decoded.length!==2;i++){
-      weather.update(s,false,{x:0,y:1.6,z:0});
-      await new Promise(r=>setTimeout(r,25));
-    }
-    check(decoded.length===2,'weather decodes');
-    weather.update(s,false,{x:0,y:1.6,z:0});
-    weather.impact(s,{x:0,y:1,z:1,kind:1,phase:.8});
-    weather.impact(s,{x:0,y:1,z:1,kind:2,phase:.8});
-    weather.stop();
-    const taps=decoded.find(b=>b.numberOfChannels===1);
-    const rain=decoded.find(b=>b.numberOfChannels===2);
-    check(taps.duration>=1.9199&&Math.abs(rain.duration-15)<.025,'weather durations');
-    const a=taps.getChannelData(0);
-    const peaks=Array.from({length:12},(_,i)=>Math.max(...a.slice(i*a.length/12,(i+1)*a.length/12)));
-    check(peaks.every(p=>p>.01&&p<.18),'tap cells');
-    result.weather={duration:rain.duration,impacts:peaks.length};
     return result;
   });
   await page.waitForFunction(()=>s.audioState().voices===0,null,{timeout:6000});

@@ -1,4 +1,4 @@
-const {chromium}=await import(process.env.CF_PLAYWRIGHT||'../lingyin-map/node_modules/playwright-core/index.mjs');
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
@@ -28,8 +28,8 @@ try{
  const mime={'.svg':'image/svg+xml','.woff':'font/woff','.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
- await p.goto('https://tianlic2.github.io/cf-browser-game/?debug&debugAutoStart=1&debugMap=transport&debugMode=tdm');
- await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
+ await p.goto('https://tianlic2.github.io/cf-browser-game/?debug&debugAutoStart=1&debugMap=ruins&debugMode=tdm');
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='ruins' && __tactical.mapState().navNodes>0&&__tactical.gameMenuState().state==='playing',null,{polling:150,timeout:120000});
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);document.getElementById('viewport').requestPointerLock();});
  await p.waitForTimeout(900);
  await p.evaluate(()=>__tactical.pause());

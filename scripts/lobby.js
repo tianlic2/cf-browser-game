@@ -28,31 +28,26 @@ const KEYBINDS = [
   { keys: ["W", "A", "S", "D"], label: "移动（默认奔跑）" },
   { keys: ["Shift"], label: "静步潜行（不触发脚步声）" },
   { keys: ["Ctrl"], label: "按住下蹲" },
-  { keys: ["Space"], label: "跳跃（落地瞬间再按可连跳）" },
+  { keys: ["Space"], label: "跳跃" },
   { keys: ["鼠标左键"], label: "开火 / 按住拉环、松开投掷" },
-  { keys: ["鼠标右键"], label: "开镜（狙击枪）· 巡卫战斧重击 · 炫金雷神枪托" },
+  { keys: ["鼠标右键"], label: "开镜或近战重击" },
   { keys: ["V"], label: "开镜（备用键）" },
   { keys: ["R"], label: "换弹" },
   { keys: ["1"], label: "切换到主武器" },
   { keys: ["2"], label: "切换到副武器" },
-  { keys: ["3"], label: "切换到巡卫战斧" },
+  { keys: ["3"], label: "切换到近战武器" },
   { keys: ["4"], label: "循环切换手雷 / 闪光弹 / 烟雾弹" },
   { keys: ["Q"], label: "切回上一把武器（与当前武器往返切换）" },
-  { keys: ["Z"], label: "特殊技：战术跃进（双充能）" },
-  { keys: ["X"], label: "特殊技：部署折叠掩体" },
-  { keys: ["C"], label: "绝招：超限状态" },
+  { keys: ["Z"], label: "开启或关闭飞行" },
+  { keys: ["X"], label: "按住预览折叠掩体，松开部署" },
+  { keys: ["C"], label: "按住瞄准落点，松开投放禁闭笼" },
   { keys: ["Esc"], label: "游戏菜单：暂停 / 结束对局 / 刷新位置" },
-  { keys: ["B"], label: "背包：悬停编号预览，点击或 1–9 确认并关闭" },
+  { keys: ["B"], label: "打开背包，悬停预览，按对应数字或点击确认" },
   { keys: ["G"], label: "丢弃当前武器" },
   { keys: ["Tab"], label: "按住查看战绩" },
   { keys: ["Enter"], label: "聊天（再按一次发送）" },
   { keys: ["+", "−"], label: "对局中增减敌人数量" },
-  { keys: ["N"], label: "训练模式：在准心位置放置静止 NPC" },
-  { keys: ["Delete"], label: "训练模式：删除瞄准 NPC；Shift + Delete 清空" },
-  { keys: ["F8"], label: "训练模式：清空伤害统计" },
-  { keys: ["F"], label: "浏览模式：自由飞行，再按返回起飞处" },
   { keys: ["Space", "Ctrl", "Shift"], label: "飞行时上升、下降、加速" },
-  { keys: ["Esc"], label: "释放鼠标，回到大厅" },
 ];
 
 const TAB_NAMES = { play: "大厅", manual: "作战手册", arsenal: "武器图鉴", storage: "仓库" };
@@ -318,7 +313,7 @@ export class Lobby {
     frag.append(
       this._head(
         "作战手册",
-        "本作的全部键位。鼠标左键开火、右键开镜；Enter 聊天、Tab 看战绩。"
+        "单人对局的飞行、折叠掩体和禁闭笼可在游戏设置里开启。"
       )
     );
     const grid = el("div", "lv-keys");
@@ -336,9 +331,9 @@ export class Lobby {
 
     const hint = el("div", "lv-hint");
     hint.append(
-      el("div", null, "· 换弹不算「本回合已行动」，所以在复活点换完弹仍然可以按 B 换背包；开过一枪就不行了。"),
-      el("div", null, "· 背包面板打开时，数字键选的是「第几个背包」而不是武器槽位。"),
-      el("div", null, "· 打字期间视角定住、整条游戏键盘路径被短路，但游戏照常跑 —— 真的会被打死。")
+      el("div", null, "· 在复活点换弹后仍可按 B 更换背包，开火后会锁定配装。"),
+      el("div", null, "· 打开背包面板后，数字键用来选择背包编号。"),
+      el("div", null, "· 输入消息时无法移动或射击，对局仍会继续。")
     );
     frag.append(hint);
     return frag;
@@ -347,7 +342,7 @@ export class Lobby {
   _renderArsenal(rows) {
     const frag = document.createDocumentFragment();
     frag.append(
-      this._head("武器库", "全部武器与投掷物的出厂数值。伤害为命中躯干的基础值，随距离按 CS 公式衰减；爆头一律一击必杀。")
+      this._head("武器图鉴", "枪械伤害按命中躯干的基础值列出，实际伤害会受距离影响。")
     );
     const table = el("div", "lv-table");
     const head = el("div", "lv-tr lv-th");
@@ -461,7 +456,7 @@ export class Lobby {
 
   /** 房间日志里的系统说明，保留 lobbyTicker 的既有接线。 */
   _renderTicker(text) {
-    const line = typeof text === "string" && text ? text : "CrossFire · 运输船 · 团队竞技";
+    const line = typeof text === "string" && text ? text : "暗潮行动 · 霜林荒寺 · 团队竞技";
     this._tickerEl.textContent = line;
   }
 }

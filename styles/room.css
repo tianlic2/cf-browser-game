@@ -6,7 +6,7 @@
   padding: clamp(14px, 2.5vw, 38px);
   color: #e7ecec;
   font-family: "Arial", "PingFang SC", "Microsoft YaHei", sans-serif;
-  background: linear-gradient(110deg, #081115ef, #101a20eb), url("../assets/map-posters/transport.jpg") center / cover;
+  background: linear-gradient(110deg, #081115ef, #101a20eb), url("../assets/map-posters/ruins.jpg") center / cover;
 }
 #menu.room-refined .lobby-shell {
   width: min(1720px, 100%);
@@ -83,20 +83,6 @@
 #menu.room-refined .classic-a-poster figcaption { padding: 18px; background: linear-gradient(transparent,#071014ed); }
 #menu.room-refined .classic-a-poster small { color: #c3cecd; font-size: 10px; letter-spacing: 1px; }
 #menu.room-refined .classic-a-poster strong { display: block; margin-top: 5px; font-size: 28px; color: #fff; }
-#menu.room-refined .room-map-select { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0; padding: 14px 12px; border: 0; background: none; }
-#menu.room-refined .room-map-caption { grid-column: 1/-1; padding: 0 0 4px; font-size: 12px; color: var(--room-muted); }
-#menu.room-refined .room-map-caption small { display: none; }
-#menu.room-refined .room-map-option {
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
-  min-height: 56px; margin: 0; padding: 9px 10px; gap: 5px;
-  color: #c6d3d6; background: #1a252a; border: 1px solid #ffffff0b; border-radius: 4px; box-shadow: none;
-}
-#menu.room-refined .room-map-option b { font-size: 13px; font-weight: 600; }
-#menu.room-refined .room-map-option small { font-size: 10px; color: #94a6ac; line-height: 1.3; }
-#menu.room-refined .room-map-option.active { background: #dec18a12; border-color: #dec18a99; color: #f2dfb8; box-shadow: inset 3px 0 #dec18a; }
-#menu.room-refined .bio-mode-select { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 12px 14px; margin: 0; border: 0; background: none; }
-#menu.room-refined .bio-mode-select button { min-height: 36px; padding: 7px; border: 1px solid #ffffff17; border-radius: 4px; color: #adbec2; background: transparent; font-size: 12px; }
-#menu.room-refined .bio-mode-select button.active { color: #e5ecec; border-color: #759695; background: #39555040; box-shadow: none; }
 #menu.room-refined .room-match-info { flex: 0 0 auto; margin: 0 12px 12px; padding: 12px 0 0; gap: 8px 14px; border: 0; border-top: 1px solid var(--room-line); background: none; font-size: 12px; }
 #menu.room-refined .room-match-info > div { padding: 0; border: 0; }
 #menu.room-refined .room-match-info b { color: #d6e0e0; }
@@ -159,24 +145,11 @@
 #menu.room-refined .modern-player-card b { font-size: 13px; overflow-wrap: anywhere; }
 #menu.room-refined .modern-player-card small { font-size: 11px; color: var(--room-muted); }
 #menu.room-refined .modern-rename { display: none; }
-#menu.room-refined #onlineRoomHint { margin: 0; padding: 12px 16px; font-size: 11px; line-height: 1.8; color: var(--room-muted); border: 0; }
-#menu.room-refined .modern-room-state { margin: 0 16px 12px; padding: 10px 0; border: 0; border-block: 1px solid var(--room-line); font-size: 10px; gap: 6px; }
-#menu.room-refined .online-room { margin: auto 16px 16px; padding: 0; border: 1px solid #ffffff15; border-radius: 4px; background: none; font-size: 12px; }
-#menu.room-refined .online-room summary { padding: 13px 12px; cursor: pointer; color: #cbd8da; }
-#menu.room-refined .online-room[open] { padding: 0 10px 10px; }
-#menu.room-refined .online-room header { border-top: 1px solid var(--room-line); padding-top: 12px; font-size: 12px; }
-#menu.room-refined .online-room input { height: 34px; min-width: 0; font-size: 12px; padding: 7px; border: 1px solid #ffffff20; border-radius: 3px; background: #0c1518; color: #dce8e9; }
-#menu.room-refined .online-room button { min-height: 34px; font-size: 12px; background: #26373c; border: 1px solid #ffffff20; border-radius: 3px; color: #d9e3e3; }
 #menu.room-refined .classic-a-statusbar { display: flex; justify-content: space-between; min-height: 32px; padding: 8px 20px; border: 0; border-top: 1px solid var(--room-line); background: #10191c; color: #82969b; font-size: 10px; }
 #menu.room-refined :is(button,input,summary):focus-visible { outline: 2px solid #dfc28c; outline-offset: 3px; }
 #menu.room-refined button { transition: background-color .15s, border-color .15s, color .15s; cursor: pointer; }
 #menu.room-refined button:hover:not(:disabled) { filter: none; }
-#menu.room-refined .room-map-option:hover:not(:disabled) { background: #2a373b; border-color: #8ca7aa; }
-#menu.room-refined .room-map-option.active:hover { background: #dec18a1c; border-color: #dec18a; }
 #menu.room-refined [hidden] { display: none !important; }
-#menu.room-refined .browse-guide { padding: 22px; background: #1b2c2b; border: 0; }
-#menu.room-refined .browse-guide h2 { font-size: 22px; }
-#menu.room-refined .browse-guide p, #menu.room-refined .browse-guide dl { font-size: 13px; line-height: 1.8; }
 #menu.room-refined .lobby-pane:not([data-pane="play"]) { overflow: auto; padding: 8px; }
 @media (max-width: 1300px), (max-height: 800px) {
   #menu.lobby.room-refined { padding: 12px; }
@@ -189,8 +162,6 @@
   #menu.room-refined .classic-a-room-meta dl { margin-top: 9px; gap: 4px 12px; }
   #menu.room-refined .classic-a-panel-title { min-height: 40px; padding-inline: 12px; }
   #menu.room-refined .classic-a-poster { flex-basis: 125px; min-height: 125px; }
-  #menu.room-refined .room-map-select { padding-block: 10px; }
-  #menu.room-refined .room-map-option { min-height: 48px; padding: 7px; }
   #menu.room-refined .room-teams-heading { flex-basis: 66px; }
   #menu.room-refined .room-team-title { padding: 12px; gap: 8px; }
   #menu.room-refined .room-team-title h2 { font-size: 18px; }
@@ -202,7 +173,6 @@
   #menu.room-refined .menu-setup { padding: 14px 12px; gap: 16px; }
   #menu.room-refined .classic-a-loadout { padding: 14px 12px; }
   #menu.room-refined .classic-a-loadout strong { font-size: 21px; margin-top: 8px; }
-  #menu.room-refined #onlineRoomHint { padding: 9px 12px; }
 }
 @media (max-width: 1050px) {
   #menu.room-refined .lobby-rail { gap: 14px; padding-inline: 0; }
@@ -212,8 +182,7 @@
   #menu.room-refined .classic-a-roster { min-height: 530px; }
   #menu.room-refined .classic-a-side { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
   #menu.room-refined .classic-a-side > .classic-a-panel-title { grid-column: 1/-1; }
-  #menu.room-refined .classic-a-side > :is(.modern-player-card,#onlineRoomHint,.modern-room-state) { display: none; }
-  #menu.room-refined .online-room { margin: 0 16px 16px; grid-column: 1/-1; }
+  #menu.room-refined .classic-a-side > .modern-player-card { display: none; }
   #menu.room-refined .lobby-shell { min-height: 0; }
 }
 @media (max-width: 680px) {
@@ -231,8 +200,6 @@
   #menu.room-refined .classic-a-intel { overflow: visible; }
   #menu.room-refined .classic-a-poster { flex: none; height: 180px; min-height: 180px; }
   #menu.room-refined .classic-a-room-meta dl { display: none; }
-  #menu.room-refined .room-map-option { min-height: 56px; }
-  #menu.room-refined .bio-mode-select button { min-height: 42px; }
   #menu.room-refined .classic-a-roster { min-height: 570px; flex: none; }
   #menu.room-refined .room-team-title h2 { font-size: 19px; }
   #menu.room-refined .room-member { font-size: 12px; grid-template-columns: 26px minmax(0,1fr) auto; gap: 5px; padding-inline: 7px; }
@@ -256,8 +223,6 @@
 #menu.room-refined .classic-a-loadout { flex-shrink: 0; overflow: visible; }
 #menu.room-refined .room-member-name { font-family: "PingFang SC", "Microsoft YaHei", Arial, sans-serif; font-size: 12px; }
 #menu.room-refined .room-team-title.room-bl { background: #a4776314; }
-#menu.room-refined.browse-room .browse-guide { display: block; flex: 1; align-self: stretch; }
-#menu.room-refined.browse-room :is(.room-teams-heading,.room-roster,.classic-a-lower,.menu-setup) { display: none; }
 @media (max-width: 680px) {
   #menu.room-refined .lobby-id { display: flex; flex: 1; }
   #menu.room-refined .lobby-profile { padding: 0; }

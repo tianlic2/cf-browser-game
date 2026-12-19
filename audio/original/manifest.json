@@ -851,36 +851,6 @@
     "recipe": "speak",
     "sha256": "dc53816baf23f3bb0bda5abdd3f95aa691ca202f6042e857bcb55f7fe0c06202"
   },
-  "steps/steel_1.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "steel"
-    ],
-    "recipe": "step",
-    "sha256": "6b57ccfdb04b1164534592c6dd47a3dd40ff00fa94449613b37b94e0a6ba0f97"
-  },
-  "steps/steel_2.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "steel"
-    ],
-    "recipe": "step",
-    "sha256": "64e1ce5a128717210c572cf0f77077bfd3d450c2570665d397fb00de3a9b4db4"
-  },
-  "steps/steel_3.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "steel"
-    ],
-    "recipe": "step",
-    "sha256": "08b93f2208ec923d2ca7f40f0f2260d2457e22cdcdf5224a7229b290bf2a7f8d"
-  },
   "steps/stone_1.wav": {
     "bytes": 31436,
     "channels": 1,
@@ -940,81 +910,5 @@
     ],
     "recipe": "step",
     "sha256": "bbcf72f83811e6f520ee9800fd042d0d61a4407e37c607f25397d8aba31b23da"
-  },
-  "steps/wet_1.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wet"
-    ],
-    "recipe": "step",
-    "sha256": "149112a0bbbc37c0dbaf295215f2503d68c5d2c6338960e45f7d4eef8d8704b8"
-  },
-  "steps/wet_2.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wet"
-    ],
-    "recipe": "step",
-    "sha256": "5c11d33236335c41dbff4ebff9c9e4858e784476c096cd6cb3fc31b110f70803"
-  },
-  "steps/wet_3.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wet"
-    ],
-    "recipe": "step",
-    "sha256": "5815eee3d51319fac3e9ce9f1032293e815892b102b46ba1808e7a2f70a780dd"
-  },
-  "steps/wood_1.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wood"
-    ],
-    "recipe": "step",
-    "sha256": "23786fc9f027b94622b673c2e4348c70990dcc71ecadbba3134907092eb3fd84"
-  },
-  "steps/wood_2.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wood"
-    ],
-    "recipe": "step",
-    "sha256": "0e766fcf963356358e86ee78b82a53ce5c736716ac8cb99c08bcd4a7aac095fd"
-  },
-  "steps/wood_3.wav": {
-    "bytes": 31436,
-    "channels": 1,
-    "duration": 0.327,
-    "parameters": [
-      "wood"
-    ],
-    "recipe": "step",
-    "sha256": "27e002271d73221dfd62e790f10adbaaf049f90529d145f9a30db26798f4dbfc"
-  },
-  "weather/deck.mp3": {
-    "bytes": 361172,
-    "channels": 2,
-    "duration": 15.0,
-    "parameters": [],
-    "recipe": "weather",
-    "sha256": "88cfcbcdfce7685cc4a5398dbd0505ed68810688091695da59b98c6450d34417"
-  },
-  "weather/taps.wav": {
-    "bytes": 184364,
-    "channels": 1,
-    "duration": 1.92,
-    "parameters": [],
-    "recipe": "weather_hits",
-    "sha256": "8a90e7c8be66450c6f182979b81a1959396f921ff6ef24ced8a999047d262f58"
   }
 }

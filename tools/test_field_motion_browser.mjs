@@ -1,6 +1,6 @@
 // Run from the public root. node tools/test_field_motion_browser.mjs . OUTPUT [stats].
 // Test a fixed camera at 30Hz. Cache one rendered background to isolate view motion.
-const {chromium}=await import(process.env.CF_PLAYWRIGHT||'../lingyin-map/node_modules/playwright-core/index.mjs');
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {mkdir,writeFile,readFile} from 'node:fs/promises';
@@ -10,7 +10,7 @@ const root=resolve(process.argv[2]||'.');
 const out=resolve(process.argv[3]||'artifacts/motion-check');
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
-try{{const map='transport';
+try{{const map='ruins';
  const p=await browser.newPage({viewport:{width:960,height:600}}),errors=[];
  const files={},loaded=new Set(); p.on('request',r=>loaded.add(decodeURIComponent(new URL(r.url()).pathname).slice(1)));
  p.on('pageerror',e=>{errors.push(String(e));console.error(String(e))});
@@ -32,8 +32,8 @@ try{{const map='transport';
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
 
- await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugMap=transport&debugMode=tdm',{waitUntil:'domcontentloaded'});
- await p.waitForFunction(()=>window.__tactical?.mapState().id==='transport'&&__tactical.gameMenuState().state==='playing',null,{polling:180,timeout:50000});
+ await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugMap=ruins&debugMode=tdm',{waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>window.__tactical?.mapState().id==='ruins'&&__tactical.gameMenuState().state==='playing',null,{polling:180,timeout:50000});
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);document.getElementById('viewport').requestPointerLock();});
  await p.waitForTimeout(600);
  await p.evaluate(()=>__tactical.pause());
@@ -55,7 +55,7 @@ try{{const map='transport';
  });
  meta.sources=files;
  assert.equal(Object.keys(files).length,5,'instrumented motion sources');
- console.log(meta);assert.equal(meta.map,'transport');assert.equal(meta.id,'ak');
+ console.log(meta);assert.equal(meta.map,'ruins');assert.equal(meta.id,'ak');
  await p.evaluate(async()=>{
    const {CanvasTexture,SRGBColorSpace}=await import('three');
    const tex=new CanvasTexture(window._motionBoard);

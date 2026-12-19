@@ -1,0 +1,498 @@
+/* Secondary lobby views and the in-match loadout chooser share their colors.
+   Edition skins supply --alloy, --metal and their own crest when available. */
+#menu.room-refined .lobby-pane:not([data-pane="play"]),
+#backpack.backpack {
+  --arm-ink: #f2f5f6;
+  --arm-muted: #a4b5bf;
+  --arm-hot: #ff642d;
+  --arm-cold: #72dce5;
+  --arm-line: #b5d9ed30;
+  --arm-rule: #b5d9ed1c;
+  --arm-gap: clamp(8px, 1.2vh, 14px);
+  color: var(--arm-ink);
+  font-family: var(--ops-font);
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #738b99 #0e1920;
+}
+#menu.room-refined .lobby-pane:not([data-pane="play"]) {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(14px, 3.2vh, 44px) 4vw;
+  border: 0;
+  background: linear-gradient(110deg, #09101799, #09101736);
+}
+#menu .lobby-pane:not([data-pane="play"]) > * {
+  max-width: 1660px;
+  margin-inline: auto;
+}
+#menu .lp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px clamp(16px, 2vw, 36px);
+  margin-bottom: clamp(14px, 2.8vh, 32px);
+}
+#menu .lp-h2 {
+  flex: none;
+  border: 0;
+  padding: 0;
+  color: var(--arm-ink);
+  font: 800 clamp(25px, 2.55vw, 43px)/1.14 var(--ops-font);
+  letter-spacing: .055em;
+}
+#menu .lp-h2::before, #backpack .bp-heading-icon {
+  content: "";
+  display: inline-block;
+  width: .15em;
+  height: .84em;
+  margin-right: .43em;
+  vertical-align: -.02em;
+  transform: skewX(-13deg);
+  background: var(--arm-hot);
+}
+#menu .lp-desc, #menu .lv-hint {
+  color: var(--arm-muted);
+  font-size: clamp(12px, .96vw, 15px);
+  line-height: 1.65;
+  letter-spacing: .035em;
+}
+#menu .lp-desc { margin: 0; }
+#menu .lp-head::after {
+  margin-left: auto;
+  flex: none;
+  color: var(--arm-cold);
+  font: 600 clamp(10px, .79vw, 13px)/1 var(--ops-mono);
+  letter-spacing: .2em;
+}
+#menu [data-pane="storage"] .lp-head::after { content: "LOADOUT"; }
+#menu [data-pane="arsenal"] .lp-head::after { content: "ARMORY"; }
+#menu [data-pane="manual"] .lp-head::after { content: "FIELD MANUAL"; }
+#menu .lv-hint {
+  margin-top: clamp(14px, 2.4vh, 28px);
+  padding: 10px 16px;
+  border-left: 2px solid var(--arm-cold);
+  background: linear-gradient(90deg, #172b37bc, transparent);
+}
+
+/* Loadout rail. Wrapping keeps two-digit pack numbers usable on narrow screens. */
+#menu .inventory-layout {
+  grid-template-columns: clamp(258px, 25vw, 435px) minmax(0, 1fr);
+  gap: clamp(18px, 2.2vw, 40px);
+}
+#menu .inventory-layout :is(.inventory-pack, .inventory-collection) {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#menu .inventory-layout :is(.inventory-pack > .inventory-section-title, .inventory-collection-head) {
+  padding-bottom: var(--arm-gap);
+  margin-bottom: var(--arm-gap);
+  border-bottom: 1px solid var(--arm-line);
+}
+#menu .inventory-section-title {
+  color: var(--arm-ink);
+  font: 700 clamp(15px, 1.2vw, 20px)/1.4 var(--ops-font);
+  letter-spacing: .05em;
+}
+#menu .inventory-collection-head > small {
+  color: var(--arm-muted);
+  font: 500 12px/1.5 var(--ops-mono);
+}
+#menu .inventory-pack-tabs {
+  gap: 4px;
+  margin-bottom: var(--arm-gap);
+  flex-wrap: wrap;
+}
+#menu .inventory-pack-tab, #backpack .bp-list .bp-item {
+  flex: 1 1 27px;
+  min-width: 27px;
+  max-width: none;
+  height: clamp(32px, 4.3vh, 46px);
+  padding: 0;
+  border: 1px solid var(--arm-line);
+  background: #17232ded;
+  color: #ccd7df;
+  font: 700 clamp(14px, 1.1vw, 18px)/1 var(--ops-mono);
+  box-shadow: none;
+  text-shadow: none;
+}
+#menu .inventory-pack-tabs:has(> :nth-child(10)) {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+#menu .inventory-pack-tab:hover, #backpack .bp-list .bp-item:not(:disabled, .active):hover {
+  border-color: var(--arm-cold);
+  color: var(--arm-ink);
+  background: #24404b;
+}
+#menu .inventory-pack-tab.active, #backpack .bp-list .bp-item.active {
+  background: var(--arm-hot);
+  border-color: var(--arm-hot);
+  color: #091017;
+  box-shadow: none;
+}
+#menu .inventory-layout button, #backpack button { border-radius: 0; }
+#menu .inventory-layout button:focus-visible, #backpack .bp-item:focus-visible {
+  outline: 2px solid var(--arm-cold);
+  outline-offset: 1px;
+}
+#menu :is(.inventory-slot, .inventory-item) {
+  position: relative;
+  padding: clamp(8px, .8vw, 14px);
+  color: var(--arm-ink);
+  border: 1px solid var(--arm-rule);
+  background:
+    radial-gradient(ellipse at 48% 30%, rgba(var(--alloy, 134, 178, 200), .14), transparent 75%),
+    linear-gradient(120deg, #1b2935f5, #0e1820f2);
+  box-shadow: inset 0 1px #d5eafa0a;
+  font-family: var(--ops-font);
+}
+#menu .inventory-slot {
+  min-height: clamp(96px, 15vh, 168px);
+  margin-bottom: var(--arm-gap);
+}
+#menu .inventory-slot:last-child { margin-bottom: 0; }
+#menu .inventory-slot .inventory-weapon-image { flex-basis: 47%; height: clamp(68px, 11vh, 130px); }
+#menu .inventory-slot-info { padding-left: 5%; gap: 5px; }
+#menu .inventory-slot-info small, #menu .inventory-item > small {
+  color: var(--arm-muted);
+  font-size: clamp(11px, .88vw, 14px);
+  line-height: 1.4;
+}
+#menu .inventory-slot-info strong, #menu .inventory-item > strong {
+  font-size: clamp(13px, 1.06vw, 18px);
+  line-height: 1.3;
+  color: var(--metal, var(--arm-ink));
+}
+#menu .inventory-weapon-image { min-height: 0; background: none; }
+#menu .inventory-weapon-image::after { content: none; }
+#menu .inventory-weapon-image img { position: absolute; inset: 0; object-fit: contain; }
+#menu .inventory-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--arm-gap);
+}
+#menu .inventory-item {
+  grid-template-rows: clamp(60px, 9.7vh, 128px) 1fr auto;
+  gap: 4px;
+}
+#menu .inventory-item > small { padding-right: 20px; }
+#menu .inventory-item:disabled { opacity: .75; cursor: default; }
+#menu .inventory-item:disabled:not(.active) > small { visibility: hidden; }
+#menu :is(.inventory-slot, .inventory-item):not(:disabled, .active):hover {
+  border-color: var(--arm-cold);
+  box-shadow: inset 0 0 0 1px #72dce531;
+}
+#menu :is(.inventory-slot, .inventory-item).active {
+  border-color: var(--arm-hot);
+  background: linear-gradient(110deg, #442c23f0, #19222bf2 78%);
+  box-shadow: inset 3px 0 var(--arm-hot);
+  opacity: 1;
+}
+#menu :is(.inventory-slot, .inventory-item).active small { color: #ff976f; }
+#menu .inventory-item.active > small::before {
+  content: "";
+  display: inline-block;
+  width: .74em;
+  height: .36em;
+  margin: 0 .6em .25em 0;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+
+/* The large inspection area uses a single transparent, uncropped model image. */
+#menu .inventory-focus-stage {
+  grid-template-columns: minmax(0, 1fr) 34%;
+  min-height: clamp(166px, 27vh, 344px);
+  margin-bottom: var(--arm-gap);
+  border: 1px solid var(--arm-line);
+  background:
+    radial-gradient(ellipse 47% 98% at 32% 52%, rgba(var(--alloy, 165, 203, 225), .32), transparent 75%),
+    linear-gradient(120deg, #203343ef, #0e1922f2 80%);
+  box-shadow: none;
+}
+#menu .inventory-focus-stage::before {
+  content: "";
+  inset: 0 34% 0 0;
+  z-index: 0;
+  background:
+    linear-gradient(#c8efff0e 1px, transparent 1px) center / 36px 36px,
+    linear-gradient(90deg, #c8efff0e 1px, transparent 1px) center / 36px 36px;
+  mask-image: radial-gradient(ellipse, black 32%, transparent 83%);
+  pointer-events: none;
+}
+#menu .inventory-focus-visual {
+  position: relative;
+  min-height: 0;
+  padding: 0;
+}
+#menu .inventory-focus-visual::after {
+  content: "";
+  position: absolute;
+  bottom: 9px;
+  left: 12%;
+  width: 76%;
+  height: 5px;
+  background: repeating-linear-gradient(90deg, #cadae457 0 1px, transparent 1px 12px);
+  mask-image: linear-gradient(90deg, transparent, black 28% 72%, transparent);
+  pointer-events: none;
+}
+#menu .inventory-focus-visual .inventory-weapon-image {
+  position: absolute;
+  inset: 5%;
+  width: auto;
+  height: auto;
+}
+#menu .inventory-focus-visual img { padding: 0; }
+#menu .inventory-focus-copy {
+  padding: clamp(12px, 1.8vw, 32px);
+  background: linear-gradient(115deg, #0c172168, #091017c7);
+  border-color: var(--arm-rule);
+}
+#menu .inventory-focus-copy::before { position: absolute; top: 8%; right: 8%; opacity: .55; }
+#menu .inventory-focus-copy::after {
+  top: calc(50% - 23px);
+  bottom: auto;
+  width: 2px;
+  height: 46px;
+  background: var(--metal, var(--arm-cold));
+  box-shadow: none;
+}
+#menu .inventory-focus-copy small {
+  color: var(--metal, var(--arm-cold));
+  font: 600 clamp(10px, .8vw, 13px)/1.45 var(--ops-mono);
+  letter-spacing: .07em;
+}
+#menu .inventory-focus-copy strong {
+  margin: 8px 0 0;
+  font: 800 clamp(20px, 2.05vw, 38px)/1.2 var(--ops-font);
+  color: var(--arm-ink);
+  text-shadow: none;
+  text-wrap: balance;
+}
+#menu .inventory-focus-copy span {
+  margin-top: clamp(8px, 1.5vh, 20px);
+  color: #c2d1db;
+  font-size: clamp(12px, .94vw, 15px);
+}
+
+/* Field manual and the weapon comparison table. Preserve all seven columns. */
+#menu .lv-keys {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 clamp(12px, 1.45vw, 28px);
+}
+#menu .lv-key-row, #menu .lv-tr {
+  border: 0;
+  border-bottom: 1px solid var(--arm-rule);
+  background: #0e1922d9;
+  color: #d1dee5;
+  font-size: clamp(13px, 1vw, 17px);
+  line-height: 1.5;
+  letter-spacing: .02em;
+}
+#menu .lv-key-row {
+  gap: 12px;
+  padding: clamp(8px, 1.2vh, 16px) clamp(10px, 1.15vw, 20px);
+}
+#menu .lv-key-cap { flex-wrap: wrap; max-width: 49%; }
+#menu .lv-key-txt { text-align: right; text-wrap: pretty; }
+#menu .lv-key-row kbd, #backpack kbd {
+  min-width: 2.15em;
+  padding: 0 .48em;
+  border: 1px solid #b5d8ef4d;
+  border-bottom: 2px solid #88aec387;
+  border-radius: 0;
+  background: linear-gradient(#263c4a, #192a37);
+  color: var(--arm-ink);
+  font: 600 clamp(12px, .95vw, 16px)/1.85 var(--ops-mono);
+  white-space: nowrap;
+}
+#menu .lv-key-plus { color: var(--arm-muted); }
+#menu .lv-table { border: 0; background: #09101785; min-width: 780px; }
+#menu .lv-tr {
+  grid-template-columns: 1.9fr .78fr 1.1fr .85fr .85fr 1.14fr .52fr;
+  min-height: clamp(40px, 6vh, 70px);
+  padding: 8px clamp(12px, 1.6vw, 28px);
+  text-align: center;
+}
+#menu .lv-tr > span { display: block; }
+#menu .lv-tr > .lv-name { color: var(--arm-ink); text-align: left; letter-spacing: .025em; }
+#menu .lv-tr > .lv-num { font-family: var(--ops-mono); }
+#menu .lv-tr > .lv-c-kind { color: var(--arm-muted); }
+#menu .lv-tr > .lv-num:nth-child(3) { color: var(--arm-cold); font-weight: 700; }
+#menu .lv-tr:nth-child(odd) { background: #172530ca; }
+#menu .lv-key-row:hover, #menu .lv-tr:not(.lv-th):hover {
+  background: #213544ec;
+  box-shadow: inset 2px 0 var(--arm-cold);
+}
+#menu .lv-tr.lv-th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  color: #d6e1e9;
+  background: #243340;
+  border-bottom: 1px solid #a8cde24d;
+  box-shadow: inset 3px 0 var(--arm-hot);
+}
+#menu .lv-tr.lv-th > :is(.lv-name, .lv-c-kind) { color: inherit; }
+
+/* Battle loadout. Orange marks the preview. A separate underline tracks
+   the currently equipped pack as focus moves through the numbers. */
+#backpack.backpack {
+  --bp-inset: clamp(10px, 1.65vw, 24px);
+  width: min(850px, calc(100vw - 22px));
+  background: linear-gradient(125deg, #101e29fa, #091017fc 70%);
+  border: 1px solid var(--arm-line);
+  box-shadow: 0 0 0 100vmax #0308129c, 0 16px 60px #0008;
+}
+#backpack .bp-heading {
+  height: clamp(44px, 7vh, 68px);
+  padding-inline: var(--bp-inset);
+  border-color: var(--arm-rule);
+  background: none;
+  color: var(--arm-ink);
+  font-size: clamp(19px, 1.75vw, 26px);
+  letter-spacing: .07em;
+}
+#backpack .bp-heading-icon { font-size: inherit; color: transparent; margin-right: 6px; }
+#backpack .bp-title {
+  position: static;
+  margin-left: auto;
+  transform: none;
+  color: var(--arm-muted);
+  font-size: 12px;
+}
+#backpack.backpack .bp-list {
+  gap: 5px;
+  padding: var(--arm-gap) var(--bp-inset);
+  background: none;
+  border: 0;
+  flex-wrap: wrap;
+}
+#backpack .bp-list .bp-item.equipped::after {
+  inset-inline: 25%;
+  height: 3px;
+  bottom: 2px;
+  background: var(--arm-cold);
+}
+#backpack .bp-list .bp-item.active.equipped::after { background: #091017; }
+#backpack .bp-loadout { gap: var(--arm-gap); padding: 0 var(--bp-inset); }
+#backpack.backpack .bp-loadout .bp-weapon-card {
+  height: clamp(128px, 21vh, 203px);
+  background:
+    radial-gradient(ellipse at 48% 53%, rgba(var(--alloy, 148, 186, 211), .21), transparent 75%),
+    linear-gradient(125deg, #1b2c39, #101a23);
+  border: 1px solid var(--arm-line);
+  box-shadow: none;
+}
+#backpack.backpack .bp-loadout :is(.bp-slot-primary, .bp-slot-secondary) {
+  height: clamp(150px, 26vh, 254px);
+}
+#backpack.backpack .bp-loadout .bp-weapon-card :is(.bp-slot-label, .bp-weapon-name) {
+  position: static;
+  padding: 0 10px;
+  border: 0;
+  color: var(--metal, var(--arm-ink));
+  font: 700 clamp(13px, 1.2vw, 18px)/1.3 var(--ops-font);
+}
+#backpack.backpack .bp-loadout .bp-weapon-card .bp-slot-label {
+  padding: 8px 10px 3px;
+  color: var(--arm-muted);
+  font: 500 11px/1.2 var(--ops-font);
+  letter-spacing: .08em;
+}
+#backpack.backpack .bp-loadout .bp-weapon-card .bp-weapon-picture { inset: 48px 6px 24px; }
+#backpack .bp-weapon-picture img:not([src*="edition-cards/"]) {
+  filter: brightness(1.32) drop-shadow(0 5px 4px #0009);
+}
+#backpack .bp-weapon-fallback { color: #c5d2db; }
+#backpack.backpack .bp-loadout .bp-weapon-card .bp-weapon-detail {
+  color: var(--arm-cold);
+  font: 600 clamp(12px, 1vw, 15px)/1.2 var(--ops-mono);
+  right: 10px;
+  bottom: 7px;
+}
+#backpack.backpack .bp-loadout .bp-weapon-card.is-empty {
+  background: repeating-linear-gradient(125deg, transparent 0 8px, #b0c4d209 8px 9px);
+  border-style: dashed;
+  opacity: .68;
+}
+#backpack .bp-hint, #backpack .bp-footer {
+  margin: 0;
+  padding: var(--arm-gap) var(--bp-inset);
+  border: 0;
+  color: #c1cfd9;
+}
+#backpack .bp-hint-item.warn { color: #ffa37c; }
+#backpack .bp-footer { background: #0002; border-top: 1px solid var(--arm-rule); }
+#backpack #bpCurrent { color: var(--arm-cold); font-weight: 700; }
+
+@media (min-width: 881px) and (min-height: 650px) {
+  #menu .inventory-pack { position: sticky; top: 0; }
+}
+@media (min-width: 1101px) and (max-height: 780px) {
+  #menu.room-refined .lobby-pane:not([data-pane="play"]) { padding-block: 2.2vh; }
+  #menu .lp-head { margin-bottom: 1.9vh; }
+  #menu .inventory-focus-stage { min-height: clamp(150px, 25vh, 195px); }
+  #menu .inventory-item { grid-template-rows: clamp(56px, 8.8vh, 70px) 1fr auto; padding: 7px 10px; }
+}
+@media (max-width: 1100px) {
+  #menu .lv-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #menu .inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr) 40%; }
+  #menu .inventory-focus-copy::before { display: none; }
+}
+@media (max-width: 880px) {
+  #menu .lp-head { flex-wrap: wrap; gap: 8px; }
+  #menu .lp-desc { order: 1; flex-basis: 100%; }
+  #menu .inventory-layout { grid-template-columns: minmax(0, 1fr); }
+  #menu .inventory-pack {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 6px;
+  }
+  #menu .inventory-pack > :is(.inventory-section-title, .inventory-pack-tabs) { grid-column: 1/-1; }
+  #menu .inventory-slot { flex-direction: column; gap: 4px; margin: 0; }
+  #menu .inventory-slot .inventory-weapon-image { flex: 0 0 56px; width: 100%; }
+  #menu .inventory-slot-info { padding: 0; gap: 3px; text-align: center; }
+  #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr) 36%; }
+}
+@media (max-width: 680px) {
+  #menu .lv-keys { grid-template-columns: 1fr; }
+  #menu .inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: 140px auto; }
+  #menu .inventory-focus-stage::before { inset: 0; }
+  #menu .inventory-focus-copy {
+    display: flex;
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-left: 0;
+  }
+  #menu .inventory-focus-copy :is(strong, span) { margin: 0; }
+  #menu .inventory-focus-copy small, #menu .inventory-focus-copy::after { display: none; }
+  #menu .inventory-focus-copy strong { font-size: 16px; }
+  #backpack.backpack .bp-list:has(> :nth-child(10)) {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  #backpack.backpack .bp-loadout .bp-weapon-card { grid-column: span 6; }
+  #backpack.backpack .bp-loadout .bp-weapon-card .bp-weapon-name {
+    padding-inline: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #backpack .bp-list .bp-item { min-width: 24px; flex-basis: 24px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #menu .inventory-layout button, #backpack .bp-list .bp-item {
+    transition: border-color .14s ease, box-shadow .14s ease, color .14s ease;
+  }
+  #menu .inventory-grid img { transition: transform .18s ease-out; }
+  #menu .inventory-item:not(:disabled):hover img { transform: translateY(-2px); }
+}

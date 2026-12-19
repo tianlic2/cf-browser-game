@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {dirname,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const out=resolve(process.env.RUINS_OUT||'artifacts/ruins-routes');

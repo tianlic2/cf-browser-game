@@ -1,5 +1,5 @@
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
-import { SAMPLES, SHIP_STEPS, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
+import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
 // Public sound sources are rendered by tools/build_original_audio.py. Live
 // effects, propagation, obstruction and voice cancellation run in Web Audio.
@@ -31,14 +31,6 @@ const MAX_VOICES = 64;      // 普通音效并发上限；留出足够余量避�
 const KILL_VOICE_RESERVE = 16; // 击杀反馈专用余量，不被普通枪声/环境音占满
 const MUSIC_VOL = 0.5;      // 大厅 BGM 的干声电平（master 还有 0.6，所以实际约 0.3）
 const RATE_JITTER = 0.015;  // 默认 ±1.5% 变调；脚步 / 命中另给更大的抖动
-const SHIP_IMPACT = {
-  metal:{id:'knife_wall',vol:.66,rate:1.21,window:.23,lowpass:10500,wet:.26},
-  'wet-steel':{id:'knife_wall',vol:.52,rate:1.12,window:.12,lowpass:6400,wet:.12},
-  wood:{id:'impact_wall',vol:.63,rate:1.06,window:.073,lowpass:4400,wet:.10},
-  cloth:{id:'impact_wall',vol:.38,rate:.81,window:.052,lowpass:1800,wet:.06},
-  stone:{id:'impact_wall',vol:.69,rate:1,window:.20,lowpass:8200,wet:.17}
-};
-
 // decodeAudioData 有 promise 与回调两副面孔（老 Safari 只有回调）。
 // 两副都接上：重复 settle 是无害的 no-op。
 function decode(dec, ab) {
@@ -49,17 +41,6 @@ function decode(dec, ab) {
 }
 
 export class SFX {
-  bio(kind, x, y, z) {
-    const id = kind === 'humanwin' && this._bioExtrasLoaded ? 'bio_humanwin_alt' : 'bio_' + kind;
-    const isMusic = kind === 'bgm';
-    const isCountdown = kind === 'countdown' || kind.startsWith('countdown_');
-    const opts = { id, vol: isMusic ? .25 : kind === 'mother' ? .72 : isCountdown ? .78 : .53,
-      rateJitter: isMusic || isCountdown ? 0 : .08,
-      wet: isMusic || isCountdown ? 0 : .3,
-      hudBus: isMusic || isCountdown };
-    if (Number.isFinite(x)) Object.assign(opts, { x, y, z });
-    return this._playMapped('bio', opts, () => {});
-  }
   constructor() {
     this.ctx = null;
     this.master = null;
@@ -76,8 +57,6 @@ export class SFX {
     this._total = 0;
     this._preloadPromise = null;
     this._preloadDone = false;
-    this._bioExtrasPromise = null;
-    this._bioExtrasLoaded = false;
     this._decoder = null;        // OfflineAudioContext，纯解码器（AudioBuffer 与创建它的 context 无关）
     this._scheduled = new Set(); // 可取消的排程句柄（换弹 / 拉栓）
     this._last = null;           // 最近一次发声尝试（?debug 读口）
@@ -174,25 +153,6 @@ export class SFX {
     if (this._musicOn && this.ctx && !this._music) this._startMusic();
     return this;
   }
-
-  preloadShipSteps() {
-    if (!this._shipStepsPromise) this._shipStepsPromise=this.preload().then(async()=>{
-      const decoder=this.ctx || this._decoder;
-      if (!decoder) {this._shipStepsPromise=null;return;}
-      const jobs=[];
-      for (const [id, files] of Object.entries(SHIP_STEPS)) {
-        for (const file of files) {
-          this._total++;
-          jobs.push(this._loadOne(decoder,id,file));
-        }
-      }
-      await Promise.all(jobs);
-    });
-    return this._shipStepsPromise;
-  }
-
-  // The public build does not ship the local-only bio mode.
-  preloadBioExtras() { return this.preload(); }
 
   async _loadOne(dec, id, file) {
     const url = './audio/original/' + file;
@@ -369,7 +329,7 @@ export class SFX {
   // 切枪、换弹、拉栓与近战动作不传 synthFn，素材缺失时保持静音。
   _playMapped(method, o, synthFn) {
     o = o || {};
-    const voiceLimit = this.maxVoices + (["kill", "damageMilestone"].includes(method) ? KILL_VOICE_RESERVE : 0);
+    const voiceLimit = this.maxVoices + (method === "kill" ? KILL_VOICE_RESERVE : 0);
     if (this._voices >= voiceLimit) { this._note(method, o, "capped", 0); return false; }
     const h = this._sample(o.sample || o.id, o);
     if (h) { this._note(method, o, "sample", h.dur); return true; }
@@ -608,16 +568,6 @@ export class SFX {
     }, () => this._killSynth());
   }
 
-  // 生化模式每累计造成 1000 实际伤害的阶段奖励：共用击杀确认音。
-  // 单独的 method 名让调试可以区分击杀与千伤，但两者享有同一个不被战斗声挤掉的预留声道。
-  damageMilestone() {
-    if (!this.ready()) return;
-    this._playMapped("damageMilestone", {
-      id: "kill_confirm", kind: "bio-1000", vol: 1.05,
-      volJitter: 0, rateJitter: 0, wet: 0,
-    }, () => this._killSynth());
-  }
-
   // 玩家受伤
   hurt() {
     if (!this.ready()) return;
@@ -659,26 +609,6 @@ export class SFX {
   }
 
   // Keep local steps quieter than spatialized opponent steps.
-  shipStep(surface, weight, landing, x, y, z, blocked=false) {
-    if (!this.ready() || this._voices>=this.maxVoices) return;
-    const local=x==null, wood=surface==='wood', cloth=surface==='canvas';
-    // Use the existing hard-floor takes without their steel resonance.
-    // A woven runner rolls off the sole transients and the room return.
-    const marble=surface==='marble', carpet=surface==='carpet';
-    const id=cloth||marble||carpet?'step':wood?'ship_wood':'ship_steel';
-    const level=(local?.54:.90)*(.42+.58*weight)*(landing?1.24:1)*(blocked?.58:1);
-    const cutoff=carpet?960:marble?6700:cloth?1250:wood?3600:surface==='wet-steel'?8600:4300;
-    const options={x,y,z,vol:level*(carpet?.73:1),rate:landing?.83:1,rateJitter:.055,hrtf:!local,
-      lowpass:blocked?Math.min(cutoff*.72,1250):cutoff,
-      wet:marble?.37:carpet?.055:wood?.10:surface==='dry-steel'?.30:.14};
-    const body=this._sample(id,options) || this._sample('step',options);
-    this._note(landing?'land':'footstep',{id,kind:local?'player':'enemy'},body?'sample':'missing',body?.dur||0);
-    if (surface==='wet-steel' && this._voices<this.maxVoices) {
-      this._sample('ship_wet',{x,y,z,vol:level*(landing?.37:.22)*weight,hrtf:!local,
-        rate:1.14,window:.14,lowpass:blocked?1000:5500,wet:.06,delay:.016});
-    }
-  }
-
   footstep(x, y, z) {
     if (!this.ready()) return;
     const local = x === undefined || x === null;
@@ -716,26 +646,6 @@ export class SFX {
     this._note("flashbang", null, "synth", 0);
     this._playMapped('flashbang',{id:'cf_grenade_flash',x:position?.x,y:position?.y,z:position?.z,vol:.9,wet:0},()=>this._flashbangSynth(0,position));
     if(dur>0){this.tinnitus(dur,.075);this.muffle(dur*.9);}
-  }
-
-  shipImpact({point,surface,incidence}) {
-    if (!this.ready() || this._voices>=this.maxVoices) return;
-    const profile=SHIP_IMPACT[surface];
-    if(!profile)return this.impact(point,'wall');
-    const {x,y,z}=point;
-    const location={x,y,z,hrtf:true};
-    const body=this._sample(profile.id,{...profile,...location,rateJitter:.055});
-    if(!body)return this._playMapped('impact',{id:'impact_wall',kind:surface,...location,
-      vol:profile.vol,window:profile.window,lowpass:profile.lowpass,wet:profile.wet});
-    if(this._voices<this.maxVoices){
-      if(surface==='wet-steel')this._sample('ship_wet',{...location,vol:.42,rate:1.8,
-        window:.12,wet:.06,delay:.005});
-      if(surface==='wood')this._sample('ship_wood',{...location,vol:.48,rate:1.38,
-        window:.15,lowpass:3600,wet:.12,delay:.006});
-      if(surface==='metal' && incidence<.30)this._sample('ricochet',{...location,
-        vol:.29*(1-incidence),rate:1.03,window:.18,wet:.16,delay:.008});
-    }
-    this._note('impact',{id:profile.id,kind:surface},'sample',body.dur);
   }
 
   // 子弹打在掩体或人身上。`p` 给 { x, y, z }（THREE.Vector3 也行）。

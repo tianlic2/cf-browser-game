@@ -4,7 +4,7 @@ from hashlib import sha256
 import argparse, json, shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = '9d3af27040a483791f29140ab646118e72ee0873'
+BASE = '125196f1befacb34105fb3bdcc0a108582ae9702'
 def verify():
     media = json.loads((ROOT/'tools/field_media.json').read_text())
     paths = (ROOT/'tools/field_files.txt').read_text().splitlines()
@@ -28,7 +28,7 @@ def summary(paths):
     sizes = [((ROOT/p).stat().st_size,p) for p in paths]
     return {'files':len(sizes),'bytes':sum(n for n,_ in sizes),'largest':sorted(sizes,reverse=True)[:12],
             'base':BASE,'edition':'field-studio','excludes':['public-release.json'],
-            'retainedMaps':['transport','blacktown','lingyin','ruins']}
+            'title':'暗潮行动 · UNDERTOW','retainedMaps':['ruins'],'modes':['tdm']}
 
 if __name__ == '__main__':
     cli=argparse.ArgumentParser(description=__doc__)

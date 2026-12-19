@@ -1,19 +1,7 @@
 {
-  "files": 1043,
-  "bytes": 73073158,
+  "files": 506,
+  "bytes": 26857233,
   "largest": [
-    [
-      2676813,
-      "assets/transport-materials/xuanhai-light.png"
-    ],
-    [
-      2164072,
-      "assets/map-posters/blacktown.png"
-    ],
-    [
-      1891260,
-      "assets/classic/transport/map.bin"
-    ],
     [
       1781280,
       "assets/lingyin/hall-preview/ruins-palace.glb"
@@ -43,23 +31,36 @@
       "assets/lingyin/lotus-mural.jpg"
     ],
     [
-      868850,
-      "assets/lingyin/hall-preview/carpet-nap.webp"
-    ],
-    [
       865172,
       "audio/original/interface/sounding_line.mp3"
+    ],
+    [
+      843840,
+      "assets/ui/field/field-studio.webp"
+    ],
+    [
+      833711,
+      "assets/lingyin/temple-textures/forest-ground-albedo.jpg"
+    ],
+    [
+      618960,
+      "assets/lingyin/hall-preview/ruins-marl.png"
+    ],
+    [
+      601886,
+      "AGENTS.md"
     ]
   ],
-  "base": "9d3af27040a483791f29140ab646118e72ee0873",
+  "base": "125196f1befacb34105fb3bdcc0a108582ae9702",
   "edition": "field-studio",
   "excludes": [
     "public-release.json"
   ],
+  "title": "暗潮行动 · UNDERTOW",
   "retainedMaps": [
-    "transport",
-    "blacktown",
-    "lingyin",
     "ruins"
+  ],
+  "modes": [
+    "tdm"
   ]
 }

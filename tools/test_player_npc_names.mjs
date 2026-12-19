@@ -21,7 +21,6 @@ assert.ok(first.some(name => /[A-Za-z]/.test(name)), 'pool should contain Englis
 
 const main = fs.readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-const bio = fs.readFileSync(new URL('../scripts/bio_mode.js', import.meta.url), 'utf8');
 const enemies = fs.readFileSync(new URL('../scripts/enemies.js', import.meta.url), 'utf8');
 
 for (const id of ['renameNicknameBtn', 'renameNicknameCardBtn', 'nicknameCancel']) {
@@ -34,7 +33,5 @@ assert.match(main, /lobbyNpcNames = createNpcNamePool/,
   'team roster must use the randomized name pool');
 assert.match(enemies, /resetNamePool\(\)[\s\S]*?createNpcNamePool\(32\)/,
   'pooled enemies must reshuffle names for a new match');
-assert.match(bio, /const mercenaryNames = createNpcNamePool/,
-  'bio mercenaries must use the same human-style name generator');
 
 console.log('player rename and randomized NPC name checks passed');

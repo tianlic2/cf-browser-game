@@ -3,81 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="穿越火线风格的浏览器第一人称射击游戏，基于 HTML + Three.js" />
-    <title>CrossFire</title>
-    <!-- 内联 SVG 准星图标。用 data URI 是为了免掉一次 /favicon.ico 请求
-         （没有它，每次打开控制台都会挂一条 404，公开站点上很显眼）。 -->
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23161616'/%3E%3Ccircle cx='16' cy='16' r='8.5' fill='none' stroke='%23ff9b1a' stroke-width='2.6'/%3E%3Cpath d='M16 2.5v7.5M16 22v7.5M2.5 16H10M22 16h7.5' stroke='%23ff9b1a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
-    />
+    <meta name="description" content="暗潮行动 UNDERTOW · 霜林荒寺。浏览器第一人称射击游戏，在古寺庭院与电脑对手展开团队竞技。" />
+    <meta name="application-name" content="暗潮行动" />
+    <title>暗潮行动 · UNDERTOW</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/ui/field/ops-mark.svg" />
     <!-- 路径一律用「相对当前文档」的写法：本地 http.server 与 GitHub Pages 的项目页
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
-    <link rel="stylesheet" href="./styles/game.css?v=field-studio-1" />
-    <link rel="stylesheet" href="./styles/match-hud.css?v=field-hud-2" />
-    <link rel="stylesheet" href="./styles/boot.css?v=field-studio-1" />
-    <link rel="stylesheet" href="./styles/room.css?v=field-studio-1" />
-    <link rel="stylesheet" href="./styles/graphics-recovery.css?v=edge-stability-1" />
-    <link rel="stylesheet" href="./styles/mouse-sensitivity.css?v=jump-sensitivity-1" />
+    <link rel="stylesheet" href="./styles/game.css?v=undertow-e9e907971e89" />
+    <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-a0079ed485e0" />
+    <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
+    <link rel="stylesheet" href="./styles/room.css?v=undertow-d70b2947f09f" />
+    <link rel="stylesheet" href="./styles/graphics-recovery.css?v=undertow-a57ab67422f7" />
+    <link rel="stylesheet" href="./styles/mouse-sensitivity.css?v=undertow-d947d1681273" />
     <link rel="preload" as="image" href="./assets/ui/field/head.svg" />
     <link rel="preload" as="image" href="./assets/ui/field/streak-7.svg" />
+    <link rel="preload" as="image" href="./assets/ui/field/ops-harbor.webp" fetchpriority="high" />
+    <link rel="stylesheet" href="./styles/operations.css?v=undertow-33d3f6f1040b" />
+    <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-5beacab50db9" />
+    <script defer src="./scripts/operations.js?v=undertow-dc9fd2ead739"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
       <div class="boot-grid" aria-hidden="true"></div>
       <div class="boot-frame">
-        <div class="boot-topline"><span>CrossFire // DEPLOYMENT</span><span>LOCAL OPERATIONS SYSTEM</span></div>
-        <div class="boot-main">
-          <div class="boot-emblem" aria-hidden="true"><span class="boot-emblem-core">CF</span></div>
-          <div class="boot-copy">
-            <p class="boot-kicker">SYSTEM DEPLOYMENT</p>
-            <h1>正在进入大厅</h1>
-            <p class="boot-subtitle">团队竞技 · 训练模式 · 浏览模式</p>
-          </div>
+        <div class="ops-top"><span class="ops-brand" role="img" aria-label="暗潮行动 UNDERTOW"><i></i><b>UNDERTOW</b></span><span>01 &nbsp; / &nbsp; INITIALIZATION</span></div>
+        <div class="ops-splash">
+          <p class="ops-kicker">暗潮行动</p>
+          <h1 class="ops-title">UNDERTOW</h1>
+          <p class="ops-brief">正在进入大厅</p>
+        </div>
+        <div class="ops-load-row">
+          <div class="boot-status" role="status" aria-live="polite"><span class="boot-status-dot" aria-hidden="true"></span><span id="bootStatus">正在连接作战系统</span><span id="bootDetail">准备加载清单</span></div>
           <div class="boot-percent" id="bootPercent">0<span>%</span></div>
         </div>
         <div class="boot-progress" id="bootProgress" role="progressbar" aria-label="资源加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="boot-progress-fill" id="bootProgressFill"></div>
           <div class="boot-progress-grid" aria-hidden="true"></div>
         </div>
-        <div class="boot-status" role="status" aria-live="polite"><span class="boot-status-dot" aria-hidden="true"></span><span id="bootStatus">正在连接作战系统</span><span id="bootDetail">准备加载清单</span></div>
-        <button id="bootRetry" class="boot-retry" type="button" hidden>重新加载</button>
-        <div class="boot-steps" aria-hidden="true">
+        <div class="ops-load-foot">
+          <div class="boot-steps" aria-hidden="true">
           <span data-boot-step="actors">01 / 人物与武器</span><span data-boot-step="audio">02 / 音效</span><span data-boot-step="ready">03 / 就绪</span>
         </div>
-        <div class="boot-foot"><span>GLOBAL RISK // MISSION BRIEFING</span><span>多地图 · 三模式</span></div>
+          <button id="bootRetry" class="boot-retry" type="button" hidden>重新加载</button>
+        </div>
       </div>
       <noscript>需要启用 JavaScript 才能加载游戏。</noscript>
     </div>
 
-    <div id="mapLoadScreen" class="boot-screen map-load-screen hidden" aria-label="所选地图加载中" role="dialog" aria-modal="true">
+    <div id="mapLoadScreen" class="boot-screen map-load-screen hidden" aria-label="霜林荒寺加载中" role="dialog" aria-modal="true">
       <div class="boot-grid" aria-hidden="true"></div>
       <div class="boot-frame">
-        <div class="boot-topline"><span>CrossFire // MAP DEPLOYMENT</span><span>LOCAL OPERATIONS SYSTEM</span></div>
-        <div class="boot-main">
-          <div class="boot-copy">
-            <p class="boot-kicker">SELECTED BATTLEFIELD</p>
-            <h1 id="mapLoadName">运输船</h1>
-            <p class="boot-subtitle">正在载入所选地图</p>
-          </div>
+        <div class="ops-top"><span class="ops-brand" role="img" aria-label="暗潮行动 UNDERTOW"><i></i><b>UNDERTOW</b></span><span>02 &nbsp; / &nbsp; BATTLEFIELD</span></div>
+        <div class="ops-splash">
+          <p class="ops-kicker" id="opsMapKicker">BATTLEFIELD</p>
+          <h1 id="mapLoadName">霜林荒寺</h1>
+          <p class="ops-brief" id="opsBrief">正在载入霜林荒寺</p>
+        </div>
+        <div class="ops-load-row">
+          <div class="boot-status" role="status" aria-live="polite"><span class="boot-status-dot" aria-hidden="true"></span><span id="mapLoadStatus">正在准备地图</span><span id="mapLoadDetail"></span></div>
           <div class="boot-percent" id="mapLoadPercent">0<span>%</span></div>
         </div>
         <div class="boot-progress" id="mapLoadProgress" role="progressbar" aria-label="地图加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="boot-progress-fill" id="mapLoadFill"></div>
         </div>
-        <div class="boot-status" role="status" aria-live="polite"><span class="boot-status-dot" aria-hidden="true"></span><span id="mapLoadStatus">正在准备地图</span><span id="mapLoadDetail"></span></div>
-        <button id="mapLoadEnter" class="boot-retry map-load-enter" type="button" hidden>点击进入地图</button>
-        <button id="mapLoadRetry" class="boot-retry" type="button" hidden>重试加载</button>
+        <div class="ops-load-foot">
+          <div class="ops-tip"><span data-symbol="intel"></span><span id="opsTip"></span></div>
+          <button id="mapLoadEnter" class="boot-retry map-load-enter" type="button" hidden>点击进入地图</button>
+          <button id="mapLoadRetry" class="boot-retry" type="button" hidden>重试加载</button>
+        </div>
       </div>
     </div>
 
     <div id="nicknameGate" class="nickname-gate hidden" role="dialog" aria-modal="true" aria-labelledby="nicknameTitle">
       <section class="nickname-card">
-        <span class="nickname-kicker">WELCOME TO CrossFire</span>
+        <span class="ops-brand" role="img" aria-label="暗潮行动 UNDERTOW"><i></i><b>UNDERTOW</b></span>
+        <p class="ops-kicker">PLAYER ID</p>
         <h2 id="nicknameTitle">设置游戏昵称</h2>
-        <p id="nicknameHint">昵称只保存在本机，用于大厅、战绩与训练记录。</p>
-        <label for="nicknameInput">玩家昵称</label>
+        <p id="nicknameHint">昵称只保存在本机，用于大厅与战绩。</p>
+        <label for="nicknameInput">玩家昵称 <output id="opsCount" for="nicknameInput"></output></label>
         <input id="nicknameInput" type="text" maxlength="16" autocomplete="off" spellcheck="false" value="新兵" />
         <div class="nickname-actions">
           <button id="nicknameCancel" class="nickname-cancel" type="button" hidden>取消</button>
@@ -94,13 +99,6 @@
       <!-- Legacy FX nodes kept inert for debug compatibility. -->
       <div class="streak-flash" id="streakFlash"></div>
       <div class="killburst" id="killBurst"></div>
-    </div>
-
-    <div id="zone13Presentation" class="zone13-presentation" aria-hidden="true">
-      <img data-zone13-power alt="">
-      <img data-zone13-eye alt="">
-      <img data-zone13-flash alt="">
-      <img data-zone13-victory alt="">
     </div>
 
     <!-- 狙击镜（巴雷特右键开镜；再按一次升到二级变倍） -->
@@ -143,28 +141,6 @@
         <span class="x x-right"></span>
         <span class="x x-dot"></span>
       </div>
-      <div id="bioCountdown" class="bio-countdown hidden" aria-live="off">
-        <span class="bio-countdown-kicker">BIOHAZARD WARNING</span>
-        <strong id="bioCountdownNumber">15</strong>
-        <span class="bio-countdown-label">距离感染爆发</span>
-        <span class="bio-countdown-track"><i id="bioCountdownFill"></i></span>
-        <small>寻找掩体 · 准备防守</small>
-      </div>
-      <div id="bioHealthLayer" class="bio-health-layer" aria-hidden="true"></div>
-      <aside id="trainingPanel" class="training-panel hidden" aria-label="训练模式伤害统计">
-        <header><strong>训练模式</strong><span id="trainingMapLabel">运输船</span></header>
-        <div class="training-help"><kbd>N</kbd> 准心位置放置 NPC　<kbd>Delete</kbd> 删除瞄准 NPC<br><kbd>Shift</kbd>+<kbd>Delete</kbd> 清空 NPC　<kbd>F8</kbd> 清空伤害</div>
-        <div class="training-stats">
-          <span>累计伤害<b id="trainingDamageTotal">0</b></span>
-          <span>命中次数<b id="trainingHitCount">0</b></span>
-          <span>爆头次数<b id="trainingHeadCount">0</b></span>
-          <span>平均伤害<b id="trainingDamageAverage">0</b></span>
-        </div>
-        <div class="training-last"><span>最近伤害</span><b id="trainingLastDamage">—</b></div>
-        <div id="trainingDamageLog" class="training-damage-log" aria-live="polite"></div>
-        <footer>训练 NPC <b id="trainingTargetCount">0</b> / 24　·　全图可按 <kbd>B</kbd> 换背包</footer>
-      </aside>
-
       <!-- 顶部：团队竞技比分 + 回合倒计时（时间到按比分判胜负） -->
       <div class="match-strip">
         <div class="rb-side rb-a"><span class="rb-team">BLUE</span><b id="teamScoreVal">0</b></div>
@@ -287,7 +263,7 @@
               <span class="sb-tscore" id="sbBlueScore">0</span>
             </div>
             <div class="sb-mid">
-              <div class="sb-title">CrossFire</div>
+              <div class="sb-title">UNDERTOW</div>
               <div class="sb-sub">TRANSPORT SHIP · 团队竞技</div>
               <div class="sb-target">目标击杀 <b id="sbLimit">40</b></div>
             </div>
@@ -320,7 +296,7 @@
     <!-- Esc 对局菜单独立于大厅和 HUD，失去指针锁后仍可操作。 -->
     <div id="gameMenu" class="game-menu hidden" role="dialog" aria-modal="true" aria-labelledby="gameMenuTitle" aria-describedby="gameMenuStatus">
       <section class="game-menu-panel">
-        <header><span>CrossFire</span><h2 id="gameMenuTitle">游戏菜单</h2></header>
+        <header><span>暗潮行动 · UNDERTOW</span><h2 id="gameMenuTitle">游戏菜单</h2></header>
         <p id="gameMenuStatus" role="status">对局进行中</p>
         <div id="gameMenuHome">
         <div class="game-menu-actions">
@@ -339,22 +315,11 @@
             <div class="mouse-sensitivity-row"><label for="mouseSensitivitySniper">狙击开镜</label><output id="mouseSensitivitySniperValue" for="mouseSensitivitySniper">1.00×</output><input id="mouseSensitivitySniper" type="range" min="0.10" max="3" step="0.01" value="1" aria-describedby="mouseSensitivityHint"></div>
             <p id="mouseSensitivityHint">独立调节，自动保存。1.00× 为原有手感；狙击一级、二级镜保留各自倍率差异。</p>
           </section>
-          <h3>画质</h3>
-          <button id="rayReflectionToggle" class="skill-setting-toggle" type="button"
-              aria-pressed="false" aria-describedby="rayReflectionStatus">
-            <span><b>光追反射</b><small>运输船湿甲板</small></span><strong>关闭</strong>
-          </button>
-          <p id="rayReflectionStatus" role="status">湿甲板使用平面反射。</p>
-          <button id="rayLightingToggle" class="skill-setting-toggle" type="button"
-              aria-pressed="false" aria-describedby="rayLightingStatus">
-            <span><b>动态光追光照</b><small>运输船阳光阴影与舱门间接光</small></span><strong>关闭</strong>
-          </button>
-          <p id="rayLightingStatus" role="status">使用常规阴影和预计算间接光。</p>
           <h3>技能功能</h3>
           <button id="skillSettingToggle" class="skill-setting-toggle" type="button" aria-pressed="false">
             <span><b>玩家技能</b><small>飞行、折叠掩体与天降禁闭笼</small></span><strong>关闭</strong>
           </button>
-          <p>开启后可在支持的单人模式中使用 Z / X / C 技能。</p>
+          <p>开启后可在对局中使用 Z / X / C 技能。</p>
           <h3>准心样式</h3>
           <p>选择你偏好的战场准心与颜色。狙击枪持枪时准心会自动隐藏。</p>
           <div class="crosshair-choices" role="group" aria-label="选择准心样式">
@@ -410,10 +375,10 @@
       </section>
     </div>
 
-    <div id="menu" class="menu lobby lobby-classic-a room-refined" inert>
+    <div id="menu" class="menu lobby lobby-classic-a room-refined ops" inert>
       <div class="lobby-shell">
         <header class="lobby-top">
-          <div class="lobby-id"><span class="lobby-logo" aria-hidden="true">CF</span><div><h1 class="lobby-title">CrossFire</h1><span class="lobby-brand">战术行动</span></div></div>
+          <div class="lobby-id"><span class="ops-brand" role="img" aria-label="暗潮行动 UNDERTOW"><i></i><b>UNDERTOW</b></span></div>
           <div class="classic-a-channel">自定义对局</div>
           <nav class="lobby-rail" id="lobbyTabs" role="tablist" aria-label="大厅导航">
             <button type="button" class="lobby-tab active" data-tab="play" role="tab" aria-selected="true">游戏大厅</button>
@@ -421,86 +386,76 @@
             <button type="button" class="lobby-tab" data-tab="manual" role="tab" aria-selected="false">作战手册</button>
             <button type="button" class="lobby-tab" data-tab="arsenal" role="tab" aria-selected="false">武器图鉴</button>
           </nav>
-          <div class="lobby-profile"><span class="lobby-rank" aria-hidden="true">R</span><span id="lobbyNickname">新兵</span><button id="renameNicknameBtn" class="lobby-rename" type="button">改名</button></div>
+          <div class="lobby-profile"><span class="lobby-rank" aria-hidden="true" data-symbol="rank"></span><span id="lobbyNickname">新兵</span><button id="renameNicknameBtn" class="lobby-rename" type="button" title="修改游戏昵称" aria-label="修改游戏昵称" data-symbol="edit"></button></div>
         </header>
         <div class="lobby-body">
           <section class="lobby-content">
             <div class="lobby-pane" data-pane="play">
-              <div class="classic-a-workspace">
-                <aside class="classic-a-panel classic-a-intel">
-                  <header class="classic-a-panel-title"><b>作战区域</b></header>
+              <div class="ops-play">
+                <div class="ops-mission"><i data-symbol="tdm"></i>团队竞技<span>TEAM DEATHMATCH</span></div>
+                <div class="ops-intel">
+                  <p class="ops-kicker" id="opsCallsign">FROSTFALL TEMPLE</p>
+                  <h2 id="lobbyMapName">霜林荒寺</h2>
+                  <div class="ops-facts">
+                    <span><i data-symbol="target"></i><span id="lobbyGoal"><b id="lobbyLimit">40</b> 杀</span></span>
+                    <span><i data-symbol="clock"></i><b id="lobbyTime">10:00</b></span>
+                  </div>
+                  <div class="menu-setup">
+                    <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
+                    <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
+                  </div>
+                </div>
+                <div class="ops-dock">
+                  <section class="ops-locations">
+                    <img src="./assets/map-posters/ruins.jpg" alt="霜林荒寺大殿与庭院" />
+                    <div class="ops-tactics">
+                      <h3><i data-symbol="map"></i>战场简报</h3>
+                      <p>穿过庭院时，留意两侧的回廊。<br />佛像受击会唤起护盾，挡下子弹。</p>
+                    </div>
+                  </section>
+                  <div class="ops-deploy">
+                    <button type="button" class="ops-loadout" id="opsLoadout" title="查看我的仓库"><i data-symbol="pack"></i><span>当前背包</span><b id="classicLoadoutName"></b><small id="classicLoadoutSkin"></small><i data-symbol="arrow"></i></button>
+                    <div class="room-actions">
+                      <button class="menu-btn" id="startBtn">开始游戏</button>
+                    </div>
+                  </div>
+                </div>
+                <dialog id="opsRoster" aria-labelledby="opsRosterTitle">
+                  <header class="ops-dialog-head"><h2 id="opsRosterTitle">房间成员</h2><button type="button" data-close aria-label="关闭" data-symbol="close"></button></header>
+                  <section class="classic-a-roster">
+                    <div class="room-teams-heading">
+                      <div class="room-team-title room-bl"><img src="./assets/ui/room-bl.svg" alt="" /><h2>潜伏者</h2><small>BLACK LIST</small></div>
+                      <span class="room-versus" aria-hidden="true">VS</span>
+                      <div class="room-team-title room-gr"><h2>保卫者</h2><small>GLOBAL RISK</small><img src="./assets/ui/room-gr.svg" alt="" /></div>
+                    </div>
+                    <div class="room-roster" aria-label="房间成员">
+                      <section class="room-team room-bl" aria-label="潜伏者电脑队伍"><div class="room-team-list" id="roomEnemyList"></div></section>
+                      <section class="room-team room-gr" aria-label="保卫者队伍"><div class="room-team-list" id="roomPlayerList"></div></section>
+                    </div>
+                    <div class="classic-a-lower">
+                      <footer class="room-chat">
+                        <div class="room-chat-log" id="roomChatLog" role="log" aria-label="房间消息">
+                          <p class="room-message-system">房间已就绪。</p>
+
+                          <p class="room-message-system" id="lobbyTicker"></p>
+                        </div>
+                        <form class="room-chat-compose" id="roomChatForm"><label for="roomChatInput">房间</label><span class="room-chat-caret" aria-hidden="true">▶</span><input id="roomChatInput" type="text" maxlength="100" autocomplete="off" placeholder="输入房间消息，按 Enter 发送" /><button type="submit">发送</button></form>
+                      </footer>
+
+                    </div>
+                  </section>
+                </dialog>
+                <div hidden>
                   <section class="classic-a-room-meta">
                     <strong>自定义房间</strong>
-                    <b id="lobbyMapChip">运输船 · 团队竞技</b>
+                    <b id="lobbyMapChip">霜林荒寺 · 团队竞技</b>
                     <dl><dt>房主</dt><dd id="classicRoomHost">新兵</dd><dt>人数</dt><dd id="classicRoomPopulation">9 / 16</dd><dt>状态</dt><dd id="classicRoomStatus" class="is-ready">等待开始</dd></dl>
                     <span id="lobbyMatchChip">8 名电脑 · 普通</span>
                   </section>
-                  <figure class="classic-a-poster"><img id="lobbyMapPoster" src="./assets/map-posters/transport.jpg" alt="运输船地图" /><figcaption><small id="lobbyMapEyebrow">运输船 / LOCAL MATCH</small><strong id="classicMapPosterTitle">运输船</strong></figcaption></figure>
-                  <div class="room-map-select" id="mapSelect" aria-label="选择地图">
-                    <span class="room-map-caption">地图 <small>SELECT MAP</small></span>
-                    <button type="button" class="room-map-option active" data-map="transport" aria-pressed="true"><b>运输船</b><small>集装箱货轮 · 经典对抗</small></button>
-                    <button type="button" class="room-map-option" data-map="blacktown" aria-pressed="false"><b>黑色城镇</b><small>巷战城区 · 团队竞技</small></button>
-                    <button type="button" class="room-map-option" data-map="lingyin" aria-pressed="false"><b>灵隐寺</b><small>古寺庭院 · 自由参观</small></button>
-                    <button type="button" class="room-map-option" data-map="ruins" aria-pressed="false" hidden><b>霜林荒寺</b><small>荒废山寺 · 深秋古刹</small></button>
-                    <button type="button" class="room-map-option" data-map="bio" aria-pressed="false"><b>13号地区</b><small>封锁街区 · 多点防守</small></button>
-                  </div>
-                  <div class="bio-mode-select" id="modeSelect" aria-label="选择游戏模式">
-                    <button type="button" class="active" data-mode="tdm" aria-pressed="true">团队竞技</button>
-                    <button type="button" data-mode="bio" aria-pressed="false">经典生化</button>
-                    <button type="button" data-mode="training" aria-pressed="false">训练模式</button>
-                    <button type="button" data-mode="browse" aria-pressed="false">浏览模式</button>
-                  </div>
-                  <div class="room-match-info"><div><span>地图</span><b id="lobbyMapName">运输船</b></div><div><span>模式</span><b id="lobbyMode">团队竞技</b></div><div><span>目标</span><span id="lobbyGoal"><b id="lobbyLimit">40</b> 杀</span></div><div><span>时间</span><b id="lobbyTime">10:00</b></div><span class="room-local">本地训练房间</span></div>
-                </aside>
-
-                <section class="classic-a-panel classic-a-roster">
-                  <section class="browse-guide" aria-label="参观操作">
-                    <h2>自由参观</h2>
-                    <p>以第三人称空手参观，步行或飞行探索场景。</p>
-                    <dl><dt>W A S D</dt><dd>移动，鼠标环绕人物</dd><dt>F</dt><dd>自由飞行，再按返回起飞处</dd><dt>空格 / Ctrl</dt><dd>飞行时上升 / 下降</dd><dt>Shift</dt><dd>加速飞行</dd></dl>
-                  </section>
-                  <div class="room-teams-heading">
-                    <div class="room-team-title room-bl"><img src="./assets/ui/room-bl.svg" alt="" /><h2>潜伏者</h2><small>BLACK LIST</small></div>
-                    <span class="room-versus" aria-hidden="true">VS</span>
-                    <div class="room-team-title room-gr"><h2>保卫者</h2><small>GLOBAL RISK</small><img src="./assets/ui/room-gr.svg" alt="" /></div>
-                  </div>
-                  <div class="room-roster" aria-label="房间成员">
-                    <section class="room-team room-bl" aria-label="潜伏者电脑队伍"><div class="room-team-list" id="roomEnemyList"></div></section>
-                    <section class="room-team room-gr" aria-label="保卫者队伍"><div class="room-team-list" id="roomPlayerList"></div></section>
-                  </div>
-                  <div class="classic-a-lower">
-                    <footer class="room-chat">
-                      <div class="room-chat-log" id="roomChatLog" role="log" aria-label="房间消息">
-                        <p class="room-message-system">房间已就绪。</p>
-                        
-                        <p class="room-message-system" id="lobbyTicker"></p>
-                      </div>
-                      <form class="room-chat-compose" id="roomChatForm"><label for="roomChatInput">房间</label><span class="room-chat-caret" aria-hidden="true">▶</span><input id="roomChatInput" type="text" maxlength="100" autocomplete="off" placeholder="输入房间消息，按 Enter 发送" /><button type="submit">发送</button></form>
-                    </footer>
-
-                  </div>
-                  <div class="room-actions">
-                    <button class="menu-btn" id="startBtn">开始游戏</button>
-                  </div>
-                </section>
-
-                <aside class="modern-room-side classic-a-side">
-                  <header class="classic-a-panel-title"><b>对局设置</b></header>
-                    <div class="menu-setup">
-                      <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
-                      <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
-                    </div>
-                    <section class="classic-a-loadout" aria-label="当前背包概览"><span>当前背包 · LOADOUT</span><strong id="classicLoadoutName">AK-47</strong><small id="classicLoadoutSkin">原厂配装</small><div id="classicLoadoutTabs" class="classic-a-bag-tabs" aria-hidden="true"></div></section>
+                  <figure class="classic-a-poster"><img id="lobbyMapPoster" src="./assets/map-posters/ruins.jpg" alt="霜林荒寺地图" /><figcaption><small id="lobbyMapEyebrow">霜林荒寺 / LOCAL MATCH</small><strong id="classicMapPosterTitle">霜林荒寺</strong></figcaption></figure>
                   <div class="modern-player-card"><span class="modern-avatar">R</span><div><b id="modernPlayerName">新兵</b><small>房主 · 准备</small></div><button id="renameNicknameCardBtn" class="modern-rename" type="button">修改昵称</button></div>
-                  <p id="onlineRoomHint">本地单人模式可直接开始；也可以创建公网房间邀请一位好友。</p>
-                  <div class="modern-room-state"><span>服务器</span><b id="onlineServerLabel">LOCAL</b><span>状态</span><b id="onlineRoomStatus" class="is-ready">READY</b></div>
-                  <details class="online-room" aria-label="公网好友房间"><summary>邀请好友联机</summary>
-                    <header><b>公网 1V1</b><span id="onlineRoomCode">未连接</span></header>
-                    <label>房间服务器<input id="onlineServerUrl" type="url" spellcheck="false" placeholder="wss://服务器/ws"></label>
-                    <div class="online-room-join"><input id="onlineJoinCode" maxlength="6" autocomplete="off" spellcheck="false" aria-label="六位房间码" placeholder="输入 6 位房间码"><button id="onlineJoinBtn" type="button">加入</button></div>
-                    <div class="online-room-actions"><button id="onlineCreateBtn" type="button">创建房间</button><button id="onlineLeaveBtn" type="button" disabled>离开</button></div>
-                  </details>
-                </aside>
+                  <span id="lobbyMode"></span><span class="room-local"></span><span id="classicLoadoutTabs"></span>
+                </div>
               </div>
             </div>
             <div class="lobby-pane hidden" data-pane="manual"></div>
@@ -508,7 +463,12 @@
             <div class="lobby-pane hidden" data-pane="storage"></div>
           </section>
         </div>
-        <footer class="classic-a-statusbar"><span>选择地图、模式与难度，开始你的下一场对局</span><span>进入游戏后　Esc 菜单　·　B 背包　·　Tab 战绩</span></footer>
+        <footer class="ops-footer">
+          <button id="opsMembers" type="button" aria-haspopup="dialog"><i data-symbol="group"></i><span id="opsMemberLabel">房间成员</span> <b id="opsPopulation"></b></button>
+          <button id="opsChat" type="button" aria-haspopup="dialog"><i data-symbol="chat"></i>房间消息</button>
+          <span class="ops-status"><i></i><span id="opsLocal">本地房间</span></span>
+          <div class="ops-keys"><kbd>Esc</kbd>菜单<kbd>B</kbd>背包<kbd>Tab</kbd>战绩</div>
+        </footer>
       </div>
     </div>
 
@@ -529,7 +489,7 @@
           </header>
 
           <div class="go-match-strip">
-            <span><small>地图</small><b id="goMap">运输船</b></span>
+            <span><small>地图</small><b id="goMap">霜林荒寺</b></span>
             <span><small>模式</small><b id="goMode">团队竞技</b></span>
             <span><small>用时</small><b id="goDuration">00:00</b></span>
             <span><small>目标</small><b id="goLimit">40</b></span>
@@ -555,7 +515,7 @@
         </main>
 
         <aside class="go-profile">
-          <div class="go-profile-mode"><span id="goProfileMode">团队竞技</span><small id="goProfileMap">运输船</small></div>
+          <div class="go-profile-mode"><span id="goProfileMode">团队竞技</span><small id="goProfileMap">霜林荒寺</small></div>
           <div class="go-operative" aria-hidden="true">
             <span class="go-operative-scan"></span>
             <span class="go-operative-head"></span>
@@ -584,30 +544,30 @@
     <script type="importmap">
       {
         "imports": {
-          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=field-ccb13362da",
-          "./scripts/browse_character.js": "./scripts/browse_character.js?build=field-ee48105108",
-          "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=field-c0b666062e",
-          "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=field-c0b666062e",
-          "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=field-597dd50f74",
-          "./scripts/editions/catalog.js": "./scripts/editions/catalog.js?build=field-4f56384b5d",
-          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=field-e6b5dee091",
-          "./scripts/editions/sweep.js": "./scripts/editions/sweep.js?build=field-37c49b3d1e",
-          "./scripts/editions/world.js": "./scripts/editions/world.js?build=field-0b3fec5316",
-          "./scripts/enemy_model.js": "./scripts/enemy_model.js?build=field-92282143a8",
-          "./scripts/fox_idle.js": "./scripts/fox_idle.js?build=field-d98918aebb",
-          "./scripts/fox_soldier.js?v=npc-natural-2": "./scripts/fox_soldier.js?v=npc-natural-2&build=field-e9ac6e31c6",
-          "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=field-15a2afca8b",
-          "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=field-15a2afca8b",
-          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=field-7336354d0a",
-          "./scripts/map.js": "./scripts/map.js?build=field-eb78701db4",
-          "./scripts/multiplayer.js?v=online-room-2": "./scripts/multiplayer.js?v=online-room-2&build=field-b344fb3353",
-          "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=field-cb90619b80",
-          "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=field-0ccbc3d574",
-          "./scripts/public_weapons.js": "./scripts/public_weapons.js?build=field-0c44edaf9d",
-          "./scripts/skins.js?v=editions-1": "./scripts/skins.js?v=editions-1&build=field-52fb761219",
-          "./scripts/transport_character_surfaces.js": "./scripts/transport_character_surfaces.js?build=field-1d51ad234c",
-          "./scripts/transport_weather.js?v=voyage-2": "./scripts/transport_weather.js?v=voyage-2&build=field-b9bba7ce05",
-          "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=field-9a8aaedd4a",
+          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-8ee280983943",
+          "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=undertow-c0b666062e12",
+          "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=undertow-c0b666062e12",
+          "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=undertow-597dd50f7483",
+          "./scripts/editions/catalog.js": "./scripts/editions/catalog.js?build=undertow-4f56384b5d1d",
+          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-e6b5dee09146",
+          "./scripts/editions/sweep.js": "./scripts/editions/sweep.js?build=undertow-37c49b3d1e01",
+          "./scripts/editions/world.js": "./scripts/editions/world.js?build=undertow-0b3fec531678",
+          "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-e40b29bbe4b1",
+          "./scripts/enemy_model.js": "./scripts/enemy_model.js?build=undertow-92282143a823",
+          "./scripts/enemy_outline.js?v=ruins-1": "./scripts/enemy_outline.js?v=ruins-1&build=undertow-0d523df7f768",
+          "./scripts/fox_idle.js": "./scripts/fox_idle.js?build=undertow-d98918aebb87",
+          "./scripts/fox_soldier.js?v=npc-natural-2": "./scripts/fox_soldier.js?v=npc-natural-2&build=undertow-5fa1a22a1b97",
+          "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=undertow-15a2afca8b6c",
+          "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=undertow-15a2afca8b6c",
+          "./scripts/impact_vfx.js?v=approach-1": "./scripts/impact_vfx.js?v=approach-1&build=undertow-e295257225af",
+          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-bb43684471a2",
+          "./scripts/navigation.js?v=ruins-1": "./scripts/navigation.js?v=ruins-1&build=undertow-233e29202c3c",
+          "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-cb90619b80c6",
+          "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
+          "./scripts/original_audio_bank.js": "./scripts/original_audio_bank.js?build=undertow-7b1e877cceb8",
+          "./scripts/public_weapons.js": "./scripts/public_weapons.js?build=undertow-0c44edaf9d5c",
+          "./scripts/skins.js?v=editions-1": "./scripts/skins.js?v=editions-1&build=undertow-52fb761219b3",
+          "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=undertow-9a8aaedd4ab3",
           "three": "./vendor/three/build/three.module.js",
           "three/addons/": "./vendor/three/examples/jsm/"
         }
@@ -625,6 +585,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=field-studio-1"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-2cfa31b15d40"></script>
   </body>
 </html>

@@ -102,7 +102,7 @@
 .match-strip time { align-self:center; text-align:center; font:500 13px/1 var(--f-mono); color:var(--bone); }
 .match-strip time.low { color:#ff9c81; }
 #hud #hudSession,#hud > #hudUtility,#hud #minimap,#hud .streak,#hud .sk-timer { display:none; }
-#hud.dead-state :is(.h-ammo,.h-health,.match-hint),body.bio-mutant #ammoPanel { visibility:hidden; }
+#hud.dead-state :is(.h-ammo,.h-health,.match-hint) { visibility:hidden; }
 #hud .match-hint {
   position:absolute; bottom:calc(18px + var(--sab)); left:50%; transform:translateX(-50%);
   display:flex; align-items:center; gap:12px; padding:5px 11px; color:#d0d5d2;

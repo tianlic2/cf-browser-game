@@ -4,10 +4,10 @@ import vm from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [catalog, rig, enemies, main, audio, bio, scarInstaller] = await Promise.all([
+const [catalog, rig, enemies, main, audio, scarInstaller] = await Promise.all([
   read('scripts/guncatalog.js'), read('scripts/enemy_model.js'),
   read('scripts/enemies.js'), read('scripts/main.js'), read('scripts/audio.js'),
-  read('scripts/bio_mode.js'), read('tools/install_scar_light.py'),
+  read('tools/install_scar_light.py'),
 ]);
 
 // Execute the production shuffled-bag function. A normal eight-enemy wave must
@@ -40,8 +40,6 @@ assert.match(main, /const sniper = d\?\.type === "sniper"/,
   'Barrett and M200 both use their own bolt cadence');
 assert.match(rig, /setRifle\(template, gunId\)/,
   'the Fox rig accepts every respawn loadout');
-assert.match(bio, /guncatalog\.js\?v=enemy-eight-guns-1/,
-  'biochemical human NPCs share the same built world-model catalog instance');
 assert.match(scarInstaller, /def axis\(v\): return \(-v\[0\], v\[2\], v\[1\]\)/,
   'BaiHu world import rotates its verified local -Y muzzle onto game -Z without mirroring');
 assert.doesNotMatch(main, /iconId === 'scar' \? ' is-mirrored'/,

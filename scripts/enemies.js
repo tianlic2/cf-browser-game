@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createNpcNamePool } from './npc_names.js';
 import { FoxSoldierRig as SoldierRig } from "./fox_soldier.js?v=npc-natural-2";
-import { addEnemyOutline, setTransportOutline } from './enemy_outline.js?v=transport-portrait-1';
+import { addEnemyOutline } from './enemy_outline.js?v=ruins-1';
 import { makeBlobShadow } from "./blobshadow.js";
 import { intersectsBrush, canMoveThroughBrushes, brushCandidates } from "./brush_collision.js?v=ruins-1";
 import { overlapsActors, sweepActorAxis, findActorSpawn } from "./actor_collision.js";
@@ -11,7 +11,6 @@ import { makeAwareness, updateAwareness, awarenessGoal, chooseCover,
   makeTacticalProfile, chooseRouteDiversion, chooseCombatPosition, chooseCombatAdjustment } from "./npc_tactics.js?v=npc-natural-2";
 import { advanceFacing, angleDelta, separationOffset } from './npc_motion.js';
 import { selectFoxDeathDirection } from './fox_death_direction.js';
-import { setTransportFoxSurface } from './transport_character_surfaces.js';
 
 // 敌人血量恒定：HP 必须固定，否则「AK 3 枪死」的数值不成立 —— 所以难度**不碰血量**，
 // 只缩放下面这份 ENEMY_TUNING 里的乘数。
@@ -152,9 +151,6 @@ export class Enemy {
     this.clearHelmetDrop();
     this.health = ENEMY_HP;
     this.maxHealth = ENEMY_HP;
-    // 训练模式会临时把池中实例设为不死靶；复用到普通对局前必须清干净。
-    this.trainingImmortal = false;
-    this.onTrainingDamage = null;
     this.damage = (opts.damage ?? ENEMY_DAMAGE) * ENEMY_TUNING.dmg;
     this.name = opts.name || ENEMY_NAMES[0];
     // 枪型/皮肤每局随机（main.js 的 loadoutPicker 抽的），死亡时按这两个字段掉在地上。
@@ -1008,11 +1004,6 @@ export class Enemy {
   // 击杀 → 进入倒地状态（先不销毁：尸身要留在场上）
   takeDamage(amount, headshot = false, impactDir = null) {
     if (this.dead) return false;
-    if (this.trainingImmortal) {
-      this.setFlash();
-      this.onTrainingDamage?.(amount, headshot);
-      return false;
-    }
     this.health -= amount;
     this.setFlash();
     if (!headshot && this.health > 0 && this.health < 75) {
@@ -1260,14 +1251,6 @@ export class EnemyManager {
       e.bounds = this._bounds || null;
     }
     e.reset(x, z, Object.assign({ name: this.nextName() }, load || {}));
-    e.rig.transportMotion = !!this.transportMotion;
-    setTransportOutline(e.outlineMeshes,e.rig.transportMotion);
-    // The ship's cached sun already contains cargo and cabin occluders.
-    // Its moving characters can receive that map without rendering it again.
-    if (e.rig.fox) for (const mesh of e.rig.meshes) {
-      mesh.receiveShadow = e.rig.transportMotion;
-      setTransportFoxSurface(mesh,e.rig.transportMotion,this.lightCharacterMaterial);
-    }
     const tacticalSlot = this.tacticalSerial++;
     // Reset on acquisition too, so a pooled actor cannot carry a patrol
     // across maps or into a different slot.

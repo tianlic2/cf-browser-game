@@ -4,29 +4,45 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
+import {SAMPLES} from '../scripts/original_audio_bank.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const raw=path=>readFileSync(join(root,path));
 const source=path=>raw(path).toString();
 const main=source('scripts/main.js');
 assert.match(main,/const PUBLIC_DEPLOY = true;/);
 assert.match(main,/const PRIMARY_IDS = PUBLIC_DEPLOY\s*\? \["ak", "cfv_m4a1", "barrett"\]/);
-assert.match(main,/\.\.\.\(!PUBLIC_DEPLOY \? \{\s*bio:/);
-assert.match(main,/button\.hidden = !MAP_META\[button\.dataset\.map\]/);
+const release=JSON.parse(source('public-release.json'));
+assert.equal(release.edition,'field-studio');
+assert.deepEqual(release.retainedMaps,['ruins']);
+assert.deepEqual(release.modes,['tdm']);
+assert.match(main,/const MAP_ID\s*=\s*['"]ruins['"]/);
+assert.match(main,/buildRuinsMap\(/);
+assert.doesNotMatch(source('index.html'),/\bid\s*=\s*['"](?:modeSelect|mapSelect|opsInvite)['"]/);
+assert.doesNotMatch(main,/['"]\.\/(?:classic_map|blacktown_map|lingyin_map|zone13_map|bio_mode|browse_camera|browse_character|multiplayer)\.js/);
 assert.match(main,/createOriginalView\(id\)/);
 const media=JSON.parse(source('tools/field_media.json'));
 const bank=JSON.parse(source('audio/original/manifest.json'));
 let sounds=0,cards=0;
 for(const [path,hash] of Object.entries(media)){
   assert.equal(createHash('sha256').update(raw(path)).digest('hex'),hash,path);
-  assert.match(path,/^(?:assets\/(?:ui\/(?:room-[\w-]+\.svg|field\/)|hud\/Field(?:Mono|Nine)\.woff|impact-marks\/|edition-cards\/|classic\/(?:CREDITS.md|transport\/|blacktown\/)|lingyin\/|transport-materials\/|map-posters\/)|audio\/original\/)/,path);
-  assert.doesNotMatch(path,/\/(?:view-hands|fox(?:-uniform)?|local|bio)\//);
+  assert.match(path,/^(?:assets\/(?:ui\/(?:room-[\w-]+\.svg|field\/)|hud\/Field(?:Mono|Nine)\.woff|impact-marks\/|edition-cards\/|classic\/CREDITS\.md$|lingyin\/|transport-materials\/sky\/[np][xyz]\.webp$|map-posters\/ruins\.jpg$)|audio\/original\/)/,path);
+  assert.doesNotMatch(path,/\/(?:view-hands|fox(?:-uniform)?|local|bio)\/|\/ops-(?:transport|lingyin|blacktown)\./);
   if(/\.(?:mp3|wav)$/.test(path)){
     assert.equal(bank[path.slice('audio/original/'.length)]?.sha256,hash,path);
     sounds++;
   }
   if(path.startsWith('assets/edition-cards/'))cards++;
 }
-assert.equal(sounds,101);assert.equal(Object.keys(bank).length,sounds);assert.equal(cards,13);
+const cues=new Set(Object.values(SAMPLES).flat());
+assert.equal(cues.size,90);
+for(const file of cues)assert.ok(Object.hasOwn(bank,file),'Missing audio cue '+file);
+assert.equal(Object.keys(bank).length,sounds);
+assert.equal(cards,13);
+for(const path of ['assets/map-posters/ruins.jpg','assets/lingyin/hall-preview/ruins-icon.glb',
+  'assets/lingyin/hall-preview/ruins-nirvana.glb','assets/lingyin/hall-preview/ruins-palace.glb',
+  ...['nx','ny','nz','px','py','pz'].map(face=>'assets/transport-materials/sky/'+face+'.webp')]){
+  assert.ok(Object.hasOwn(media,path),'Missing ruins asset '+path);
+}
 function visit(dir=''){
   for(const ent of readdirSync(join(root,dir),{withFileTypes:true})){
     const path=dir+ent.name;
@@ -41,4 +57,4 @@ visit();
 for(const mod of ['field_gloves','field_hands','original_armory','original_grain','original_forging','sentinel_uniform','enemy_model','fox_soldier','npc_gait','original_audio_bank']){
   assert.doesNotMatch(source('scripts/'+mod+'.js'),/\b(?:FBXLoader|GLTFLoader|TextureLoader|AudioLoader|fetch)\s*\(|assets\/(?:local|classic|bio)\//,mod);
 }
-console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Map and engine exceptions are retained.');
+console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Ruins team deathmatch only.');

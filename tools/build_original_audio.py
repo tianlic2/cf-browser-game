@@ -236,14 +236,9 @@ def drops(t, count, length):
 
 def step(surface):
     t = clock(.327)
-    if surface == 'wet':
-        return .64*unit(.22*noise(t,430,5270)*decay(t,.055,0,.019)+.46*drops(t,73,.13))
-    profile = {
-        'steel':(1.,145,7200,.31,277,.052),
-        'wood':(.81,126,3920,.25,191,.037),
-        'stone':(.72,173,6380,.42,0,0),
-    }
-    firmness,f,top,roughness,mode,tau = profile[surface]
+    if surface != 'stone':
+        raise ValueError(surface)
+    firmness, f, top, roughness = .72, 173, 6380, .42
     weight = rng.uniform(.86,1.14)
     toe = rng.uniform(.075,.114)
     y = np.zeros_like(t)
@@ -252,10 +247,6 @@ def step(surface):
         y += amp*.65*noise(t,125,f*3.1)*decay(t,.024,at,.0023)
         y += amp*.28*pitch_drop(t,f*weight,67*weight,.008,at)*decay(t,.025,at)
         y += amp*roughness*noise(t,720,top)*decay(t,.013,at,.0028)
-        if mode:
-            y += amp*.44*ring(t,mode*weight,[1,1.69,2.17,4.35,7.7],
-                              [.62,.48,.35,.32,.17],tau,at)
-            y += amp*.24*noise(t,mode*.82,mode*1.53)*decay(t,tau,at,.004)
     # Sole scrape and fine crunches between heel and toe contacts.
     grit = noise(t,1040,top)
     y += .34*roughness*grit*puff(t,.87*toe,.032)
@@ -452,43 +443,6 @@ def speak(number):
     return .79*unit(room(radio,.54,.16,.23))
 
 
-def weather_hits():
-    # Keep the twelve 160 ms cells in the order required by storm.impact.
-    taps = []
-    for steel in (True, False):
-        for _ in range(6):
-            t = clock(.16)
-            f = rng.uniform(680,1810)
-            y = noise(t,930,10830)*decay(t,.0025)
-            if steel:
-                y += ring(t,f,[1,1.83,3.12],[.69,.36,.26],.016)
-            else:
-                y += .57*noise(t,195,1740)*decay(t,.008)
-                y = band(y,270,3590)
-            y += .11*drops(t,4,.018)
-            y[t>.148] = 0
-            taps.append(rng.uniform(.086,.141)*unit(y))
-    return np.concatenate(taps)
-
-
-def weather():
-    """Decorrelated rain on deck, with slower, shared wind motion."""
-    t = clock(15.0)
-    gust = 1+.17*np.sin(TAU*t*2/15)+.053*np.cos(TAU*t*7/15)
-    base = .44*noise(t,90,460)+.24*noise(t,400,3300)
-    stereo = []
-    for _ in range(2):
-        y = base + .21*noise(t,930,12000) + .42*noise(t,540,3200)
-        # Dense distant patter; isolated bright drops are handled spatially.
-        for at in rng.uniform(0,15,3400):
-            u=clock(.048)
-            f=rng.uniform(870,5110)
-            drop=np.sin(TAU*f*(u+9*u**2))*decay(u,.0028)
-            add_at(y,drop,at,rng.exponential(.45))
-        stereo.append(y*gust)
-    return np.stack(stereo,axis=1)*.062
-
-
 def score():
     """'Sounding Line', 16 bars in D minor. All instruments are synthesized."""
     beat = .5625  # 36 seconds per loop
@@ -619,9 +573,8 @@ def build():
         render(f'interface/{kind}',switch,kind)
     for kind in ('hit','confirm','precision'):
         render(f'interface/{kind}',reward,kind)
-    for kind in ('stone','steel','wood','wet'):
-        for i in range(1,7 if kind=='stone' else 4):
-            render(f'steps/{kind}_{i}',step,kind)
+    for i in range(1,7):
+        render(f'steps/stone_{i}',step,'stone')
     for kind,count in [('wall',6),('flesh',3),('slice',3),('ricochet',3),('brass',5),('body',2),('blade',2)]:
         for i in range(1,count+1):
             render(f'impacts/{kind}_{i}',impact,kind)
@@ -630,8 +583,6 @@ def build():
         render(f'impacts/snap_{i}',flyby,False)
     for cue in [*COUNTS,'pain','throw']:
         render(f'radio/{cue}',speak,cue)
-    render('weather/taps',weather_hits)
-    render('weather/deck',weather,loop=True)
     render('interface/sounding_line',score,loop=True)
     (BANK/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n')
     print(f'{len(manifest)} files, {sum(m["bytes"] for m in manifest.values()):,} bytes')

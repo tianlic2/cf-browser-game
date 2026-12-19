@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {dirname,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {chromium} from '../lingyin-map/node_modules/playwright-core/index.mjs';
+const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const out=resolve(process.env.RUINS_OUT||'artifacts/ruins-wards');
@@ -303,19 +303,12 @@ try{
   assert.equal(report.after.state.active,0);
   assert.equal(report.after.errors,0);
   assert.equal(report.after.gl,0);
-  await page.locator('#mapSelect [data-map="blacktown"]').click();
   await page.locator('#startBtn').click();
-  await page.waitForFunction(()=>__tactical.mapState().id==='blacktown'&&
-    __tactical.gameMenuState().state==='playing'&&!__tactical.lobbyState().visible);
-  report.switched=await page.evaluate(()=>{
-    const t=__tactical,nodes=[];
-    t.scene.traverseVisible(o=>{if(o.name.startsWith('ruins-ward-'))nodes.push(o.name);});
-    return {map:t.mapState().id,state:t.wardState(),visible:nodes,
-      barrier:t.obstacles().some(m=>m.name==='ruins-ward-barrier'),errors:t.loopErrors()};
-  });
-  assert.deepEqual(report.switched,{map:'blacktown',state:null,visible:[],barrier:false,errors:0});
+  await page.waitForFunction(()=>__tactical.gameMenuState().state==='playing'&&!__tactical.lobbyState().visible);
+  const replay=await page.evaluate(()=>({map:__tactical.mapState().id,active:__tactical.wardState().active,errors:__tactical.loopErrors()}));
+  assert.deepEqual(replay,{map:'ruins',active:0,errors:0});
   assert.deepEqual(report.errors,[]);
-  console.log('PASS ruins ward shots, marks, frag and map change:',out);
+  console.log('PASS ruins ward shots, marks, frag and restart:',out);
 }catch(error){
   report.failure=error.message;
   throw error;

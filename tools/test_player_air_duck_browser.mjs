@@ -14,7 +14,7 @@ try{
  await p.addInitScript(()=>{let owner=null;Object.defineProperty(document,'pointerLockElement',{get:()=>owner});HTMLElement.prototype.requestPointerLock=function(){owner=this;document.dispatchEvent(new Event('pointerlockchange'));return Promise.resolve()};});
  await p.route('**/*',async r=>{
  const u=new URL(r.request().url()),relative=decodeURIComponent(u.pathname).replace(/^\/cf-browser-game\//,'/');let file=resolve(root,'.'+(relative==='/'?'/index.html':relative));
- if(process.argv.includes('--baseline')&&['/scripts/main.js','/scripts/classic_map.js','/scripts/player_jump_motion.js'].includes(u.pathname))file='/private/tmp/cf-edge-public-20261206'+u.pathname;
+ if(process.argv.includes('--baseline')&&['/scripts/main.js','/scripts/player_jump_motion.js'].includes(u.pathname))file='/private/tmp/cf-edge-public-20261206'+u.pathname;
  if(!['127.0.0.1','tianlic2.github.io'].includes(u.hostname)||(!file.startsWith(root+'/')&&!file.startsWith('/private/tmp/cf-edge-public-20261206/')))return r.abort();
  const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.png':'image/png','.webp':'image/webp','.wav':'audio/wav','.mp3':'audio/mpeg','.ogg':'audio/ogg','.m4a':'audio/mp4'};
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}

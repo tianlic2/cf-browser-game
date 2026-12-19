@@ -1,8 +1,7 @@
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
 import { createEnemyTracerMaterial, bindEnemyTracer } from './enemy_tracer_material.js?v=approach-1';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
-import { TransportImpactFragments } from './transport_impact_fragments.js?v=coat-flake-1';
-import { cargoPaintAtHit } from './transport_stack_paint.js?v=coat-flake-1';
+
 import * as THREE from "three";
 
 const TRACER_HEAD_START=.42;
@@ -55,20 +54,6 @@ function sparkTexture() {
   });
 }
 
-function waterBeadTexture() {
-  return texture(48, ctx=>{
-    const bead=ctx.createRadialGradient(21,20,2,24,24,20);
-    bead.addColorStop(0,'rgba(174,202,212,.10)');
-    bead.addColorStop(.58,'rgba(96,131,147,.29)');
-    bead.addColorStop(.83,'rgba(222,236,239,.82)');
-    bead.addColorStop(1,'rgba(204,227,237,0)');
-    ctx.fillStyle=bead;ctx.fillRect(0,0,48,48);
-    const glint=ctx.createRadialGradient(18,15,0,18,15,6);
-    glint.addColorStop(0,'white');glint.addColorStop(1,'rgba(255,255,255,0)');
-    ctx.fillStyle=glint;ctx.fillRect(10,7,16,16);
-  });
-}
-
 function dustTexture() {
   return texture(128, ctx => {
     // Overlapping, translucent lobes keep the edge porous as the puff expands.
@@ -116,10 +101,6 @@ export class ImpactVfx {
     this.detailRay = new THREE.Raycaster();
     this.instanceWorld = new THREE.Matrix4();
     this.screenVelocity = new THREE.Vector3();
-    this.fragmentNdc=new THREE.Vector3();
-    this.fragmentPaint=new THREE.Color();
-    this.woodFragments=null;
-    this.paintFragments=null;
     this.scene = scene;
     this.normalMatrix = new THREE.Matrix3();
     this.viewRotation = new THREE.Matrix3();
@@ -162,7 +143,6 @@ export class ImpactVfx {
     const bloodHaze = bloodCloudTexture();
     const dust = dustTexture();
     this.sparkMap = sparkTexture();
-    this.waterMap = waterBeadTexture();
     this.dustMap = dust;
     this.fleckMap = fleckTexture();
     this.particles = [];
@@ -360,33 +340,14 @@ export class ImpactVfx {
     const info = hit.object.userData;
     const surface = info.impactSurfaceAt?.(hit.uv) ?? info.impactSurface ??
       (info.bulletMaterial === 'wood' ? 'wood' : 'stone');
-    const wet=bullet && this.transportCombat && surface==='metal' && n.y>.8 &&
-      info.wetImpactAt?.(hit.point);
-    const contact=bullet && this.transportCombat ? {
-      point:hit.point, surface:wet?'wet-steel':surface,
-      incidence:incomingDirection?Math.min(1,Math.abs(n.dot(incomingDirection))):1
-    } : undefined;
     const pos = hit.point.clone().addScaledVector(n, .006);
-    let grain=null;
-    if(contact && surface==='wood'){
-      grain=new THREE.Vector3(0,1,0);
-      if(info.impactGrainAxis){
-        grain.copy(info.impactGrainAxis).transformDirection(hit.instanceId!=null?this.instanceWorld:hit.object.matrixWorld);
-      }else{
-        const textureV=THREE.MathUtils.euclideanModulo(hit.uv?.y??.5,1);
-        if(Math.abs(n.y)>.9)grain.set(1,0,0);
-        else if(Math.min(textureV,1-textureV)<110/2048)grain.set(n.z,0,-n.x);
-      }
-      grain.addScaledVector(n,-grain.dot(n)).normalize();
-    }
     if (bullet) {
       const q = new THREE.Quaternion().setFromUnitVectors(this.up,n);
       let angle = Math.random() * Math.PI * 2;
       if (surface === 'wood' || surface === 'cloth') {
         // Vertical crate planks and woven sides have a persistent local direction.
         const localUp = new THREE.Vector3(0,1,0);
-        if(grain)localUp.copy(grain);
-        else if (info.impactGrainAxis && hit.instanceId != null) {
+        if (info.impactGrainAxis && hit.instanceId != null) {
           localUp.copy(info.impactGrainAxis).transformDirection(this.instanceWorld);
         }
         localUp.applyQuaternion(q.clone().invert());
@@ -405,25 +366,16 @@ export class ImpactVfx {
       q.multiply(new THREE.Quaternion().setFromAxisAngle(this.up,angle));
       const size = (.15 + Math.random()*.045) * (surface==='cloth' ? .85 : 1);
       const mark = this.marks[this.markCursor];
-      if(this.markSurface.stamp(mark,this.markCursor,hit,q,size,surface,info.impactFinish,wet,this.markLighting,n,stretch)){
+      if(this.markSurface.stamp(mark,this.markCursor,hit,q,size,surface,info.impactFinish,false,this.markLighting,n,stretch)){
         mark.t = 0;
         mark.life = this.markLife;
         this.markCursor = (this.markCursor + 1) % this.markLimit;
         this._syncMarks();
       }
     }
-    if(wet){
-      const material=hit.object.material;
-      material.userData.addWetImpact?.(hit.point);
-      this.wetMaterial=material;
-      this.waterSplash(pos,incomingDirection);
-      return contact;
-    }
     if (bullet && (surface === 'metal' || surface === 'wood' || surface === 'stone')) {
-      const coat=surface==='metal' && this.transportCombat ? cargoPaintAtHit(hit,this.fragmentPaint) : null;
-      this.impactBurst(surface,pos,n,incomingDirection,info.impactGrainAxis,grain,
-        info.precisionKind==='folded-cabinet-louvres' || !!coat,coat);
-      return contact;
+      this.impactBurst(surface,pos,n,incomingDirection,info.impactGrainAxis);
+      return;
     }
     if (bullet) {
       for (let i=0; i<2; i++) {
@@ -433,31 +385,16 @@ export class ImpactVfx {
       }
     }
     this.puff(pos,n,surface,false);
-    return contact;
   }
 
-  waterSplash(point,incoming) {
-    const count=this.camera && this.camera.position.distanceToSquared(point)>144 ? 3 : 6;
-    const phase=Math.random()*Math.PI*2;
-    for(let index=0;index<count;index++){
-      const angle=phase+(index+Math.random()*.5)*Math.PI*2/count;
-      const spread=.36+Math.random()*.65, lift=.45+Math.random()*1.10;
-      const velocity=new THREE.Vector3(Math.cos(angle)*spread+(incoming?.x??0)*.48,lift,
-        Math.sin(angle)*spread+(incoming?.z??0)*.48);
-      const bead=this.emit('dust',point,velocity,.025+Math.random()*.022,.38,9.8,'water');
-      if(bead)bead.waterLevel=point.y;
-    }
-  }
-
-  impactBurst(surface,pos,n,incoming,grainAxis,worldGrain=null,painted=false,coat=null) {
+  impactBurst(surface,pos,n,incoming,grainAxis) {
     const metal = surface==='metal', wood = surface==='wood';
     // One tangent fan per impact, with individual spread inside it. At grazing
     // angles its axis follows the shot across the wall; head-on fans vary.
     const tangent = incoming ? incoming.clone() : new THREE.Vector3();
     tangent.addScaledVector(n,-tangent.dot(n));
     const grazing = Math.min(1,tangent.length());
-    if(worldGrain)tangent.copy(worldGrain);
-    else if (wood && grainAxis) {
+    if (wood && grainAxis) {
       tangent.copy(grainAxis).transformDirection(this.instanceWorld);
       tangent.addScaledVector(n,-tangent.dot(n));
     } else if (grazing<.18 || wood) {
@@ -469,19 +406,10 @@ export class ImpactVfx {
     if (wood && Math.random()<.5) tangent.negate();
     const across = new THREE.Vector3().crossVectors(n,tangent);
     const energy = Math.random();
-    let count = (metal ? 2 : 1) + Math.floor(energy*(metal ? 5 : 4));
+    const count = (metal ? 2 : 1) + Math.floor(energy*(metal ? 5 : 4));
     // Behind penetrated crates, distant bursts read as a few specks. Keep
     // their longer-lived debris from displacing the nearer impact.
     const distant = this.camera && this.camera.position.distanceToSquared(pos)>144;
-    let chips=null;
-    if(this.transportCombat && (worldGrain || painted) && this.camera && !distant){
-      const ndc=this.fragmentNdc.copy(pos).project(this.camera);
-      if(Math.abs(ndc.x)<1.12 && Math.abs(ndc.y)<1.12 && Math.abs(ndc.z)<=1){
-        if(wood)chips=this.woodFragments??=new TransportImpactFragments(this.scene,false);
-        else chips=this.paintFragments??=new TransportImpactFragments(this.scene,true);
-        if(wood)count=Math.max(3,count);
-      }
-    }
     for (let i=0; i<(distant ? Math.min(count,2) : count); i++) {
       const speed = .4+Math.random()*(metal?3.2:1.9);
       const v = n.clone().multiplyScalar((.32+Math.random()*.80)*speed);
@@ -491,8 +419,7 @@ export class ImpactVfx {
       v.y += (metal?.2:.36)+Math.random()*.42;
       const size = metal ? .020+speed*.017 : .014+Math.random()*.046;
       const life = metal ? .06+speed*.04+Math.random()*.07 : .24+size*3+Math.random()*.17;
-      if(chips && (wood || i%2===1))chips.emit(pos,n,worldGrain??tangent,v,coat);
-      else this.emit("dust",pos,v,size,life,metal?5.0:wood?7.2:9.1,surface);
+      this.emit("dust",pos,v,size,life,metal?5.0:wood?7.2:9.1,surface);
     }
     if (!metal || (!distant && energy>.79)) this.puff(pos,n,surface,distant);
   }
@@ -554,7 +481,7 @@ export class ImpactVfx {
     p.spin = fragment==='wood' || fragment==='stone' ? (Math.random()-.5)*21 : 0;
     if (kind==="dust") {
       const material = p.sprite.material;
-      material.map = fragment==='metal' ? this.sparkMap : fragment==='water' ? this.waterMap : fragment ? this.fleckMap : this.dustMap;
+      material.map = fragment==='metal' ? this.sparkMap : fragment ? this.fleckMap : this.dustMap;
       material.color.setHex(({metal:0xffe4ab,wood:0xbf976b,cloth:0x999680,stone:0xafa99b})[fragment] ?? 0xffffff);
       if (fragment==='wood' || fragment==='stone') material.color.multiplyScalar(.65+Math.random()*.65);
       material.blending = fragment==='metal' ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -606,8 +533,6 @@ export class ImpactVfx {
   }
 
   update(dt) {
-    this.woodFragments?.update(dt);
-    this.paintFragments?.update(dt);
     let marksChanged = false;
     for (const mark of this.marks) {
       if (mark.t >= mark.life) continue;
@@ -645,9 +570,6 @@ export class ImpactVfx {
       }
       p.vel.y -= p.gravity * dt;
       p.sprite.position.addScaledVector(p.vel, dt);
-      if(p.fragment==='water' && p.vel.y<0 && p.sprite.position.y<=p.waterLevel){
-        p.t=p.life;p.sprite.visible=false;continue;
-      }
       const f = p.t / p.life;
       const size = p.size * (1 + p.grow * f);
       const mat = p.sprite.material;
@@ -675,10 +597,6 @@ export class ImpactVfx {
   }
 
   clear() {
-    this.woodFragments?.clear();
-    this.paintFragments?.clear();
-    this.wetMaterial?.userData.clearWetImpacts?.();
-    this.wetMaterial=null;
     this.markCursor = 0;
     for (const mark of this.marks) { mark.t = Infinity; mark.life = 0; }
     this._syncMarks();
@@ -691,7 +609,7 @@ export class ImpactVfx {
     return {
       marks: this.markCount,
       active: this.particles.filter((p) => p.t < p.life).length,
-      splinters:this.woodFragments?.mesh.count??0,paintChips:this.paintFragments?.mesh.count??0,
+      splinters:0,paintChips:0,
       tracers: this.tracers.filter((p) => p.mesh.visible).length,
     };
   }

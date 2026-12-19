@@ -171,12 +171,6 @@
   #15232b;
 }
 .map-load-screen.hidden { display: none; }
-.map-load-screen[data-map="bio"] { background:
-  linear-gradient(90deg, rgba(19, 8, 11, .32), rgba(8, 16, 21, .26) 55%, rgba(18, 3, 8, .48)),
-  linear-gradient(0deg, rgba(8, 3, 8, .91) 0 24%, transparent 65%),
-  var(--map-poster) center / cover no-repeat,
-  #151b21;
-}
 .map-load-screen .boot-copy h1 { font-size: clamp(58px, 8vw, 112px); }
 .map-load-screen .boot-retry {
   position: absolute; left: 6vw; bottom: 13vh; z-index: 1; margin: 0;

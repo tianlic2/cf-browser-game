@@ -5,7 +5,7 @@ const root = new URL('../', import.meta.url);
 const ignore = readFileSync(new URL('.gitignore', root), 'utf8');
 const loader = readFileSync(new URL('scripts/fox_soldier.js', root), 'utf8');
 const entry = readFileSync(new URL('index.html', root), 'utf8');
-const runtime = ['scripts/main.js', 'scripts/enemies.js', 'scripts/bio_mode.js']
+const runtime = ['scripts/main.js', 'scripts/enemies.js']
   .map(path => readFileSync(new URL(path, root), 'utf8')).join('\n');
 const files = ['fox.fbx', 'body.png', 'face.png', 'ddfcd20.png'];
 

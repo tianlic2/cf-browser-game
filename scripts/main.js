@@ -8,35 +8,28 @@ import { stepLandingView, steerAirMovement, ballisticDisplacement, ballisticPeak
 import { flightMotion } from './player_flight.js';
 import { PUBLIC_CF_WEAPONS } from './public_weapons.js';
 import {updateHeading, updateMagazine, updateVitals, matchNotice} from './match_hud.js';
-// ===== CrossFire FPS - 主游戏（运输船 · 团队竞技 · CF 手感）=====
+// ===== 霜林荒寺 · 团队竞技 =====
 import * as THREE from "three";
 import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=pass-field-4";
-import { hasDirectRainPath as hasDirectShipSoundPath } from './transport_rain_acoustics.js';
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
 import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=approach-1";
-import { loadTransportCharacterSurfaces, setTransportFoxSurface } from './transport_character_surfaces.js';
 import { setEnemyMuzzleTexture } from "./enemy_model.js";
-import { loadScarLightView, SCAR_LIGHT_SELECT_DURATION,
-  SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=transport-hand-surfaces-1';
+import { SCAR_LIGHT_SELECT_DURATION,
+  SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=ruins-1';
 import { CF_VANILLA } from './cf_vanilla_catalog.js?v=cfv-awp-name-2';
 import { AWM_DRAW_TIME_SPLIT, awmDrawSourcePhase, awmDrawTimePhase } from './awm_nature_draw.js?v=draw-6';
 import { AWM_BOLT_DURATION, awmBoltElapsedAt, awmBoltSourceAt } from './awm_nature_bolt.js?v=bolt-20';
 import { KNIFE, knifePose } from "./melee.js?v=weapon-tuning-1";
 import { GRENADE, advanceGrenade, sweepGrenade, grenadePose } from "./grenades.js?v=ruins-wards-1";
 import { GrenadeVfx } from "./grenade_vfx.js?v=flight-blast-1";
-import { BioMode } from "./bio_mode.js?v=jump-feel-1";
-import { Zone13Presentation } from "./zone13_presentation.js?v=initial-eight-1";
-import { BIO_INITIAL_ZOMBIES, BIO_NPC_COUNT, refillTwoMagazines, bioDamageBadges } from "./bio_rules.js?v=initial-eight-1";
 import { HUMAN_RUN_SPEED, weaponMoveScale } from "./move_speed.js?v=weapon-weight-1";
 import { ImpactVfx } from "./impact_vfx.js?v=approach-1";
-import { BrowseCharacter } from "./browse_character.js";
-import { BrowseCamera } from "./browse_camera.js";
-import { loadFoxSoldier, cloneFoxForVisit } from "./fox_soldier.js?v=npc-natural-2";
+import { loadFoxSoldier } from "./fox_soldier.js?v=npc-natural-2";
 import { VIEWMODEL_BOB_DISTANCE, viewmodelBobProfile } from "./viewmodel_bob.js?v=kn57-bob-1";
 import { createLookInertiaState, lookInertiaScreenScale,
   pushLookInertia, resetLookInertia, stepLookInertia } from "./viewmodel_look_inertia.js?v=akgold-screen-sway-1";
-import { GroundNavigation } from "./navigation.js?v=lingyin-game-update-1-npc-waypoint-1";
+import { GroundNavigation } from "./navigation.js?v=ruins-1";
 import { indexStaticBrushes, brushCandidates, intersectsBrush, brushSupport, brushSupportIsExposed, brushBottom, canMoveThroughBrushes,
   brushClusterEscape, jumpVelocityForHeightScale, shouldSnapDownToSupport,
   preserveCameraAcrossGroundStep, decayGroundViewOffset } from "./brush_collision.js?v=ruins-1";
@@ -62,7 +55,7 @@ import { weaponPreview } from "./weapon_preview.js?v=atelier-1";
 import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
 import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
 import { applyShotRecoil, stepShotRecoil, resetShotRecoil } from "./shot_recoil.js?v=firing-range-1";
-import { isHeadshotIntersection } from "./head_hit.js?v=zombie-head-height-1";
+import { isHeadshotIntersection } from "./head_hit.js?v=ruins-1";
 import { createShotShakeState, resetShotShake, triggerShotShake, stepShotShake } from "./shot_feedback.js?v=gamebanana-admitted-1";
 import { createNpcNamePool } from './npc_names.js';
 import { npcRankForDifficulty } from './npc_ranks.js?v=1';
@@ -73,18 +66,6 @@ import { PlayerSkillSystem, PLAYER_SKILL_RULES } from './player_skills.js?v=enem
 // This standalone distribution always uses the public loadout, also on localhost.
 const PUBLIC_DEPLOY = true;
 const FIELD_ACTIONS=Object.fromEntries(CF_VANILLA.map(spec=>[spec.id,spec]));
-// Original high-detail rifle stays local, including its geometry/contact code.
-if (!PUBLIC_DEPLOY) {
-  const [model, view] = await Promise.all([
-    import('./harbor_rifle_model.js?v=contact-4'),
-    import('./harbor_rifle_view.js?v=contact-4'),
-  ]);
-  createHarborRifleModel=model.createHarborRifleModel;
-  createHarborRifleView=view.createHarborRifleView;
-  HARBOR_ACTION_SECONDS=view.HARBOR_ACTION_SECONDS;
-}
-
-import { MultiplayerClient } from './multiplayer.js?v=online-room-2';
 
 // ---------- DOM ----------
 const viewport = document.getElementById("viewport");
@@ -135,7 +116,7 @@ function openNicknameGateIfNeeded() {
   applyPlayerNickname(playerNickname);
   if (!nicknameGate) return;
   // Automated gameplay/viewmodel QA must never be blocked by a first-run dialog.
-  const bypass = shellParams.get("debugAutoStart") === "1" || VIEWMODEL_TUNER_ACTIVE;
+  const bypass = shellParams.get("debugAutoStart") === "1";
   let hasSavedName = false;
   try { hasSavedName = !!localStorage.getItem("tactical.nickname"); } catch { /* no persistence */ }
   nicknameGate.classList.toggle("hidden", bypass || (!nicknamePreview && hasSavedName));
@@ -150,7 +131,7 @@ function configureNicknameGate(editing) {
   if (nicknameTitle) nicknameTitle.textContent = editing ? "修改游戏昵称" : "设置游戏昵称";
   if (nicknameHint) nicknameHint.textContent = editing
     ? "新昵称会立即用于大厅、战绩、击杀信息，并只保存在本机。"
-    : "昵称只保存在本机，用于大厅、战绩与训练记录。";
+    : "昵称只保存在本机，用于大厅和战绩。";
   if (nicknameEnter) nicknameEnter.textContent = editing ? "保存昵称" : "进入大厅";
   if (nicknameCancel) nicknameCancel.hidden = !editing;
 }
@@ -330,16 +311,9 @@ const deathMarkerDistanceEl = document.getElementById("deathMarkerDistance");
 const EYE = 1.62;
 const CROUCH_EYE = 1.02;
 const PLAYER_RADIUS = 0.45;
-// 站立时头顶的高度（下蹲不参与判定：碰撞体是按「站着能不能过」算的）。
-// 只被 colliders 的 y0 用到 —— 判断一个悬空物（天桥 / 舱室屋顶）是在头顶还是在身前。
 const PLAYER_TOP = 1.78;
-// Source/CF-style duck hull: crouching changes the physical capsule as well as
-// the camera. 1.12m keeps the crouched eye inside the hull and leaves enough
-// clearance for the authored Zone13 second-floor window route.
 const CROUCH_TOP = 1.12;
 // 一个「台阶」的最大高度：矮于它的碰撞体不挡人，只当作可以迈上去的台面。
-// 0.4m 的舷侧走道、0.345m 的甲板舱盖都靠它变成能走上去的地方；
-// 0.93m 的木箱 / 1.85m 的箱堆 / 2.43m 的集装箱仍然要跳。
 const STEP_H = 0.5;
 
 // CF 没有冲刺键：默认就是奔跑，Shift 是静步潜行
@@ -355,8 +329,6 @@ const JUMP_BUFFER = 0.12;
 
 const BASE_FOV = 75;
 // 两级变倍照抄 CS 的 AWP（`WeaponDefs.js` 的 `zoom: [30.5, 7.5]`，2.75× / 11.4×）。
-// 原值 22 / 11 是 CF 的量级，比 CS 收得更紧 —— 换成 CS 的口径后一级镜的开阔度明显变大，
-// 更适合我们这张 40×68m 的运输船甲板（22° 时几乎只剩一条缝）。
 const SCOPE_FOV = 30.5; // 一级镜
 const SCOPE_FOV2 = 7.5; // 二级镜
 // 白虎枪身是开放式矩形反射瞄具，不是狙击镜。50° 相对 75° 基础视野约为 1.65×；
@@ -389,7 +361,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 // 曝光是**唯一色相中性**的亮度旋钮：调它不会把画面重新推回蓝。IBL 从 1.0 降到 0.35
 // 之后整体暗了约 15%（实测四个机位的全图均值），用天光补回来只能补**背光面**
 // （天光是定向的），受光面的落差得靠曝光补。1.05 → 1.18 是照
-// 「受光甲板仍要是 DESIGN.md 里那个近黑炭灰」定的 —— 再高甲板就浮到中灰了。
+// 「受光地面仍要是 DESIGN.md 里那个近黑炭灰」定的 —— 再高地面就浮到中灰了。
 renderer.toneMappingExposure = 1.18;
 // 两通道渲染（世界 + 视模）自己管清屏，不能让 three 在每次 render 时自动清 ——
 // 自动清会把视模通道刚画上的东西一起抹掉。
@@ -407,7 +379,7 @@ scene.add(camera);
 
 // ---------- 视模通道（武器 + 手臂）----------
 // 为什么单开一层：枪和手是挂在相机上的，深度永远比场景近，只要和世界一起画，
-// 贴到集装箱/墙角上时枪管与手臂就会直接插进墙里。单开一个场景，先用世界自己的深度清掉，
+// 贴到墙角上时枪管与手臂就会直接插进墙里。单开一个场景，先用世界自己的深度清掉，
 // 再画视模，等价于「枪永远在最前面」，而且**不动 FOV、不动相机矩阵**（不像缩小模型的土办法）。
 //
 // vmCamera 是**单位变换**：武器组本来就挂在相机下（组局部 = 相机空间），搬过去之后
@@ -439,56 +411,7 @@ vmFill.position.set(0.75, -0.5, 0.85);
 const vmRim = new THREE.DirectionalLight(0xfff2df, 0.7);     // 左后上方：给袖管勾一条边，与背景分开
 vmRim.position.set(-1.0, 0.75, 0.9);
 vmScene.add(vmHemi, vmSun, vmFill, vmRim, vmCamera);
-const bioClaws = new THREE.Group();
-bioClaws.name = 'bio-first-person-claws';
-const bioSkin = new THREE.MeshStandardMaterial({ color: 0x52332f, roughness: .96, metalness: 0 });
-const bioNail = new THREE.MeshStandardMaterial({ color: 0x211b1b, roughness: .76 });
-for (const side of [-1, 1]) {
-  const hand = new THREE.Group();
-  hand.position.set(side * .28, -.41, -.76);
-  hand.rotation.z = side * .16;
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(.062, .11, .56, 12), bioSkin);
-  arm.position.set(side * .045, -.24, .17);
-  arm.rotation.x = -.32;
-  hand.add(arm);
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(.095, 14, 10), bioSkin);
-  palm.scale.set(1.12, .72, 1.42);
-  hand.add(palm);
-  for (let i = 0; i < 4; i++) {
-    const finger = new THREE.Mesh(new THREE.CylinderGeometry(.019, .03, .19, 9), bioSkin);
-    finger.position.set((i - 1.5) * .049, .07, -.12 - Math.abs(i - 1.5) * .012);
-    finger.rotation.x = -.58;
-    hand.add(finger);
-    const nail = new THREE.Mesh(new THREE.ConeGeometry(.023, .14, 9), bioNail);
-    nail.position.set(finger.position.x, .14, -.22 - Math.abs(i - 1.5) * .012);
-    nail.rotation.x = -Math.PI / 2 - .22;
-    hand.add(nail);
-  }
-  bioClaws.add(hand);
-}
-bioClaws.visible = false;
-vmScene.add(bioClaws);
-let bioGhostView = null;
 
-// ---------- 灯光（晴天正午）----------
-// 天光：天顶偏暖的冷蓝 + 甲板反射的暖灰地色。原来地色 0x8d9aa2 明显偏蓝，
-// 深色甲板会被染成蓝灰，所以地色改成中性暖灰。
-//
-// **配比是按「拉开明暗」调的，不是按「够不够亮」调的。** 这一版之前半球光是 1.1、
-// 太阳 2.6：天光把背光面整个托起来，于是阴影里的集装箱、箱子侧面、甲板全被抬到
-// 差不多同一个亮度，画面就「平」——`DESIGN.md` 那条「深色甲板 + 米黄木箱最亮」的
-// 辨识度也正是这么丢掉的。现在天光砍到 0.62、太阳提到 3.05，比值从 2.4 拉到 4.9。
-// 顺带把地色从 0x8f8a7e 压到 0x6b6456：甲板本身是近黑的炭灰，反弹出来的光不该是米色。
-// **天光色不能再是饱和的浅蓝（0xb0d0ea）。** 那盏灯对**背光面**而言是唯一的照明
-// —— 比如 `port-house` 机位那面墙（法线 +x，与太阳方向点积为负，一点直射光都没有），
-// 它的亮度**全部**来自天光与环境贴图。饱和蓝的后果是那面墙整片发蓝发暗（实测：
-// 削掉 IBL 之后该机位全图均值掉到 #384750、六成像素落在 64 以下，墙上的拼缝与锈迹
-// 全被埋掉）。所以天光既要给够**能量**、又要是**接近中性**的色：
-// 真实的天空辐照度本来就是很淡的蓝，`0x0d3f86` 那种天顶色的蓝度（线性 B/R ≈ 55）
-// 属于把「天空的观感颜色」当成了「天空的照明颜色」，两者差得很远。
-// 强度 0.62 → 1.25 是配合 `tameWorldEnv()` 把介质 IBL 砍到 0.35 之后补回来的：净填充量
-// 与改动前相当（甚至略高），但色相从「蓝」换成了「暖白」，压在最上面的高对比
-// 依旧是「太阳 3.05 对填充 ≈1.2」这个比值给的，不是靠把阴影压死给的。
 const worldHemi = new THREE.HemisphereLight(0xe0dcd2, 0x726a5a, 1.25);
 scene.add(worldHemi);
 const sun = new THREE.DirectionalLight(0xfff4e0, 3.05);
@@ -518,20 +441,9 @@ scene.add(sun);
 // ---------- 地图 ----------
 let gameReady = false;
 let mapData = null;
-const mapCatalog = {};
-const MAP_META = {
-  transport: { name: '运输船', poster: './assets/map-posters/transport.jpg' },
-  blacktown: { name: '黑色城镇', poster: './assets/map-posters/blacktown.png' },
-  lingyin: { name: '灵隐寺', poster: './assets/map-posters/lingyin-layout-v2.jpg' },
-  ruins: { name: '霜林荒寺', poster: './assets/map-posters/ruins.jpg' },
-  ...(!PUBLIC_DEPLOY ? {
-    bio: { name: '13号地区', poster: './assets/local/cf_bio_candidates/zone13/loading-art-hospital.png' },
-  } : {}),
-};
-let selectedMapId = "transport";
-let lastArenaMapId = "transport";
-let selectedModeId = "tdm";
-let bioMode = null;
+const MAP_ID = 'ruins';
+const MAP_META = Object.freeze({ name: '霜林荒寺', poster: './assets/map-posters/ruins.jpg' });
+let cachedMap = null;
 let pendingMapStart = false;
 let mapLoading = false;
 let mapPreparedForStart = false;
@@ -577,74 +489,32 @@ function finishPreparedMapStart() {
   return true;
 }
 function waitForMapEntryLock() {
-  mapLoadProgress(1, '地图已就绪', browseMatch() ? '点击进入地图以锁定鼠标' : '点击进入战场以锁定鼠标');
+  mapLoadProgress(1, '地图已就绪', '点击进入战场以锁定鼠标');
   if (mapLoadEnter) {
     mapLoadEnter.hidden = false;
     mapLoadEnter.focus({ preventScroll: true });
   }
 }
-async function ensureMapLoaded(id, onProgress = () => {}) {
-  if (mapCatalog[id]) { onProgress(1); return mapCatalog[id]; }
-  const loaders = {
-    transport: attempt => import('./classic_map.js?v=xuanhai-theatre-glass-1' + (attempt ? '&retry=1' : '')).then(m => m.buildClassicMap),
-    blacktown: () => import('./blacktown_map.js?v=visible-alpha-2').then(m => m.buildBlacktownMap),
-    ruins: () => import('./ruins_map.js?v=ruins-wards-1').then(m => (scene,progress) => m.buildRuinsMap(scene,progress,sfx)),
-    bio: () => import('./zone13_map.js?v=zone13-collision-alignment-1').then(m => m.buildZone13Map),
-    lingyin: () => import('./lingyin_map.js?v=flanking-apron-leaf-1').then(m => m.buildLingyinMap),
-  };
-  if (!loaders[id]) throw new Error('未知地图：' + id);
+async function ensureMapLoaded(onProgress) {
+  if (cachedMap) { onProgress(1); return cachedMap; }
   onProgress(.06);
   const beforeMap = new Set(scene.children);
-  const originalBackground = scene.background, originalEnvironment = scene.environment;
-  const originalFog = scene.fog;
-  for (let attempt = 0; attempt < (id === 'transport' ? 2 : 1); attempt++) {
-    try {
-      const build = await loaders[id](attempt);
-      onProgress(.12);
-      const result = await build(scene, fraction => onProgress(.12 + fraction * .83));
-      if (id === 'bio' && result.bio) {
-        const requestedRules = new URLSearchParams(location.search).get('bioRules');
-        if (['zone13zm', 'lczm', 'resortzm'].includes(requestedRules)) result.bio.ruleVariant = requestedRules;
-      }
-      if (id === 'transport') {
-        result.name = MAP_META.transport.name;
-        result.background = scene.background;
-      }
-      mapCatalog[id] = result;
-      onProgress(1);
-      return result;
-    } catch (error) {
-      for (const child of scene.children) if (!beforeMap.has(child)) scene.remove(child);
-      scene.background = originalBackground;
-      scene.environment = originalEnvironment;
-      scene.fog = originalFog;
-      if (id !== 'transport') throw error;
-      if (attempt === 0) {
-        console.warn('运输船资源加载失败，正在重试完整地图。', error);
-        onProgress(.06);
-        continue;
-      }
-      throw new Error('运输船资源加载失败，请重试加载地图。', { cause: error });
-    }
+  const { background, environment, fog } = scene;
+  try {
+    const { buildRuinsMap } = await import('./ruins_map.js?v=ruins-wards-1');
+    onProgress(.12);
+    cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
+    onProgress(1);
+    return cachedMap;
+  } catch (error) {
+    for (const child of [...scene.children]) if (!beforeMap.has(child)) scene.remove(child);
+    Object.assign(scene, { background, environment, fog });
+    throw error;
   }
 }
-async function prepareSelectedMap(id, report = () => {}) {
-  const warmSurfaces = id === 'lingyin' || id === 'ruins';
-  await ensureMapLoaded(id, warmSurfaces ? value => report(value * .94) : report);
-  if (id==='transport') await Promise.all([
-    mapCatalog[id]?.footSurface && sfx.preloadShipSteps(),
-    loadTransportCharacterSurfaces().catch(error=>console.warn('运输船人物表面贴图未就绪，使用原材质。',error)),
-  ]);
-  if (bioMatch()) await sfx.preloadBioExtras();
-  if (bioMatch() && bioMode && !bioMode.loaded) {
-    await bioMode.load();
-    bioSkin.map = bioMode.skinTexture;
-    bioSkin.normalMap = bioMode.skinNormal;
-    bioSkin.color.setHex(0xaaaaaa);
-    bioSkin.needsUpdate = true;
-    bioMode.loaded = true;
-  }
-  if (!activateMap(id)) throw new Error('地图无法启用：' + MAP_META[id].name);
+async function prepareMap(report = () => {}) {
+  const selected = await ensureMapLoaded(value => report(value * .94));
+  if (!activateMap(selected)) throw new Error('地图无法启用：' + MAP_META.name);
   vmScene.environment = scene.environment;
   tameWorldEnv(scene);
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -659,38 +529,34 @@ async function prepareSelectedMap(id, report = () => {}) {
     }
   });
   renderer.shadowMap.needsUpdate = true;
-  const selected = mapCatalog[id];
   selected.prepareRender?.(renderer,scene,camera);
-  if (warmSurfaces) {
-    // Compile only the selected temple, including surfaces hidden at spawn.
-    await prepareMapMaterials(selected, renderer, camera, scene);
-    await prepareMapTextures(selected,renderer);
-    report(1);
-  }
+  // Compile only the selected temple, including surfaces hidden at spawn.
+  await prepareMapMaterials(selected, renderer, camera, scene);
+  await prepareMapTextures(selected,renderer);
+  report(1);
 }
 async function startSelectedMap() {
   if (mapLoading || state === 'playing') return;
-  const id = selectedMapId;
   mapLoading = true;
   pendingMapStart = true;
   mapPreparedForStart = false;
   if (mapLoadEnter) mapLoadEnter.hidden = true;
   const startButton = document.getElementById('startBtn');
   startButton.disabled = true;
-  mapLoadScreen.dataset.map = id;
-  mapLoadScreen.style.setProperty('--map-poster', `url("${new URL(MAP_META[id].poster, location.href).href}")`);
-  document.getElementById('mapLoadName').textContent = MAP_META[id].name;
+  mapLoadScreen.dataset.map = MAP_ID;
+  mapLoadScreen.style.setProperty('--map-poster', `url("${new URL(MAP_META.poster, location.href).href}")`);
+  document.getElementById('mapLoadName').textContent = MAP_META.name;
   mapLoadScreen.classList.remove('hidden', 'is-error');
-  mapLoadProgress(0, '正在准备地图', MAP_META[id].name);
+  mapLoadProgress(0, '正在准备地图', MAP_META.name);
   viewport.style.visibility = 'visible';
   requestLock();
   try {
     const image = new Image();
-    image.src = MAP_META[id].poster;
+    image.src = MAP_META.poster;
     await image.decode();
-    mapLoadProgress(.08, '正在读取地图文件', MAP_META[id].name);
+    mapLoadProgress(.08, '正在读取地图文件', MAP_META.name);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    await prepareSelectedMap(id, fraction => mapLoadProgress(.08 + fraction * .87, '正在构建场景', MAP_META[id].name));
+    await prepareMap(fraction => mapLoadProgress(.08 + fraction * .87, '正在构建场景', MAP_META.name));
     mapLoadProgress(1, '地图已就绪', '正在进入地图');
     await new Promise(resolve => requestAnimationFrame(resolve));
     mapPreparedForStart = true;
@@ -711,31 +577,10 @@ async function startSelectedMap() {
     startButton.disabled = false;
   }
 }
-const bioCountdown = document.getElementById('bioCountdown');
-const bioCountdownNumber = document.getElementById('bioCountdownNumber');
-const bioCountdownFill = document.getElementById('bioCountdownFill');
-const bioCountdownKicker = bioCountdown.querySelector('.bio-countdown-kicker');
-const bioCountdownLabel = bioCountdown.querySelector('.bio-countdown-label');
-const bioCountdownHint = bioCountdown.querySelector('small');
-const bioHealthLayer = document.getElementById('bioHealthLayer');
-const zone13Presentation = new Zone13Presentation(
-  PUBLIC_DEPLOY ? null : document.getElementById('zone13Presentation'),
-);
-const bioHealthNodes = new Map();
-let lastBioCountdownSecond = null;
-const bioMatch = () => selectedModeId === "bio";
-const trainingMatch = () => selectedModeId === "training";
-const browseMatch = () => selectedModeId === "browse";
-const tdmMatch = () => selectedModeId === "tdm";
-const onlineMatch = () => selectedModeId === "online" && multiplayer.active();
-const mapAvailableForMode = (id, mode = selectedModeId) =>
-  !!MAP_META[id] && (id !== "lingyin" || mode === "browse") && (mode === "bio" ? id === 'bio' : mode === "online" ? id === "transport" : true);
 let obstacleMeshes = [];
-// 拍平后的障碍 Mesh 列表。map 的 obstacles 是 Mesh 与 Group 混装（106 Mesh + 28 Group
-// 内含 392 Mesh），非递归 intersectObjects(obstacleMeshes,false) 会**静默漏掉** Group 里的
-// 所有实体 —— 集装箱全是 Group，等于掩体完全不挡视线。障碍是静态的，初始化时拍平一次。
+// 障碍可能包含 Group。初始化时展开网格，以便非递归射线查询使用。
 let obstacleFlat = [];
-// Browsing, training target placement and skills still use only physical surfaces.
+// Skills collide with physical surfaces only. Combat rays also hit the wards.
 let solidSurfaces = [];
 let colliders = [];
 // 动态技能屏障只进入 NPC 的共享碰撞集合；玩家继续使用纯地图碰撞集合，
@@ -752,9 +597,7 @@ const mmView = { px: 0, pz: 0, yaw: 0, time: 0, enemies: [], colliders: null, sm
 // 敌人点位也用池子里的对象复用（同上）。
 const mmEnemyBuf = [];
 function mmFeedEnemies() {
-  const list = bioMatch()
-    ? (bioMode?.playerZombie ? bioMode.humans.filter(h => h.alive) : bioMode?.zombies || [])
-    : enemyManager.enemies;
+  const list = enemyManager.enemies;
   const out = mmView.enemies;
   out.length = 0;
   for (let i = 0; i < list.length; i++) {
@@ -866,7 +709,7 @@ const WEAPON_DEFS = {
     punchDecay:{exp:6,lin:10},inacc:INACC_AWM_NATURE},
   kn57: { id: "kn57", slot: "primary", type: "rifle", name: "KN-57", model: "./assets/local/kn57/world.glb?v=pose-4", uiModel: "./assets/local/kn57/ui.glb?v=original-view-1", rotY: 0, targetLen: .82, key: "1", fullAuto: true, woodPenetration: WEAPON_TUNING.kn57.stats.wood, enemyFireMul: 1, stats: tunedFirearmStats("kn57"), pattern: KN57_LIVE_PATTERN, recoilReset: WEAPON_TUNING.kn57.recoil.reset, punchHold: WEAPON_TUNING.kn57.recoil.hold, viewTrack: WEAPON_TUNING.kn57.recoil.viewTrack, punchDecay: {exp:5,lin:2}, inacc: INACC_KN57 },
   ak: {
-    id: "ak", slot: "primary", type: "rifle", name: "AK-47", 
+    id: "ak", slot: "primary", type: "rifle", name: "AK-47",
     rotY: -Math.PI / 2, targetLen: 0.82, key: "1", fullAuto: true,
     woodPenetration: WEAPON_TUNING.ak.stats.wood,
     // enemyFireMul：敌人端着这把枪时的**点射节奏**倍率（只影响 burstPause，不动伤害）。
@@ -882,7 +725,7 @@ const WEAPON_DEFS = {
     inacc: INACC_AK,
   },
   m4: {
-    id: "m4", slot: "primary", type: "rifle", name: "M4A1", 
+    id: "m4", slot: "primary", type: "rifle", name: "M4A1",
     rotY: Math.PI / 2, targetLen: 0.82, key: "1", fullAuto: true,
     woodPenetration: WEAPON_TUNING.m4.stats.wood,
     enemyFireMul: 0.9,
@@ -914,7 +757,7 @@ const WEAPON_DEFS = {
     punchDecay: { exp: 5, lin: 2 }, inacc: INACC_AKGOLD,
   },
   barrett: {
-    id: "barrett", slot: "primary", type: "sniper", name: "巴雷特 M82A1", 
+    id: "barrett", slot: "primary", type: "sniper", name: "巴雷特 M82A1",
     rotY: 0, targetLen: 1.14, key: "1", fullAuto: false,
     penetratesEnemies: true,
     woodPenetration: WEAPON_TUNING.barrett.stats.wood,
@@ -944,8 +787,7 @@ const WEAPON_DEFS = {
   },
   deagle: {
     id: "deagle", slot: "secondary", type: "pistol", name: "沙漠之鹰",
-    
-    
+
     rotY: Math.PI, targetLen: 0.30, key: "2", fullAuto: false,
     woodPenetration: WEAPON_TUNING.deagle.stats.wood,
     muzzleY: 0.055,
@@ -956,7 +798,7 @@ const WEAPON_DEFS = {
     inacc: INACC_USP,
   },
   knife: {
-    id: "knife", slot: "melee", type: "melee", name: "巡卫战斧", 
+    id: "knife", slot: "melee", type: "melee", name: "巡卫战斧",
     // 静态模型从同一份 GoldSrc 视模的斧头网格派生，用于大厅预览与回退；
     // 战场第一人称画面由 axeView 显示原双手骨骼和原动作。
     rotY: -Math.PI / 2, targetLen: 0.55, key: "3",
@@ -1077,14 +919,13 @@ function syncRecoil() {
 }
 
 // 按 CS 的落点衰减 `rangeMod ^ (距离/9.525)` 算命中伤害。9.525m 是 CS 的「一个衰减单位」
-// （25 英尺），照抄即可 —— 它只影响曲线的快慢，与我们的甲板尺寸无关。
+// （25 英尺），照抄即可 —— 它只影响曲线的快慢，与我们的地面尺寸无关。
 function damageAt(def, dist) {
   const rm = def.stats.rangeMod ?? 1;
   return Math.max(1, Math.round(def.stats.dmg * Math.pow(rm, dist / 9.525)));
 }
 
-// 爆头使用各枪独立的平均伤害，并在 90%～110% 间均匀浮动。这个数值不再沿用
-// “至少等于敌人满血”或生化模式 2.2 倍身体伤害的旧规则；木箱衰减仍在后面统一乘入。
+// 爆头使用各枪独立的平均伤害，并在 90%～110% 间均匀浮动。
 function headshotDamage(def, randomValue = Math.random()) {
   const rolled = rollHeadshotDamage(def.headshotKey || def.id, randomValue);
   return rolled ?? (def.stats.head != null ? def.stats.head * (.9 + .2 * randomValue) : damageAt(def, 0));
@@ -1307,7 +1148,7 @@ async function loadWeapon(def) {
   group.add(gun);
   group.visible = false;
   // 挂到**视模相机**而不是主相机：组局部坐标 = 相机空间，所以武器/手臂的摆放一无变化，
-  // 但它从此只在视模通道里被画出来，不会插进集装箱。
+  // 但它从此只在视模通道里被画出来，不会插进掩体。
   vmCamera.add(group);
 
   const st = {
@@ -1542,9 +1383,6 @@ const player = {
   lastSafeGround: null,
 };
 const keys = {};
-// The first-person hands render in a separate scene. Indirect rays need the
-// player's body at the feet, including when the camera views it from behind.
-const localBounceBody={x:0,y:0,z:0,height:PLAYER_TOP,yaw:0};
 const IS_SNEAK = "Sneak";
 const IS_CROUCH = "Crouch";
 const playerSkills = new PlayerSkillSystem(scene, hud);
@@ -1677,410 +1515,13 @@ const editions = PUBLIC_DEPLOY
   ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx)
   : null;
 const enemyManager = new EnemyManager(scene, 60);
-const enemyFootSource=new THREE.Vector3();
-let footSoundMap=null, footSoundSolids=[];
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
-  if (mapData?.footSurface) {
-    const audible=sfx.ready() && !sfx.muted;
-    enemyFootSource.set(x,y,z);
-    const nearby=mapData.wetStep && camera.position.distanceToSquared(enemyFootSource)<13*13;
-    if (!audible && !nearby) return;
-    const landing=landingStrength!==undefined;
-    const weight=landing?landingStrength:Math.min(1,speed/6);
-    const surface=mapData.footSurface(x,y,z);
-    if (nearby && surface==='wet-steel') mapData.wetStep(enemyFootSource,weight);
-    if (!audible) return;
-    const ear=listenerEye();
-    enemyFootSource.set(x,y+.14,z);
-    let blocked=false;
-    if (ear.distanceToSquared(enemyFootSource)<=32*32) {
-      if (footSoundMap!==mapData) {
-        footSoundSolids=mapData.colliders.filter(brush=>brush.planes?.length &&
-          brush.textures?.some(name=>!name.startsWith('tools/')));
-        footSoundMap=mapData;
-      }
-      blocked=!hasDirectShipSoundPath(footSoundSolids,ear,enemyFootSource);
-    }
-    sfx.shipStep(surface,weight,landing,x,enemyFootSource.y,z,blocked);
-  } else if (landingStrength===undefined && !mapData?.siteEvents?.foot(x,y,z,false)) {
+  if (landingStrength===undefined && !mapData?.siteEvents?.foot(x,y,z,false)) {
     sfx.footstep(x,mapData?.siteEvents ? y+.14 : 1,z);
   }
 };
 
-// ---------- Public friend room (transport 1V1) ----------
-const multiplayer = new MultiplayerClient();
-let onlinePeer = null;
-const onlineShadowActors = [];
-let onlinePeerTarget = null;
-let onlineReady = false;
-let onlineUiBound = false;
-
-function onlinePlayer(id) { return multiplayer.players.find(entry => entry.id === id) || null; }
-function onlineScores(entries = multiplayer.players) {
-  if (!Array.isArray(entries)) return;
-  multiplayer.players = entries;
-  const mine = entries.find(entry => entry.id === multiplayer.id);
-  const foe = entries.find(entry => entry.id !== multiplayer.id);
-  kills = mine?.score || 0;
-  enemyScore = foe?.score || 0;
-  updateScoreHud();
-  lobby?.refresh();
-}
-function clearOnlinePeer() {
-  if (!onlinePeer) return;
-  enemyManager.release(onlinePeer);
-  onlineShadowActors.length = 0;
-  onlinePeer = null;
-  onlinePeerTarget = null;
-}
-function onlineLoadout(id = 'ak') {
-  const weapon = WEAPON_DEFS[id] ? id : 'ak';
-  return { rifle: enemyModel(weapon, null), gunId: weapon, gunSkin: null,
-    weaponName: gunDisplayName(weapon), magSize: WEAPON_DEFS[weapon]?.stats?.magSize || 30 };
-}
-function ensureOnlinePeer(info = onlinePlayer(multiplayer.players.find(p => p.id !== multiplayer.id)?.id)) {
-  if (onlinePeer) {
-    if (info?.name) onlinePeer.name = info.name;
-    return onlinePeer;
-  }
-  const spawn = multiplayer.team === 'a' ? mapData?.spawns?.enemy?.[0] : mapData?.spawns?.player?.[0];
-  const x = spawn?.[0] || 0, z = spawn?.[2] || -27;
-  onlinePeer = enemyManager.acquire(x, z);
-  onlineShadowActors[0] = onlinePeer;
-  onlinePeer.reset(x, z, { ...onlineLoadout('ak'), name: info?.name || '好友' });
-  onlinePeer.group.position.y = spawn?.[1] || 0;
-  onlinePeer.onlineRemote = true;
-  onlinePeer.wantShoot = false;
-  for (const mesh of onlinePeer.meshes) mesh.userData.enemy = onlinePeer;
-  onlinePeerTarget = { pos: onlinePeer.group.position.clone(), yaw: 0, pitch: 0,
-    moving: false, crouching: false, weapon: 'ak' };
-  return onlinePeer;
-}
-function onlineSpawnFor(team = multiplayer.team) {
-  const list = team === 'a' ? mapData?.spawns?.player : mapData?.spawns?.enemy;
-  return list?.[0] || (team === 'a' ? [0, 0, 27] : [0, 0, -27]);
-}
-function beginOnlineRound() {
-  onlineScores();
-  const spawn = onlineSpawnFor();
-  player.pos.fromArray(spawn);
-  player.yaw = multiplayer.team === 'a'
-    ? (mapData.spawnYaws?.player?.[0] ?? Math.PI)
-    : (mapData.spawnYaws?.enemy?.[0] ?? 0);
-  player.pitch = 0;
-  player.invuln = 3;
-  ensureOnlinePeer();
-  const peerSpawn = onlineSpawnFor(multiplayer.team === 'a' ? 'b' : 'a');
-  onlinePeer.group.position.fromArray(peerSpawn);
-  onlinePeer.group.visible = true;
-  onlinePeer.dead = false;
-  onlinePeer.crouching = onlinePeerTarget.crouching = false;
-  onlinePeer.health = 100;
-  onlinePeerTarget.pos.copy(onlinePeer.group.position);
-  const peerCameraYaw = multiplayer.team === 'a'
-    ? (mapData.spawnYaws?.enemy?.[0] ?? 0) : (mapData.spawnYaws?.player?.[0] ?? Math.PI);
-  onlinePeerTarget.yaw = onlinePeer.group.rotation.y = peerCameraYaw + Math.PI;
-  multiplayer.sendState({ pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch,
-    weapon: currentId, moving: false, crouching: false }, performance.now());
-}
-function updateOnlineRound(dt) {
-  multiplayer.sendState({ pos: player.pos.toArray(), yaw: player.yaw, pitch: player.pitch,
-    weapon: currentId, moving: Math.hypot(player.vel.x, player.vel.z) > .15, crouching: player.crouching });
-  const peer = onlinePeer;
-  if (!peer) return;
-  if (peer.dead) { peer.update(dt, player, [], false); return; }
-  const beforeX = peer.group.position.x, beforeZ = peer.group.position.z;
-  const alpha = 1 - Math.exp(-14 * dt);
-  peer.group.position.lerp(onlinePeerTarget.pos, alpha);
-  const yawStep = normAngle(onlinePeerTarget.yaw - peer.group.rotation.y) * alpha;
-  peer.group.rotation.y += yawStep;
-  const moved = Math.hypot(peer.group.position.x - beforeX, peer.group.position.z - beforeZ);
-  const speed = moved / Math.max(dt, 1e-4);
-  peer.motionSpeed = speed;
-  peer.turnRate = yawStep / Math.max(dt, 1e-4);
-  const dx = peer.group.position.x - beforeX, dz = peer.group.position.z - beforeZ;
-  const yaw = peer.group.rotation.y;
-  const directional = peer.rig.transportMotion && moved > 1e-4;
-  peer.crouching = !!onlinePeerTarget.crouching;
-  peer.rig.animate(dt, { moved, speed,
-    moveSide: directional ? (dx*Math.cos(yaw)-dz*Math.sin(yaw))/moved : 0,
-    moveForward: directional ? (dx*Math.sin(yaw)+dz*Math.cos(yaw))/moved : 1,
-    crouching: peer.rig.transportMotion && peer.crouching, aim: 1,
-    aimPitch: -(onlinePeerTarget.pitch || 0), blind: 0, flinch: peer.flinch, dead: false, scan: 0 });
-  peer.eyeline.copy(peer.group.position);
-  peer.eyeline.y += peer.crouching ? 1.22 : 1.68;
-  peer.applyFlash(dt);
-}
-function setOnlineUi(status, message = '') {
-  const label = document.getElementById('onlineRoomStatus');
-  const server = document.getElementById('onlineServerLabel');
-  const code = document.getElementById('onlineRoomCode');
-  const leave = document.getElementById('onlineLeaveBtn');
-  if (label) { label.textContent = status.toUpperCase(); label.classList.toggle('is-ready', status === 'ready' || status === 'playing'); }
-  if (server) server.textContent = multiplayer.active() ? 'ONLINE' : 'LOCAL';
-  if (code) code.textContent = multiplayer.room || '未连接';
-  if (leave) leave.disabled = !multiplayer.active();
-  if (message) document.getElementById('onlineRoomHint').textContent = message;
-}
-function leaveOnlineRoom(silent = false) {
-  multiplayer.disconnect();
-  clearOnlinePeer();
-  onlineReady = false;
-  if (selectedModeId === 'online') { selectedModeId = 'tdm'; selectedMapId = 'transport'; }
-  document.getElementById('startBtn').disabled = false;
-  setOnlineUi('ready', '本地单人模式可直接开始；也可以创建公网房间邀请一位好友。');
-  updateMapChoiceUi(); buildMenuMatch(); lobby?.refresh();
-  if (!silent) showToast('已离开公网房间');
-}
-function bindOnlineRoomUi() {
-  if (onlineUiBound) return; onlineUiBound = true;
-  const url = document.getElementById('onlineServerUrl');
-  if (url) url.value = MultiplayerClient.defaultUrl();
-  const connect = async action => {
-    const room = document.getElementById('onlineJoinCode')?.value.trim().toUpperCase() || '';
-    if (action === 'join' && room.length !== 6) { setOnlineUi('error', '请输入完整的 6 位房间码。'); return; }
-    setOnlineUi('connecting', '正在连接房间服务器……');
-    try { await multiplayer.connect({ url: url.value.trim(), name: PLAYER_NAME, action, room }); }
-    catch (error) { setOnlineUi('error', error.message); }
-  };
-  document.getElementById('onlineCreateBtn')?.addEventListener('click', () => connect('create'));
-  document.getElementById('onlineJoinBtn')?.addEventListener('click', () => connect('join'));
-  document.getElementById('onlineLeaveBtn')?.addEventListener('click', () => leaveOnlineRoom());
-  multiplayer.addEventListener('welcome', event => {
-    selectedModeId = 'online'; selectedMapId = 'transport'; onlineReady = false;
-    setOnlineUi('waiting', `房间 ${event.detail.room} 已创建，复制房间码给好友。`);
-    document.getElementById('startBtn').disabled = true;
-    updateMapChoiceUi(); buildMenuMatch(); lobby?.refresh();
-  });
-  multiplayer.addEventListener('roster', event => { multiplayer.players = event.detail.players || []; lobby?.refresh(); });
-  multiplayer.addEventListener('waiting', event => {
-    multiplayer.players = event.detail.players || []; onlineReady = false;
-    document.getElementById('startBtn').disabled = true;
-    setOnlineUi('waiting', '好友已离开，等待另一名玩家加入。'); lobby?.refresh();
-  });
-  multiplayer.addEventListener('status', event => {
-    if (event.detail.status !== 'offline' || selectedModeId !== 'online') return;
-    if (state === 'playing') { showToast('与房间服务器的连接已断开', true); endTDM('draw'); return; }
-    clearOnlinePeer(); onlineReady = false; selectedModeId = 'tdm'; selectedMapId = 'transport';
-    document.getElementById('startBtn').disabled = false; setOnlineUi('ready', '与房间服务器的连接已断开。');
-    updateMapChoiceUi(); buildMenuMatch(); lobby?.refresh();
-  });
-  multiplayer.addEventListener('match-start', event => {
-    multiplayer.players = event.detail.players || []; onlineReady = true;
-    document.getElementById('startBtn').disabled = false;
-    document.getElementById('startBtn').textContent = '进入在线对局';
-    setOnlineUi('playing', '两名玩家已就绪，点击“进入在线对局”。');
-    updateMapChoiceUi(); buildMenuMatch(); lobby?.refresh();
-  });
-  multiplayer.addEventListener('snapshot', event => {
-    if (event.detail.id === multiplayer.id || state !== 'playing' || !onlineMatch()) return;
-    const peer = ensureOnlinePeer(onlinePlayer(event.detail.id));
-    onlinePeerTarget.pos.fromArray(event.detail.pos);
-    onlinePeerTarget.crouching = !!event.detail.crouching;
-    // Player cameras look down -Z, while Fox carries the rifle toward local +Z.
-    onlinePeerTarget.yaw = (event.detail.yaw || 0) + Math.PI;
-    onlinePeerTarget.pitch = event.detail.pitch || 0;
-    const weapon = WEAPON_DEFS[event.detail.weapon] ? event.detail.weapon : 'ak';
-    if (weapon !== peer.gunId) { const load = onlineLoadout(weapon); peer.rig.setRifle(load.rifle, weapon); peer.gunId = weapon; peer.weaponName = load.weaponName; }
-  });
-  multiplayer.addEventListener('peer-shot', event => {
-    if (state !== 'playing' || !onlineMatch() || !onlinePeer) return;
-    const origin = new THREE.Vector3().fromArray(event.detail.origin);
-    const direction = new THREE.Vector3().fromArray(event.detail.dir);
-    sfx.enemyShoot(origin.x, origin.y, origin.z, event.detail.weapon);
-    const path=new THREE.Raycaster(origin,direction,0,140);
-    const hit=path.intersectObjects(obstacleFlat,false)[0];
-    const targetDistance=event.detail.targetDistance;
-    const hitPlayer=Number.isFinite(targetDistance) && (!hit || targetDistance<=hit.distance+.02);
-    const end=hitPlayer ? origin.clone().addScaledVector(direction,targetDistance) :
-      hit?.point || origin.clone().addScaledVector(direction,90);
-    onlinePeer.recoil();
-    const muzzle=onlinePeer.muzzleWorld(_mz);
-    const ahead=(end.x-muzzle.x)*direction.x+(end.y-muzzle.y)*direction.y+(end.z-muzzle.z)*direction.z>0;
-    const tracer=emitEnemyRound(ahead?muzzle:origin,end,event.detail.weapon,{hit:hitPlayer});
-    // Old room servers don't say whether the opposing player stopped this
-    // shot. Leave their wall untouched until the endpoint is unambiguous.
-    if(hit && targetDistance===null)queueEnemyImpact(hit,direction,tracer);
-  });
-  multiplayer.addEventListener('damage', event => {
-    const hit = event.detail;
-    if (hit.target === multiplayer.id) damagePlayer(hit.damage, true, onlinePeer);
-    else if (hit.attacker === multiplayer.id && onlinePeer) {
-      onlinePeer.health = hit.hp; onlinePeer.setFlash(); flashCrosshairHit();
-      const point = onlinePeer.group.position.clone().add(new THREE.Vector3(0, hit.head ? 1.58 : .9, 0));
-      spawnBlood(point, new THREE.Vector3(0, 0, -1)); addHitMark(hit.head ? 'head' : 'hit');
-      hit.head ? sfx.headshot() : sfx.hit();
-    }
-  });
-  multiplayer.addEventListener('kill', event => {
-    const hit = event.detail;
-    if (hit.victim !== multiplayer.id && onlinePeer && !onlinePeer.dead) {
-      const direction = onlinePeer.group.position.clone().sub(player.pos).normalize();
-      onlinePeer.takeDamage(10000, hit.head, direction);
-    }
-    if (hit.killer===multiplayer.id && onlinePeer && WEAPON_DEFS[hit.weapon])
-      editions?.award(hit.weapon,activeSkinId(hit.weapon),onlinePeer.group.position,time,hit.head);
-    if (hit.killer === multiplayer.id) onKill(hit.head, onlinePeer?.name || '好友', gunDisplayName(hit.weapon), false);
-    onlineScores(hit.scores);
-  });
-  multiplayer.addEventListener('respawn', event => {
-    const msg = event.detail;
-    if (msg.id === multiplayer.id) { respawnPlayer(); player.pos.fromArray(msg.pos); player.yaw = msg.yaw; player.invuln = msg.invulnMs / 1000; }
-    else {
-      clearOnlinePeer(); const peer = ensureOnlinePeer(onlinePlayer(msg.id));
-      peer.group.position.fromArray(msg.pos);
-      onlinePeerTarget.yaw = peer.group.rotation.y = msg.yaw + Math.PI;
-      onlinePeerTarget.pos.copy(peer.group.position);
-    }
-  });
-  multiplayer.addEventListener('peer-left', () => {
-    clearOnlinePeer();
-    if (state === 'playing' && onlineMatch()) { showToast('好友已离开房间', true); endTDM('win'); }
-  });
-  multiplayer.addEventListener('match-end', event => {
-    onlineScores(event.detail.scores); if (state === 'playing') endTDM(event.detail.winner === multiplayer.id ? 'win' : 'lose');
-  });
-}
 const raycaster = new THREE.Raycaster();
-const TRAINING_TARGET_MAX = 24;
-const trainingTargets = [];
-const trainingStats = { total: 0, hits: 0, heads: 0, last: 0, history: [] };
-const trainingPanel = document.getElementById("trainingPanel");
-const trainingDamageTotal = document.getElementById("trainingDamageTotal");
-const trainingHitCount = document.getElementById("trainingHitCount");
-const trainingHeadCount = document.getElementById("trainingHeadCount");
-const trainingDamageAverage = document.getElementById("trainingDamageAverage");
-const trainingLastDamage = document.getElementById("trainingLastDamage");
-const trainingDamageLog = document.getElementById("trainingDamageLog");
-const trainingTargetCount = document.getElementById("trainingTargetCount");
-
-function renderTrainingPanel() {
-  const active = state === "playing" && trainingMatch();
-  trainingPanel?.classList.toggle("hidden", !active);
-  document.body.classList.toggle("training-playing", active);
-  if (!trainingPanel) return;
-  document.getElementById("trainingMapLabel").textContent = MAP_META[selectedMapId].name;
-  trainingDamageTotal.textContent = String(trainingStats.total);
-  trainingHitCount.textContent = String(trainingStats.hits);
-  trainingHeadCount.textContent = String(trainingStats.heads);
-  trainingDamageAverage.textContent = trainingStats.hits
-    ? (trainingStats.total / trainingStats.hits).toFixed(1) : "0";
-  trainingLastDamage.textContent = trainingStats.hits ? String(trainingStats.last) : "—";
-  trainingTargetCount.textContent = String(trainingTargets.length);
-  trainingDamageLog.textContent = "";
-  for (const hit of trainingStats.history) {
-    const row = document.createElement("div");
-    const weapon = document.createElement("span");
-    const part = document.createElement("b");
-    const damage = document.createElement("em");
-    weapon.textContent = hit.weapon;
-    part.textContent = hit.headshot ? "爆头" : "命中";
-    damage.textContent = `-${hit.damage}`;
-    row.append(weapon, part, damage);
-    trainingDamageLog.appendChild(row);
-  }
-}
-
-function resetTrainingStats() {
-  Object.assign(trainingStats, { total: 0, hits: 0, heads: 0, last: 0 });
-  trainingStats.history.length = 0;
-  renderTrainingPanel();
-}
-
-function recordTrainingDamage(target, amount, headshot) {
-  if (!trainingMatch()) return;
-  const damage = Math.max(0, Math.round(Number(amount) || 0));
-  trainingStats.total += damage;
-  trainingStats.hits++;
-  if (headshot) trainingStats.heads++;
-  trainingStats.last = damage;
-  trainingStats.history.unshift({ damage, headshot: !!headshot,
-    weapon: gunDisplayName(currentId), target: target.name });
-  trainingStats.history.length = Math.min(10, trainingStats.history.length);
-  renderTrainingPanel();
-  updateScoreHud();
-}
-
-function removeTrainingTarget(target, quiet = false) {
-  const index = trainingTargets.indexOf(target);
-  if (index < 0) return false;
-  trainingTargets.splice(index, 1);
-  const enemyIndex = enemyManager.enemies.indexOf(target);
-  if (enemyIndex >= 0) enemyManager.enemies.splice(enemyIndex, 1);
-  target.trainingImmortal = false;
-  target.onTrainingDamage = null;
-  enemyManager.release(target);
-  renderTrainingPanel();
-  updateScoreHud();
-  if (!quiet) showToast(`已删除 ${target.name}`);
-  return true;
-}
-
-function clearTrainingTargets(quiet = false) {
-  for (const target of [...trainingTargets]) removeTrainingTarget(target, true);
-  renderTrainingPanel();
-  if (!quiet) showToast("已清空训练 NPC");
-}
-
-function trainingAimRay() {
-  camera.updateMatrixWorld(true);
-  const origin = camera.getWorldPosition(new THREE.Vector3());
-  const direction = new THREE.Vector3(0, 0, -1)
-    .applyEuler(new THREE.Euler(player.pitch + recoilPitch, player.yaw + recoilYaw, 0, "YXZ"));
-  return { origin, direction };
-}
-
-function addTrainingTargetAtCrosshair() {
-  if (!trainingMatch() || state !== "playing" || dead) return false;
-  if (trainingTargets.length >= TRAINING_TARGET_MAX) {
-    showToast(`训练 NPC 最多 ${TRAINING_TARGET_MAX} 个`, true); return false;
-  }
-  const { origin, direction } = trainingAimRay();
-  raycaster.set(origin, direction); raycaster.far = 120;
-  const worldHit = raycaster.intersectObjects(solidSurfaces, false)[0];
-  const base = worldHit?.point?.clone() || origin.clone().addScaledVector(direction, 6);
-  let placement = null;
-  for (const retreat of [.48, .8, 1.15, 0]) {
-    const x = Math.max(-bounds.hw + .5, Math.min(bounds.hw - .5, base.x - direction.x * retreat));
-    const z = Math.max(-bounds.hl + .5, Math.min(bounds.hl - .5, base.z - direction.z * retreat));
-    const y = supportAt(x, z, worldHit?.point?.y ?? player.pos.y);
-    if (Number.isFinite(y) && !blockedBy(x, z, y)) { placement = { x, y, z }; break; }
-  }
-  if (!placement) { showToast("准心位置无法放置训练 NPC", true); return false; }
-  if (trainingTargets.some(target =>
-    Math.hypot(target.group.position.x - placement.x, target.group.position.z - placement.z) < .75 &&
-    Math.abs(target.group.position.y - placement.y) < 1.8)) {
-    showToast("该位置已有训练 NPC，请瞄准其他位置", true);
-    return false;
-  }
-  const target = enemyManager.acquire(placement.x, placement.z);
-  target.group.position.set(placement.x, placement.y, placement.z);
-  target.group.rotation.y = Math.atan2(player.pos.x - placement.x, player.pos.z - placement.z);
-  target.eyeline.set(placement.x, placement.y + 1.68, placement.z);
-  target.name = `训练靶 ${trainingTargets.length + 1}`;
-  target.health = 99;
-  target.maxHealth = 100;
-  target.trainingImmortal = true;
-  target.onTrainingDamage = (amount, headshot) => recordTrainingDamage(target, amount, headshot);
-  target.wantShoot = false;
-  enemyManager.enemies.push(target);
-  trainingTargets.push(target);
-  renderTrainingPanel();
-  updateScoreHud();
-  showToast(`${target.name} 已放置 · 不移动 / 不死亡`);
-  return true;
-}
-
-function removeAimedTrainingTarget() {
-  if (!trainingMatch() || !trainingTargets.length) return false;
-  const { origin, direction } = trainingAimRay();
-  raycaster.set(origin, direction); raycaster.far = 120;
-  const meshes = trainingTargets.flatMap((target) => target.meshes);
-  const hit = raycaster.intersectObjects(meshes, false)[0];
-  const target = hit?.object?.userData?.enemy;
-  if (!target?.trainingImmortal) { showToast("准心没有指向训练 NPC", true); return false; }
-  return removeTrainingTarget(target);
-}
 
 // ---------- 预加载 ----------
 // 敌人那把枪**不再单独加载**：世界模型目录（scripts/guncatalog.js）在初始化的最后
@@ -2101,72 +1542,11 @@ function addHitMark(kind, opts) {
   setTimeout(() => el.remove(), 280);
 }
 
-let bioDamagePanel = null;
-function bioBadge(value) {
-  return `<span class="bio-medal ${value === 500 ? 'gold' : 'silver'}"><svg viewBox="0 0 64 64" aria-hidden="true"><path class="medal-rays" d="M32 1 38 15 53 7 48 22 63 32 48 38 54 55 38 48 32 63 25 48 10 55 15 39 1 32 15 25 10 9 25 15Z"/><circle class="medal-core" cx="32" cy="32" r="20"/><path class="medal-bar" d="M7 24h50v17H7z"/></svg><b>${value}</b></span>`;
-}
-function resetBioDamagePanel() {
-  bioDamagePanel?.remove();
-  bioDamagePanel = null;
-  fxLayer.querySelectorAll('.bio-damage-fly').forEach(el => el.remove());
-}
-function showBioDamageProgress({ thresholds, total }) {
-  if (!bioMatch()) return;
-  if (!bioDamagePanel) {
-    bioDamagePanel = document.createElement('div');
-    bioDamagePanel.className = 'bio-damage-panel';
-    bioDamagePanel.setAttribute('aria-hidden', 'true');
-    bioDamagePanel.innerHTML = '<div class="bio-damage-pips"></div><b class="bio-damage-score"></b>';
-    fxLayer.appendChild(bioDamagePanel);
-  }
-  const pips = bioDamagePanel.querySelector('.bio-damage-pips');
-  pips.innerHTML = bioDamageBadges(total).map(bioBadge).join('');
-  const status = bioMode.status();
-  bioDamagePanel.querySelector('.bio-damage-score').textContent = `伤害 ${Math.floor(total).toLocaleString('zh-CN')} · 杀敌 ${status.scoreKills} · 加成 +${Math.round((status.humanDamageMultiplier - 1) * 100)}%`;
-  for (const threshold of thresholds.slice(-10)) {
-    const el = document.createElement('div');
-    el.className = 'bio-damage-fly';
-    el.innerHTML = bioBadge(threshold % 500 === 0 ? 500 : 100);
-    el.style.animationDelay = `${Math.min(.16, (thresholds.indexOf(threshold)) * .025)}s`;
-    fxLayer.appendChild(el);
-    setTimeout(() => el.remove(), 850);
-  }
-}
-
-function showBioDamageMilestone({ threshold, total, tier }) {
-  if (!bioMatch()) return;
-  const el = document.createElement("div");
-  el.className = "bio-damage-award";
-  el.setAttribute("aria-hidden", "true");
-  el.innerHTML = `<svg viewBox="0 0 96 96" focusable="false" aria-hidden="true">
-    <path class="award-wing" d="M42 20 16 10l11 22-20 4 26 15"/>
-    <path class="award-wing right" d="M54 20 80 10 69 32l20 4-26 15"/>
-    <path class="award-shield" d="M48 8 70 20v25c0 18-10 32-22 41-12-9-22-23-22-41V20z"/>
-    <path class="award-bolt" d="m52 18-20 33h14l-3 25 21-37H50z"/>
-    <circle cx="48" cy="47" r="28" class="award-ring"/>
-  </svg>
-  <span class="bio-damage-kicker">伤害突破</span>
-  <strong>${threshold.toLocaleString("zh-CN")} DAMAGE</strong>
-  <small>累计伤害 ${Math.round(total).toLocaleString("zh-CN")} · 阶段 ${tier}</small>`;
-  fxLayer.appendChild(el);
-  void el.offsetWidth;
-  el.classList.add("show");
-  sfx.damageMilestone();
-  setTimeout(() => el.remove(), 1250);
-}
-
-// 只有玩家从 main.js 发出的攻击经过这个入口；佣兵 AI 在 bio_mode.js
-// 直接调用 takeDamage，因此不会被误计入玩家的千伤奖励。只计目标实际扣除的生命，
-// 一发过量伤害不能用溢出数值刷阶段。
 function damageEnemyByPlayer(enemy, amount, headshot = false, impactDir = null) {
   const before = Number(enemy?.health) || 0;
   const killed = enemy.takeDamage(amount, headshot, impactDir);
   const dealt = Math.max(0, before - (Number(enemy.health) || 0));
   if (dealt > 0) playerSkills.addDamage(dealt);
-  if (bioMatch() && bioMode && !bioMode.playerZombie && !bioMode.playerOut) {
-    if (killed) bioMode.recordPlayerKill();
-    if (dealt > 0) bioMode.recordPlayerDamage(dealt);
-  }
   return killed;
 }
 const CROSSHAIR_HIT_FLASH = 0.11;
@@ -2218,7 +1598,7 @@ function showHitDir(wx, wz) {
 let roster = [];
 // 大厅先展示一批本局候选昵称；正式开局时重新生成并固化到 roster。
 // 这样每局看到的人不同，但同一局的战绩、击杀信息和聊天称呼不会随复活跳变。
-let lobbyNpcNames = createNpcNamePool(Math.max(ENEMY_MAX, BIO_NPC_COUNT));
+let lobbyNpcNames = createNpcNamePool(ENEMY_MAX);
 let playerDeaths = 0;
 let PLAYER_NAME = playerNickname;
 
@@ -2269,7 +1649,7 @@ const chat = new Chat({
 
 function initRoster() {
   roster = [];
-  lobbyNpcNames = createNpcNamePool(Math.max(ENEMY_MAX, BIO_NPC_COUNT));
+  lobbyNpcNames = createNpcNamePool(ENEMY_MAX);
   for (let i = 0; i < enemyTarget; i++) {
     roster.push(makeRosterEntry(lobbyNpcNames[i], i));
   }
@@ -2319,11 +1699,6 @@ function bindRoster(e) {
 // 若旧条目还攥着它，就会出现两个条目指向同一具身体、战绩串号。
 function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   if(killDetails.sourceId)editions?.award(killDetails.sourceId,killDetails.sourceSkin,enemy.group.position,time,headshot);
-  if (bioMatch()) {
-    bioMode?.onZombieDeath(enemy);
-    onKill(headshot, enemy.name, weaponName, golden, killDetails);
-    return;
-  }
   if (enemy.roster) {
     enemy.roster.deaths++;
     enemy.roster.enemy = null;
@@ -2340,7 +1715,7 @@ function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   // 掉枪挂在这里：它是三条伤害路径（手雷 / 近战 / 子弹）唯一的汇合点，
   // 也正是「一次阵亡只记一次」的那个函数 —— 挂别处会走漏其中一条路径。
   dropEnemyGun(enemy);
-  // 一具身体砸在钢甲板上（替代「击杀只有一声音调」）。坐标**必须读 `enemy.group.position`**
+  // 落地声使用 enemy.group.position 作为世界坐标。
   // —— `enemy.root` 只是内层模型，位置是零（见 AGENTS.md 的敌人四层结构）。
   sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot);
   onKill(headshot, enemy.name, weaponName, golden, killDetails);
@@ -2355,7 +1730,7 @@ function renderScoreboard() {
       resultText(name) + "</span>" +
     '<span class="sb-k">' + k + "</span>" +
     '<span class="sb-d">' + d + "</span></div>";
-  const playerScore = bioMatch() ? (bioMode?.status().scoreKills || 0) : kills;
+  const playerScore = kills;
   document.getElementById("sbBlueScore").textContent = playerScore;
   document.getElementById("sbRedScore").textContent = enemyScore;
   document.getElementById("sbLimit").textContent = TDM_LIMIT;
@@ -2388,55 +1763,37 @@ function resultRows(entries, winning) {
 }
 
 function renderGameover(result) {
-  const bio = bioMatch();
-  const mine = bio ? (bioMode?.status().scoreKills || 0) : kills;
-  const foe = bio ? (bioMode?.infections || 0) : enemyScore;
+  const mine = kills, foe = enemyScore;
   const playerResult = result === "win" ? "WIN" : result === "lose" ? "LOSE" : "DRAW";
   const opponentResult = result === "win" ? "LOSE" : result === "lose" ? "WIN" : "DRAW";
-  const playerOnBlue = !bio || !bioMode?.playerZombie;
-  const blueName = bio ? "佣兵" : "保卫者";
-  const redName = bio ? "生化幽灵" : "潜伏者";
-  const blueCode = bio ? "MERCENARIES" : "GLOBAL RISK";
-  const redCode = bio ? "BIOHAZARD" : "BLACK LIST";
-  const playerEntry = { name: PLAYER_NAME, kills: mine,
-    deaths: bio ? (bioMode?.playerOut ? 1 : 0) : playerDeaths, me: true };
-  let blueEntries, redEntries;
-  if (bio) {
-    const opponentEntry = { name: playerOnBlue ? "感染者部队" : "佣兵部队",
-      kills: foe, deaths: mine, me: false };
-    blueEntries = playerOnBlue ? [playerEntry] : [opponentEntry];
-    redEntries = playerOnBlue ? [opponentEntry] : [playerEntry];
-  } else {
-    blueEntries = [playerEntry];
-    redEntries = roster.slice().sort((a, b) => b.kills - a.kills)
-      .map((entry) => ({ name: entry.name, kills: entry.kills, deaths: entry.deaths, me: false }));
-  }
-  const blueResult = playerOnBlue ? playerResult : opponentResult;
-  const redResult = playerOnBlue ? opponentResult : playerResult;
+  const blueName = "保卫者", redName = "潜伏者";
+  const blueCode = "GLOBAL RISK", redCode = "BLACK LIST";
+  const playerEntry = { name: PLAYER_NAME, kills: mine, deaths: playerDeaths, me: true };
+  const blueEntries = [playerEntry];
+  const redEntries = roster.slice().sort((a, b) => b.kills - a.kills)
+    .map((entry) => ({ name: entry.name, kills: entry.kills, deaths: entry.deaths, me: false }));
+  const blueResult = playerResult, redResult = opponentResult;
   const blueWon = blueResult === "WIN", redWon = redResult === "WIN";
-  const totalSeconds = bio ? 180 : TDM_TIME;
+  const totalSeconds = TDM_TIME;
   const elapsed = Math.max(0, Math.min(totalSeconds, Math.round(totalSeconds - timeLeft)));
   const elapsedLabel = String(Math.floor(elapsed / 60)).padStart(2, "0") + ":" +
     String(elapsed % 60).padStart(2, "0");
-  const mapName = mapData?.name || "运输船";
-  const modeName = bio ? "经典生化" : "团队竞技";
-  const playerTeamName = playerOnBlue ? blueName : redName;
-  const subtitle = bio
-    ? ((playerOnBlue ? blueWon : redWon) ? "MISSION SUCCESS" : "MISSION FAILED")
-    : ({ win: "TEAM VICTORY", lose: "TEAM DEFEATED", draw: "MATCH DRAW" }[result] || "MATCH OVER");
+  const mapName = MAP_META.name;
+  const modeName = "团队竞技";
+  const subtitle = { win: "TEAM VICTORY", lose: "TEAM DEFEATED", draw: "MATCH DRAW" }[result] || "MATCH OVER";
 
   gameover.dataset.result = result;
-  document.getElementById("goFaction").textContent = playerTeamName;
+  document.getElementById("goFaction").textContent = blueName;
   document.getElementById("goTitle").textContent = playerResult;
   document.getElementById("goSub").textContent = subtitle;
   document.querySelector("#gameover .go-team-mark").src =
-    playerOnBlue ? "./assets/ui/room-gr.svg" : "./assets/ui/room-bl.svg";
+    "./assets/ui/room-gr.svg";
   document.getElementById("goMine").textContent = mine;
   document.getElementById("goEnemy").textContent = foe;
   document.getElementById("goMap").textContent = mapName;
   document.getElementById("goMode").textContent = modeName;
   document.getElementById("goDuration").textContent = elapsedLabel;
-  document.getElementById("goLimit").textContent = bio ? "生存" : TDM_LIMIT;
+  document.getElementById("goLimit").textContent = TDM_LIMIT;
   document.getElementById("goBlueName").textContent = blueName;
   document.getElementById("goBlueCode").textContent = blueCode;
   document.getElementById("goRedName").textContent = redName;
@@ -2449,10 +1806,9 @@ function renderGameover(result) {
   document.getElementById("goProfileMap").textContent = mapName;
   document.getElementById("goPlayerKD").textContent = playerEntry.kills + " / " + playerEntry.deaths;
   document.getElementById("goPlayerScore").textContent = resultPoints(playerEntry.kills, playerEntry.deaths);
-  const weaponName = bio && bioMode?.playerZombie ? "感染利爪" : gunDisplayName(currentId);
+  const weaponName = gunDisplayName(currentId);
   document.getElementById("goWeaponName").textContent = weaponName;
-  document.getElementById("goWeaponIcon").innerHTML = bio && bioMode?.playerZombie
-    ? '<span class="go-bio-mark">☣</span>' : combatWeaponIcon(currentId, "go-weapon-svg", activeSkinId(currentId));
+  document.getElementById("goWeaponIcon").innerHTML = combatWeaponIcon(currentId, "go-weapon-svg", activeSkinId(currentId));
 }
 
 function showScoreboard(v) {
@@ -2738,7 +2094,6 @@ function setBackpackLoadout(index,slot,id,skin) {
 //     那一下应当真的换回配枪，而不是继续端着上一条命捡的。
 // 按槽位分两条：敌人掉的永远是 primary，玩家丢手枪才产生 secondary。
 const lifePickup = { primary: null, secondary: null };
-let viewmodelTunerSkinOverride = null;
 
 // 某把武器此刻该用哪款皮肤。投掷物返回 null —— 它们靠 def.tint 区分三件套，
 // 不吃皮肤（applySkinTo 收到 null 会直接返回，不碰材质，从而保住那份 tint）。
@@ -2746,7 +2101,6 @@ function usesClassicAk(){return true}
 function activeSkinId(id) {
   const def = WEAPON_DEFS[id];
   if (!def) return null;
-  if (viewmodelTunerSkinOverride?.id === id) return viewmodelTunerSkinOverride.skin;
   if (def.slot === "primary") {
     // 这条命捡来的枪用**它自己带进来的**皮肤。按 id 比对是必需的：捡来的枪型与背包
     // 那把常常不同（捡了敌人的 M4 而背包 1 是 AK），不比对就会把 AK 的皮肤套到 M4 上。
@@ -2794,11 +2148,10 @@ function combatWeaponIcon(id, cls, skinId = null) {
 const IRONBEAST_MAG_SIZE = WEAPON_TUNING.ironbeast.stats.magSize;
 const IRONBEAST_RESERVE_SIZE = WEAPON_TUNING.ironbeast.stats.reserve;
 // 炫金雷神使用已确认的独立弹匣与备弹配置。
-// 生化模式继续沿用本项目的备用弹药加倍规则；AK 仍是明确的 30 / 270 例外。
 function startingReserve(id, stats, skinId = activeSkinId(id)) {
   const reserve = id === "m4" && skinId === "ironbeastgold"
     ? IRONBEAST_RESERVE_SIZE : (stats.reserve ?? 0);
-  return bioMatch() ? (id === "ak" ? 270 : reserve * 2) : reserve;
+  return reserve;
 }
 function magazineSizeFor(id, skinId = activeSkinId(id)) {
   if (id === "m4" && skinId === "ironbeastgold") return IRONBEAST_MAG_SIZE;
@@ -2966,14 +2319,7 @@ function updateSkinGlow(vid) {
   }
 }
 
-// 团队竞技的换背包限制与 CF 一致：只能在己方复活点安全区内、且本回合未开火/未投掷/
-// 未挥刀时。经典生化单独按回合阶段判定：感染倒计时（phase=prepare）内任意位置都能换，
-// 即使已经开枪也不锁；第一只幽灵出现、phase 进入 live 后立即锁定。
-// 生化准备期换包不会补弹，武器仍沿用 owned[id].state 中已经消耗的弹药，避免靠来回换包
-// 在倒计时内无限补给；正式开战后状态又会锁定，因此不需要把弹药拆成四套背包状态。
-// 安全圈半径 9m。地图缩到 40×68m 后，11m 的圈会盖掉近 1/3 的甲板
-// （复活点在 (0, hl-6) = (0, 27.35)，圈顶已经顶到 z=38.35 > bounds.hl），
-// 「本回合未行动才能换背包」的判定范围必须跟着地图收。
+// 只能在本次复活点的安全区内，且本条命尚未开火、投掷或挥刀时更换背包。
 const SPAWN_SAFE_R = 9;
 let actedThisLife = false;
 let lastPlayerSpawnZone = null;
@@ -2993,7 +2339,7 @@ function inSpawnZone() {
   if(mapData?.spawnZoneRadius&&lifeSpawnOrigin)return (
     Math.hypot(player.pos.x-lifeSpawnOrigin.x,player.pos.z-lifeSpawnOrigin.z)
       <=mapData.spawnZoneRadius&&Math.abs(player.pos.y-lifeSpawnOrigin.y)<2.2);
-  // 原图有多个出生点；用其包围矩形覆盖整间出生舱，避免边缘出生时不能换背包。
+  // 原图有多个出生点；用其包围矩形覆盖整个出生区，避免边缘出生时不能换背包。
   const spawns = mapData.spawns?.player;
   if (spawns?.length) {
     const xs=spawns.map(p=>p[0]), zs=spawns.map(p=>p[2]);
@@ -3004,8 +2350,6 @@ function inSpawnZone() {
 }
 function canSwapBackpack() {
   if (state !== "playing" || dead) return false;
-  if (trainingMatch()) return true;
-  if (bioMatch()) return bioMode?.phase === "prepare";
   return inSpawnZone() && !actedThisLife;
 }
 // 被拦的原因要分开说 —— 阵亡中既没开火也可能仍站在复活点，用「已开火」那套文案
@@ -3013,8 +2357,6 @@ function canSwapBackpack() {
 // updateBackpack 的面板提示）共用这一份，免得文案各自演化后互相矛盾。
 function swapBlockReason() {
   if (dead) return "阵亡中，复活后才能换背包";
-  if (trainingMatch()) return "训练模式可在任意位置更换背包";
-  if (bioMatch()) return "僵尸已出现，无法更换背包";
   if (actedThisLife) return "本回合已开火，需复活后才能换背包";
   return "只能在复活点安全区内换背包";
 }
@@ -3045,31 +2387,6 @@ const KUKRI_SELECT_DURATION = 76 / 110;
 const BARRETT_VIEW_POSE = Object.freeze({
   ...WEAPON_TUNING.barrett.pose,
 });
-const VIEWMODEL_TUNER_FIELDS = Object.freeze([
-  { key: "x", label: "左右 X", min: -2, max: 2, step: .001, digits: 3 },
-  { key: "y", label: "上下 Y", min: -2, max: 2, step: .001, digits: 3 },
-  { key: "z", label: "远近 Z", min: -2, max: .5, step: .001, digits: 3 },
-  { key: "pitch", label: "俯仰 Pitch", min: -3.14, max: 3.14, step: .01, digits: 2 },
-  { key: "yaw", label: "朝向 Yaw", min: -6.28, max: 6.28, step: .01, digits: 2 },
-  { key: "roll", label: "侧倾 Roll", min: -3.14, max: 3.14, step: .01, digits: 2 },
-  { key: "scale", label: "大小 Scale", min: .001, max: 5, step: .001, digits: 3 },
-]);
-const VIEWMODEL_TUNER_ITEMS = Object.freeze([
-  ...(!PUBLIC_DEPLOY ? [{ id:'cfv_m4a1', label:'M4A1（普通 · 新导入）', weapon:'cfv_m4a1', backpack:0 }] : []),
-  ...(!PUBLIC_DEPLOY ? [{ id:'cfv_awp', label:'AWM（原厂）', weapon:'cfv_awp', backpack:0 }] : []),
-  { id: "ak", label: "AK-47", weapon: "ak", backpack: 0 },
-  { id: "m4", label: "M4A1", weapon: "m4", backpack: 1 },
-  { id: "barrett", label: "巴雷特 M82A1", weapon: "barrett", backpack: 2 },
-  { id: "ironbeast", label: "炫金雷神", weapon: "m4", backpack: 3 },
-  { id: "scar", label: "SCAR Light 白虎", weapon: "scar", backpack: 4 },
-  { id: "m200", label: "M200-幻神", weapon: "m200", backpack: 5 },
-  { id: "akgold", label: "炫金无影", weapon: "akgold", backpack: 6 },
-  { id: "kn57", label: "KN-57", weapon: "kn57", backpack: 7 },
-  { id: "awm_nature", label: "AWM 雷神", weapon: "awm_nature", backpack: 8 },
-  { id: "deagle", label: "沙漠之鹰", weapon: "deagle", backpack: 0 },
-  { id: "knife", label: "巡卫战斧", weapon: "knife", backpack: 0 },
-  { id: "kukri", label: "屠龙", weapon: "knife", backpack: 2 },
-]);
 const VIEWMODEL_POSE_DEFAULTS = Object.freeze({
   cfv_deagle:{x:0,y:0,z:0,scale:1},cfv_m4a1:{x:0,y:0,z:0,scale:1},
   cfv_awp: WEAPON_TUNING.cfv_awp.pose,
@@ -3090,49 +2407,14 @@ const VIEWMODEL_POSE_DEFAULTS = Object.freeze({
   // -Z, so no compensating offset/rotation/scale belongs here.
   kukri: WEAPON_TUNING.kukri.pose,
 });
-const viewmodelTunerQuery = new URLSearchParams(location.search);
-const VIEWMODEL_TUNER_ACTIVE = viewmodelTunerQuery.has("viewmodelTuner") || viewmodelTunerQuery.has("barrettTuner");
-// Draft values only exist in the isolated tuner iframe; live gameplay defaults
-// to the approved per-weapon configuration and never reads browser drafts.
-const playerTracerPreviewOverrides = Object.create(null);
 function playerTracerEnabled(weaponId, skinId) {
   const key = weaponId === 'm4' && skinId === 'ironbeastgold' ? 'ironbeast' : weaponId;
-  return (VIEWMODEL_TUNER_ACTIVE ? playerTracerPreviewOverrides[key] : undefined) ?? WEAPON_TUNING[key]?.effects?.tracer ?? false;
+  return WEAPON_TUNING[key]?.effects?.tracer ?? false;
 }
-const KUKRI_SPEED_FIELDS = Object.freeze([
-  { key: "light", label: "轻击速度", min: .4, max: 2, step: .01, digits: 2 },
-  { key: "heavy", label: "重击速度", min: .1, max: 2, step: .01, digits: 2 },
-]);
 const KUKRI_ATTACK_SPEED_DEFAULTS = Object.freeze({ light: .87, heavy: .36 });
 const kukriAttackSpeedLive = { ...KUKRI_ATTACK_SPEED_DEFAULTS };
-for (const field of KUKRI_SPEED_FIELDS) {
-  const queryKey = `vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}Speed`;
-  const value = Number(viewmodelTunerQuery.get(queryKey));
-  if (VIEWMODEL_TUNER_ACTIVE && viewmodelTunerQuery.has(queryKey) && Number.isFinite(value))
-    kukriAttackSpeedLive[field.key] = Math.min(field.max, Math.max(field.min, value));
-}
-const KUKRI_TIMING_FIELDS = Object.freeze([
-  { key: "heavyHitAt", label: "重击伤害判定", min: .2, max: 1.3, step: .01, digits: 3, suffix: "s" },
-]);
 const KUKRI_TIMING_DEFAULTS = Object.freeze({ heavyHitAt: .67 });
 const kukriTimingLive = { ...KUKRI_TIMING_DEFAULTS };
-for (const field of KUKRI_TIMING_FIELDS) {
-  const queryKey = `vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}`;
-  const value = Number(viewmodelTunerQuery.get(queryKey));
-  if (VIEWMODEL_TUNER_ACTIVE && viewmodelTunerQuery.has(queryKey) && Number.isFinite(value))
-    kukriTimingLive[field.key] = Math.min(field.max, Math.max(field.min, value));
-}
-const KUKRI_COMBAT_FIELDS = Object.freeze([
-  { key: "range", label: "攻击距离", min: .5, max: 3, step: .05, digits: 2, suffix: "m" },
-  { key: "lightDmg", label: "轻击身体", min: 1, max: 300, step: 1, digits: 0, suffix: "" },
-  { key: "lightHead", label: "轻击爆头", min: 1, max: 500, step: 1, digits: 0, suffix: "" },
-  { key: "lightBack", label: "轻击背刺", min: 1, max: 500, step: 1, digits: 0, suffix: "" },
-  { key: "lightAngle", label: "轻击范围", min: 2, max: 120, step: 1, digits: 0, suffix: "°", urlDigits: 3 },
-  { key: "heavyDmg", label: "重击身体", min: 1, max: 500, step: 1, digits: 0, suffix: "" },
-  { key: "heavyHead", label: "重击爆头", min: 1, max: 1000, step: 1, digits: 0, suffix: "" },
-  { key: "heavyBack", label: "重击背刺", min: 1, max: 1000, step: 1, digits: 0, suffix: "" },
-  { key: "heavyAngle", label: "重击范围", min: 2, max: 120, step: 1, digits: 0, suffix: "°", urlDigits: 3 },
-]);
 const KUKRI_COMBAT_DEFAULTS = Object.freeze({
   range: 1.45,
   lightDmg: 60, lightHead: 100, lightBack: 60,
@@ -3141,311 +2423,8 @@ const KUKRI_COMBAT_DEFAULTS = Object.freeze({
   heavyAngle: 105,
 });
 const kukriCombatLive = { ...KUKRI_COMBAT_DEFAULTS };
-for (const field of KUKRI_COMBAT_FIELDS) {
-  const queryKey = `vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}`;
-  const value = Number(viewmodelTunerQuery.get(queryKey));
-  if (VIEWMODEL_TUNER_ACTIVE && viewmodelTunerQuery.has(queryKey) && Number.isFinite(value))
-    kukriCombatLive[field.key] = Math.min(field.max, Math.max(field.min, value));
-}
-const KUKRI_TARGET_FIELDS = Object.freeze([
-  { key: "distance", label: "距离", min: .3, max: 3, step: .05, digits: 2, suffix: "m" },
-  { key: "angle", label: "左右角度", min: -90, max: 90, step: 1, digits: 0, suffix: "°" },
-]);
-const KUKRI_TARGET_DEFAULTS = Object.freeze([
-  Object.freeze({ distance: 1.65, angle: -30 }),
-  Object.freeze({ distance: 1.35, angle: 18 }),
-  Object.freeze({ distance: 1.8, angle: 35 }),
-]);
-const kukriTargetsLive = KUKRI_TARGET_DEFAULTS.map((target) => ({ ...target }));
-for (let index = 0; index < kukriTargetsLive.length; index++) {
-  const packed = viewmodelTunerQuery.get(`vtKukriTarget${index + 1}`)?.split(",").map(Number);
-  if (!VIEWMODEL_TUNER_ACTIVE || packed?.length !== KUKRI_TARGET_FIELDS.length || packed.some((value) => !Number.isFinite(value))) continue;
-  KUKRI_TARGET_FIELDS.forEach((field, fieldIndex) => {
-    kukriTargetsLive[index][field.key] = Math.min(field.max, Math.max(field.min, packed[fieldIndex]));
-  });
-}
-const KUKRI_TARGET_COLORS = Object.freeze([0x45dfff, 0xffad45, 0xc58aff]);
-const kukriTrainingTargets = [];
-const kukriTrainingTargetMeshes = [];
-let kukriHitPreviewCanvas = null, kukriTargetSummary = null;
 const viewmodelPoseLive = Object.fromEntries(Object.entries(VIEWMODEL_POSE_DEFAULTS)
   .map(([id, pose]) => [id, { ...pose }]));
-for (const item of VIEWMODEL_TUNER_ITEMS) {
-  const packed = viewmodelTunerQuery.get(`vt_${item.id}`)?.split(",").map(Number);
-  if (!VIEWMODEL_TUNER_ACTIVE || packed?.length !== VIEWMODEL_TUNER_FIELDS.length || packed.some((n) => !Number.isFinite(n))) continue;
-  VIEWMODEL_TUNER_FIELDS.forEach((field, index) => {
-    viewmodelPoseLive[item.id][field.key] = Math.min(field.max, Math.max(field.min, packed[index]));
-  });
-}
-if (viewmodelTunerQuery.has("barrettTuner") && !viewmodelTunerQuery.has("vt_barrett")) {
-  for (const field of VIEWMODEL_TUNER_FIELDS) {
-    const legacyKey = `bv${field.key[0].toUpperCase()}${field.key.slice(1)}`;
-    const value = Number(viewmodelTunerQuery.get(legacyKey));
-    if (viewmodelTunerQuery.has(legacyKey) && Number.isFinite(value)) viewmodelPoseLive.barrett[field.key] = value;
-  }
-}
-let viewmodelTunerItem = VIEWMODEL_TUNER_ITEMS.some((item) => item.id === viewmodelTunerQuery.get("vtWeapon"))
-  ? viewmodelTunerQuery.get("vtWeapon") : viewmodelTunerQuery.has("barrettTuner") ? "barrett" : "ak";
-function selectViewmodelTunerItem(id) {
-  const item = VIEWMODEL_TUNER_ITEMS.find((entry) => entry.id === id);
-  if (!item) return;
-  viewmodelTunerItem = item.id;
-  viewmodelTunerSkinOverride = {id:item.weapon,skin:item.id==='ironbeast'?'ironbeastgold':
-    item.id==='kukri'?'dragon':item.id==='knife'?STOCK:DEFAULT_SKIN[item.weapon] || STOCK};
-  curBp = item.backpack;
-  lifePickup.primary = null;
-  lifePickup.secondary = null;
-  syncMagazineCapacity(item.weapon, activeSkinId(item.weapon), true);
-  emptySlot.primary = false;
-  emptySlot.secondary = false;
-  switchWeapon(item.weapon, true, { draw: true, rememberPrevious: false });
-  updateBackpack();
-}
-function mountViewmodelTuner() {
-  if (!VIEWMODEL_TUNER_ACTIVE || document.getElementById("viewmodelTuner")) return;
-  window.__weaponTuningPreview = {
-    setTracer(id, enabled) { if (typeof enabled === 'boolean' && VIEWMODEL_TUNER_ITEMS.some(item => item.id === id)) playerTracerPreviewOverrides[id] = enabled; },
-    setFov(id, value) { if (id === 'awm_nature' && Number.isFinite(value)) viewmodelPoseLive.awm_nature.fov = Math.max(40, Math.min(90, value)); },
-    state() { return { weapon: currentId, fov: vmCamera.fov, visible: !!owned[currentId]?.group.visible }; },
-    fire() { fire(); },
-    reload() { startReload(); },
-    tracerState() { return {enabled:playerTracerEnabled(currentId,activeSkinId(currentId)), cursor:impactVfx.tracerCursor}; },
-  };
-  const panel = document.createElement("section");
-  panel.id = "viewmodelTuner";
-  panel.setAttribute("aria-label", "武器视模实时调节器");
-  panel.innerHTML = '<div class="bvt-head"><strong>武器视模调节</strong><span>实时预览</span></div>' +
-    '<label class="bvt-picker"><span>预览武器</span><select></select></label>' +
-    '<div class="bvt-fields"></div>' +
-    '<section class="bvt-kukri-speed" hidden><h4>屠龙动作速度</h4>' +
-    '<div class="bvt-speed-fields"></div><div class="bvt-preview-actions">' +
-    '<button type="button" data-preview="light">预览轻击（交替）</button>' +
-    '<button type="button" data-preview="heavy">预览重击</button></div>' +
-    '<output class="bvt-timing"></output><div class="bvt-speed-fields bvt-timing-fields"></div>' +
-    '<p>速度会同步缩放动画与攻击间隔；重击伤害判定可单独后移，stab 音效会跟随该节点。</p>' +
-    '<h4 class="bvt-combat-title">屠龙伤害与判定范围</h4><div class="bvt-combat-fields"></div>' +
-    '<canvas class="bvt-hit-preview" width="640" height="280" aria-label="屠龙攻击范围实时预览"></canvas>' +
-    '<output class="bvt-combat-summary"></output><p>俯视图中蓝色为轻击、橙色为重击；扇形就是实战射线扫掠范围。</p>' +
-    '<h4 class="bvt-target-title">可移动训练靶</h4><div class="bvt-target-fields"></div>' +
-    '<output class="bvt-target-summary">点击攻击预览以测试命中</output>' +
-    '<p>可拖动俯视图中的 A/B/C 靶点，或用滑块精确调整距离和左右角度。</p></section>' +
-    '<output class="bvt-output"></output>' +
-    '<div class="bvt-actions"><button type="button" data-action="reset">恢复当前正式参数</button>' +
-    '<button type="button" data-action="copy">复制全部参数</button></div>' +
-    '<p>每把武器分别保存。全部调好后告诉我“调好了”，当前网址包含全部数值。</p>';
-  const fields = panel.querySelector(".bvt-fields");
-  const output = panel.querySelector(".bvt-output");
-  const kukriSection = panel.querySelector(".bvt-kukri-speed");
-  const speedFields = panel.querySelector(".bvt-speed-fields");
-  const timingFields = panel.querySelector(".bvt-timing-fields");
-  const timingOutput = panel.querySelector(".bvt-timing");
-  const combatFields = panel.querySelector(".bvt-combat-fields");
-  const hitPreview = panel.querySelector(".bvt-hit-preview");
-  const combatSummary = panel.querySelector(".bvt-combat-summary");
-  const targetFields = panel.querySelector(".bvt-target-fields");
-  kukriHitPreviewCanvas = hitPreview;
-  kukriTargetSummary = panel.querySelector(".bvt-target-summary");
-  const picker = panel.querySelector("select");
-  for (const item of VIEWMODEL_TUNER_ITEMS) picker.add(new Option(item.label, item.id));
-  picker.value = viewmodelTunerItem;
-  const currentPose = () => viewmodelPoseLive[viewmodelTunerItem];
-  const packed = (id) => VIEWMODEL_TUNER_FIELDS.map(({ key, digits }) => viewmodelPoseLive[id][key].toFixed(digits)).join(",");
-  const packedKukriSpeed = () => KUKRI_SPEED_FIELDS.map(({ key, digits }) =>
-    `${key}=${kukriAttackSpeedLive[key].toFixed(digits)}`).join("  ");
-  const packedKukriTiming = () => KUKRI_TIMING_FIELDS.map(({ key, digits }) =>
-    `${key}=${kukriTimingLive[key].toFixed(digits)}`).join("  ");
-  const packedKukriCombat = () => KUKRI_COMBAT_FIELDS.map(({ key, digits, urlDigits }) =>
-    `${key}=${kukriCombatLive[key].toFixed(urlDigits ?? digits)}`).join("  ");
-  const packedKukriTargets = () => kukriTargetsLive.map((target, index) =>
-    `${String.fromCharCode(65 + index)}=${target.distance.toFixed(2)},${target.angle.toFixed(0)}`).join("  ");
-  const format = () => `${VIEWMODEL_TUNER_ITEMS.find((item) => item.id === viewmodelTunerItem).label}: ` +
-    VIEWMODEL_TUNER_FIELDS.map(({ key, digits }) => `${key}=${currentPose()[key].toFixed(digits)}`).join("  ") +
-    (viewmodelTunerItem === "kukri" ? `  ${packedKukriSpeed()}  ${packedKukriTiming()}  ${packedKukriCombat()}  ${packedKukriTargets()}` : "");
-  const sync = (writeUrl = true) => {
-    panel.querySelectorAll("input[data-key]").forEach((input) => {
-      const value = currentPose()[input.dataset.key];
-      input.value = String(value);
-      const field = VIEWMODEL_TUNER_FIELDS.find(({ key }) => key === input.dataset.key);
-      input.parentElement.querySelector(".bvt-value").textContent = value.toFixed(field.digits);
-    });
-    kukriSection.hidden = viewmodelTunerItem !== "kukri";
-    speedFields.querySelectorAll("input[data-speed-key]").forEach((input) => {
-      const field = KUKRI_SPEED_FIELDS.find(({ key }) => key === input.dataset.speedKey);
-      input.value = String(kukriAttackSpeedLive[field.key]);
-      input.parentElement.querySelector(".bvt-value").textContent = `${kukriAttackSpeedLive[field.key].toFixed(field.digits)}×`;
-    });
-    timingFields.querySelectorAll("input[data-timing-key]").forEach((input) => {
-      const field = KUKRI_TIMING_FIELDS.find(({ key }) => key === input.dataset.timingKey);
-      input.value = String(kukriTimingLive[field.key]);
-      input.parentElement.querySelector(".bvt-value").textContent =
-        `${kukriTimingLive[field.key].toFixed(field.digits)}${field.suffix}`;
-    });
-    if (viewmodelTunerItem === "kukri") {
-      const timing = kukriAttackTiming();
-      timingOutput.textContent = `轻击 ${timing.lightDuration.toFixed(3)}s｜重击 ${timing.heavyDuration.toFixed(3)}s｜` +
-        `slash2 ${timing.heavySlashAt.toFixed(3)}s｜stab ${timing.heavyStabAt.toFixed(3)}s`;
-      combatFields.querySelectorAll("input[data-combat-key]").forEach((input) => {
-        const field = KUKRI_COMBAT_FIELDS.find(({ key }) => key === input.dataset.combatKey);
-        input.value = String(kukriCombatLive[field.key]);
-        input.parentElement.querySelector(".bvt-value").textContent =
-          `${kukriCombatLive[field.key].toFixed(field.digits)}${field.suffix}`;
-      });
-      combatSummary.textContent = `轻击：身体 ${kukriCombatLive.lightDmg} / 爆头 ${kukriCombatLive.lightHead} / 背刺 ${kukriCombatLive.lightBack}｜` +
-        `重击：身体 ${kukriCombatLive.heavyDmg} / 爆头 ${kukriCombatLive.heavyHead} / 背刺 ${kukriCombatLive.heavyBack}｜` +
-        `距离 ${kukriCombatLive.range.toFixed(2)}m`;
-      targetFields.querySelectorAll("input[data-target-index]").forEach((input) => {
-        const index = Number(input.dataset.targetIndex);
-        const field = KUKRI_TARGET_FIELDS.find(({ key }) => key === input.dataset.targetKey);
-        const value = kukriTargetsLive[index][field.key];
-        input.value = String(value);
-        input.parentElement.querySelector(".bvt-value").textContent = `${value.toFixed(field.digits)}${field.suffix}`;
-      });
-      updateKukriTrainingTargets();
-      drawKukriHitPreview(hitPreview);
-    }
-    output.textContent = format();
-    if (writeUrl) {
-      const url = new URL(location.href);
-      url.searchParams.delete("barrettTuner");
-      for (const field of VIEWMODEL_TUNER_FIELDS) url.searchParams.delete(`bv${field.key[0].toUpperCase()}${field.key.slice(1)}`);
-      url.searchParams.set("viewmodelTuner", "1");
-      url.searchParams.set("vtWeapon", viewmodelTunerItem);
-      for (const item of VIEWMODEL_TUNER_ITEMS) url.searchParams.set(`vt_${item.id}`, packed(item.id));
-      for (const field of KUKRI_SPEED_FIELDS)
-        url.searchParams.set(`vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}Speed`,
-          kukriAttackSpeedLive[field.key].toFixed(field.digits));
-      for (const field of KUKRI_TIMING_FIELDS)
-        url.searchParams.set(`vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}`,
-          kukriTimingLive[field.key].toFixed(field.digits));
-      for (const field of KUKRI_COMBAT_FIELDS)
-        url.searchParams.set(`vtKukri${field.key[0].toUpperCase()}${field.key.slice(1)}`,
-          kukriCombatLive[field.key].toFixed(field.urlDigits ?? field.digits));
-      for (let index = 0; index < kukriTargetsLive.length; index++) {
-        const target = kukriTargetsLive[index];
-        url.searchParams.set(`vtKukriTarget${index + 1}`, `${target.distance.toFixed(2)},${target.angle.toFixed(0)}`);
-      }
-      history.replaceState(null, "", url);
-    }
-  };
-  for (const field of VIEWMODEL_TUNER_FIELDS) {
-    const row = document.createElement("label");
-    row.innerHTML = `<span>${field.label}</span><input data-key="${field.key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}"><b class="bvt-value"></b>`;
-    row.querySelector("input").addEventListener("input", (event) => {
-      currentPose()[field.key] = Number(event.currentTarget.value);
-      sync();
-    });
-    fields.append(row);
-  }
-  for (const field of KUKRI_SPEED_FIELDS) {
-    const row = document.createElement("label");
-    row.innerHTML = `<span>${field.label}</span><input data-speed-key="${field.key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}"><b class="bvt-value"></b>`;
-    row.querySelector("input").addEventListener("input", (event) => {
-      kukriAttackSpeedLive[field.key] = Number(event.currentTarget.value);
-      sync();
-    });
-    speedFields.append(row);
-  }
-  for (const field of KUKRI_TIMING_FIELDS) {
-    const row = document.createElement("label");
-    row.innerHTML = `<span>${field.label}</span><input data-timing-key="${field.key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}"><b class="bvt-value"></b>`;
-    row.querySelector("input").addEventListener("input", (event) => {
-      kukriTimingLive[field.key] = Number(event.currentTarget.value);
-      sync();
-    });
-    timingFields.append(row);
-  }
-  for (const field of KUKRI_COMBAT_FIELDS) {
-    const row = document.createElement("label");
-    row.innerHTML = `<span>${field.label}</span><input data-combat-key="${field.key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}"><b class="bvt-value"></b>`;
-    row.querySelector("input").addEventListener("input", (event) => {
-      kukriCombatLive[field.key] = Number(event.currentTarget.value);
-      sync();
-    });
-    combatFields.append(row);
-  }
-  for (let index = 0; index < kukriTargetsLive.length; index++) {
-    const card = document.createElement("section");
-    card.className = "bvt-target-card";
-    card.innerHTML = `<strong style="--target-color:#${KUKRI_TARGET_COLORS[index].toString(16).padStart(6, "0")}">训练靶 ${String.fromCharCode(65 + index)}</strong>`;
-    for (const field of KUKRI_TARGET_FIELDS) {
-      const row = document.createElement("label");
-      row.innerHTML = `<span>${field.label}</span><input data-target-index="${index}" data-target-key="${field.key}" type="range" min="${field.min}" max="${field.max}" step="${field.step}"><b class="bvt-value"></b>`;
-      row.querySelector("input").addEventListener("input", (event) => {
-        kukriTargetsLive[index][field.key] = Number(event.currentTarget.value);
-        if (kukriTargetSummary) kukriTargetSummary.textContent = "点击攻击预览以测试命中";
-        sync();
-      });
-      card.append(row);
-    }
-    targetFields.append(card);
-  }
-  let draggedTarget = -1;
-  const targetFromPointer = (event) => {
-    const rect = hitPreview.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) * hitPreview.width / rect.width,
-      y: (event.clientY - rect.top) * hitPreview.height / rect.height };
-  };
-  hitPreview.addEventListener("pointerdown", (event) => {
-    const pointer = targetFromPointer(event);
-    let best = -1, bestDistance = 36 * hitPreview.width / hitPreview.clientWidth;
-    kukriTargetsLive.forEach((target, index) => {
-      const point = kukriTargetCanvasPoint(hitPreview, target);
-      const distance = Math.hypot(pointer.x - point.x, pointer.y - point.y);
-      if (distance < bestDistance) { best = index; bestDistance = distance; }
-    });
-    if (best < 0) return;
-    draggedTarget = best;
-    hitPreview.setPointerCapture(event.pointerId);
-    event.preventDefault();
-  });
-  hitPreview.addEventListener("pointermove", (event) => {
-    if (draggedTarget < 0) return;
-    const pointer = targetFromPointer(event), metrics = kukriTargetCanvasMetrics(hitPreview);
-    const dx = pointer.x - metrics.ox, dz = metrics.oy - pointer.y;
-    const distanceField = KUKRI_TARGET_FIELDS[0], angleField = KUKRI_TARGET_FIELDS[1];
-    kukriTargetsLive[draggedTarget].distance = Math.min(distanceField.max,
-      Math.max(distanceField.min, Math.hypot(dx, dz) / metrics.pixelsPerMeter));
-    kukriTargetsLive[draggedTarget].angle = Math.min(angleField.max,
-      Math.max(angleField.min, THREE.MathUtils.radToDeg(Math.atan2(dx, dz))));
-    if (kukriTargetSummary) kukriTargetSummary.textContent = "点击攻击预览以测试命中";
-    sync();
-  });
-  const stopTargetDrag = () => { draggedTarget = -1; };
-  hitPreview.addEventListener("pointerup", stopTargetDrag);
-  hitPreview.addEventListener("pointercancel", stopTargetDrag);
-  panel.querySelector('[data-preview="light"]').addEventListener("click", () => previewKukriAttack("light"));
-  panel.querySelector('[data-preview="heavy"]').addEventListener("click", () => previewKukriAttack("heavy"));
-  picker.addEventListener("change", () => {
-    selectViewmodelTunerItem(picker.value);
-    sync();
-  });
-  panel.querySelector('[data-action="reset"]').addEventListener("click", () => {
-    Object.assign(currentPose(), VIEWMODEL_POSE_DEFAULTS[viewmodelTunerItem]);
-    if (viewmodelTunerItem === "kukri") {
-      Object.assign(kukriAttackSpeedLive, KUKRI_ATTACK_SPEED_DEFAULTS);
-      Object.assign(kukriTimingLive, KUKRI_TIMING_DEFAULTS);
-      Object.assign(kukriCombatLive, KUKRI_COMBAT_DEFAULTS);
-      kukriTargetsLive.forEach((target, index) => Object.assign(target, KUKRI_TARGET_DEFAULTS[index]));
-      if (kukriTargetSummary) kukriTargetSummary.textContent = "点击攻击预览以测试命中";
-    }
-    sync();
-  });
-  panel.querySelector('[data-action="copy"]').addEventListener("click", async (event) => {
-    try {
-      await navigator.clipboard.writeText(VIEWMODEL_TUNER_ITEMS.map((item) => `${item.label}: ${packed(item.id)}`).join("\n") +
-        `\n屠龙动作速度: ${packedKukriSpeed()}\n屠龙判定时间: ${packedKukriTiming()}\n屠龙伤害判定: ${packedKukriCombat()}\n屠龙训练靶: ${packedKukriTargets()}`);
-      event.currentTarget.textContent = "已复制";
-      setTimeout(() => { event.currentTarget.textContent = "复制全部参数"; }, 1200);
-    } catch {
-      output.focus?.();
-    }
-  });
-  panel.addEventListener("pointerdown", (event) => event.stopPropagation());
-  panel.addEventListener("keydown", (event) => event.stopPropagation());
-  document.body.append(panel);
-  selectViewmodelTunerItem(viewmodelTunerItem);
-  sync(true);
-}
 // Keep the first 0.20s shot/recoil snap at source speed, then stretch only the
 // heavy bolt-return portion.  Scope lock, refire lock, animation sampling and
 // the QC bolt-sound event all use these two inverse timeline mappings.
@@ -3606,7 +2585,6 @@ function updateMinimap(dt) {
 // 注意：这里**不写** BACKPACKS[curBp].primary —— 配装只在开始菜单改，
 // 否则 debug 钩子 switchWeapon("m4") 这类调用会悄悄改掉玩家的背包。
 function switchWeapon(id, force, opts) {
-  if (browseMatch() && state === "playing") return;
   if (!owned[id] || (id === currentId && !force)) return;
   kn57InspectT = null;
   // The outgoing weapon's authored draw/select clip ends here. Cancel only
@@ -3696,7 +2674,7 @@ function switchTimes(id) {
 function canQuickSwitchTo(id) {
   const def = WEAPON_DEFS[id];
   if (!def || id === currentId || !owned[id]) return false;
-  if (def.type === "grenade") return trainingMatch() || owned[id].state.count > 0;
+  if (def.type === "grenade") return owned[id].state.count > 0;
   if (def.slot === "primary" || def.slot === "secondary") return slotWeapon(def.slot) === id;
   return def.type === "melee";
 }
@@ -3815,7 +2793,7 @@ function switchBackpack(i) {
 }
 // 数字键 4：在手雷 / 闪光弹 / 烟雾弹之间循环（CF 的投掷物槽行为）
 function switchNade() {
-  const avail = NADE_IDS.filter((id) => owned[id] && (trainingMatch() || owned[id].state.count > 0));
+  const avail = NADE_IDS.filter((id) => owned[id] && (owned[id].state.count > 0));
   const list = avail.length ? avail : NADE_IDS;
   const idx = list.indexOf(currentId);
   switchWeapon(list[(idx + 1) % list.length] || list[0]);
@@ -3832,7 +2810,6 @@ function clearBackpackInput() {
   cancelMelee(); cancelGrenade(); showScoreboard(false); chat.cancel();
 }
 function toggleBackpack() {
-  if (browseMatch()) return;
   if (closeBackpack(true)) { showToast(""); return; }
   if (state !== "playing" || dead || !locked) return;
   previewBp = curBp;
@@ -3959,7 +2936,7 @@ function updateBackpackLoadout() {
     const st = owned[id]?.state;
     const ammo = backpackAmmoState(previewBp,id,skin,slot);
     const absent = (!!emptySlot[slot] && (slot !== "primary" || previewBp === curBp)) ||
-      (WEAPON_DEFS[id].type === "grenade" && !trainingMatch() && !(st?.count > 0));
+      (WEAPON_DEFS[id].type === "grenade" && !(st?.count > 0));
     const card = document.createElement("div");
     card.className = "bp-weapon-card bp-slot-" + slot + (absent ? " is-empty" : "");
     card.dataset.weapon = id;
@@ -3987,8 +2964,8 @@ function updateBackpackLoadout() {
       }
       card.append(picture);
       const detail = document.createElement("span");detail.className = "bp-weapon-detail";
-      detail.textContent = slot === "throwable" ? "× " + (trainingMatch() ? "∞" : st.count) :
-        slot === "melee" ? "近战" : ammo ? ammo.mag + " / " + (trainingMatch() ? "∞" : ammo.reserve) : "";
+      detail.textContent = slot === "throwable" ? "× " + (st.count) :
+        slot === "melee" ? "近战" : ammo ? ammo.mag + " / " + (ammo.reserve) : "";
       card.append(detail);
     }
     grid.append(card);
@@ -4099,15 +3076,15 @@ function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle 
   // （见 guncatalog.js 顶部那段；手雷世界模型同样共享缓存几何与材质）。
   tier.add(tpl.clone(true));
   root.add(tier);
-  // 落点高度：贴着甲板面 + 「躺倒后的半高」。**量一次包围盒**而不是写死常数 ——
-  // 三把枪的粗细差得多（AWM 还带个镜子），写死总有一把会陷进甲板或浮在空中。
+  // 掉落高度取地面加上枪械平放时的半高，避免悬空或陷入地面。
+  // 三把枪的粗细差得多（AWM 还带个镜子），写死总有一把会陷进地面或浮在空中。
   tier.updateWorldMatrix(false, true);
   const box = new THREE.Box3().setFromObject(tier);
   const half = (box.max.y - box.min.y) / 2;
   const baseY = deckY + half + 0.012;
   root.position.set(x, baseY, z);
 
-  // 贴地假影让枪真正压在甲板上。玩家主动掉枪仍会浮动/自转，因此 updateGroundItems
+  // 贴地假影让枪真正压在地面上。玩家主动掉枪仍会浮动/自转，因此 updateGroundItems
   // 每帧反向补掉起伏；敌人阵亡掉枪完全静止，影子也固定在 deckY + 2cm。
   const blob = makeBlobShadow(1.15, 0.62, 0);
   const blobBaseY = deckY + 0.02 - baseY;
@@ -4163,7 +3140,7 @@ function dropWeapon() {
   // 落点 = 玩家正前方 1.35m（与射击同源的 yaw 约定：前向量 = (-sin, -cos)）。
   // 它刚好在 1.15m 拾取半径之外，因此不会在 G 键后下一帧自动捡回；玩家一旦靠近，
   // 因为 armed=true 会立即拾取，没有旧版「先走出 2.2m 再回来」的空间冷却。
-  // 贴着集装箱/箱堆时（blockedBy 非空）退回自己脚下，免得枪掉进掩体里再也走不到。
+  // 贴着掩体时（blockedBy 非空）退回自己脚下，免得枪掉进掩体里再也走不到。
   let px = player.pos.x - Math.sin(player.yaw) * PLAYER_DROP_FORWARD;
   let pz = player.pos.z - Math.cos(player.yaw) * PLAYER_DROP_FORWARD;
   px = Math.max(-bounds.hw, Math.min(bounds.hw, px));
@@ -4270,7 +3247,7 @@ function updateGroundItems(dt) {
     } else {
       it.root.rotation.y = it.t * 0.9;                                // 玩家掉枪缓慢自转
       it.root.position.y = it.baseY + Math.sin(it.t * 1.7) * 0.02;    // 轻微起伏
-      // 把上面的起伏从假影里减掉：影子必须钉在甲板上，不能跟着枪一起飘（见 spawnGroundGun）
+      // 把上面的起伏从假影里减掉：影子必须钉在地面上，不能跟着枪一起飘（见 spawnGroundGun）
       it.blob.position.y = it.blobBaseY - (it.root.position.y - it.baseY);
     }
     if (!canPick) continue;
@@ -4278,7 +3255,7 @@ function updateGroundItems(dt) {
     // ① 只有**对应槽位为空**时才捡（手上有枪时走过去什么也不发生，必须先用 G 丢掉）
     if (!it.armed) continue;
     if (!emptySlot[it.slotKind]) continue;
-    // ② 距离。竖直那条挡住「在屋顶捡到甲板下的枪」
+    // ② 距离。竖直那条挡住「在屋顶捡到地面下的枪」
     if (d >= GROUND_PICKUP_RADIUS || Math.abs(it.baseY - player.pos.y) > 1.6) continue;
     pickUpItem(it, i);
   }
@@ -4295,7 +3272,7 @@ function clearGroundItems() {
 function dropEnemyGun(e) {
   if (!e || !e.gunId) return;
   const p = e.group.position;
-  // 可能死在集装箱顶/舷侧走道上，落点高度按脚下实际台面取（不能抄 player.groundY）
+  // 可能在高台上阵亡，落点高度按脚下实际台面取（不能抄 player.groundY）
   // **不传 ammo** ⇒ 掉下来的是一把满弹的枪（敌人不记弹药，见 spawnGroundGun）。
   spawnGroundGun(e.gunId, e.gunSkin, "primary", p.x, p.z,
     supportAt(p.x, p.z, p.y), true, undefined, {
@@ -4321,15 +3298,14 @@ function enemyWeaponName(e) {
 // 「靠调用方自觉」（见文件上方 skins 一节的说明）。
 function buildMenuMatch() {
   const val = document.getElementById("enemyCountVal");
-  if (val) val.textContent = String(trainingMatch() ? 0 : bioMatch() ? BIO_NPC_COUNT : enemyTarget);
+  if (val) val.textContent = String(enemyTarget);
   // 大厅顶栏那个「8 人 · 普通」徽章。挂在这里是因为 `buildMenuMatch()` 是
   // `enemyTarget` / `difficultyId` 的**唯一既有汇总点** —— init 的首句、步进器、
   // `__tactical.setEnemyTarget`、`setDifficulty` 四处都会调它，挂这儿就不会漏。
   // ⚠️ 必须排在下面 `if (!box) return;` **之前**，否则 `#mlDiff` 缺失时徽章不更新。
   if (lobby) {
     const d = findDifficulty(difficultyId);
-    lobby.setMatch({ browsing: browseMatch(), enemies: onlineMatch() ? 1 : trainingMatch() ? 0 : bioMatch() ? BIO_NPC_COUNT : enemyTarget,
-      difficulty: onlineMatch() ? '真人 1V1' : trainingMatch() ? '自由训练' : bioMatch() ? '生化' : (d && d.name) || "普通" });
+    lobby.setMatch({ enemies: enemyTarget, difficulty: d?.name || "普通" });
   }
   const box = document.getElementById("mlDiff");
   if (!box) return;
@@ -4348,58 +3324,27 @@ function buildMenuMatch() {
   }
 }
 
-function updateMapChoiceUi() {
-  const name = MAP_META[selectedMapId]?.name || "运输船";
-  document.querySelectorAll("#mapSelect [data-map]").forEach((button) => {
-    button.hidden = !MAP_META[button.dataset.map] || (button.dataset.map === "lingyin" && !browseMatch());
-    const available = mapAvailableForMode(button.dataset.map);
-    button.disabled = !available || state === "playing";
-    button.classList.toggle("active", button.dataset.map === selectedMapId);
-    button.setAttribute("aria-pressed", button.dataset.map === selectedMapId ? "true" : "false");
-  });
-  document.querySelectorAll('#modeSelect [data-mode]').forEach(button => {
-    const available = button.dataset.mode !== 'bio' || !!MAP_META.bio;
-    button.hidden = !available;
-    button.disabled = !available;
-    button.classList.toggle('active', button.dataset.mode === selectedModeId);
-    button.setAttribute('aria-pressed', String(button.dataset.mode === selectedModeId));
-  });
-  menu.classList.toggle("browse-room", browseMatch());
-  document.getElementById("startBtn").textContent = browseMatch() ? "开始浏览" : "开始游戏";
+function updateMatchUi() {
+  const { name, poster: posterUrl } = MAP_META;
   const label = document.getElementById("lobbyMapName");
   if (label) label.textContent = name;
   const eyebrow = document.getElementById('lobbyMapEyebrow');
-  if (eyebrow) eyebrow.textContent = name + (onlineMatch() ? ' / PUBLIC ROOM' : ' / LOCAL MATCH');
+  if (eyebrow) eyebrow.textContent = name + ' / LOCAL MATCH';
   const chip = document.getElementById("lobbyMapChip");
-  const modeLabel = browseMatch() ? '浏览模式' : onlineMatch() ? '公网 1V1' : trainingMatch() ? '训练模式' : bioMatch() ? '经典生化' : '团队竞技';
+  const modeLabel = '团队竞技';
   if (chip) chip.textContent = name + ' · ' + modeLabel;
   const poster = document.getElementById('lobbyMapPoster');
-  if (poster && MAP_META[selectedMapId]?.poster) {
-    poster.src = MAP_META[selectedMapId].poster;
+  if (poster) {
+    poster.src = posterUrl;
     poster.alt = name + '地图';
   }
   const posterTitle = document.getElementById('classicMapPosterTitle');
   if (posterTitle) posterTitle.textContent = name;
   const hudSession = document.getElementById('hudSession');
-  if (hudSession) hudSession.textContent = `${onlineMatch() ? `房间 ${multiplayer.room}` : '本地'} · ${modeLabel}`;
+  if (hudSession) hudSession.textContent = '本地 · ' + modeLabel;
   document.getElementById('lobbyMode').textContent = modeLabel;
   const roomLocal = document.querySelector('.room-local');
-  if (roomLocal) roomLocal.textContent = browseMatch() ? '单人参观' : onlineMatch() ? `公网房间 ${multiplayer.room}` : '本地训练房间';
-  document.getElementById('lobbyGoal').innerHTML = browseMatch() ? '自由参观' : onlineMatch() ? '<b>40</b> 杀' : trainingMatch() ? '自由练枪 / 伤害测试' :
-    bioMatch() ? '生存 / 感染' : '<b id="lobbyLimit">40</b> 杀';
-  document.getElementById('lobbyTime').textContent = (browseMatch() || trainingMatch()) ? '不限时' : bioMatch() ? '03:00' : '10:00';
-  document.querySelector('.ml-row .ml-label').textContent = trainingMatch() ? '初始靶数' : bioMatch() ? '佣兵人数' : '电脑人数';
-  document.getElementById('enemyCountVal').textContent = onlineMatch() ? '1' : trainingMatch() ? '0' : bioMatch() ? String(BIO_NPC_COUNT) : String(enemyTarget);
-  document.getElementById('enemyMinus').disabled = !tdmMatch();
-  document.getElementById('enemyPlus').disabled = !tdmMatch();
-  document.getElementById('mlDiff').closest('.ml-row').style.display = tdmMatch() ? '' : 'none';
-  document.querySelector('.room-team-title.room-bl h2').textContent = trainingMatch() ? '训练靶' : bioMatch() ? '待命队员' : '潜伏者';
-  document.querySelector('.room-team-title.room-gr h2').textContent = trainingMatch() ? '练习者' : bioMatch() ? '作战者' : '保卫者';
-  document.querySelector('.room-team-title.room-bl small').textContent = trainingMatch() ? 'TARGETS' : bioMatch() ? 'MERCENARIES' : 'BLACK LIST';
-  document.querySelector('.room-team-title.room-gr small').textContent = trainingMatch() ? 'PLAYER' : bioMatch() ? 'PLAYER' : 'GLOBAL RISK';
-  document.querySelector('.room-versus').textContent = bioMatch() ? '+' : trainingMatch() ? '／' : 'VS';
-  document.querySelector('.room-team.room-bl').setAttribute('aria-label', trainingMatch() ? '训练靶' : bioMatch() ? '待命佣兵队员' : '潜伏者电脑队伍');
-  document.querySelector('.room-team.room-gr').setAttribute('aria-label', trainingMatch() ? '练习者' : bioMatch() ? '玩家' : '保卫者队伍');
+  if (roomLocal) roomLocal.textContent = '本地对局';
   const radar = document.getElementById("minimap");
   if (radar) radar.dataset.mapLabel = name + " · 战术地图";
   const scoreboardMap = document.querySelector('.sb-sub');
@@ -4408,80 +3353,37 @@ function updateMapChoiceUi() {
     ` · ${modeLabel}`;
 }
 
-document.addEventListener('visibilitychange',()=>{
-  if (document.hidden) mapData?.weatherAudio?.(sfx,camera.position,false);
-});
-
-function activateMap(id) {
-  if (state === "playing" || !mapCatalog[id] || !mapAvailableForMode(id)) return false;
+function activateMap(selected) {
+  if (state === "playing" || !selected) return false;
   impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
-  selectedMapId = id;
-  if (!bioMatch() && !browseMatch()) lastArenaMapId = id;
-  if (mapData && mapData !== mapCatalog[id]) mapData.setActive?.(false);
-  mapData = mapCatalog[id];
-  impactVfx.transportCombat = id === "transport";
-  impactVfx.markLighting = impactVfx.transportCombat ? mapData : null;
-  enemyManager.transportMotion = id === 'transport';
-  enemyManager.lightCharacterMaterial = mapData.lightCharacterMaterial;
+  mapData = selected;
+
   mapData.setActive?.(true);
-  mapData.setRayReflections?.(rayReflectionEnabled);
-  mapData.setRayLighting?.(rayLightingEnabled);
-  for (const [key, entry] of Object.entries(mapCatalog))
-    for (const visual of entry.visuals || []) visual.visible = key === id;
+  for (const visual of mapData.visuals || []) visual.visible = true;
   renderer.shadowMap.needsUpdate = true;
   scene.background = mapData.background;
   scene.fog = mapData.fog || null;
   const renderLook = mapData.renderLook;
-  vmLastProbePosition.set(Infinity,Infinity,Infinity);
-  vmLightProbeTime=0;
-  vmSunVisibility=1;
-  vmAmbientVisibility=1;
-  vmSun.color.setHex(0xfff4e0);
-  vmSun.intensity=2.6;
-  vmRoomLight=vmRoomLightTarget=0;
-  vmCargoBounce.setRGB(0,0,0);
-  vmCargoBounceTarget.setRGB(0,0,0);
-  vmHemi.groundColor.copy(vmGroundColor);
-  vmHemi.color.copy(vmSkyColor);
-  vmHemi.intensity=1.1;
-  vmFill.intensity=.55;
-  vmRim.intensity=.7;
-  // Fit the cached directional shadow to the hull and both raised crane platforms.
   const shadowCamera = sun.shadow.camera;
-  const shipShadows = id === 'transport';
-  const closeShadows = shipShadows || id === 'ruins';
-  const shadowSize = closeShadows ? Math.min(4096, renderer.capabilities.maxTextureSize) : 2048;
+  const shadowSize = Math.min(4096, renderer.capabilities.maxTextureSize);
   if (sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     renderer.shadowMap.needsUpdate = true;
   }
-  shadowCamera.left = shipShadows ? -55 : -90;
-  shadowCamera.right = shipShadows ? 55 : 90;
-  shadowCamera.top = shipShadows ? 49 : 90;
-  shadowCamera.bottom = shipShadows ? -28 : -90;
-  if (id === 'ruins') Object.assign(shadowCamera, { left:-50, right:50, top:48, bottom:-38 });
+  Object.assign(shadowCamera, { left:-50, right:50, top:48, bottom:-38 });
   shadowCamera.updateProjectionMatrix();
-  sun.shadow.normalBias = closeShadows ? .025 : 0;
-  // At this low sun angle a PCF footprint spans several depths on the same plate.
-  sun.shadow.bias = shipShadows ? -.0014 : -.0004;
-  worldHemi.color.setHex(renderLook?.hemiSky ?? 0xe0dcd2);
-  worldHemi.groundColor.setHex(renderLook?.hemiGround ?? 0x726a5a);
-  worldHemi.intensity = renderLook?.hemiIntensity ?? (id === 'lingyin' ? 1.22 : 1.25);
-  sun.position.set(id === 'lingyin' ? 100 : -34, id === 'lingyin' ? 39 : 78,
-    id === 'lingyin' ? 52 : 30);
-  sun.color.setHex(id === 'lingyin' ? 0xffd8ae : 0xfff4e0);
-  sun.intensity = id === "lingyin" ? 2.45 : id === 'bio' ? 1.5 : id === 'blacktown' ? 1.9 : 3.05;
-  renderer.toneMappingExposure = id === "lingyin" ? 1.1 : id === 'bio' ? 1.4 : id === 'blacktown' ? 1.1 : 1.18;
-  if (renderLook) {
-    sun.position.fromArray(renderLook.sunPosition);
-    sun.color.setHex(renderLook.sunColor);
-    sun.intensity=renderLook.sunIntensity;
-    renderer.toneMappingExposure=renderLook.exposure;
-  }
-  scene.environment = Object.hasOwn(mapData, 'environment') ? mapData.environment :
-    (mapData.background?.isTexture ? mapData.background : mapCatalog.transport?.environment);
+  sun.shadow.normalBias = .025;
+  sun.shadow.bias = -.0004;
+  worldHemi.color.setHex(renderLook.hemiSky);
+  worldHemi.groundColor.setHex(renderLook.hemiGround);
+  worldHemi.intensity = renderLook.hemiIntensity;
+  sun.position.fromArray(renderLook.sunPosition);
+  sun.color.setHex(renderLook.sunColor);
+  sun.intensity = renderLook.sunIntensity;
+  renderer.toneMappingExposure = renderLook.exposure;
+  scene.environment = mapData.environment;
   colliders = mapData.colliders;
   playerColliders = colliders.filter(collider => !collider.dynamicCover);
   // Filtering creates a new array, so it cannot use the NPC grid keyed
@@ -4508,34 +3410,11 @@ function activateMap(id) {
         climb: mapData.stepHeight, linkClimb:mapData.navigationLinkClimb, surfaceAt: mapData.surfaceAt,
         surfacesAt: mapData.surfacesAt, blockerAt: mapData.blockerAt });
   enemyManager.navigation = mapData.navigation || null;
-  if (!bioMatch() && id === 'bio' && mapData.navigation) {
-    const map = mapData, base = map.navigation;
-    enemyManager.navigation = { ...base,
-      heightAt(x,z,y) { const h=map.surfaceAt(x,z,y+(map.stepHeight ?? .46)+.035); return Number.isFinite(h) ? h : y; },
-      nearest(x,z,y) { const h=map.surfaceAt(x,z,y+(map.stepHeight ?? .46)+.035); return Number.isFinite(h) && Math.abs(h-y)<1 ? 0 : -1; },
-      canOccupy(x,z,y) { return !map.canTraverse || map.canTraverse(x,z,y,map.stepHeight ?? .46); },
-      canMoveSegment(x0,z0,x1,z1,y,radius,height) { return !map.canMoveSegment || map.canMoveSegment(x0,z0,x1,z1,y,map.stepHeight ?? .46,height,radius,true); },
-    };
-  }
   if (minimap) {
     minimap.setSourceOverview(mapData.radarOverview || null);
     minimap.setLayout(mapData.topdown, bounds);
   }
-  updateMapChoiceUi();
-  if (lobby) lobby.refresh();
-  return true;
-}
-
-function selectMode(id) {
-  if (state === 'playing' || mapLoading || !['tdm', 'bio', 'training', 'browse'].includes(id)) return false;
-  if (id === 'bio' && !MAP_META.bio) return false;
-  if (multiplayer.active()) leaveOnlineRoom(true);
-  if (!bioMatch() && !browseMatch()) lastArenaMapId = selectedMapId;
-  selectedModeId = id;
-  if (id === 'bio') selectedMapId = 'bio';
-  else if (id !== 'browse') selectedMapId = lastArenaMapId;
-  updateMapChoiceUi();
-  buildMenuMatch();
+  updateMatchUi();
   if (lobby) lobby.refresh();
   return true;
 }
@@ -4635,14 +3514,9 @@ function lobbyInventoryData() {
 }
 
 function lobbyData() {
-  const roomEnemyCount = (browseMatch() || trainingMatch()) ? 0 : bioMatch() ? BIO_NPC_COUNT : enemyTarget;
-  const net = onlineMatch() ? multiplayer.players : null;
   return {
-    room: net ? {
-      enemies: net.filter(p => p.team === 'b').map(p => ({ name: p.name, role: '真人', status: onlineReady ? '已就绪' : '等待' })),
-      players: net.filter(p => p.team === 'a').map(p => ({ name: p.name, role: p.id === multiplayer.id && multiplayer.host ? '房主' : '真人', status: onlineReady ? '已就绪' : '等待' })),
-    } : {
-      enemies: Array.from({ length: roomEnemyCount }, (_, i) => {
+    room: {
+      enemies: Array.from({ length: enemyTarget }, (_, i) => {
         const name = roster[i]?.name || lobbyNpcNames[i] || createNpcNamePool(1)[0];
         const rank = npcRankForDifficulty(difficultyId, name, i);
         return {
@@ -4654,11 +3528,7 @@ function lobbyData() {
       }),
       players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" }],
     },
-    ticker: browseMatch() ? '自由参观 · 单人 · 不限时' : onlineMatch() ? `公网 1V1 · 房间 ${multiplayer.room} · 运输船 · 服务器统一结算命中与复活` : trainingMatch()
-      ? `训练模式 · ${MAP_META[selectedMapId].name} · 按 N 在准心落点放置不死 NPC · 按 B 随时更换背包 · 右侧面板记录伤害`
-      : bioMatch()
-      ? `经典生化 · 黑色城镇（雨夜） · ${BIO_NPC_COUNT} 名 NPC / ${BIO_INITIAL_ZOMBIES} 名初始幽灵 · 坚守 3 分钟 · 按 Enter 打开战场聊天`
-      : "团队竞技 · " + MAP_META[selectedMapId].name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
+    ticker: "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
     arsenal: lobbyArsenalRows(),
     storage: lobbyStorageRows(),
@@ -4718,7 +3588,7 @@ function cancelGrenade(){grenadeAction=null;}
 function primeGrenade(){
   const c=cur();
   if(grenadeAction||WEAPON_DEFS[currentId].type!=='grenade'||dead||state!=='playing'||switchBlocking()||c.state.throwCd>0)return;
-  if(!trainingMatch()&&c.state.count<=0){sfx.empty();return;}
+  if(c.state.count<=0){sfx.empty();return;}
   grenadeAction={id:currentId,t:0,releaseAt:Infinity,thrown:false,pinSound:false};
 }
 function releaseGrenade(){
@@ -4773,7 +3643,7 @@ function acquirePuff() {
     s = new THREE.Sprite(new THREE.SpriteMaterial({
       map: smokeTex,
       transparent: true,
-      depthWrite: false,   // 但要 depthTest，让集装箱能自然切开烟团
+      depthWrite: false,   // 但要 depthTest，让掩体能自然切开烟团
       depthTest: true,
       opacity: 0,
       blending: THREE.NormalBlending, // 烟是减光的，不能用 Additive
@@ -4894,7 +3764,7 @@ function detonateFlash(p) {
   const dist = Math.hypot(dx, dy, dz);
   const R = WEAPON_DEFS.flash.stats.radius;
   if (dist < R && dist > 1e-3) {
-    // 隔着集装箱不该被闪到
+    // 隔着掩体不该被闪到
     const dir = new THREE.Vector3(dx, dy, dz).divideScalar(dist);
     raycaster.set(eye, dir);
     raycaster.far = dist;
@@ -4914,7 +3784,6 @@ function detonateFlash(p) {
     const eye=e.group.position.clone().add(new THREE.Vector3(0,1.55,0)),dist=eye.distanceTo(p);
     if(dist<R&&grenadeExposure(p,eye))e.blind(WEAPON_DEFS.flash.stats.blind*(1-dist/R)+.35);
   }
-  mapData?.deckImpulse?.(p,6,.68,time);
   sfx.flashbang(exposureDuration,p);
   emit(p, 0xffffff, true);
 }
@@ -4930,7 +3799,6 @@ function updateGrenades(dt) {
     // Keep the actual detonation height, including airbursts and box tops.
 
     if (g.kind === "frag") {
-      mapData?.deckImpulse?.(p,11,1.35,time);
       mapData?.siteEvents?.blast(p,time);
       grenadeVfx.explode(p);
       spawnImpact(p, false);
@@ -4939,7 +3807,7 @@ function updateGrenades(dt) {
       sfx.explosion(p);
       const eff = WEAPON_DEFS.frag.stats;
       mapData?.wards?.blast(p,eff.radius,solidSurfaces);
-      for (const e of bioMatch() ? (bioMode?.zombies || []) : enemyManager.enemies) {
+      for (const e of enemyManager.enemies) {
         if (e.dead) continue;
         const target=e.group.position.clone().add(new THREE.Vector3(0,.9,0));
         const dist = target.distanceTo(p);
@@ -4975,9 +3843,8 @@ function throwGrenade() {
   const def = WEAPON_DEFS[currentId];
   const st = def.stats;
   if (state !== "playing" || dead || switchBlocking() || cur().state.throwCd > 0) return;
-  if (!trainingMatch() && cur().state.count <= 0) { sfx.empty(); return; }
-  // 自由训练只保留投掷冷却与完整动作，不消耗手雷、闪光弹或烟雾弹。
-  if (!trainingMatch()) cur().state.count--;
+  if (cur().state.count <= 0) { sfx.empty(); return; }
+  cur().state.count--;
   actedThisLife = true; // 本回合已行动 → 锁定背包切换（CF 规则）
   cur().state.throwCd = st.throwCooldown;
   sfx.throwGrenade();
@@ -5050,115 +3917,6 @@ function scaledKukriMode(kind) {
     interval,
     hitStart, hitEnd: hitStart + hitDuration };
 }
-function drawKukriHitPreview(canvas) {
-  if (!canvas) return;
-  const ctx = canvas.getContext("2d"), w = canvas.width, h = canvas.height;
-  const { ox, oy, pixelsPerMeter } = kukriTargetCanvasMetrics(canvas);
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#061019"; ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = "#355466"; ctx.lineWidth = 2;
-  ctx.fillStyle = "#83a9bc"; ctx.font = "20px system-ui"; ctx.textAlign = "left";
-  for (let meters = .5; meters <= 3; meters += .5) {
-    ctx.beginPath(); ctx.arc(ox, oy, meters * pixelsPerMeter, Math.PI, Math.PI * 2); ctx.stroke();
-    ctx.fillText(`${meters.toFixed(1)}m`, ox + 8, oy - meters * pixelsPerMeter + 18);
-  }
-  const sector = (range, angle, fill, stroke) => {
-    const half = THREE.MathUtils.degToRad(angle) / 2, radius = range * pixelsPerMeter;
-    ctx.beginPath(); ctx.moveTo(ox, oy);
-    ctx.arc(ox, oy, radius, -Math.PI / 2 - half, -Math.PI / 2 + half);
-    ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 4; ctx.stroke();
-  };
-  sector(kukriCombatLive.range, kukriCombatLive.lightAngle, "#45dfff32", "#45dfff");
-  sector(kukriCombatLive.range, kukriCombatLive.heavyAngle, "#ffad4538", "#ffad45");
-  ctx.fillStyle = "#eaf8ff"; ctx.beginPath(); ctx.arc(ox, oy, 9, 0, Math.PI * 2); ctx.fill();
-  ctx.textAlign = "center"; ctx.font = "bold 22px system-ui";
-  ctx.fillStyle = "#45dfff"; ctx.fillText(`轻击 ${kukriCombatLive.lightAngle.toFixed(0)}°`, ox - 115, 27);
-  ctx.fillStyle = "#ffad45"; ctx.fillText(`重击 ${kukriCombatLive.heavyAngle.toFixed(0)}°`, ox + 115, 27);
-  kukriTargetsLive.forEach((target, index) => {
-    const point = kukriTargetCanvasPoint(canvas, target), hit = kukriTrainingTargets[index]?.userData.hitUntil > time;
-    ctx.beginPath(); ctx.arc(point.x, point.y, 17, 0, Math.PI * 2);
-    ctx.fillStyle = hit ? "#ff4455" : `#${KUKRI_TARGET_COLORS[index].toString(16).padStart(6, "0")}`;
-    ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = "#07111b"; ctx.font = "bold 20px system-ui"; ctx.textAlign = "center";
-    ctx.fillText(String.fromCharCode(65 + index), point.x, point.y + 7);
-  });
-}
-function kukriTargetCanvasMetrics(canvas) {
-  return { ox: canvas.width / 2, oy: canvas.height - 30, pixelsPerMeter: (canvas.height - 58) / 3 };
-}
-function kukriTargetCanvasPoint(canvas, target) {
-  const { ox, oy, pixelsPerMeter } = kukriTargetCanvasMetrics(canvas);
-  const angle = THREE.MathUtils.degToRad(target.angle), radius = target.distance * pixelsPerMeter;
-  return { x: ox + Math.sin(angle) * radius, y: oy - Math.cos(angle) * radius };
-}
-function ensureKukriTrainingTargets() {
-  if (kukriTrainingTargets.length || !VIEWMODEL_TUNER_ACTIVE) return;
-  for (let index = 0; index < kukriTargetsLive.length; index++) {
-    const group = new THREE.Group(), materials = [];
-    const material = (color, opacity = .42) => {
-      const created = new THREE.MeshBasicMaterial({ color, toneMapped: false, transparent: true, opacity, depthWrite: false });
-      materials.push(created); return created;
-    };
-    const baseColor = KUKRI_TARGET_COLORS[index];
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(.22, .26, .06, 20), material(0x26343d, .7));
-    base.position.y = .04;
-    const pole = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.08, .05), material(0x7f929d, .65));
-    pole.position.y = .57;
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(.36, .52, .07), material(baseColor));
-    torso.position.y = 1.36;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(.14, 18, 12), material(baseColor));
-    head.position.y = 1.75;
-    for (const mesh of [base, pole, torso, head]) {
-      mesh.userData.trainingTarget = index;
-      group.add(mesh); kukriTrainingTargetMeshes.push(mesh);
-    }
-    group.userData.materials = materials;
-    group.userData.hitUntil = -Infinity;
-    group.userData.baseColor = baseColor;
-    scene.add(group); kukriTrainingTargets.push(group);
-  }
-}
-function updateKukriTrainingTargets() {
-  ensureKukriTrainingTargets();
-  const visible = VIEWMODEL_TUNER_ACTIVE && viewmodelTunerItem === "kukri" && state === "playing";
-  kukriTrainingTargets.forEach((group, index) => {
-    group.visible = visible;
-    if (!visible) return;
-    const target = kukriTargetsLive[index];
-    const yaw = player.yaw - THREE.MathUtils.degToRad(target.angle);
-    const x = player.pos.x - Math.sin(yaw) * target.distance;
-    const z = player.pos.z - Math.cos(yaw) * target.distance;
-    group.position.set(x, supportAt(x, z, player.pos.y), z);
-    group.rotation.y = player.yaw;
-    const hit = group.userData.hitUntil > time;
-    group.userData.materials.forEach((material, materialIndex) => {
-      material.color.setHex(hit ? 0xff4455 : materialIndex < 2 ? (materialIndex ? 0x7f929d : 0x26343d) : group.userData.baseColor);
-    });
-  });
-  if (visible) drawKukriHitPreview(kukriHitPreviewCanvas);
-}
-function previewKukriTargetHits(kind, mode) {
-  updateKukriTrainingTargets();
-  scene.updateMatrixWorld(true); camera.updateMatrixWorld(true);
-  const origin = camera.getWorldPosition(new THREE.Vector3()), hits = new Set();
-  const targetsAndWalls = [...kukriTrainingTargetMeshes, ...obstacleFlat];
-  const steps = 48;
-  for (let index = 0; index <= steps; index++) {
-    const u = index / steps;
-    const yaw = player.yaw + mode.arc * mode.sweepSign * (1 - 2 * u);
-    const pitch = player.pitch + mode.pitchArc * (1 - 2 * u);
-    const direction = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pitch, yaw, 0, "YXZ"));
-    raycaster.set(origin, direction); raycaster.far = kukriCombatLive.range;
-    const hit = raycaster.intersectObjects(targetsAndWalls, false)[0];
-    if (Number.isInteger(hit?.object?.userData?.trainingTarget)) hits.add(hit.object.userData.trainingTarget);
-  }
-  kukriTrainingTargets.forEach((target, index) => { target.userData.hitUntil = hits.has(index) ? time + .8 : -Infinity; });
-  if (kukriTargetSummary) kukriTargetSummary.textContent = hits.size
-    ? `${kind === "heavy" ? "重击" : "轻击"}命中：${[...hits].map((index) => `训练靶 ${String.fromCharCode(65 + index)}`).join("、")}`
-    : `${kind === "heavy" ? "重击" : "轻击"}未命中任何训练靶`;
-  drawKukriHitPreview(kukriHitPreviewCanvas);
-  return hits.size > 0;
-}
 function kukriAttackTiming() {
   const light = scaledKukriMode("light"), heavy = scaledKukriMode("heavy");
   return { lightDuration: light.interval, heavyDuration: heavy.interval,
@@ -5178,15 +3936,6 @@ function axeAttackSoundAt(kind, mode) {
     ? sourceAt / sourceDuration * mode.interval : mode.hitStart * .65;
 }
 function meleeMode(kind){return activeSkinId("knife")==="dragon"?scaledKukriMode(kind):KNIFE[kind];}
-let kukriPreviewLightAlt = false;
-function previewKukriAttack(requestedKind) {
-  if (viewmodelTunerItem !== "kukri") return;
-  cancelMelee();
-  const kind = requestedKind === "heavy" ? "heavy" : (kukriPreviewLightAlt ? "thrust" : "light");
-  if (requestedKind !== "heavy") kukriPreviewLightAlt = !kukriPreviewLightAlt;
-  meleeState={kind,t:0,hit:false,damageResolved:false,sounded:false,heavyStabSounded:false,previewOnly:true,previewTargetChecked:false,
-    sourceClip:kind==="heavy"?"stab_miss":null};
-}
 function cancelMelee() {
   meleeState=null;meleeHold=null;ironbeastMeleeState=null;
   knifeHeavyHeld=false;knifeChain=0;knifeLastSwingAt=-Infinity;
@@ -5214,11 +3963,7 @@ function updateMelee(dt) {
   if(dragonHeavy&&!a.heavyStabSounded&&a.t>=mode.hitStart){
     sfx.melee(a.kind,meleeSkin,"strike");a.heavyStabSounded=true;
   }
-  if(a.previewOnly&&!a.previewTargetChecked&&a.t>=mode.hitStart){
-    if(previewKukriTargetHits(a.kind,mode)&&dragonHeavy)a.sourceClip="stab";
-    a.previewTargetChecked=true;
-  }
-  if(!a.previewOnly&&!a.damageResolved&&a.t>=mode.hitStart&&before<=mode.hitEnd)resolveMeleeSweep(a,mode,meleeSkin);
+  if(!a.damageResolved&&a.t>=mode.hitStart&&before<=mode.hitEnd)resolveMeleeSweep(a,mode,meleeSkin);
   if(a.t>=mode.interval)meleeState=null;
 }
 
@@ -5264,7 +4009,7 @@ function resolveMeleeSweep(action,mode,meleeSkin) {
   camera.updateWorldMatrix(true,false);
   const origin=camera.getWorldPosition(new THREE.Vector3());
   const range=meleeSkin==="dragon"?kukriCombatLive.range:KNIFE.range;
-  const enemies=bioMatch()?(bioMode?.zombies||[]):enemyManager.enemies;
+  const enemies=enemyManager.enemies;
   let enemyHitCount=0;
   let wallImpact=null;
   for(const enemy of enemies) {
@@ -5380,19 +4125,17 @@ function updateIronbeastMelee(dt) {
 // 尸体不进这个列表，所以既挡不了子弹也不挡视线；血条已移除，也无需担心 Sprite 递归。
 function flatTargets() {
   const meshes = [];
-  for (const e of bioMatch() ? (bioMode?.zombies || []) : enemyManager.enemies) {
+  for (const e of enemyManager.enemies) {
     if (e.dead) continue;
     for (const m of e.meshes) meshes.push(m);
   }
-  if (onlineMatch() && onlinePeer && !onlinePeer.dead)
-    for (const m of onlinePeer.meshes) meshes.push(m);
   for (const m of obstacleFlat) meshes.push(m);
   return meshes;
 }
 
 // Raycaster 会为同一名敌人的多个蒙皮网格、以及同一封闭木箱的进/出面分别返回交点。
 // 所有主/副武器都能继续穿过标成 wood 的箱面；同一木箱的入口只衰减一次，出口不重复
-// 扣伤害。运输船把许多木箱合在同一个 Mesh 里，因此不能用「每个对象只扣一次」；按同一
+// 扣伤害。一个 Mesh 可能包含多个木箱，不能按每个对象只扣一次。按同一
 // Mesh 的交点奇偶配对，才能让一条射线连续穿两只箱子时衰减两次。共面三角形的重复交点
 // 用距离去重。非木障碍仍是硬终点；普通枪命中第一名敌人即停，巴雷特才继续穿人。
 // hits 已由 THREE.Raycaster 按距离升序排列。返回值保留 Intersection 字段，并附加
@@ -5446,17 +4189,6 @@ const SNIPER_HIP_SPREAD_MIN = 0.045;
 const SNIPER_HIP_SPREAD_MAX = 0.12;
 
 function fire() {
-  if (browseMatch()) return;
-  if (bioMatch() && bioMode?.playerZombie) {
-    if (state !== 'playing' || gameMenuOpen() || !locked) return;
-    const attackBefore = bioMode._playerAttack;
-    const hit = bioMode.attackAsZombie(player);
-    // Damage remains owned by BioMode. Only an accepted attack starts the
-    // approved Source animation; cooldown-rejected clicks cannot restart it.
-    if (attackBefore <= 0 && bioMode._playerAttack > 0) bioGhostView?.playAttack({ hit });
-    if (hit) flashCrosshairHit();
-    return;
-  }
   const def = activeWeaponDef(currentId);
   // dead 是兜底闸门：死亡视角期间左键、自动连发（走这条）、__tactical.forceFire 全部到此为止
   if (state !== "playing" || dead) return;
@@ -5486,8 +4218,7 @@ function fire() {
   // 第二个参数是**武器 id**：`def.type` 对 AK 与 M4 都是 "rifle"，只有 id 能区分两者
   // （AK 与 M4A1-C 各播自己的原速采样，见 audio.js 的 GUN 表）。
   sfx.shoot(def.type, def.id, activeSkinId(def.id));
-  if (bioMatch()) bioMode?.onPlayerNoise(player.pos, 'shot');
-  else enemyManager.hearPlayer(player.pos, def.type === 'sniper' ? 52 : 36);
+  enemyManager.hearPlayer(player.pos, def.type === 'sniper' ? 52 : 36);
 
   if (currentId === 'hbr7') {
     WEAPON_STATE.harborAction = 'firebolt';
@@ -5545,8 +4276,6 @@ function fire() {
   // 曳光段只负责表现，终点严格取本发已经算出的真实命中序列；不会再采样一次散布。
   // 可穿透目标/木箱且后方没有实体时继续飞向远处，其余情况停在实际碰撞点。
   const terminalImpact = impacts[impacts.length - 1];
-  if (onlineMatch()) multiplayer.shoot(origin.toArray(), dir.toArray(), currentId,
-    terminalImpact ? terminalImpact.distance : 300);
   const continuesAfterImpact = terminalImpact &&
     (terminalImpact.woodEntry || (terminalImpact.object.userData.enemy && def.penetratesEnemies));
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
@@ -5573,23 +4302,6 @@ function fire() {
     _playerTraceStart.set(.18, -.18, -.52).applyMatrix4(camera.matrixWorld);
   }
   applyTracerLaunchCorrection(localShotDir,tracerProfile,_playerTraceLaunchDir).applyEuler(_playerShotEuler);
-  if (pellet === 0 && impactVfx.transportCombat) {
-    // Match the screen projection of the authored muzzle even when the two
-    // cameras use different FOVs. The smoke detaches into world space.
-    const muzzle=impactVfx.smokeOrigin;
-    if (!scoped && muzzleShot.parent===owned[currentId].group) {
-      // The BO4 rig's Source compatibility attachment sits below the
-      // viewport. Its animated tag_flash is on the visible barrel crown.
-      const anchor=(currentId==='kn57' && admittedViews.kn57?.smokeMuzzle) ||
-        (currentId==='hbr7' && harborView?.muzzle) || muzzleShot;
-      anchor.getWorldPosition(muzzle);
-      const scale=vmCamera.projectionMatrix.elements[5]/camera.projectionMatrix.elements[5];
-      muzzle.x*=scale; muzzle.y*=scale;
-      camera.updateMatrixWorld();
-      muzzle.applyMatrix4(camera.matrixWorld);
-    } else muzzle.copy(_playerTraceStart);
-    impactVfx.muzzleSmoke(muzzle,dir);
-  }
   const wardHit=terminalImpact?.wardId;
   if (wardHit && mapData.wards.blocks(origin,_playerTraceStart)) _playerTraceStart.copy(origin);
   if (pellet === 0 && !(wardHit && terminalImpact.distance===0) && playerTracerEnabled(currentId,activeSkinId(currentId)))
@@ -5598,8 +4310,6 @@ function fire() {
     if(h.wardId){mapData.wards.impact(h,'bullet');continue;}
     if (h.object.userData.enemy) {
       const enemy = h.object.userData.enemy;
-      // Public-room hits are authoritative on the server; this ray only drives local tracer visuals.
-      if (enemy.onlineRemote) continue;
       if (!enemy.dead) {
         const head = isHeadshotIntersection(h);
         // 穿箱命中只有伤害、血效和声音，不把准心染红；直接命中仍保留 0.11s 红闪。
@@ -5627,9 +4337,8 @@ function fire() {
       }
     } else {
       mapData?.siteEvents?.hit(h,time);
-      const contact=impactVfx.surface(h,true,dir);
-      if(contact) sfx.shipImpact(contact);
-      else sfx.impact(h.point,'wall');
+      impactVfx.surface(h,true,dir);
+      sfx.impact(h.point,'wall');
     }
   }
   }
@@ -5701,11 +4410,11 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
                !!headshot, false, currentId, activeSkinId(currentId));
   if (streakCount >= 2) showStreak(streakCount);
   updateScoreHud();
-  if (tdmMatch() && state === "playing" && kills >= TDM_LIMIT) endTDM("win");
+  if (state === "playing" && kills >= TDM_LIMIT) endTDM("win");
 }
 
 function refillEnemies() {
-  if (state !== "playing" || !tdmMatch()) return;
+  if (state !== "playing") return;
   const alive = enemyManager.aliveCount();
   if (alive >= enemyTarget) return;
   const before = enemyManager.enemies.length;
@@ -5718,7 +4427,7 @@ function refillEnemies() {
 // 只在「人数变了 / 新开一局」时写 —— 不做每帧更新，免得又踩 renderScoreboard()
 // 那种「面板隐藏就早退」的坑。两个位置一起写：对局里按 +/- 的结果，回到菜单看得见。
 function refreshEnemyCountUi() {
-  const count = trainingMatch() ? trainingTargets.length : bioMatch() ? BIO_NPC_COUNT : enemyTarget;
+  const count = enemyTarget;
   const hud = document.getElementById("enemyNumVal");
   if (hud) hud.textContent = String(count);
   const menu = document.getElementById("enemyCountVal");
@@ -5731,8 +4440,6 @@ function refreshEnemyCountUi() {
 //         两个敌人共用一条 → 阵亡时战绩互相覆盖；
 //   调小：refillEnemies 的 `alive >= enemyTarget` 恒成立、直接 return，多出来的人永远不下线。
 function setEnemyTarget(n) {
-  // 训练靶只允许由 N / 删除键管理；调试用的敌人数入口不得把不死靶回收到对象池。
-  if (state === "playing" && !tdmMatch()) { refreshEnemyCountUi(); return enemyTarget; }
   const want = Math.max(ENEMY_MIN, Math.min(ENEMY_MAX, Math.round(Number(n) || ENEMY_MIN)));
   if (want === enemyTarget) { refreshEnemyCountUi(); return enemyTarget; }
   enemyTarget = want;
@@ -5776,7 +4483,7 @@ function rackHarborRifle() {
 
 function startReload() {
   if (playerSkills.combatProfile().infiniteAmmo || ironbeastMeleeState || WEAPON_STATE.reloading || WEAPON_STATE.mag === WEAPON_STATE.magSize ||
-      (!trainingMatch() && WEAPON_STATE.reserve <= 0)) return;
+      (WEAPON_STATE.reserve <= 0)) return;
   if (switchState && currentId==='hbr7') return;
   // Hold one R press until the shoulders settle. Retargeting or dying
   // discards this request along with the unequipped weapon's timeline.
@@ -5815,24 +4522,23 @@ function updateReload(dt) {
       shell.elapsed -= view.duration(shell.phase);
       if (shell.phase === 'reload_1') {
         WEAPON_STATE.mag++;
-        if (!trainingMatch()) WEAPON_STATE.reserve--;
+        WEAPON_STATE.reserve--;
         updateAmmoHud();
       }
       if (shell.phase === 'reload_2') {
         WEAPON_STATE.reloading=false; WEAPON_STATE.shellReload=null; updateAmmoHud(); showToast(''); return;
       }
-      shell.phase = WEAPON_STATE.mag < WEAPON_STATE.magSize && (trainingMatch() || WEAPON_STATE.reserve > 0) ? 'reload_1' : 'reload_2';
+      shell.phase = WEAPON_STATE.mag < WEAPON_STATE.magSize && (WEAPON_STATE.reserve > 0) ? 'reload_1' : 'reload_2';
       sfx.cfEvents(currentId, view.events[shell.phase] || [], 'reload');
     }
     return;
   }
   WEAPON_STATE.reloadT += dt;
   if (WEAPON_STATE.reloadT >= WEAPON_STATE.reloadDur) {
-    // 训练模式的备用弹匣是规则层面的无限量：仍完整播放换弹动作，但不扣持久状态中的备用弹药。
-    const take = trainingMatch() ? WEAPON_STATE.magSize - WEAPON_STATE.mag :
+    const take =
       Math.min(WEAPON_STATE.magSize - WEAPON_STATE.mag, WEAPON_STATE.reserve);
     WEAPON_STATE.mag += take;
-    if (!trainingMatch()) WEAPON_STATE.reserve -= take;
+    WEAPON_STATE.reserve -= take;
     WEAPON_STATE.reloading = false;
     showToast("");
     updateAmmoHud();
@@ -5922,11 +4628,10 @@ function queueEnemyImpact(hit,direction,tracer){
   // The analytical surface has no triangle face, so surfaceAtArrival
   // schedules the reaction without stamping a decal or scattering chips.
   impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
-    contact=>{
+    ()=>{
       if(hit.wardId){mapData?.wards?.impact(hit,'bullet');return;}
       mapData?.siteEvents?.hit(hit,time);
-      if(contact)sfx.shipImpact(contact);
-      else sfx.impact(hit.point,'wall');
+      sfx.impact(hit.point,'wall');
     });
 }
 
@@ -6055,15 +4760,6 @@ function damagePlayer(amount, byEnemy = true, killer = null) {
   updateHpHud();
   if (player.hp <= 0) {
     player.hp = 0;
-    if (bioMatch()) {
-      if (bioMode.playerZombie) {
-        bioMode.killPlayerZombie(player);
-        return;
-      }
-      bioMode.playerOut = true;
-      bioMode._end(bioMode.playerZombie ? 'human' : 'zombie');
-      return;
-    }
     playerDeaths++; // 自伤手雷同样记一次阵亡（CF 里自杀也算）
     lastKiller = byEnemy ? killer : null;
     if (byEnemy) {
@@ -6239,8 +4935,7 @@ function respawnPlayer() {
   player.viewDip = 0;
   player.landingView = player.landingViewVelocity = 0;
   player.stepLift = 0;
-  // groundY 必须一起清零：它现在由 supportAt() 每帧重算，若上一帧死在集装箱顶
-  // （groundY=2.43）而不清，复活到 y=0 的甲板上会被 `pos.y <= groundY` 直接弹回箱顶。
+  // 复活时不能沿用上次阵亡时的高台支撑高度。
   player.groundY = 0;
   player.lastSafeGround = null;
   player.invuln = TDM_RESPAWN;
@@ -6329,18 +5024,11 @@ document.addEventListener("keydown", (e) => {
     else if (e.code === "KeyB" || e.code === "Escape") { closeBackpack(true); showToast(""); }
     return;
   }
-  if (state === "playing" && browseMatch()) {
-    if (!locked) return;
-    e.preventDefault();
-    if (e.code === "KeyF" && !keys.KeyF && !e.repeat) toggleBrowseFlight();
-    keys[e.code] = true;
-    return;
-  }
   if (chat.handleKey(e)) return;
   if (e.repeat && /^Digit[1234]$/.test(e.code)) return;
   if (state === "playing" && !locked) return;
   if (e.code === 'Space' && !keys.Space && !e.repeat && state === 'playing' &&
-      !dead && !browseMatch() && !playerSkills.flight.active) player.jumpBuf = JUMP_BUFFER;
+      !dead && !playerSkills.flight.active) player.jumpBuf = JUMP_BUFFER;
   keys[e.code] = true;
   // Tab 是浏览器的焦点切换键，不管在不在游戏里都要挡掉，否则按住会把焦点移走
   if (e.code === "Tab") {
@@ -6361,40 +5049,15 @@ document.addEventListener("keydown", (e) => {
     keys[IS_CROUCH] = true;
   }
   if (state !== "playing") return;
-  if (trainingMatch() && !e.repeat) {
-    if (e.code === "KeyN") { e.preventDefault(); addTrainingTargetAtCrosshair(); return; }
-    if (e.code === "Delete") {
-      e.preventDefault();
-      if (e.shiftKey) clearTrainingTargets();
-      else removeAimedTrainingTarget();
-      return;
-    }
-    if (e.code === "F8") {
-      e.preventDefault(); resetTrainingStats(); showToast("伤害统计已清空"); return;
-    }
-  }
   // 对局中增减敌人数量（1~8）。放在 dead 之前是有意的：死亡视角那 3 秒里也能调。
   // 用 e.code 而不是 e.key —— `+` 在不同布局/输入法下 e.key 不一样，而 Shift+Equal 与
   // 小键盘加号都是稳定的物理键。Shift 会顺带置一次 IS_SNEAK，抬手即清，无副作用。
-  if (tdmMatch() && (e.code === "Equal" || e.code === "NumpadAdd")) { e.preventDefault(); setEnemyTarget(enemyTarget + 1); return; }
-  if (tdmMatch() && (e.code === "Minus" || e.code === "NumpadSubtract")) { e.preventDefault(); setEnemyTarget(enemyTarget - 1); return; }
+  if ((e.code === "Equal" || e.code === "NumpadAdd")) { e.preventDefault(); setEnemyTarget(enemyTarget + 1); return; }
+  if ((e.code === "Minus" || e.code === "NumpadSubtract")) { e.preventDefault(); setEnemyTarget(enemyTarget - 1); return; }
   // 死亡视角期间不换弹、不切枪、不开背包面板（枪模都藏起来了，换枪没有意义）。
   // Tab 战绩面板在上面已经处理过，不受这里影响。
   if (dead) {
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
-    return;
-  }
-  if (bioMatch() && e.code === 'KeyE' && !e.repeat) {
-    const reward = bioMode?.tryInteract(player);
-    if (!reward) showToast('附近没有可开启的补给箱');
-    return;
-  }
-  if (bioMatch() && bioMode?.playerZombie) {
-    if (e.code === 'KeyB') showToast('幽灵形态无法更换背包');
-    return;
-  }
-  if (bioMatch() && e.code === 'KeyB' && bioMode?.phase !== 'prepare') {
-    showToast('僵尸已出现，无法更换背包');
     return;
   }
   if (!e.repeat && e.code === 'KeyZ') { e.preventDefault(); togglePlayerFlight(); return; }
@@ -6416,7 +5079,6 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => {
   keys[e.code] = false;
-  if (browseMatch()) return;
   if (e.code === "Tab") { showScoreboard(false); return; }
   if (e.code === "KeyX") { e.preventDefault(); releaseFoldingCoverPreview(); return; }
   if (e.code === "KeyC") { e.preventDefault(); releaseSkyCagePreview(); return; }
@@ -6447,83 +5109,21 @@ function updateGameMenu() {
   pauseButton.title = matchPaused ? "继续游戏" : "暂停游戏";
   pauseButton.textContent = matchPaused ? "▶" : "Ⅱ";
   const status = document.getElementById("gameMenuStatus");
-  const message = browseMatch() ? (matchPaused ? '参观已暂停' : '第三人称参观 · 鼠标环顾 · F 切换步行与飞行') : matchPaused ? "游戏已暂停 · 计时与战场均已停止" : "对局进行中 · 可选择暂停游戏";
+  const message = matchPaused ? "游戏已暂停 · 计时与战场均已停止" : "对局进行中 · 可选择暂停游戏";
   if (status.textContent !== message) status.textContent = message;
   document.getElementById("gameMenuPause").textContent = matchPaused ? "继续游戏" : "暂停游戏";
   document.getElementById("gameMenuReset").disabled = dead;
-  if (!document.getElementById("gameMenuSettings").classList.contains("hidden")) {
-    syncRayReflectionSetting();
-    syncRayLightingSetting();
-  }
 }
 bindMouseSensitivity(document.getElementById('gameMenuSettings'),mouseSensitivity);
-const rayReflectionToggle=document.getElementById('rayReflectionToggle');
-const rayReflectionStatus=document.getElementById('rayReflectionStatus');
-let rayReflectionEnabled=false;
-try { rayReflectionEnabled=!graphicsRecoveryBoot && localStorage.getItem('cf.transportRayReflections')==='true'; }
-catch { /* Keep the default when storage is unavailable. */ }
-function syncRayReflectionSetting() {
-  const effect=mapData?.rayReflectionStatus?.();
-  const label=!rayReflectionEnabled?'关闭':effect?.reason?'已回退':'开启';
-  const message=!rayReflectionEnabled?'湿甲板使用平面反射。':
-    !effect?'进入运输船后生效。':
-    effect.reason==='performance'?'性能不足，已切回平面反射。':
-    effect.reason?'设备不支持，已切回平面反射。':
-    effect.active?(effect.reduced?'运输船湿甲板正在使用低分辨率光追，仅反射船体和货物。':
-      '运输船湿甲板正在使用光追，可反射船体、货物和近处角色。'):'在运输船湿甲板视角使用光追。';
-  rayReflectionToggle.setAttribute('aria-pressed',String(rayReflectionEnabled));
-  const indicator=rayReflectionToggle.querySelector('strong');
-  if(indicator.textContent!==label)indicator.textContent=label;
-  if(rayReflectionStatus.textContent!==message)rayReflectionStatus.textContent=message;
-}
-rayReflectionToggle.addEventListener('click',()=>{
-  rayReflectionEnabled=!rayReflectionEnabled;
-  try { localStorage.setItem('cf.transportRayReflections',String(rayReflectionEnabled)); }
-  catch { /* Keep the selection for this session. */ }
-  mapData?.setRayReflections?.(rayReflectionEnabled);
-  syncRayReflectionSetting();
-});
-const rayLightingToggle=document.getElementById('rayLightingToggle');
-const rayLightingStatus=document.getElementById('rayLightingStatus');
-let rayLightingEnabled=false;
-try { rayLightingEnabled=!graphicsRecoveryBoot && localStorage.getItem('cf.transportRayLighting')==='true'; }
-catch { /* Keep the default when storage is unavailable. */ }
-function syncRayLightingSetting() {
-  const effect=mapData?.rayLightingStatus?.();
-  const bounce=effect?.active ? mapData.dynamicBounceStatus?.() : null;
-  const label=!rayLightingEnabled?'关闭':effect?.reason?'已回退':'开启';
-  const message=!rayLightingEnabled?'使用常规阴影和预计算间接光。':
-    !effect?'进入运输船后生效。':
-    effect.reason==='performance'?'性能不足，已恢复常规阴影和预计算间接光。':
-    effect.reason?'设备不支持，已恢复常规阴影和预计算间接光。':
-    !effect.active?'等待光追光照启动。':
-    bounce?.reason==='performance'?'舱门间接光计算超出预算，已恢复预计算回光。光追阳光仍然开启。':
-    bounce?.reason?'光追阳光已开启，舱门使用预计算间接光。':
-    bounce?.active?'光追阳光已开启，附近舱门和甲板正在追踪漫反射回光。':
-    '光追阳光已开启，靠近舱门时追踪漫反射回光。';
-  rayLightingToggle.setAttribute('aria-pressed',String(rayLightingEnabled));
-  const indicator=rayLightingToggle.querySelector('strong');
-  if (indicator.textContent!==label) indicator.textContent=label;
-  if (rayLightingStatus.textContent!==message) rayLightingStatus.textContent=message;
-}
-rayLightingToggle.addEventListener('click',()=>{
-  rayLightingEnabled=!rayLightingEnabled;
-  try { localStorage.setItem('cf.transportRayLighting',String(rayLightingEnabled)); }
-  catch { /* Keep the selection for this session. */ }
-  mapData?.setRayLighting?.(rayLightingEnabled);
-  syncRayLightingSetting();
-});
 function showGameMenuSettings() {
   document.getElementById("gameMenuHome").classList.add("hidden");
   document.getElementById("gameMenuSettings").classList.remove("hidden");
-  syncRayReflectionSetting();
-  syncRayLightingSetting();
   document.getElementById("mouseSensitivityNormal").focus();
 }
 function showGameMenuHome() {
   document.getElementById("gameMenuSettings").classList.add("hidden");
   document.getElementById("gameMenuHome").classList.remove("hidden");
-  document.getElementById(browseMatch() ? "gameMenuResume" : "gameMenuSettingsOpen").focus();
+  document.getElementById("gameMenuSettingsOpen").focus();
 }
 function openGameMenu() {
   if (state !== "playing") return;
@@ -6568,8 +5168,7 @@ function toggleMatchPause() {
 function refreshPlayerPosition() {
   if (state !== "playing" || dead || !gameMenuOpen()) return;
   const spawns = mapData.spawns?.player;
-  const spawnIndex = browseMatch() ? browseSpawnIndex() : selectPlayerSpawnIndex();
-  if (browseMatch()) resetBrowseWalk();
+  const spawnIndex = selectPlayerSpawnIndex();
   if (spawns?.length) player.pos.fromArray(spawns[spawnIndex]);
   else player.pos.set(0, 0, bounds.hl - 6);
   placePlayerAtClearSpawn();
@@ -6586,15 +5185,10 @@ function refreshPlayerPosition() {
 }
 function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
-  const wasOnline = onlineMatch();
-  if (browseVisitor) browseVisitor.root.visible = false;
-  bioMode?.clear();
-  clearTrainingTargets(true);
-  document.body.classList.remove('bio-playing', 'bio-mutant', 'training-playing', 'browse-playing');
   state = "menu";
   mapData?.siteEvents?.reset();
   mapData?.wards?.reset();
-  updateMapChoiceUi();
+  updateMatchUi();
   lockRequestCancelled = true;
   matchPaused = false;
   backpackResumePending = false;
@@ -6610,13 +5204,11 @@ function quitMatchToLobby() {
   for (const cloud of smokes) for (const sprite of cloud.sprites) { sprite.visible = false; smokePool.push(sprite); }
   smokes.length = 0;
   chat.clear();
-  renderTrainingPanel();
   hud.classList.add("hidden"); gameover.classList.add("hidden");
   menu.classList.remove("hidden"); viewport.classList.remove("active");
   viewport.style.visibility = 'hidden';
   if (lobby) { lobby.setResume(false); lobby.refresh(); }
   releasePointerLock('lobby');
-  if (wasOnline) leaveOnlineRoom(true);
 }
 document.getElementById("gameMenuResume").addEventListener("click", resumeFromGameMenu);
 document.getElementById("gameMenuPause").addEventListener("click", toggleMatchPause);
@@ -6675,11 +5267,9 @@ document.addEventListener("pointerlockerror", () => {
 });
 document.getElementById("startBtn").addEventListener("click", async () => {
   sfx.ensure(); sfx.ui("click");
-  if (selectedModeId === 'online' && !onlineReady) { showToast('等待好友加入房间', true); return; }
   await fullscreenKeyboard.prepare();
-  if (mapData === mapCatalog[selectedMapId] && mapData) {
+  if (mapData && mapData === cachedMap) {
     viewport.style.visibility = 'visible';
-    mapData.resumeAudio?.();
     requestLock();
   }
   else startSelectedMap();
@@ -6696,7 +5286,7 @@ mapLoadEnter?.addEventListener('click', () => {
   requestLock();
 });
 document.getElementById("restartBtn").addEventListener("click", () => {
-  sfx.ensure(); sfx.ui("click"); mapData?.resumeAudio?.(); requestLock();
+  sfx.ensure(); sfx.ui("click"); requestLock();
 });
 document.getElementById("goLobbyBtn").addEventListener("click", () => { sfx.ui("click"); quitMatchToLobby(); });
 
@@ -6852,7 +5442,7 @@ document.addEventListener("mousemove", (e) => {
   // 死亡期间不能转头：镜头归死亡视角接管（否则玩家一甩鼠标就压过转向击杀者的插值）。
   // 聊天打字期间同理 —— 指针锁还在，movementX/Y 照来，不挡就是边打字边乱转镜头。
   if (!locked || backpackOpen() || gameMenuOpen() || state !== "playing" || dead ||
-      (bioMatch() && bioMode?.playerOut) || chat.isTyping()) return;
+      chat.isTyping()) return;
   // Pointer Lock 刚建立时，Chrome/macOS 可能把系统光标从原位置归中，并补发一帧数百像素
   // 的 movementY；失锁前也可能先送到这一帧。它不是玩家输入，直接使用会把镜头猛甩向天。
   if (performance.now() < pointerLookIgnoreUntil) return;
@@ -6878,7 +5468,7 @@ document.addEventListener("mousemove", (e) => {
   player.yaw -= moveX * sens;
   player.pitch -= moveY * sens;
   // CF 风格的轻量视模惯性只作用于手和枪；开镜时视模不可见，不积累退镜跳动。
-  if (!browseMatch() && !scoped) pushLookInertia(viewmodelLookInertia, moveX, moveY);
+  if (!scoped) pushLookInertia(viewmodelLookInertia, moveX, moveY);
   const lim = Math.PI / 2 - 0.05;
   player.pitch = Math.max(-lim, Math.min(lim, player.pitch));
 });
@@ -6888,16 +5478,11 @@ function isSecondaryClick(e) {
   return e.button === 2;
 }
 document.addEventListener("mousedown", (e) => {
-  if (browseMatch()) return;
   // 死亡期间整体不响应：既不能开镜，也不能把 fireEnabled 置 true
   // （按住不放的话，复活那一刻全自动枪会立刻续火）。
   // 聊天打字期间同理 —— 输入框上按左键不该同时开一枪。
   if (!locked || backpackOpen() || gameMenuOpen() || state !== "playing" || dead ||
-      (bioMatch() && bioMode?.playerOut) || chat.isTyping()) return;
-  if (bioMatch() && bioMode?.playerZombie) {
-    if (e.button === 0) { e.preventDefault(); fireEnabled = false; fire(); }
-    return;
-  }
+      chat.isTyping()) return;
   if (isSecondaryClick(e)) {
     e.preventDefault();
     // 刀出鞘时右键 = **重击**（举刀下刺）。这一句必须问在 `cycleScope()` 之前：
@@ -6912,7 +5497,6 @@ document.addEventListener("mousedown", (e) => {
   if (e.button === 0) { knifeHeavyHeld=false;primaryFireFromInput(); }
 });
 document.addEventListener("mouseup", (e) => {
-  if (browseMatch()) return;
   if (e.button === 0 || e.which === 1) {fireEnabled = false;releaseGrenade();}
   if (e.button === 2) knifeHeavyHeld=false;
 });
@@ -6926,10 +5510,10 @@ document.addEventListener("keydown", (e) => {
   // 聊天打字时不许切镜：这一处**最容易漏** —— 它没有 dead / 面板守卫，
   // 打一句 "very good" 会顺手把 AWM 的倍镜切一档。
   if (chat.isTyping() || backpackOpen() || gameMenuOpen()) return;
-  if (browseMatch() || e.code !== "KeyV" || state !== "playing" || !locked) return;
+  if (e.code !== "KeyV" || state !== "playing" || !locked) return;
   if (currentId === 'kn57' || currentId === 'awm_nature') {
     const inspectId=currentId,inspectView=admittedViews[inspectId];
-    if (e.repeat || dead || matchPaused || bioMode?.playerZombie || switchBlocking() ||
+    if (e.repeat || dead || matchPaused || switchBlocking() ||
         (switchState?.to===inspectId && switchState.committed && switchState.t<switchState.dur) ||
         WEAPON_STATE.reloading || WEAPON_STATE.boltT>0 || scoped || fireEnabled || !inspectView ||
         admittedFireT[inspectId] < inspectView.duration(FIELD_ACTIONS[inspectId].fireClips[Math.max(0,admittedShotN[inspectId])])) return;
@@ -6946,22 +5530,13 @@ document.addEventListener("keydown", (e) => {
 function gameStart() {
   mapData?.siteEvents?.reset(true);
   mapData?.wards?.reset();
-  if (!mapAvailableForMode(selectedMapId)) throw new Error("当前模式不支持这张地图");
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
   viewport.style.visibility = 'visible';
-  bioMode?.clear();
-  clearTrainingTargets(true);
-  resetTrainingStats();
-  document.body.classList.toggle('browse-playing', browseMatch());
-  document.body.classList.toggle('bio-playing', bioMatch());
-  document.body.classList.remove('bio-mutant');
-  if (!bioMatch()) {
-    document.querySelector('.rb-side.rb-a .rb-team').textContent = trainingMatch() ? '练习者' : 'BLUE';
-    document.querySelector('.rb-side.rb-b .rb-team').textContent = trainingMatch() ? '训练靶' : 'RED';
-    document.getElementById('limitVal').textContent = trainingMatch() ? '训练' : TDM_LIMIT;
-    document.querySelector('.hud-match-details').firstChild.textContent = trainingMatch() ? '训练靶 ' : '敌人数 ';
-  }
+  document.querySelector('.rb-side.rb-a .rb-team').textContent = 'BLUE';
+  document.querySelector('.rb-side.rb-b .rb-team').textContent = 'RED';
+  document.getElementById('limitVal').textContent = TDM_LIMIT;
+  document.querySelector('.hud-match-details').firstChild.textContent = '敌人数 ';
   matchPaused = false;
   closeGameMenu();
   closeBackpack();
@@ -6971,7 +5546,7 @@ function gameStart() {
   playerSkills.resetMatch();
   document.getElementById('skillHud').hidden = !playerSkillsRuntimeEnabled();
   impactVfx.clear(); editions?.clear(); sfx.cancelFlybys();
-  updateMapChoiceUi();
+  updateMatchUi();
   kills = 0;
   enemyScore = 0;
   // 死亡中重开一局：必须连死亡计时一起清掉，否则新一局会继承上一局的倒计时
@@ -6987,9 +5562,9 @@ function gameStart() {
   lastKillAt = -Infinity;
   updateStreakHud();   // 立刻收掉倒计时条（别等下一帧；新一局可以是暂停中开的）
   player.hp = 100;
-  player.invuln = tdmMatch()&&mapData.distributedSpawns ? TDM_RESPAWN : 0;
+  player.invuln = mapData.distributedSpawns ? TDM_RESPAWN : 0;
   lastPlayerSpawnZone=null;
-  const initialSpawnIndex = browseMatch() ? browseSpawnIndex() : selectPlayerSpawnIndex([]);
+  const initialSpawnIndex = selectPlayerSpawnIndex([]);
   if (initialSpawnIndex>=0) player.pos.fromArray(mapData.spawns.player[initialSpawnIndex]);
   else player.pos.set(0, 0, bounds.hl - 6);
   rememberPlayerSpawn(initialSpawnIndex);
@@ -7057,22 +5632,7 @@ function gameStart() {
   // { draw: true }：开局只走出枪、且不封锁开火（见 switchWeapon 那段）。
   resetSwitchState();
   lastWeaponId = null;
-  if (browseMatch()) {
-    if (!browseVisitor) {
-      browseVisitor = new BrowseCharacter(cloneFoxForVisit());
-      scene.add(browseVisitor.root);
-    }
-    browseVisitor.root.traverse(mesh=>setTransportFoxSurface(mesh,selectedMapId==='transport',mapData.lightCharacterMaterial));
-    browseCamera.reset(mapData, solidSurfaces);
-    browseVisitor.reset(player);
-    resetBrowseWalk();
-    hideHumanWeaponViewmodels();
-    zone13Presentation.reset();
-    for (const particle of pool) {
-      particle.t = particle.life;
-      particle.m.visible = false;
-    }
-  } else switchWeapon(equippedPrimary(), true, { draw: true, rememberPrevious: false });
+  switchWeapon(equippedPrimary(), true, { draw: true, rememberPrevious: false });
   // 本局的难度与敌人数：难度必须在刷人之前灌进去（Enemy.reset 会现读它定伤害/移速），
   // 敌人数必须在 initRoster() 之前定下来（名册长度 = enemyTarget）。
   applyDifficulty();
@@ -7084,31 +5644,19 @@ function gameStart() {
   enemyManager.corpses = [];
   enemyManager.wave = 0;
   enemyManager.resetNamePool();
-  if (browseMatch() || bioMatch() || trainingMatch() || onlineMatch()) roster = [];
-  else initRoster();
+  initRoster();
   refreshEnemyCountUi();
   showScoreboard(false);
   document.getElementById("gameover").classList.add("hidden");
   menu.classList.add("hidden");
-  if(tdmMatch()) matchNotice('NEW ROUND', 'FIRST TO '+TDM_LIMIT+' · '+roundTimeEl.textContent, 1500);
+  matchNotice('NEW ROUND', 'FIRST TO '+TDM_LIMIT+' · '+roundTimeEl.textContent, 1500);
   hud.classList.remove("hidden");
   updateHpHud();
   updateAmmoHud();
   updateScoreHud();
   updateTimerHud();
-  if (!browseMatch()) showToast(onlineMatch() ? `公网房间 ${multiplayer.room} · 1V1 开始` : trainingMatch() ? '训练模式 · 按 N 在准心位置放置 NPC' :
-    bioMatch() ? '经典生化 · 感染即将开始' : '团队竞技开始');
-  // 开局这里**故意没有音效**：曾有一记 `sfx.roundStart()`（船笛，`match_start` 采样），
-  // 那是一段 0.97s / 基频 ≈150Hz 的持续低鸣，用户听起来就是「水牛的叫声」，已整个删除。
-  // 按钮那一下仍有 `ui("click")`，所以「进入战场」不是无声的。**别再往这里加音效。**
-  if (bioMatch()) {
-    zone13Presentation.reset();
-    bioMode.start(mapData, player);
-    timeLeft = bioMode.timer;
-    updateBioHud();
-  } else if (tdmMatch()) refillEnemies();
-  else if (onlineMatch()) beginOnlineRound();
-  renderTrainingPanel();
+  showToast('团队竞技开始');
+  refillEnemies();
 }
 
 // result: "win" | "lose" | "draw"
@@ -7150,7 +5698,7 @@ function updateHpHud() {
   const hp = Math.max(0, player.hp);
   hpVal.textContent = Math.round(hp);
   hpVal.classList.toggle("low", hp <= 30);
-  updateVitals(hp, bioMatch() && bioMode?.playerZombie ? bioMode.playerMaxHealth : 100);
+  updateVitals(hp, 100);
 }
 function updateAmmoHud() {
   const def = WEAPON_DEFS[currentId];
@@ -7167,11 +5715,11 @@ function updateAmmoHud() {
     hudWeaponIcon.dataset.weapon = iconId;
   }
   if (def.type === "grenade") {
-    ammoMag.textContent = trainingMatch() ? "∞" : cur().state.count;
-    ammoReserve.textContent = trainingMatch() ? "∞" : "0";
-    ammoVal.classList.toggle("low", !trainingMatch() && cur().state.count <= 0);
-    ammoFill.style.width = trainingMatch() ? "100%" : Math.min(100, (cur().state.count / cur().state.maxCount) * 100) + "%";
-    ammoFill.classList.toggle("low", !trainingMatch() && cur().state.count <= 1);
+    ammoMag.textContent = cur().state.count;
+    ammoReserve.textContent = "0";
+    ammoVal.classList.toggle("low", cur().state.count <= 0);
+    ammoFill.style.width = Math.min(100, (cur().state.count / cur().state.maxCount) * 100) + "%";
+    ammoFill.classList.toggle("low", cur().state.count <= 1);
   } else if (def.type === "melee") {
     ammoMag.textContent = "--";
     ammoReserve.textContent = "--";
@@ -7180,7 +5728,7 @@ function updateAmmoHud() {
     ammoFill.classList.remove("low");
   } else {
     ammoMag.textContent = playerSkills.combatProfile().infiniteAmmo ? "∞" : WEAPON_STATE.mag;
-    ammoReserve.textContent = trainingMatch() ? "∞" : WEAPON_STATE.reserve;
+    ammoReserve.textContent = WEAPON_STATE.reserve;
     ammoVal.classList.toggle("low", !playerSkills.combatProfile().infiniteAmmo && WEAPON_STATE.mag <= 6);
     ammoFill.style.width = (playerSkills.combatProfile().infiniteAmmo ? 1 : WEAPON_STATE.mag / WEAPON_STATE.magSize) * 100 + "%";
     ammoFill.classList.toggle("low", !playerSkills.combatProfile().infiniteAmmo && WEAPON_STATE.mag <= 6);
@@ -7193,120 +5741,11 @@ function updateAmmoHud() {
   updateScoreHud();
 }
 function updateScoreHud() {
-  if (bioMatch() && bioMode) { updateBioHud(); return; }
-  if (trainingMatch()) {
-    teamScoreVal.textContent = String(trainingStats.total);
-    enemyScoreVal.textContent = String(trainingTargets.length);
-    document.getElementById("enemyNumVal").textContent = String(trainingTargets.length);
-    aceBadge.classList.remove("active");
-    return;
-  }
   teamScoreVal.textContent = kills;
   enemyScoreVal.textContent = enemyScore;
   aceBadge.classList.toggle("active", kills > 0 && kills >= Math.max(0, ...roster.map(r => r.kills)));
 }
-function updateBioHud() {
-  if (!bioMatch() || !bioMode) {
-    resetBioDamagePanel();
-    bioCountdown.classList.add('hidden');
-    lastBioCountdownSecond = null;
-    return;
-  }
-  const s = bioMode.status();
-  if (s.phase === 'prepare' || s.phase === 'off') resetBioDamagePanel();
-  else if (bioDamagePanel) bioDamagePanel.querySelector('.bio-damage-score').textContent =
-    `伤害 ${Math.floor(s.playerDamage).toLocaleString('zh-CN')} · 杀敌 ${s.scoreKills} · 加成 +${Math.round((s.humanDamageMultiplier - 1) * 100)}%`;
-  const preparing = s.phase === 'prepare';
-  const respawning = s.phase === 'live' && s.playerZombie && s.playerRespawnT > 0;
-  bioCountdown.classList.toggle('hidden', !preparing && !respawning);
-  if (preparing || respawning) {
-    const second = Math.max(1, Math.ceil(respawning ? s.playerRespawnT : s.time));
-    bioCountdownNumber.textContent = String(second).padStart(2, '0');
-    bioCountdownFill.style.width = `${Math.max(0, (respawning ? s.playerRespawnT / 3 : s.time / 20)) * 100}%`;
-    bioCountdownKicker.textContent = respawning ? 'MUTANT RESPAWN' : 'BIOHAZARD WARNING';
-    bioCountdownLabel.textContent = respawning ? '幽灵重生倒计时' : '距离感染爆发';
-    bioCountdownHint.textContent = respawning ? '等待重生 · 继续感染佣兵' : '寻找掩体 · 准备防守';
-    bioCountdown.classList.toggle('urgent', preparing && second <= 5);
-    if (preparing && second <= 10 && second >= 1 && lastBioCountdownSecond !== second)
-      sfx.bio(`countdown_${second}`);
-    lastBioCountdownSecond = preparing ? second : null;
-  } else lastBioCountdownSecond = null;
-  updateHpHud();
-  document.body.classList.toggle('bio-low-health', !!s.lowHealth);
-  if (s.playerZombie) document.getElementById('weaponName').textContent = '生化利爪';
-  teamScoreVal.textContent = String(s.humans);
-  enemyScoreVal.textContent = String(s.zombies);
-  const blue = document.querySelector('.rb-side.rb-a .rb-team');
-  const red = document.querySelector('.rb-side.rb-b .rb-team');
-  if (blue) blue.textContent = '佣兵';
-  if (red) red.textContent = '幽灵';
-  const center = document.getElementById('limitVal');
-  if (center) center.textContent = s.phase === 'prepare' ? '感染准备' : '生化模式';
-  const count = document.getElementById('enemyNumVal');
-  if (count) count.textContent = s.playerZombie ? '幽灵' : '佣兵';
-  const detail = document.querySelector('.hud-match-details');
-  if (detail?.firstChild) detail.firstChild.textContent = '当前阵营 ';
-  aceBadge.classList.remove('active');
-  timeLeft = s.time;
-  updateTimerHud();
-}
-const _bioHealthWorld = new THREE.Vector3();
-const _bioHealthView = new THREE.Vector3();
-const _bioHealthRayDir = new THREE.Vector3();
-const _bioHealthRay = new THREE.Raycaster();
-function renderBioHealth() {
-  const active = state === 'playing' && bioMatch() && bioMode?.phase === 'live' && !bioMode.playerZombie;
-  if (!active) {
-    for (const node of bioHealthNodes.values()) node.remove();
-    bioHealthNodes.clear();
-    return;
-  }
-  camera.updateMatrixWorld();
-  const alive = new Set();
-  for (const z of bioMode.zombies) {
-    if (z.dead || !z.group.parent) continue;
-    alive.add(z);
-    let node = bioHealthNodes.get(z);
-    if (!node) {
-      node = document.createElement('div');
-      node.className = `bio-health${z.mother ? ' mother' : ''}`;
-      node.innerHTML = '<span class="bio-health-row"><b></b><b></b></span><span class="bio-health-track"><i></i></span>';
-      bioHealthLayer.appendChild(node);
-      bioHealthNodes.set(z, node);
-    }
-    _bioHealthWorld.copy(z.group.position);
-    _bioHealthWorld.y += 2.13;
-    const distance = _bioHealthWorld.distanceTo(camera.position);
-    _bioHealthView.copy(_bioHealthWorld).project(camera);
-    let visible = distance < 38 && _bioHealthView.z > -1 && _bioHealthView.z < 1 &&
-      Math.abs(_bioHealthView.x) < 1 && Math.abs(_bioHealthView.y) < 1;
-    if (visible && obstacleFlat.length) {
-      _bioHealthRayDir.copy(_bioHealthWorld).sub(camera.position).normalize();
-      _bioHealthRay.set(camera.position, _bioHealthRayDir);
-      _bioHealthRay.near = 0;
-      _bioHealthRay.far = Math.max(0, distance - .28);
-      visible = _bioHealthRay.intersectObjects(obstacleFlat, false).length === 0;
-    }
-    node.style.display = visible ? '' : 'none';
-    if (!visible) continue;
-    node.style.left = `${(_bioHealthView.x + 1) * 50}%`;
-    node.style.top = `${(1 - _bioHealthView.y) * 50}%`;
-    node.querySelector('.bio-health-row b:first-child').textContent = z.mother ? '母体' : z.name;
-    node.querySelector('.bio-health-row b:last-child').textContent = `${Math.ceil(z.health)}/${z.maxHealth}`;
-    node.querySelector('.bio-health-track i').style.width = `${z.health / z.maxHealth * 100}%`;
-    node.classList.toggle('low', !!z.lowHealth);
-  }
-  for (const [z, node] of bioHealthNodes) if (!alive.has(z)) {
-    node.remove();
-    bioHealthNodes.delete(z);
-  }
-}
 function updateTimerHud() {
-  if (trainingMatch()) {
-    roundTimeEl.textContent = "自由训练";
-    roundTimeEl.classList.remove("low");
-    return;
-  }
   const t = Math.max(0, Math.ceil(timeLeft));
   const mm = String(Math.floor(t / 60)).padStart(2, "0");
   const ss = String(t % 60).padStart(2, "0");
@@ -7325,7 +5764,7 @@ function updateTimerHud() {
 // 矮于一个台阶的也不挡（0.4m 的舷侧走道是「迈上去」，不是「撞上去」）。
 //
 // 可选的 `y0`（底面高度）：碰撞体的竖直区间默认是 [0, h]，只有**悬空物**（天桥、
-// 舱室屋顶）才需要写 y0 —— 那种东西的下方是要能走人的。少了这一条，一座 4.9m 高的
+// 屋顶）才需要写 y0 —— 那种东西的下方是要能走人的。少了这一条，一座 4.9m 高的
 // 天桥会把桥下的整条通道堵死（碰撞模型里没有「从下面穿过去」这个概念）。
 // 判据用「底面高过玩家头顶」而不是「高过脚底」：只要 y0 ≥ 脚底 + 身高，人就从底下过。
 function blockedBy(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H,
@@ -7356,12 +5795,7 @@ function depenetratePlayerFromBrushes(stepHeight = 0) {
 }
 
 function liveActorBodies() {
-  if (bioMatch()) return [
-    ...(bioMode?.humans.filter(h => h.alive) || []),
-    ...(bioMode?.zombies.filter(z => !z.dead) || []),
-  ];
   const actors = enemyManager.enemies.filter(e => !e.dead);
-  if (onlineMatch() && onlinePeer && !onlinePeer.dead) actors.push(onlinePeer);
   return actors;
 }
 
@@ -7401,9 +5835,8 @@ function placePlayerAtClearSpawn() {
   }
 }
 
-// 脚底落在哪 = 当前位置能站上去的最高台面，经典图也包括甲板以下的地道。
-// 默认只取中心支撑；运输船允许较窄的真实脚底接触区，窄楼梯保留既有脚掌采样。
-// 只取够得着的（c.h <= 脚底 + 一个台阶）—— 2.43m 高的集装箱顶不该在当前帧接住你。
+// Find the highest supporting surface under the player, including underground slabs.
+// 只取够得着的（c.h <= 脚底 + 一个台阶）—— 远高于脚底的平台不该在当前帧接住你。
 function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
   let top = mapData?.floorY ?? 0;
   if (mapData?.surfaceAt) {
@@ -7440,8 +5873,7 @@ let playerSkillsSettingEnabled = false;
 try { playerSkillsSettingEnabled = localStorage.getItem('cf.playerSkillsEnabled') === 'true'; }
 catch { /* Default to disabled when storage is unavailable. */ }
 function playerSkillsRuntimeEnabled() {
-  return playerSkillsSettingEnabled && state === 'playing' && !browseMatch() && !onlineMatch() &&
-    !(bioMatch() && (bioMode?.playerZombie || bioMode?.playerOut));
+  return playerSkillsSettingEnabled && state === 'playing';
 }
 function playerSkillsEnabled() {
   return playerSkillsRuntimeEnabled() && !dead && !gameMenuOpen() && !backpackOpen();
@@ -7630,73 +6062,16 @@ function triggerSkyCage() {
   return commitSkyCage(skyCagePlacementAtCrosshair());
 }
 
-let browseVisitor = null;
-const browseCamera = new BrowseCamera();
-const browseVelocity = new THREE.Vector3();
-const browseAnchor = new THREE.Vector3();
-const browseMotion = new THREE.Vector3();
-let browseFlying = false;
-function browseSpawnIndex() {
-  const points = mapData.spawns?.player;
-  if (!points?.length) return -1;
-  const gate = selectedMapId === 'lingyin' ? points.findIndex(p => p[3] === 'gate-hall') : -1;
-  return Math.max(0, gate);
-}
-function resetBrowseWalk() {
-  browseFlying = false;
-  browseVelocity.set(0, 0, 0);
-  player.crouching = player.sneaking = false;
-  player.airDuckLift = 0;
-  player.jumpBuf = player.coyote = player.stepLift = player.viewDip = 0;
-  player.landingView = player.landingViewVelocity = 0;
-  player.eyeH = EYE;
-  player.onGround = true;
-  player.vel.set(0, 0, 0);
-  clearBackpackInput();
-  document.getElementById('browseHint').textContent = 'WASD 步行 · 鼠标环绕人物 · F 自由飞行 · Esc 菜单';
-}
-function toggleBrowseFlight() {
-  if (browseFlying) {
-    player.pos.copy(browseAnchor);
-    resetBrowseWalk();
-    return;
-  }
-  browseFlying = true;
-  browseAnchor.copy(player.pos);
-  player.vel.set(0, 0, 0);
-  player.stepLift = player.viewDip = 0;
-  player.landingView = player.landingViewVelocity = 0;
-  document.getElementById('browseHint').textContent = 'WASD 飞行 · 空格上升 · Ctrl 下降 · Shift 加速 · F 返回起飞处';
-}
-function updateBrowsePlayer(dt) {
-  if (browseFlying) {
-    browseMotion.set(0, 0, 0);
-    if (locked && !gameMenuOpen()) {
-      flightMotion(browseMotion,keys,player.yaw,player.pitch);
-    }
-    if (gameMenuOpen() || !locked) browseVelocity.set(0, 0, 0);
-    else browseVelocity.lerp(browseMotion, 1 - Math.exp(-dt * 9));
-    player.pos.addScaledVector(browseVelocity, dt);
-  } else {
-    movePlayer(dt);
-    player.viewDip = Math.max(0, player.viewDip - dt * 5.5);
-    const recovery = player.stepLift > 0 ? mapData.downhillViewRecovery : mapData.uphillViewRecovery;
-    player.stepLift = decayGroundViewOffset(player.stepLift, dt * (recovery ?? 2.6));
-  }
-  browseVisitor.update(dt, player, browseFlying, browseFlying ? browseVelocity : player.vel);
-  browseCamera.update(dt, camera, player, browseVisitor);
-}
-
 function movePlayer(dt) {
-  const startX=player.pos.x,startZ=player.pos.z,startedGrounded=player.onGround;
+  const startedGrounded = player.onGround;
   // 死亡视角：只保留重力与落地，一切输入都不接受 —— 但**不能整块跳过这个函数**，
   // 否则在空中被打死时尸体会挂在半空 3 秒。水平速度在这段时间里按加速度自然衰减停下。
-  const canAct = !dead && !(bioMatch() && bioMode?.playerOut) && !backpackOpen() && !gameMenuOpen();
+  const canAct = !dead && !backpackOpen() && !gameMenuOpen();
   if(playerSkills.flight.active && (!playerSkillsRuntimeEnabled()||dead))playerSkills.cancelTransient(player);
   const flying=playerSkills.flight.active;
   if(flying)player.onGround=false;
   if(player.onGround || flying || !mapData?.airDuck)player.airDuckLift=0;
-  const actors = dead || (bioMatch() && bioMode?.playerOut) ? [] : liveActorBodies();
+  const actors = dead ? [] : liveActorBodies();
   // 前 = player.yaw（与渲染、射击同源，保证 W 始终朝准星正前方）
   const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -7733,16 +6108,11 @@ function movePlayer(dt) {
     player.sneaking = !flying && !!keys[IS_SNEAK] && !player.crouching;
   }
 
-  // Player movement uses one shared ruleset in every mode. A zombie carries no
-  // firearm, so it uses the same 1.0 movement weight as the normal-mode knife;
-  // the former bio-only 1.05 multiplier made the same player move faster merely
-  // because the match mode changed. Human weapon weights remain unchanged.
-  const playerMoveScale = browseMatch() || (bioMatch() && bioMode?.playerZombie) ? 1 : weaponMoveScale(currentId);
+  const playerMoveScale = weaponMoveScale(currentId);
   let speed = (player.crouching ? CROUCH_SPEED : player.sneaking ? SNEAK_SPEED : RUN_SPEED)
     * playerMoveScale;
   if (scoped && currentId !== 'scar') speed *= 0.42; // 栓动狙开镜时明显拖慢；白虎不额外改移动规则
 
-  if (browseMatch()) speed = 3;
   const hasMoveInput = move.lengthSq() > 0;
   const target = move.multiplyScalar(speed);
   // Ground input converges quickly. Air input can steer by a bounded amount;
@@ -7770,15 +6140,13 @@ function movePlayer(dt) {
 
   // Each fresh key press queues one jump. Holding Space cannot replenish the
   // buffer after landing; a late airborne press can still queue the next jump.
-  player.jumpBuf = canAct && !flying && !browseMatch()
+  player.jumpBuf = canAct && !flying
     ? Math.max(0, player.jumpBuf - dt) : 0;
   player.coyote = player.onGround ? COYOTE_TIME : Math.max(0, player.coyote - dt);
 
   const exactVertical=!flying && !!mapData?.exactJumpMotion;
   if(!flying && !exactVertical)player.vel.y -= GRAVITY * dt;
   if (canAct && !flying && player.jumpBuf > 0 && player.coyote > 0) {
-    // 黑色城镇的三轴几何整体放大了 1.2 倍；速度乘 sqrt(1.2) 才会让跳跃高度
-    // 同步放大 1.2 倍，保住原地图里能从地面跳上的 48-unit 木箱路线。
     player.vel.y = jumpVelocityForHeightScale(JUMP_VEL, mapData?.jumpHeightScale);
     player.onGround = false;
     player.jumpBuf = 0;
@@ -7829,8 +6197,7 @@ function movePlayer(dt) {
   player.pos.x = Math.max(-bounds.hw, Math.min(bounds.hw, player.pos.x));
   player.pos.z = Math.max(-bounds.hl, Math.min(bounds.hl, player.pos.z));
 
-  // 垂直 / 落地。groundY 每帧按脚下实际台面重算，不再是常量 0 ——
-  // 地图特意叠了双层集装箱当架枪高点，以前永远站不上去（groundY 写死 0）。
+  // 地面和地下通道高程各异，groundY 每帧按脚下实际台面重算。
   const prevY = player.pos.y;
   // In flight, a tread ABOVE the previous feet is a side contact, not a floor.
   // Grounded walking keeps its normal step allowance. This opt-in also avoids
@@ -7902,14 +6269,8 @@ function movePlayer(dt) {
       const impact = Math.min(1, Math.abs(vyBefore) / 9);
       player.viewDip = impact;     // 落地缓冲，独立于 eyeH
       player.landingViewVelocity = -.9 * impact;
-      if(impact>.25)mapData?.deckImpulse?.(player.pos,4.8,.9*impact,time);
-      if (mapData?.footSurface) {
-        if (impact>.17) sfx.shipStep(mapData.footSurface(player.pos.x,player.pos.y,player.pos.z),impact,true);
-        mapData.resetDeckStride?.();
-      } else {
-        if(impact>.17)mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true);
-        sfx.land(impact);
-      }
+      if(impact>.17)mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true);
+      sfx.land(impact);
     }
     player.vel.y = 0;
     player.onGround = true;
@@ -7943,15 +6304,7 @@ function movePlayer(dt) {
 
   // 脚步声：静步 / 空中都不出声，否则按步频触发
   const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-  if (mapData?.deckWalk) {
-    if (canAct && startedGrounded && player.onGround && hSpeed>.1) {
-      const dx=player.pos.x-startX,dz=player.pos.z-startZ;
-      const weight=Math.min(1,Math.hypot(dx,dz)/Math.max(.001,dt*6));
-      const length=player.crouching ? .72 : player.sneaking ? .82 : .90+.45*weight;
-      const surface=mapData.deckWalk(player.pos,dx,dz,player.yaw,time,length);
-      if(surface && !player.sneaking && hSpeed>1.4)sfx.shipStep(surface,weight,false);
-    }
-  } else if (player.onGround && !player.sneaking && hSpeed > 1.4) {
+  if (player.onGround && !player.sneaking && hSpeed > 1.4) {
     strideAcc += hSpeed * dt;
     if (strideAcc >= 2.7) {
       strideAcc = 0;
@@ -8026,13 +6379,13 @@ let akgoldLookResponse = fallbackAkgoldLookReference();
 const _lookDepthPoint = new THREE.Vector3();
 
 function viewmodelFovForWeapon(id) {
-  if (id === 'hbr7' && !bioMode?.playerZombie) return 65;
+  if (id === 'hbr7') return 65;
   const scarBlend = id === 'scar' ? scarScopeBlend * scarScopeBlend * (3 - 2 * scarScopeBlend) : 0;
-  return id === 'scar' && !bioMode?.playerZombie
+  return id === 'scar'
     ? BASE_FOV + (SCAR_SCOPE_VIEWMODEL_FOV - BASE_FOV) * scarBlend
-    : id === 'kn57' && !bioMode?.playerZombie ? 54
-    : id === 'awm_nature' && !bioMode?.playerZombie
-      ? (VIEWMODEL_TUNER_ACTIVE ? viewmodelPoseLive.awm_nature.fov : WEAPON_TUNING.awm_nature.pose.fov)
+    : id === 'kn57' ? 54
+    : id === 'awm_nature'
+      ? WEAPON_TUNING.awm_nature.pose.fov
       : BASE_FOV;
 }
 
@@ -8190,29 +6543,8 @@ function activeLookScale(root, fov) {
     yx: scale.yx * lens, yy: scale.yy * lens, rotation: scale.rotation * lens };
 }
 
-// 生化幽灵与人类武器是两套互斥的第一人称视模。源武器视模并不都挂在
-// `owned[id].group` 下（M4A1-C、炫金雷神、巴雷特、屠龙等都有独立 root），
-// 所以不能只隐藏当前武器组。统一从这里关闭所有人类视模，避免新增武器时再次漏项。
-function bioZombieWeaponViewSuppressed() {
-  return state === 'playing' && bioMatch() && !!bioMode?.playerZombie;
-}
-
-function hideHumanWeaponViewmodels() {
-  for (const entry of Object.values(owned)) entry.group.visible = false;
-  viewArms.root.visible = false;
-  for (const view of [harborView, classicView, m4cView, scarLightView, ...Object.values(admittedViews), ironbeastView, barrettView,
-    axeView, kukriView, deagleFestaView]) {
-    if (view) view.root.visible = false;
-  }
-  for (const view of Object.values(classicNades)) view.root.visible = false;
-  for (const view of Object.values(authoredViews || {})) view.root.visible = false;
-  // 感染可能发生在开枪同一帧；把尚未消退的枪口焰与世界点光一并清掉。
-  muzzleT = Infinity;
-  updateMuzzleFlash(0);
-}
-
 function updateScarScopeTransition(dt) {
-  const target = scoped && currentId === 'scar' && !dead && !bioZombieWeaponViewSuppressed() ? 1 : 0;
+  const target = scoped && currentId === 'scar' && !dead ? 1 : 0;
   const duration = target > scarScopeBlend ? SCAR_SCOPE_ENTER_TIME : SCAR_SCOPE_EXIT_TIME;
   const step = duration > 0 ? Math.max(0, dt) / duration : 1;
   scarScopeBlend = target > scarScopeBlend
@@ -8228,12 +6560,6 @@ function updateScarScopeTransition(dt) {
 
 function animateWeapon(dt) {
   const scarAdsBlend = updateScarScopeTransition(dt);
-  // update() 可能在本帧刚把玩家感染。必须在任何武器 root 被重新开启之前早退，
-  // 而不是等渲染末尾再补救，否则独立源视模会与利爪重叠一帧。
-  if (bioZombieWeaponViewSuppressed()) {
-    hideHumanWeaponViewmodels();
-    return;
-  }
   // 一律读**屏幕上挂着的那把枪**（vizId / vizWeapon），不是 currentId ——
   // 切枪的收枪段里两者不同，读 currentId 会让手臂与枪口火光挂在 A 枪、而姿势驱动 B 枪。
   const vid = vizId();
@@ -8349,7 +6675,7 @@ function animateWeapon(dt) {
   v.sample(clip,clock,toss?{releaseIn:toss.releaseAt-toss.t}:
     reloading?{span:st.reloadDur,empty:st.mag===0}:
     deploy?{span:switchState.dur-switchState.holster}:undefined);
-  if(classicNades[vid])v.gun.visible=!toss?.thrown&&(trainingMatch()||st.count>0);
+  if(classicNades[vid])v.gun.visible=!toss?.thrown&&(st.count>0);
   viewArms.sample(v);
   v.muzzle(_muzzleLocal);
   cachePlayerMuzzle(_muzzleLocal,tracerMuzzleKey(vid,activeSkinId(vid)));
@@ -8380,17 +6706,11 @@ let reloadHoldP = null;
 
 // ---------- 主循环 ----------
 function update(dt, rawDt) {
-  if (bioMode?.playerZombie) kn57InspectT=null;
   if (state === "playing" && matchPaused) return;
   time += dt;
   cross.classList.toggle("hit", time < crosshairHitUntil);
   if (mapData && !mapLoading && menu.classList.contains('hidden') && mapData.update)
     mapData.update(time, dt, camera); // 大厅不推进已缓存地图的环境动画
-  if (browseMatch() && state === "playing") {
-    updateBrowsePlayer(dt);
-    sfx.updateListener(camera.position, player.yaw);
-    return;
-  }
   updateSmokes(dt);
   updateFlash(dt);
   updatePool(dt);
@@ -8398,8 +6718,7 @@ function update(dt, rawDt) {
   // 聊天：行寿命 / 限流冷却 / 应答延迟 / 冷场计时全部由 dt 推进（绝不用 setTimeout 或
   // CSS 动画 —— 那样跟不上 __tactical.pause()，也没法在无头测试里定步长快进）。
   // 放在下面那行 `state !== "playing"` 的 return **之前**：结算画面上已有的行也能淡完。
-  // 训练靶不是实战队员：保留玩家手动聊天，但不让静止靶自动刷战术台词。
-  if (!trainingMatch()) chat.update(dt);
+  chat.update(dt);
   // 连杀窗口过期就把计数归零。**单靠 onKill 里那次过期判定是不够的**：那条只在「下一次
   // 击杀」时才跑，中间这几个秒里 `streak()` 读口会一直报一个早就该没了的数（调试和测试都
   // 会被它骗）。两条判定用的是同一个比较，不会互相打架。
@@ -8415,26 +6734,18 @@ function update(dt, rawDt) {
   // 全部 DOM/2D-canvas，**零 WebGL 调用** —— 不进 renderer.info，
   // `renderStats().callsPerFrame` 不应因它变化。
   updateMinimap(dt);
-  zone13Presentation.update(dt, bioMode?.status?.() || null, bioMatch());
 
   if (state !== "playing") return;
 
   // 回合计时：时间到按比分判胜负
-  if (tdmMatch() || onlineMatch()) {
-    timeLeft -= dt;
-    if (timeLeft <= 0) {
-      timeLeft = 0;
-      updateTimerHud();
-      if (!onlineMatch()) endTDM(kills === enemyScore ? "draw" : kills > enemyScore ? "win" : "lose");
-      return;
-    }
+  timeLeft -= dt;
+  if (timeLeft <= 0) {
+    timeLeft = 0;
     updateTimerHud();
-  } else if (bioMatch()) {
-    timeLeft = bioMode?.timer ?? 0;
-    updateTimerHud();
-  } else {
-    updateTimerHud();
+    endTDM(kills === enemyScore ? "draw" : kills > enemyScore ? "win" : "lose");
+    return;
   }
+  updateTimerHud();
 
   decayPunch(dt);
   updateBolt(dt);
@@ -8501,10 +6812,7 @@ function update(dt, rawDt) {
 
   movePlayer(dt);
   stepLandingView(player, dt);
-  updateKukriTrainingTargets();
   player.viewDip = Math.max(0, player.viewDip - dt * 5.5);
-  // 台阶滞后从正负两侧都向 0 收。黑色城镇连续阶梯的下降速度更高，正偏移
-  // 用更快恢复率，避免多级台阶把偏移累积到上限后重新出现一次跳变。
   const stepRecovery = player.stepLift > 0
     ? (mapData?.downhillViewRecovery ?? 2.6) : (mapData?.uphillViewRecovery ?? 2.6);
   player.stepLift = decayGroundViewOffset(player.stepLift, dt * stepRecovery);
@@ -8514,7 +6822,7 @@ function update(dt, rawDt) {
   // 但 fireEnabled 若在开输入之前就被置位，这里不挡就会一边打字一边突突。
   // `!switchBlocking()` 是第二道：mousedown 那条路已经被 fire() 自己挡住了，但**自动连发
   // 是唯一不经鼠标事件的开火路径**，按住左键切枪时得在这里断掉，否则枪一升起来就续火。
-  if (!backpackOpen() && fireEnabled && !bioMode?.playerZombie && WEAPON_DEFS[currentId].fullAuto && !WEAPON_STATE.reloading && !dead && !chat.isTyping() && !switchBlocking()) fire();
+  if (!backpackOpen() && fireEnabled && WEAPON_DEFS[currentId].fullAuto && !WEAPON_STATE.reloading && !dead && !chat.isTyping() && !switchBlocking()) fire();
   if (player.invuln > 0 && !respawnedThisFrame)
     player.invuln = Math.max(0, player.invuln - ddt);
   if (WEAPON_STATE.cooldown > 0) WEAPON_STATE.cooldown -= dt;
@@ -8544,26 +6852,11 @@ function update(dt, rawDt) {
   bpAcc += dt;
   if (bpAcc >= 0.25) { bpAcc = 0; if (backpackOpen()) updateBpHint(); }
 
-  if (bioMatch()) {
-    bioMode?.update(dt, player, ddt);
-    return;
-  }
-  if (trainingMatch()) {
-    for (const target of trainingTargets) {
-      target.wantShoot = false;
-      target.update(dt, player, trainingTargets, false);
-    }
-    return;
-  }
-  if (onlineMatch()) {
-    updateOnlineRound(dt);
-    return;
-  }
   spawnAcc += dt;
   if (spawnAcc >= TDM_SPAWN_INTERVAL) { spawnAcc = 0; refillEnemies(); }
 
   // bounds 与 colliders 一起灌给敌人：敌人现在走的是和玩家同一套分轴碰撞解算
-  // （见 scripts/enemies.js 的 blockedAt / moveBy），少了边界这一项它会被绕行逻辑推出舷外。
+  // （见 scripts/enemies.js 的 blockedAt / moveBy），少了边界这一项它会被绕行逻辑推出界外。
   enemyManager.update(dt, player, colliders, bounds, !dead, enemySeesPlayer);
   sfx.updateListener(listenerEye(),player.yaw);
   enemiesShoot();
@@ -8581,16 +6874,15 @@ let frameCount = 0;
 // resume 只在真的停着时才起步（幂等）。
 let loopPaused = false;
 const graphicsRecovery=installGraphicsRecovery({canvas:renderer.domElement,storage:graphicsStorage,
-  diagnostics:()=>({build:'edge-stability-1',map:selectedMapId,state,frame:frameCount,
+  diagnostics:()=>({build:'edge-stability-1',map:MAP_ID,state,frame:frameCount,
     drawingBuffer:[renderer.domElement.width,renderer.domElement.height],
     resources:{...renderer.info.memory},budget:renderBudget.stats(),
-    rayReflectionEnabled,rayLightingEnabled,userAgent:navigator.userAgent}),
+    userAgent:navigator.userAgent}),
   onLost:()=>{
     loopPaused=true;cancelAnimationFrame(rid);
     clearBackpackInput();cancelAllSkillPreviews();
     matchPaused=true;releasePointerLock('graphics-lost');
     sfx.setMusic(false);sfx.cancelFlybys();
-    mapData?.weatherAudio?.(sfx,camera.position,false);
   },
 });
 // 视模通道真正画了几遍。**不能用 frameCount 或绘制调用数代替**：frameCount 在 loop 的
@@ -8618,7 +6910,7 @@ function loop(now) {
   const targetEye = player.crouching ? CROUCH_EYE : EYE;
   if (!matchPaused) player.eyeH += (targetEye - player.eyeH) * Math.min(1, 22 * dt);
   // 大厅不渲染地图；对局与结算沿用玩家视角。
-  if (state !== "menu" && !browseMatch()) {
+  if (state !== "menu") {
     camera.position.set(
       player.pos.x,
       player.pos.y + player.eyeH + player.landingView + player.stepLift,
@@ -8630,7 +6922,7 @@ function loop(now) {
   // 而且没有任何可见提示（用户实测踩到过：音频的字段名撞车在死亡路径上抛异常）。
   try {
     update(dt, rawDt);
-    if (!browseMatch() && !matchPaused) animateWeapon(dt);
+    if (!matchPaused) animateWeapon(dt);
     if (gameMenuOpen()) updateGameMenu();
   } catch (err) {
     noteLoopError(err, "主循环");
@@ -8640,13 +6932,12 @@ function loop(now) {
   // window.onerror 之外唯一能看见它的地方就是 loopErrors，测试契约恰恰断言
   // `loopErrors() === 0`：异常直接冒出去反而「看起来零报错」，是最难查的假绿。
   try {
-    if (state !== "menu" && !browseMatch()) {
+    if (state !== "menu") {
       camera.position.set(player.pos.x,
         player.pos.y + player.eyeH + player.landingView + player.stepLift, player.pos.z);
     }
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
-    renderBioHealth();
     // 视模相机只跟长宽比、**不跟世界 FOV**：开镜时相机的 fov 会掉到 22 / 11，
     // 视模若跟着缩，枪和手会被放大到糊满屏幕（镜筒里的枪是另一套 overlay，不靠视模）。
     // 但 Source 视模原本是按 CS:S 的 viewmodel_fov 54 做的；KN-57 若按 75 渲染，
@@ -8655,37 +6946,14 @@ function loop(now) {
     if (vmCamera.fov !== vmFov) vmCamera.fov = vmFov;
     vmCamera.aspect = camera.aspect;
     vmCamera.updateProjectionMatrix();
-    if (!browseMatch()) syncVmLighting(dt);
-    const bioZombieView = bioZombieWeaponViewSuppressed();
-    const mutantView = bioZombieView && !bioMode.playerOut;
-    bioClaws.visible = mutantView && !bioGhostView;
-    bioGhostView?.update(dt, mutantView);
-    if (bioZombieView) {
-      // 暂停菜单会跳过 animateWeapon()，所以渲染前仍要复用同一套互斥规则。
-      // playerOut 期间利爪隐藏，但人类枪械依旧不能在幽灵重生倒计时中出现。
-      hideHumanWeaponViewmodels();
-    }
-    if (mutantView && !bioGhostView) {
-      bioClaws.position.y = Math.sin(time * 9) * .012;
-      bioClaws.rotation.x = bioMode._playerAttack > 0 ? -.18 * Math.sin((.8 - bioMode._playerAttack) / .8 * Math.PI) : 0;
-    }
+    syncVmLighting();
     // 显式清屏：renderer.autoClear 已关，而纹理背景走的是 boxMesh 路径
     // （depthWrite:false），它只重绘颜色、**不清深度**。不显式清，上一帧的深度会
     // 把这一帧挡住，画面看起来是凝固的。
     const lobbyCover = !!(menu && !menu.classList.contains("hidden"));
     if (!lobbyCover && !mapLoading) {
-      const hasLocalBody=rayLightingEnabled && mapData?.dynamicBounceStatus && !dead && state==='playing';
-      if (hasLocalBody) {
-        localBounceBody.x=player.pos.x;
-        localBounceBody.y=player.pos.y;
-        localBounceBody.z=player.pos.z;
-        localBounceBody.height=THREE.MathUtils.mapLinear(player.eyeH,CROUCH_EYE,EYE,CROUCH_TOP,PLAYER_TOP);
-        localBounceBody.yaw=player.yaw;
-      }
-      mapData?.beforeRender?.(renderer,scene,camera,false,
-        state==='playing'&&locked&&!matchPaused&&!document.hidden?rawDt*1000:undefined,
-        onlineMatch() ? onlineShadowActors : trainingMatch() ? trainingTargets : enemyManager.enemies,
-        hasLocalBody ? localBounceBody : null);
+      mapData?.beforeRender?.(renderer, scene, camera, false,
+        state === 'playing' && locked && !matchPaused && !document.hidden ? rawDt * 1000 : undefined);
       renderer.clear();
       renderer.render(scene, camera);
     }
@@ -8710,9 +6978,7 @@ function loop(now) {
     //     等 `ensure()` 或 preload 完成时补触发 —— 见 audio.js 里那两句。
     // 注意方向：lobbyCover 为真是「大厅在遮挡」，那时**要**音乐，所以直接传它，别取反。
     sfx.setMusic(lobbyCover);
-    mapData?.weatherAudio?.(sfx,camera.position,
-      state==="playing" && !mapLoading && !lobbyCover && !matchPaused && !document.hidden);
-    if (!browseMatch() && !lobbyCover && !mapLoading && !dead) {
+    if (!lobbyCover && !mapLoading && !dead) {
       renderer.clearDepth();
       vmSun.castShadow = !!harborView?.root.visible;
       if (vmSun.castShadow) {
@@ -8732,47 +6998,12 @@ function loop(now) {
   }
 }
 
-// 视模的光照必须跟世界同步，否则会出现「枪亮着、甲板是阴的」这种一眼假的画面。
+// 视模的光照必须跟世界同步，否则会出现「枪亮着、地面是阴的」这种一眼假的画面。
 // 两个**原地突变**的坑都在下面标注 —— 它们都不会报错，只会让世界静默变化。
 const _sunDir = new THREE.Vector3();
 const _qc = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0);
-let vmSunVisibility=1,vmAmbientVisibility=1,vmAmbientTarget=1;
-let vmRoomLight=0,vmRoomLightTarget=0;
-const vmGroundColor=vmHemi.groundColor.clone();
-const vmBounceTint=new THREE.Color();
-const vmCargoBounce=new THREE.Color(0), vmCargoBounceTarget=new THREE.Color(0);
-const vmSkyColor=vmHemi.color.clone(), vmTubeColor=new THREE.Color(0xffe6bd);
-let vmLightProbeTime=0;
-let vmLightTarget=1;
-const vmLastProbePosition=new THREE.Vector3(Infinity,Infinity,Infinity);
-function syncVmLighting(dt) {
-  if(mapData?.sunVisibilityAt) {
-    vmLightProbeTime-=dt;
-    if(vmLightProbeTime<=0 && vmLastProbePosition.distanceToSquared(camera.position)>.0025) {
-      vmLightTarget=mapData.sunVisibilityAt(camera.position.x,camera.position.y,camera.position.z);
-      vmAmbientTarget=mapData.skyVisibilityAt?.(camera.position.x,camera.position.y,camera.position.z) ?? 1;
-      vmRoomLightTarget=mapData.compartmentLightAt?.(camera.position.x,camera.position.y,camera.position.z) ?? 0;
-      mapData.skyVisibilityAt?.bounceAt?.(camera.position.x,camera.position.y,camera.position.z,vmCargoBounceTarget);
-      vmLastProbePosition.copy(camera.position);
-      vmLightProbeTime=.07;
-    }
-    vmSunVisibility=THREE.MathUtils.damp(vmSunVisibility,vmLightTarget,10,dt);
-    vmSun.color.copy(sun.color);
-    vmSun.intensity=.32+.78*sun.intensity*vmSunVisibility;
-    vmAmbientVisibility=THREE.MathUtils.damp(vmAmbientVisibility,vmAmbientTarget,10,dt);
-    vmRoomLight=THREE.MathUtils.damp(vmRoomLight,vmRoomLightTarget,10,dt);
-    vmHemi.color.copy(vmSkyColor).lerp(vmTubeColor,vmRoomLight*.72);
-    // Reuse the same diffuse bounce that illuminates the hull and moving Fox rigs.
-    // Split the probe between the ground and sky hemispheres so the hands pick
-    // up cargo colour smoothly without colouring the directional sun.
-    vmCargoBounce.lerp(vmCargoBounceTarget,1.-Math.exp(-10.*dt));
-    vmHemi.groundColor.copy(vmGroundColor).add(vmBounceTint.copy(vmCargoBounce).multiplyScalar(.62));
-    vmHemi.color.add(vmBounceTint.copy(vmCargoBounce).multiplyScalar(.20));
-    vmHemi.intensity=.68+.60*vmAmbientVisibility+.75*vmRoomLight;
-    vmFill.intensity=.25+.20*vmAmbientVisibility;
-    vmRim.intensity=.24+.15*vmSunVisibility;
-  }
+function syncVmLighting() {
 
   // 取世界太阳的方向。**绝不能写 sun.position.normalize()** —— 那是原地改世界光源的
   // 位置，会把它从 (-34,78,30) 缩成一个单位向量，影子相机的 near/far 随即不再框住
@@ -8815,7 +7046,6 @@ async function init() {
     // 那个模块不许 import 音频对象，而且声音只许挂在页签的 click 上、不许进 show()。
     onUiSound: (kind) => sfx.ui(kind),
   });
-  bindOnlineRoomUi();
   buildMenuMatch();
   // 敌人数量步进器（菜单里没有指针锁定，这是**唯一**能点选的地方）。
   // 直接改 enemyTarget —— 菜单与对局共用一个数据源，所以对局里 +/- 的结果
@@ -8832,42 +7062,8 @@ async function init() {
   vmCamera.updateProjectionMatrix();
 
   viewport.style.visibility = 'hidden';
-  updateMapChoiceUi();
-  document.querySelectorAll("#mapSelect [data-map]").forEach((button) => {
-    button.addEventListener("click", () => {
-      if (state === "playing" || mapLoading || !mapAvailableForMode(button.dataset.map)) return;
-      sfx.ui("click");
-      selectedMapId = button.dataset.map;
-      if (!bioMatch() && !browseMatch()) lastArenaMapId = selectedMapId;
-      updateMapChoiceUi();
-      buildMenuMatch();
-      lobby?.refresh();
-    });
-  });
-  document.querySelectorAll('#modeSelect [data-mode]').forEach(button => {
-    button.addEventListener('click', () => {
-      if (selectMode(button.dataset.mode)) sfx.ui('click');
-    });
-  });
-  // Deterministic local QA entry point. Normal players never carry these
-  // parameters; visual tests can select a map before the first game frame
-  // without depending on Pointer Lock support in the automation browser.
+  updateMatchUi();
   const debugParams = new URLSearchParams(location.search);
-  const debugMap = debugParams.get('debugMap');
-  const debugMode = debugParams.get('debugMode');
-  if (debugMode === 'browse') selectedModeId = 'browse';
-  if (debugMode === 'training') {
-    selectedModeId = 'training';
-    selectedMapId = 'blacktown';
-  }
-  if (debugMap && MAP_META[debugMap]) {
-    if (debugMap === 'lingyin' || debugMode === 'browse') selectedModeId = 'browse';
-    else if (debugMode === 'tdm' || debugMode === 'training' || debugMode === 'bio') selectedModeId = debugMode;
-    else selectedModeId = debugMap === 'bio' ? 'bio' : 'tdm';
-    selectedMapId = debugMap;
-    if (!bioMatch() && !browseMatch()) lastArenaMapId = debugMap;
-  }
-  updateMapChoiceUi();
   bootPhase("actors", "正在部署人物与武器", "加载第一人称视模、敌人和枪械");
   // 雷达在大厅只建 UI，地图的 topdown 布局由 activateMap() 在开局前按需写入。
   minimap = new Minimap(document.getElementById("mmCanvas"));
@@ -8878,7 +7074,7 @@ async function init() {
   const lobbyLimitEl = document.getElementById("lobbyLimit");
   if (lobbyLimitEl) lobbyLimitEl.textContent = String(TDM_LIMIT);
   const lobbyTimeEl = document.getElementById("lobbyTime");
-  if (lobbyTimeEl && tdmMatch()) {
+  if (lobbyTimeEl) {
     const mins = Math.round(TDM_TIME / 60);
     lobbyTimeEl.textContent = String(mins).padStart(2, "0") + ":00";
   }
@@ -8974,66 +7170,6 @@ async function init() {
       damage: sniper ? 42 : undefined,
     };
   };
-  bioMode = new BioMode({
-    scene, camera, sound: sfx,
-    onPlayerInfected: (mother) => {
-      cancelMelee(); cancelGrenade(); setScoped(false); fireEnabled = false;
-      document.body.classList.add('bio-mutant');
-      zone13Presentation.flashInfection();
-      showToast(mother ? '你成为了生化母体 · 左键感染佣兵' : '你被感染了 · 左键感染佣兵', true);
-      updateBioHud();
-    },
-    onPlayerRespawn: () => {
-      player.invuln = 0;
-      showToast('幽灵已重生 · 继续感染佣兵');
-      updateHpHud();
-    },
-    onRoundEnd: (winner) => {
-      zone13Presentation.showVictory(winner);
-      const playerWins = (winner === 'zombie') === bioMode.playerZombie;
-      endTDM(playerWins ? 'win' : 'lose');
-    },
-    onZombieKilled: () => {
-      if (!bioMode.playerZombie && !bioMode.playerOut) {
-        const heldType = WEAPON_DEFS[currentId]?.type;
-        const id = heldType === 'rifle' || heldType === 'sniper' || heldType === 'pistol'
-          ? currentId : equippedPrimary();
-        const entry = owned[id];
-        const magSize = entry?.state.magSize || entry?.def.stats.magSize || 0;
-        if (magSize > 0) {
-          const full = startingReserve(id, entry.def.stats);
-          entry.state.reserve = refillTwoMagazines(entry.state.reserve, magSize, full);
-          if (id === currentId) updateAmmoHud();
-          showToast(`全体佣兵伤害 +${Math.round((bioMode.humanDamageMultiplier-1)*100)}% · 获得两个备用弹夹`);
-        }
-      }
-      updateBioHud();
-    },
-    onDamageMilestone: showBioDamageMilestone,
-    onDamageProgress: showBioDamageProgress,
-    onSupplyReward: (reward) => {
-      if (reward.type === 'weapon' && owned[reward.id]) {
-        const entry = owned[reward.id];
-        const skin = skinForGun(reward.id, activeSkinId(reward.id));
-        lifePickup.primary = { id: reward.id, skin };
-        emptySlot.primary = false;
-        entry.state.mag = entry.state.magSize;
-        entry.state.reserve = startingReserve(reward.id, entry.def.stats, skin);
-        switchWeapon(reward.id, true);
-        showToast(`武器箱：获得 ${gunDisplayName(reward.id, skin)}`);
-      } else if (reward.type === 'supply') {
-        for (const [id, entry] of Object.entries(owned)) {
-          if (!entry?.state || ['grenade', 'melee'].includes(entry.def.type)) continue;
-          entry.state.mag = entry.state.magSize;
-          entry.state.reserve = startingReserve(id, entry.def.stats, activeSkinId(id));
-        }
-        for (const id of ['frag', 'flash', 'smoke']) if (owned[id]?.state) owned[id].state.count = 1;
-        updateAmmoHud();
-        showToast('空投补给：弹药补满并获得三种投掷物');
-      }
-    },
-    onChange: () => updateBioHud(),
-  });
   WEAPON_STATE = owned.ak.state;
   owned.ak.group.visible = true;
   // 可见枪 = AK。**这一行不能省**：switchVisible 是「屏幕上挂着哪把枪」的唯一真相，
@@ -9043,7 +7179,7 @@ async function init() {
   attachMuzzleTo("ak"); // 首帧就要挂好，否则第一条命的枪口火光在世界原点
   viewArms.configure("ak"); // 首帧就得有手，不能等第一次切枪
 
-  // 地图贴图各向异性与静态阴影在 prepareSelectedMap() 中按需配置。
+  // 地图贴图各向异性与静态阴影在 prepareMap() 中按需配置。
   renderer.shadowMap.autoUpdate = false;
 
   bootPhase("audio", "正在检查战斗音效", "等待音效下载与解码完成");
@@ -9064,7 +7200,7 @@ async function init() {
 
   if (new URLSearchParams(location.search).has("debug")) {
     window.__tactical = {
-      chat, enemyManager, bioMode, player, fire, get WEAPON_STATE() { return WEAPON_STATE; },
+      chat, enemyManager, player, fire, get WEAPON_STATE() { return WEAPON_STATE; },
       camera, obstacleMeshes, THREE, scene,
       renderer, owned, cur, WEAPON_DEFS, smokes, grenadePool,
       grenadeVfx: () => grenadeVfx.stats(),
@@ -9079,25 +7215,11 @@ async function init() {
       jumpProfile:()=>({gravity:GRAVITY,velocity:jumpVelocityForHeightScale(JUMP_VEL,mapData?.jumpHeightScale),airDuck:!!mapData?.airDuck,standHeight:PLAYER_TOP,duckHeight:CROUCH_TOP}),
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
-      mapState: () => ({ id: selectedMapId, name: MAP_META[selectedMapId]?.name,
-        available: Object.keys(MAP_META), loaded: Object.keys(mapCatalog), bounds: { ...bounds },
+      mapState: () => ({ id: MAP_ID, name: MAP_META.name, mode: 'tdm',
+        available: [MAP_ID], loaded: cachedMap ? [MAP_ID] : [], bounds: { ...bounds },
         colliders: colliders.length, obstacles: obstacleFlat.length,
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),
-      trainingState: () => ({
-        active: trainingMatch(),
-        targets: trainingTargets.map(target => ({ name: target.name, dead: target.dead,
-          health: target.health, immortal: target.trainingImmortal,
-          position: target.group.position.toArray() })),
-        stats: { total: trainingStats.total, hits: trainingStats.hits,
-          heads: trainingStats.heads, last: trainingStats.last,
-          average: trainingStats.hits ? trainingStats.total / trainingStats.hits : 0,
-          history: trainingStats.history.map(hit => ({ ...hit })) },
-      }),
-      addTrainingTarget: addTrainingTargetAtCrosshair,
-      removeTrainingTarget: removeAimedTrainingTarget,
-      clearTrainingTargets: () => clearTrainingTargets(true),
-      resetTrainingStats,
       impactFx: () => impactVfx.stats(),
       wardState: () => mapData?.wards?.stats() ?? null,
       enemyRoundFx: (start,end,weapon='ak') => emitEnemyRound(new THREE.Vector3(...start),new THREE.Vector3(...end),weapon),
@@ -9181,11 +7303,6 @@ async function init() {
       // 与 punchStep / switchStep 同性质：只碰小地图，不碰物理。定步长用例靠它推进。
       minimapStep: (dt) => { updateMinimap(dt); },
       minimapResize: (w, h, dpr) => { if (minimap) minimap.resize(w, h, dpr); },
-      zone13Presentation: () => zone13Presentation.state(),
-      zone13Victory: (winner = 'human') => zone13Presentation.showVictory(winner),
-      zone13InfectionFlash: () => zone13Presentation.flashInfection(),
-      zone13Events: () => mapCatalog.bio?.zone13Events?.state?.() || null,
-      forceZone13Event: (name) => mapCatalog.bio?.zone13Events?.trigger?.(name),
       // 纯判定探针：给一个**合成**的敌人位置，当场算可见性（不依赖场上真有这个敌人、
       // 也不吃 update() 那个 10Hz 节流）。返回 "fov" | "combat" | null。
       // 这是「小地图不是透视挂」那条的核心测点，用它可以精确摆位置与掩体。
@@ -9256,7 +7373,7 @@ async function init() {
       simulationStep: (dt) => {
         if (!loopPaused || !(dt > 0 && dt <= .05)) return;
         update(dt, dt);
-        if (!browseMatch() && !matchPaused) animateWeapon(dt);
+        if (!matchPaused) animateWeapon(dt);
       },
       scarLightView:()=>scarLightView,
       barrettView:()=>barrettView,
@@ -9649,24 +7766,6 @@ async function init() {
         headYaw: e.rig && e.rig.head ? e.rig.head.rotation.y : 0,
         traits: e.traits ? { ...e.traits } : null,
       })),
-      bioAI: () => bioMode ? {
-        director: { phase:bioMode.director.phase, intensity:bioMode.director.intensity,
-          timer:bioMode.director.timer, serial:bioMode.director.serial },
-        humans: bioMode.humans.filter(h => h.alive).map(h => ({ name:h.name,
-          hold:h.hold, role:h.role, intent:h.intent, lastThreatT:h.lastThreatT,
-          reloadT:h.reloadT, ammo:h.ammo, acquireT:h.acquireT, aimFocus:h.aimFocus,
-          combatGoal:h.combatGoal ? [...h.combatGoal] : null,
-          stuckFor:h.stuckFor, recoveryStage:h.recoveryStage,
-          x:h.group.position.x, z:h.group.position.z })),
-        zombies: bioMode.zombies.filter(z => !z.dead).map(z => ({ name:z.name,
-          target:z.pursuitKey?.name || (z.pursuitKey === player ? 'player' : null),
-          role:z.role, visible:z.visibleTarget, heard:z.heardTarget,
-          memory:z.pursuitMemory, commitT:z.commitT,
-          attackSlot:z.attackSlotIndex, stuckFor:z.stuckFor,
-          recoveryStage:z.recoveryStage,
-          action:z.active?.getClip()?.name || null, x:z.group.position.x,z:z.group.position.z })),
-        performance: bioMode.performanceStats(),
-      } : null,
       showScoreboard,
       scoreboard: () => ({
         visible: !scoreboardEl.classList.contains("hidden"),
@@ -10113,18 +8212,12 @@ async function init() {
       EYE,
     };
   }
-  if (VIEWMODEL_TUNER_ACTIVE && !browseMatch()) {
-    await prepareSelectedMap(selectedMapId);
-    viewport.style.visibility = 'visible';
-    gameStart();
-    mountViewmodelTuner();
-  }
-  if ((!VIEWMODEL_TUNER_ACTIVE || browseMatch()) && debugParams.get('debugAutoStart') === '1') {
-    await prepareSelectedMap(selectedMapId);
+  if (debugParams.get('debugAutoStart') === '1') {
+    await prepareMap();
     viewport.style.visibility = 'visible';
     // Local visual QA can inspect authored rooms without NPCs replacing the
     // requested camera pose during the loading-screen transition.
-    if (debugParams.get('debugNoEnemies') === '1' && tdmMatch()) enemyTarget = 0;
+    if (debugParams.get('debugNoEnemies') === '1') enemyTarget = 0;
     gameStart();
     // Visual QA can start at a specific authored prop without changing normal
     // spawn logic. Format: debugPlayer=x,y,z,yaw,pitch (angles in radians).
@@ -10139,28 +8232,18 @@ async function init() {
       setInterval(() => {
         const now = performance.now();
         const stats = window.__tactical?.renderStats?.();
-        if (stats) document.documentElement.dataset.lingyinMetrics = JSON.stringify({
+        if (stats) document.documentElement.dataset.ruinsMetrics = JSON.stringify({
           ...stats, fps: +(stats.frames * 1000 / (now - sampledAt)).toFixed(1),
         });
         sampledAt = now;
       }, 5000);
     }
-    // 只供本地画面回归：自动开局后的第二帧，按与 N 键完全相同的准心射线放一个靶；
-    // 可选的 debugTrainingHit 会再走一次真实 takeDamage，便于同时验收面板与不死分支。
-    if (trainingMatch() && debugParams.get('debugTrainingTarget') === '1') {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (!addTrainingTargetAtCrosshair()) return;
-        const debugDamage = Number(debugParams.get('debugTrainingHit'));
-        if (Number.isFinite(debugDamage) && debugDamage > 0)
-          trainingTargets[0]?.takeDamage(debugDamage, true);
-      }));
-    }
   }
   // 只在显式调试参数下生成固定结算页，供不同窗口尺寸做视觉回归；正常入口不会经过这里。
   const resultPreview = new URLSearchParams(location.search).get("resultPreview");
-  if (!browseMatch() && ["win", "lose", "draw"].includes(resultPreview)) {
+  if (["win", "lose", "draw"].includes(resultPreview)) {
     if (state !== "playing") {
-      await prepareSelectedMap(selectedMapId);
+      await prepareMap();
       viewport.style.visibility = 'visible';
       gameStart();
     }
@@ -10171,7 +8254,7 @@ async function init() {
   bootFinish();
   // 稳定的本地视觉验收入口：资源与首帧都完成后再触发，避免 3 秒阵亡计时被加载页吃掉。
   // 只在显式查询参数下生效；正式入口仍只能由真实伤害触发死亡。
-  if (debugParams.get('debugDeathPreview') === '1' && tdmMatch() && !dead) {
+  if (debugParams.get('debugDeathPreview') === '1' && !dead) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       const killer = enemyManager.enemies.find((enemy) => !enemy.dead);
       if (!killer) return;

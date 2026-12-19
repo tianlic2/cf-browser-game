@@ -5,7 +5,6 @@ const read = path => fs.readFileSync(new URL('../' + path, import.meta.url), 'ut
 const fox = read('scripts/fox_soldier.js');
 const main = read('scripts/main.js');
 const enemies = read('scripts/enemies.js');
-const bio = read('scripts/bio_mode.js');
 const source = new URL('../assets/local/fox_npc/', import.meta.url);
 
 assert.ok(fs.statSync(new URL('fox.fbx', source)).size > 1_000_000,
@@ -17,8 +16,6 @@ assert.match(main, /trackAsset\(loadFoxSoldier\(\)\)/,
   'source character loads before NPCs spawn');
 assert.match(enemies, /FoxSoldierRig as SoldierRig/,
   'team enemies and training targets use the same Fox rig');
-assert.match(bio, /new FoxSoldierRig\(enemyModel\('m4'\)\)/,
-  'bio mercenaries use the same Fox rig');
 assert.match(fox, /cloneSkinned\(source\.actor\)/,
   'each NPC has independent source bones while sharing mesh data');
 assert.doesNotMatch(fox, /loadClassicSoldier/,
@@ -42,8 +39,6 @@ assert.match(fox, /const move = airborne \? 'jump' : crouching[\s\S]*?'crouchrun
 for (const clip of ['jump', 'crouch_idle', 'crouchrun', 'crouch_reload_ak47',
   'crouch_reload_rifle'])
   assert.match(fox, new RegExp(`['\"]${clip}['\"]`), `Fox wires its native ${clip} clip`);
-assert.match(bio, /airborne: h\.airborne,[\s\S]*jumpPhase:[\s\S]*crouching:/,
-  'Zone 13 human jump physics drives the native jump pose and crouched reload');
 assert.match(enemies, /crouching: this\.reloadT > 0/,
   'team enemies use the authored crouched stance while reloading');
 assert.match(fox, /createFoxBreathingIdle\(clips\.get\('idle1'\)\)/,
@@ -58,7 +53,7 @@ assert.match(fox, /this\.hand\.getWorldPosition\(W\)/,
   'game weapon follows the source right hand');
 assert.match(fox, /this\.mixer\.stopAllAction\(\)/,
   'object-pool reset clears the preceding life’s actions');
-assert.doesNotMatch(main + enemies + bio, /loadClassicSoldier|ClassicSoldierRig/,
+assert.doesNotMatch(main + enemies, /loadClassicSoldier|ClassicSoldierRig/,
   'formal mode entry points no longer choose the old character');
 
 console.log('PASS: the approved source Fox mesh and motions drive all three human NPC modes.');

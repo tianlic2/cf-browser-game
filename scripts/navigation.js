@@ -1,4 +1,4 @@
-import { intersectsBrush, brushSupport, brushSupportIsExposed } from './brush_collision.js?v=zone13-collision-alignment-1';
+import { intersectsBrush, brushSupport, brushSupportIsExposed } from './brush_collision.js?v=ruins-1';
 
 // A shared flow field with separate nodes for stacked floors. A tunnel and the
 // deck above it must never become the same node merely because X/Z coincide.

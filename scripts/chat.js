@@ -48,7 +48,7 @@ export const CHAT_TUNING = {
 export const CHAT_LINES = {
   // ——— 玩家击杀了一名敌人，其余敌人对此的反应（{name} = 被打掉的那个队友）———
   kill: [
-    "{name} 又送了，你能不能看一眼小地图",
+    "{name} 倒了，注意侧面",
     "对面手感来了，别硬顶",
     "别单走，{name} 就是单走没的",
     "他枪法可以，都架稳一点",
@@ -176,6 +176,7 @@ export class Chat {
     this._typing = false;
     this._composing = false;
     this._lines = [];
+    this._history = [];
     this._deck = Object.create(null);
     this._queue = [];
     this._reply = null;
@@ -190,6 +191,10 @@ export class Chat {
     this._ok = !!(this._logEl && this._input && this._wrapEl);
     if (!this._ok) return;
 
+    this._historyEl = this._wrapEl.querySelector('#chatHistory');
+    this._countEl = this._wrapEl.querySelector('#chatCount');
+    this._clockEl = document.getElementById('roundTime');
+    this._input.addEventListener('input', () => this._updateCount());
     this._input.addEventListener("compositionstart", () => { this._composing = true; });
     this._input.addEventListener("compositionend", () => { this._composing = false; });
     this._setInputVisible(false);
@@ -215,6 +220,11 @@ export class Chat {
     if (e.isComposing || this._composing || e.keyCode === 229) return this._typing;
 
     if (this._typing) {
+      if (this._historyEl && (e.code === 'PageUp' || e.code === 'PageDown')) {
+        e.preventDefault();
+        this._historyEl.scrollTop += (e.code === 'PageUp' ? -1 : 1) * this._historyEl.clientHeight * .8;
+        return true;
+      }
       // Tab 不挡的话浏览器会把焦点挪出输入框
       if (e.code === "Tab") { e.preventDefault(); return true; }
       if (e.code === "Enter" || e.code === "NumpadEnter") {
@@ -261,6 +271,7 @@ export class Chat {
   _endInput() {
     if (!this._typing) return;
     this._typing = false;
+    this._composing = false;
     if (this._input) {
       this._input.value = "";
       try { this._input.blur(); } catch (err) { /* 同上 */ }
@@ -292,8 +303,25 @@ export class Chat {
     return t.slice(0, CHAT_TUNING.msgMax);
   }
 
+  _updateCount() {
+    if (!this._countEl) return;
+    const limit = this._input.maxLength, n = this._input.value.length;
+    this._countEl.textContent = n + ' / ' + limit;
+    this._countEl.classList.toggle('at-limit', n >= limit);
+  }
+
   _setInputVisible(v) {
     if (this._wrapEl) this._wrapEl.classList.toggle("hidden", !v);
+    if (v) {
+      this._updateCount();
+      this._renderHistory();
+    }
+  }
+
+  _renderHistory() {
+    if (!this._historyEl) return;
+    this._historyEl.replaceChildren(...this._history.map(line => this._message(line, true)));
+    this._historyEl.scrollTop = this._historyEl.scrollHeight;
   }
 
   // ---------------------------------------------------------------- 台词
@@ -317,23 +345,60 @@ export class Chat {
     this._queue.push({ cat, ctx: ctx || {}, pri });
   }
 
-  /** 直接说一句（不走队列）。测试与「系统播报」用。 */
-  push(speaker, text, kind = "enemy") {
-    if (!this._ok) return;
+  _message({speaker, text, kind, clock}, showClock) {
     const el = document.createElement("div");
     el.className = "chat-line " + kind;
+    if (showClock) {
+      const stamp = document.createElement('span');
+      stamp.className = 'chat-time';
+      stamp.textContent = clock;
+      el.appendChild(stamp);
+    }
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('viewBox', '0 0 48 40');
+    if (kind === 'system') {
+      const path = document.createElementNS(icon.namespaceURI, 'path');
+      path.setAttribute('d', 'M24 0 44 20 24 40 4 20Z M22 10V22H26V10Z M22 26V30H26V26Z');
+      path.setAttribute('fill-rule', 'evenodd');
+      icon.appendChild(path);
+    } else {
+      const crest = document.createElementNS(icon.namespaceURI, 'use');
+      crest.setAttribute('href', kind === 'me' ? '#allyCrest' : '#enemyCrest');
+      icon.appendChild(crest);
+    }
+    el.appendChild(icon);
     const nm = document.createElement("span");
     nm.className = "chat-name";
-    nm.textContent = String(speaker == null ? "" : speaker) + "：";
+    nm.textContent = speaker;
+    nm.dir = 'auto';
     const tx = document.createElement("span");
     tx.className = "chat-text";
-    tx.textContent = String(text == null ? "" : text); // 绝不 innerHTML
+    tx.textContent = text;
+    tx.dir = 'auto';
     el.appendChild(nm);
     el.appendChild(tx);
+    return el;
+  }
+
+  push(speaker, text, kind = "enemy") {
+    if (!this._ok) return;
+    const line = {speaker: String(speaker ?? ''), text: String(text ?? ''), kind,
+      clock: this._clockEl?.textContent || ''};
+    this._history.push(line);
+    if (this._history.length > CHAT_TUNING.maxLines) this._history.shift();
+    if (this._typing && this._historyEl) {
+      const log = this._historyEl;
+      const follow = log.scrollHeight - log.scrollTop - log.clientHeight < 2;
+      log.appendChild(this._message(line, true));
+      if (log.childElementCount > CHAT_TUNING.maxLines) log.firstElementChild.remove();
+      if (follow) log.scrollTop = log.scrollHeight;
+    }
+    const el = this._message(line, false);
     el.style.opacity = "0";
     this._logEl.appendChild(el);
 
-    this._lines.push({ speaker: String(speaker == null ? "" : speaker), text: String(text == null ? "" : text), kind, t: 0, el });
+    this._lines.push({ ...line, t: 0, el });
     while (this._lines.length > CHAT_TUNING.maxLines) {
       const old = this._lines.shift();
       if (old.el && old.el.parentNode) old.el.parentNode.removeChild(old.el);
@@ -347,6 +412,8 @@ export class Chat {
       if (L.el && L.el.parentNode) L.el.parentNode.removeChild(L.el);
     }
     this._lines.length = 0;
+    this._history.length = 0;
+    this._historyEl?.replaceChildren();
     this._queue.length = 0;
     this._reply = null;
     this._firstIdle = true;
@@ -411,7 +478,11 @@ export class Chat {
       const fadeIn = Math.min(1, L.t / 0.15);
       const left = life - L.t;
       const fadeOut = left >= 1.2 ? 1 : Math.max(0, left / 1.2);
-      L.el.style.opacity = (fadeIn * fadeOut).toFixed(3);
+      const opacity = (fadeIn * fadeOut).toFixed(3);
+      if (L.opacity !== opacity) {
+        L.el.style.opacity = opacity;
+        L.opacity = opacity;
+      }
     }
   }
 

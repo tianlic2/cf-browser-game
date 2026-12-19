@@ -22,7 +22,7 @@
     <link rel="preload" as="image" href="./assets/ui/field/ruins-dawn.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-fa3355ce0efe" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
-    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-724e03f9b4a1" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
     <script defer src="./scripts/operations.js?v=undertow-dc9fd2ead739"></script>
   </head>
   <body>
@@ -142,12 +142,12 @@
       </div>
       <!-- 顶部：团队竞技比分 + 回合倒计时（时间到按比分判胜负） -->
       <div class="match-strip">
-        <div class="rb-side rb-a"><svg class="rb-team" viewBox="0 0 48 40" role="img" aria-label="我方">
+        <div class="rb-side rb-a"><svg id="allyCrest" class="rb-team" viewBox="0 0 48 40" role="img" aria-label="我方">
           <path d="M1 4 18 9 24 3 30 9 47 4 40 14 30 17 24 28 18 17 8 14Z M7 18 17 21 24 32 31 21 41 18 35 28 24 38 13 28Z"/>
           <path d="M20 12 24 10 28 12 24 17Z" fill="#042438"/>
         </svg><b id="teamScoreVal">0</b></div>
         <div class="rb-clock"><time id="roundTime">10:00</time><small>目标 <span id="limitVal">40</span></small></div>
-        <div class="rb-side rb-b"><b id="enemyScoreVal">0</b><svg class="rb-team" viewBox="0 0 48 40" role="img" aria-label="敌方">
+        <div class="rb-side rb-b"><b id="enemyScoreVal">0</b><svg id="enemyCrest" class="rb-team" viewBox="0 0 48 40" role="img" aria-label="敌方">
           <path d="M3 1 17 10 24 6 31 10 45 1 40 18 31 23 34 15 24 19 14 15 17 23 8 18Z M8 22 19 27 24 21 29 27 40 22 34 33 24 39 14 33Z"/>
           <path d="M20 30 24 28 28 30 24 34Z" fill="#391317"/>
         </svg></div>
@@ -179,12 +179,20 @@
       <!-- 屏幕中心：受击方向指示 -->
       <div class="hitdir" id="hitdir"></div>
 
-      <!-- 左下：聊天（敌人按你的表现评论 + 回车发言，位置与 CF 一致） -->
-      <div class="chat" id="chat">
-        <div class="chat-log" id="chatLog"></div>
+      <div class="chat" id="chat" role="region" aria-label="战场通讯">
+        <div class="chat-log" id="chatLog" role="log" aria-label="对局消息"></div>
         <div class="chat-input hidden" id="chatInputWrap">
-          <span class="chat-tag">全部</span>
-          <input id="chatInput" type="text" maxlength="60" autocomplete="off" spellcheck="false" />
+          <div class="chat-head">
+            <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 7v6m5-10v14m5-17v20m5-16v12m5-9v6"/></svg>
+            战场通讯
+          </div>
+          <div class="chat-history" id="chatHistory" aria-label="最近消息"></div>
+          <div class="chat-compose">
+            <label class="chat-tag" for="chatInput">全部</label>
+            <input id="chatInput" aria-label="发送对局消息" placeholder="输入消息…" type="text" maxlength="60" autocomplete="off" spellcheck="false" />
+            <span class="chat-count" id="chatCount" aria-hidden="true">0 / 60</span>
+            <svg viewBox="0 0 20 16" aria-hidden="true"><path d="M18 1v9H3m5-5-5 5 5 5"/></svg>
+          </div>
         </div>
       </div>
 
@@ -555,6 +563,7 @@
       {
         "imports": {
           "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-d97848a8e6fc",
+          "./scripts/chat.js": "./scripts/chat.js?build=undertow-60f914effa1c",
           "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=undertow-c0b666062e12",
           "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=undertow-c0b666062e12",
           "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=undertow-597dd50f7483",
@@ -596,6 +605,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-f6584089dcb2"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-479681556520"></script>
   </body>
 </html>

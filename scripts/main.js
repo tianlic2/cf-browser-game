@@ -1646,6 +1646,16 @@ const chat = new Chat({
   },
 });
 
+// Pointer lock delivers the wheel to the game surface, even over the log.
+document.addEventListener('wheel', event => {
+  if (!chat.isTyping() || !locked || event.ctrlKey || !event.deltaY) return;
+  const history = document.getElementById('chatHistory');
+  if (!history) return;
+  const unit = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? history.clientHeight : 1;
+  history.scrollTop += event.deltaY * unit;
+  event.preventDefault();
+}, { passive: false });
+
 function initRoster() {
   roster = [];
   lobbyNpcNames = createNpcNamePool(ENEMY_MAX);

@@ -56,6 +56,20 @@ for(const [id,series] of Object.entries(paths)){
       apply(skin,rank,1.2,4,2);
       body.updateMatrixWorld(true);
       body.traverseVisible(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+      // Imperial side inlays stay below the original handle and slide.
+      // Check the moving attachments at full charge as well as the idle pose.
+      if(skin==='imperial'&&id!=='barrett'){
+        const m4=id==='cfv_m4a1',point=new T.Vector3();
+        active.traverseVisible(mesh=>{
+          if(!mesh.isMesh)return;
+          const p=mesh.geometry.attributes.position;
+          for(let i=0;i<p.count;i++){
+            point.fromBufferAttribute(p,i).applyMatrix4(mesh.matrixWorld);
+            const limit=m4?(-point.z>.155?.115:.159):.098;
+            assert.ok(point.y<=limit,id+' '+rank+' '+clip+' raised trim at '+point.y);
+          }
+        });
+      }
     }
     apply(skin,5,2,0,0);
     assert.ok(!active.visible&&!badge.visible);

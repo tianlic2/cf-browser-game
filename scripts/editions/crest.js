@@ -141,8 +141,8 @@ export function crest(view,id,style,lv,assembly,fit){
       ring(drive,j===0?light:gold,W+5+j*1.75,-j*H*.62,0,R-3.3,.74,3.52,1.27,.79,-.3);
     }
     if(final){
-      arch(rim,[[.63,-.39,.02],[.13,.91,.15],[-.91,1.51,.11],[-1.46,2.1,.01]],6,3);
-      arch(gem,[[.62,-.24,.01],[.12,.75,.09],[-.75,1.34,.05],[-1.33,1.81,.01]],8,2);
+      arch(rim,[[.63,-.39,.02],[.13,.78,.12],[-.57,.96,.09],[-1.24,.61,.01]],6,3);
+      arch(gem,[[.62,-.24,.01],[.12,.66,.07],[-.55,.85,.05],[-1.18,.59,.01]],8,2);
     }
   }else if(style==='solar'){
     wheel=new T.Group();pivot.add(wheel);
@@ -150,18 +150,18 @@ export function crest(view,id,style,lv,assembly,fit){
     if(final)for(let j=0;j<18;j++){
       const t=tau*j/18;
       const polar=(angle,r,w)=>[Math.cos(angle)*r,Math.sin(angle)*r,w];
-      chase(sun,j%2?gold:rim,W+3,[polar(t,18,1),polar(t+.18,34,5.2),polar(t+.23,j%2?55:71,.2)],3);
+      chase(sun,j%2?gold:rim,W+3,[polar(t,18,1),polar(t+.18,33,4.3),polar(t+.23,j%2?41:48,.4)],3);
     }
     sun.finish();
     for(const [i,R] of (final?[26,38,50]:[25,31]).entries())
       ring(drive,i===1?light:gold,W+5,0,0,R,i===1?1:2.5);
     for(const s of both)arch(rim,[[-1.17,.1*s,.01],[-.78,.48*s,.16],[-.19,.2*s,.09],[.68,.1*s,.01]],4);
   }else if(style==='imperial'){
-    for(let j=0;j<(final?5:3);j++){
-      const q=j*.29;
-      arch(j%2?gold:rim,[[.2,-.27,.02],[-.1,.11+q*.36,.23],[-.54+.28*q,.38+q,.16],[-1.22+.74*q,.14+1.54*q,.01]],3+j*1.5,2.4);
+    // Keep the scrollwork on the side of the slide, below the sight line.
+    for(const s of both){
+      arch(gold,[[-1.15,0,.01],[-.68,s*.27,.105],[-.29,s*.5,.09],[.24,s*.47,.06],[.71,0,.01]],3.2,1.7);
+      if(final)arch(rim,[[-.98,0,.01],[-.63,s*.13,.04],[-.36,s*.26,.06],[-.18,0,.01]],5,1);
     }
-    for(const s of both)arch(gold,[[-1,.1*s,.02],[-.31,-.38,.083],[.21,-.48,.05],[.73,.02,.01]],5+s*.4);
   }else if(style==='aurora'){
     const R=H*(final?1.39:1);
     ring(drive,rim,W+5,0,0,R,1.25);

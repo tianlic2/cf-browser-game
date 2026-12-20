@@ -5,7 +5,7 @@ import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 // height = Y. Keep the actual barrel exit (592,85) and both hand guides.
 // Static details share one draw per finish. Each moving carrier has a pivot.
 export const m4Forms={
-  imperial:'红宝石王冠与展开式白金羽翼',
+  imperial:'红宝石镶座与贴身金丝嵌纹',
   aurora:'星核与双层行星轨道',
   thunder:'分离式电磁双轨与脉冲线圈'
 };
@@ -59,34 +59,16 @@ export function m4Ultimate(view,skin,assembly){
   };
 
   function royal(){
-    // A fluted gold crown perched on the carry handle, with a garnet
-    // cabochon in a sunburst setting and ivory enamel along the comb.
-    side(wine,[-235,8,-232,98,-210,108,-110,101,-78,76,-110,56,-170,48],27,4);
+    // A continuous curved butt plate and recessed enamel cheek panel.
+    side(wine,[-251,-6,-251,103,-230,114,-117,109,-77,84,-86,38,-152,21,-212,-10,-240,-12],0,56);
     const scroll=(m,x,pts,d=3)=>chase(fixed,m,x,pts,d);
-    scroll(gold,30,[[-237,6,.2],[-231,82,6],[-211,107,8],[-152,109,5],[-82,86,.2]]);
-    scroll(ivory,31,[[-226,32,.3],[-208,74,6],[-168,91,8],[-95,79,.3]]);
-    scroll(gold,31,[[-222,18,.1],[-184,55,3],[-143,63,4],[-74,76,.3]]);
-    for(let i=0;i<5;i++){
-      const x=-211+17*i,y=63+5*i;
-      scroll(gold,34,[[x,y,.1],[x+7,y+14,3.6],[x+2,y+31-i*4,.1]],1.5);
-    }
-    stone(fixed,ruby,-160,81,35,12,9,4);
-    // A freestanding coronet. Separate swept arches leave real openings
-    // between the prongs, with a continuous circlet on the carry handle.
-    side(wine,[-19,138,-14,151,40,154,62,161,80,155,132,151,143,137],0,28);
-    scroll(gold,16,[[-21,143,1],[21,147,4],[62,152,6],[103,147,4],[145,143,1]],3);
-    scroll(ivory,16,[[-20,139,.3],[41,140,1.9],[75,141,2.1],[145,139,.4]],1.5);
-    for(const sign of both){
-      const mirrored=pts=>pts.map(([x,y,w])=>[62+sign*x,y,w]);
-      scroll(gold,15,mirrored([[0,155,3],[16,170,5],[10,190,4],[0,208,.35]]));
-      scroll(ivory,16,mirrored([[8,153,1],[28,165,4.5],[41,186,.4]]));
-      scroll(gold,15,mirrored([[20,150,.3],[44,157,4],[45,174,3],[41,186,.2]]));
-      scroll(gold,14,mirrored([[42,149,.5],[69,157,5],[85,178,.4]]));
-      scroll(gold,14,mirrored([[76,145,2],[75,160,3],[85,178,.4]]));
-      stone(fixed,ruby,62+sign*41,166,16,6,10,4);
-      for(let j=0;j<5;j++)stone(fixed,gleam,62+sign*(13+13*j),148-j,19,1.6,2.4,1.6);
-    }
-    stone(fixed,gold,62,176,16,11,24,7);stone(fixed,ruby,62,176,22,8.4,19,6);
+    scroll(gold,29,[[-245,-6,1],[-247,82,4],[-231,108,4],[-166,111,3],[-116,106,2],[-80,84,.2]]);
+    scroll(gold,29,[[-246,-6,.5],[-216,-5,3],[-150,26,3],[-90,43,2],[-82,72,.2]]);
+    scroll(ivory,29,[[-231,19,.2],[-203,55,3],[-158,69,3],[-95,78,.2]]);
+    scroll(gold,29,[[-228,89,.25],[-198,83,2],[-158,69,2.4],[-109,54,.2]]);
+    stone(fixed,ruby,-158,69,32,10,7,3);
+    // Inlay follows the sloping handle wall, clear of the sight and tunnel.
+    scroll(gold,16,[[8,151,.4],[40,150,1.6],[105,146,1.5],[134,144,.25]],1.1);
     disk(fixed,wine,66,74,26,30,7);
     hoop(fixed,gold,66,74,31,28,3.2);
     hoop(fixed,ivory,66,74,32,21,1.2);
@@ -99,50 +81,34 @@ export function m4Ultimate(view,skin,assembly){
       scroll(gold,27,[[66+sign*18,87,1],[66+sign*37,93,4],[66+sign*60,79,4],[66+sign*87,83,.2]]);
       scroll(wine,26,[[66+sign*19,54,.2],[66+sign*44,62,4],[66+sign*77,80,.3]]);
     }
-    side(wine,[165,89,197,61,306,55,360,77,343,107,224,112],33,5);
-    scroll(gold,37,[[161,85,.2],[214,64,5],[288,62,6],[355,85,.2]]);
-    scroll(ivory,38,[[174,97,.1],[204,83,5],[259,76,8],[321,84,.2]]);
-    for(let j=0;j<6;j++){
-      const a=194+j*18;
-      scroll(gold,39,[[a,69,.15],[a+12,79,3.1],[a+23,82,.3]],1.4);
-    }
-    const fans=[];
+    // A slim bezel on the handguard leaves the original top rail exposed.
+    side(wine,[170,83,194,65,306,62,351,78,347,99,312,106,212,106,183,99],33,5);
     for(const sign of both){
-      const fan=pivot('m4-seraph-fan',345,88,sign*41);
-      for(let j=0;j<6;j++){
-        const length=216-14*j,angle=.29+.174*j,offset=j*3;
-        const vein=(mat,x,pts,depth)=>chase(fan,mat,offset+x,
-          pts.map(([u,v,r])=>[-length*u*Math.cos(angle)+v*Math.sin(angle),length*u*Math.sin(angle)+v*Math.cos(angle),r]),depth,[sign]);
-        vein(gold,0,[[0,0,2],[.23,6,12],[.56,5,14],[.81,-1,8],[1,5,.14]],4.2);
-        vein(ivory,3.4,[[.08,2,.3],[.3,7,10],[.55,6,12.4],[.81,.5,5],[.98,4,.15]],3);
-        vein(gold,6.3,[[.05,1,.1],[.37,4,1.6],[.79,0,.9],[.93,2,.1]],1);
-        for(let i=0;i<3;i++){
-          const u=.24+i*.12;
-          vein(gold,6,[[u,4,.1],[u+.08,8,.85],[u+.17,13,.1]],.6);
-        }
-      }
-      fan.finish();fans.push({fan,sign});
+      const line=(metal,x,pts,d)=>scroll(metal,x,pts.map(([a,v,w])=>[a,85+sign*v,w]),d);
+      line(gold,36,[[172,0,.35],[205,17,2.3],[262,19,2],[319,16,2.2],[350,0,.35]],2);
+      line(ivory,36,[[187,0,.2],[212,9,1.1],[260,13,1.2],[302,10,1.1],[332,0,.2]],1.2);
+      line(gold,36,[[196,0,.15],[222,4,1.3],[252,0,.15]],1.1);
     }
-    disk(fixed,wine,343,88,46,23,17,32);
-    hoop(fixed,gold,343,88,56,21,2.7);
-    stone(fixed,ruby,343,88,56,17,21,8);
-    band(wine,422,550,20,23);band(gold,421,441,24,21,28);
-    for(let i=0;i<5;i++)band(i%2?gold:ivory,447+i*18,459+i*18,25,24,12);
-    band(gold,534,564,25,32,28);band(wine,564,570,31);band(gold,570,574,34);
-    scroll(gold,24,[[424,84,.2],[462,99,5],[506,94,7],[567,81,.15]]);
-    scroll(wine,25,[[447,77,.2],[485,86,4],[517,83,5],[550,71,.25]]);
+    disk(fixed,wine,284,85,36,16,4);
+    hoop(fixed,gold,284,85,38,15,1.8);
+    stone(fixed,ruby,284,85,39,11,11,3.6);
+    // Follow the barrel profile and keep the original muzzle slots open.
+    band(gold,408,418,17,15,32);
+    band(wine,418,435,14,12,32);
+    band(wine,507,534,12,13,32);
+    for(const a of [419,425,512,518])band(gold,a,a+3,15,15,32);
+    band(ivory,533,541,14,15,32);
+    band(gold,541,551,15,14,32);
     shoe(wine,[79,2,141,2,150,-89,120,-102,91,-99],18,3);
     shoe(gold,[84,-1,94,1,107,-74,120,-90,139,-70,134,0,141,-2,148,-78,120,-100,99,-84],21,3);
     hoop(mag,gold,116,-44,22,18,2,1.66);
     stone(mag,ruby,116,-44,23,12,24,5);
     for(const sign of both)chase(mag,ivory,24,[[116,-92,.2],[116+sign*18,-73,3],[116+sign*21,-46,.1]],1.5);
-    foot(gold,ivory);
+    shoe(wine,[79,-108,158,-91,167,-96,169,-114,98,-133,84,-130],0,41);
+    shoe(gold,[79,-108,158,-91,166,-95,165,-101,85,-119],22,2);
+    chase(mag,ivory,21,[[85,-122,.25],[100,-126,2.2],[146,-115,2],[166,-108,.3]],1.65);
     return (t,wake,kick,reload,draw)=>{
-      for(const {fan,sign} of fans){
-        fan.node.rotation.x=.085*wake+.047*kick-.12*reload-.19*draw;
-        fan.node.rotation.y=-sign*(.112-.035*wake);
-        fan.node.rotation.z=-sign*(.17+.16*wake+.09*kick+.13*reload);
-      }
+      gleam.emissiveIntensity=.35+.24*wake+.4*reload+.28*draw;
       ruby.emissiveIntensity=.14+.31*wake+.58*kick;
     };
   }

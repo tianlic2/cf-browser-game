@@ -703,3 +703,11 @@ export function createSleeve(left) {
     geo.attributes.position.needsUpdate=geo.attributes.normal.needsUpdate=true;
   }};
 }
+
+// Colour multipliers preserve the weave, brushed suede and stitched seams.
+export function collectionGloves(series){
+  const [cloth,suede,,thread]=handMaterials();
+  const swatch={ak:[0xde754d,0xdbac85,0xffbe68],cfv_m4a1:[0x62aeee,0x839ad4,0x80efff],
+    barrett:[0xefbc63,0xcc975c,0xffce7c],cfv_deagle:[0xb69ce8,0xaa8dc9,0xf4d4ff]}[series];
+  for(const [i,m] of [cloth,suede,thread].entries())m.color.setHex(swatch?.[i]??0xffffff);
+}

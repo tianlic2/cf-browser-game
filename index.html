@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
-    <link rel="stylesheet" href="./styles/workshop.css?v=undertow-fd3f6a62ef63" />
+    <link rel="stylesheet" href="./styles/workshop.css?v=undertow-d332c5a23c88" />
     <script defer src="./scripts/operations.js?v=undertow-db1b113c31a0"></script>
   </head>
   <body>
@@ -404,7 +404,7 @@
           <nav class="lobby-rail" id="lobbyTabs" role="tablist" aria-label="大厅导航">
             <button type="button" class="lobby-tab active" data-tab="play" role="tab" aria-selected="true">游戏大厅</button>
             <button type="button" class="lobby-tab" data-tab="storage" role="tab" aria-selected="false">我的仓库</button>
-            <button type="button" class="lobby-tab" id="openForge" aria-haspopup="dialog" data-symbol="edit">武器工坊</button>
+            <button type="button" class="lobby-tab" id="openForge" aria-haspopup="dialog" data-symbol="edit">军械库</button>
             <button type="button" class="lobby-tab" data-tab="manual" role="tab" aria-selected="false">作战手册</button>
             <button type="button" class="lobby-tab" data-tab="arsenal" role="tab" aria-selected="false">武器图鉴</button>
           </nav>
@@ -577,7 +577,7 @@
           "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-ed8a1151c100",
           "./scripts/editions/sweep.js": "./scripts/editions/sweep.js?build=undertow-37c49b3d1e01",
           "./scripts/editions/world.js": "./scripts/editions/world.js?build=undertow-0b3fec531678",
-          "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-e40b29bbe4b1",
+          "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-1f8189104d4f",
           "./scripts/enemy_model.js": "./scripts/enemy_model.js?build=undertow-92282143a823",
           "./scripts/enemy_outline.js?v=ruins-1": "./scripts/enemy_outline.js?v=ruins-1&build=undertow-0d523df7f768",
           "./scripts/fox_idle.js": "./scripts/fox_idle.js?build=undertow-d98918aebb87",
@@ -585,7 +585,7 @@
           "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=undertow-15a2afca8b6c",
           "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=undertow-15a2afca8b6c",
           "./scripts/impact_vfx.js?v=approach-1": "./scripts/impact_vfx.js?v=approach-1&build=undertow-e295257225af",
-          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-41f0bbf01232",
+          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-0b52d66ae6e5",
           "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
           "./scripts/navigation.js?v=ruins-1": "./scripts/navigation.js?v=ruins-1&build=undertow-233e29202c3c",
           "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-cb90619b80c6",
@@ -596,16 +596,19 @@
           "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=undertow-d5757fcb498e",
           "three": "./vendor/three/build/three.module.js",
           "three/addons/": "./vendor/three/examples/jsm/",
-          "./scripts/progression.js": "./scripts/progression.js?build=undertow-3391e5a44695",
+          "./scripts/progression.js": "./scripts/progression.js?build=undertow-bd34bf71c01e",
           "./scripts/evolution.js": "./scripts/evolution.js?build=undertow-3da374b343ef",
           "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-d396f989a3d2",
-          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-466b1736cf62",
+          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-33f39aec3f30",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-73b42b28d6c3",
           "./scripts/original_armory.js": "./scripts/original_armory.js?build=undertow-76496610cbd2",
           "./scripts/original_grain.js": "./scripts/original_grain.js?build=undertow-649bf0966e7a",
           "./scripts/original_forging.js": "./scripts/original_forging.js?build=undertow-0e1690d14e31",
-          "./scripts/field_gloves.js": "./scripts/field_gloves.js?build=undertow-848dbb482f69",
-          "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-44c5d880aec1"
+          "./scripts/field_gloves.js": "./scripts/field_gloves.js?build=undertow-1608ca38ac7f",
+          "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-44c5d880aec1",
+          "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-df2d8be95a03",
+          "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
+          "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-c68ca194d22d"
         }
       }
     </script>
@@ -621,6 +624,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-75401114b046"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-67681c9658a4"></script>
   </body>
 </html>

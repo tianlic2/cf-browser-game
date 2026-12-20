@@ -449,7 +449,7 @@ export class Lobby {
       const equipped=item.id===selected.id&&item.skin===selected.skin;
       const b=el('button',equipped?'inventory-item active':'inventory-item');b.type='button';
       b.dataset.weapon=item.id;b.dataset.skin=item.skin;b.disabled=!inventory.editable||!!lock||item.locked;
-      b.setAttribute('aria-pressed',String(equipped));b.append(picture(item),el('strong',null,item.name),el('small',null,item.locked?'主武器 Lv.5 解锁':lock?'背包未解锁':equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
+      b.setAttribute('aria-pressed',String(equipped));b.append(picture(item),el('strong',null,item.name),el('small',null,item.locked?'在军械库获取':lock?'背包未解锁':equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
       b.onclick=()=>{if(this._onEquip?.(this._storagePack,this._storageSlot,item.id,item.skin)){this._onUiSound?.('switch');this._renderPane('storage');}};
       grid.append(b);
     }

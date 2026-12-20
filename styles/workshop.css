@@ -1,68 +1,3 @@
-#forge {
-  --muted:#a5b6c3;--line:#c3dffa26;--orange:#ff7847;
-  width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;
-  margin:0;padding:0 clamp(16px,4vw,86px);overflow:auto;
-  color:#f4f8fb;background:linear-gradient(110deg,#06121af7,#111e2bef),url(../assets/ui/field/palace-lobby.webp) center/cover;
-  font:500 clamp(13px,1.04vw,19px)/1.5 system-ui,sans-serif;border:none;
-}
-#forge[open]{display:grid;grid-template-rows:auto minmax(510px,1fr) auto}
-#forge::backdrop{background:#030b12}
-#forge *{box-sizing:border-box}
-#forge :is(button,select){border:1px solid var(--line);color:inherit;background:#b6dfff08;font:inherit;padding:.48em .9em;cursor:pointer}
-#forge select{background:#142433}
-#forge button:not(:disabled):hover,#forge button[aria-pressed=true]{background:#deefff14;border-color:var(--accent);color:white}
-#forge button:disabled{cursor:not-allowed;color:#85939d}
-#forge button:focus-visible{outline:2px solid #ffb085;outline-offset:2px}
-#forge small,.fw-foot,#forge label{font-size:.87em;color:var(--muted)}
-.fw-top,.fw-foot,.fw-split,#fwActions,.fw-stage footer,#fwSeries{display:flex;align-items:center;gap:.6em}
-.fw-top{height:clamp(66px,10vh,115px);border-bottom:1px solid var(--line)}
-.fw-top h2{font-size:1.7em;letter-spacing:.05em;margin:0}
-.fw-top>span{font:600 .8em monospace;letter-spacing:.2em;color:var(--orange)}
-.fw-top label{margin-left:auto}
-#forge #fwClose{font:300 2em/1 system-ui;background:none;border:none;padding:.1em .2em;margin-left:.6em}
-.fw-layout{display:grid;grid-template-columns:clamp(138px,14vw,270px) minmax(0,1fr) clamp(229px,21vw,425px);grid-template-rows:minmax(0,1fr) clamp(90px,13vh,154px);gap:clamp(12px,2.4vh,30px) 1.6vw;padding:3vh 0 1.4vh}
-#fwList,#fwInfo{display:flex;flex-direction:column;gap:clamp(5px,1vh,15px);justify-content:center}
-#fwList>small{letter-spacing:.18em;padding-bottom:.6em}
-#forge #fwList button,#forge #fwPath button{position:relative;text-align:left;display:grid;gap:.42em;padding:.8em 1em}
-#fwList button b,#fwPath b{font-size:1.14em}
-#fwList button small,#fwPath small{font:600 .85em monospace;letter-spacing:.055em}
-#fwList button[aria-pressed=true]:before{content:'';position:absolute;width:3px;top:0;bottom:0;background:var(--accent)}
-#fwList i,#fwInfo i,#forgeRewards i{display:block;height:3px;background:linear-gradient(90deg,var(--tier,var(--accent)) var(--fill),#b2d7f62e var(--fill))}
-.fw-stage{isolation:isolate;overflow:hidden;position:relative;background:radial-gradient(ellipse at 52% 48%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 68%);border-block:1px solid var(--line)}
-.fw-stage:before{position:absolute;inset:0;content:'';background-image:linear-gradient(#dfecff0e 1px,transparent 1px),linear-gradient(90deg,#dfecff0e 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(#000,transparent 83%);z-index:-1}
-.fw-stage:after{content:'';position:absolute;z-index:-1;left:15%;right:15%;top:76%;height:7%;background:#02070b9c;border-radius:50%;filter:blur(14px)}
-#fwCanvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;z-index:0}
-#fwCanvas:active{cursor:grabbing}
-#fwSeries,.fw-stage footer,#fwReset{position:absolute;z-index:1}
-#fwSeries,#fwReset{top:1.1em}
-#fwReset{right:0}
-.fw-stage footer{bottom:1em;width:100%;justify-content:space-between;flex-wrap:wrap}
-#forge .fw-stage button{font-size:.91em;background:#0d1928ad}
-#forge .fw-stage button[aria-pressed=true]{color:var(--accent);background:#192939}
-#fwInfo{padding:1.55vw;background:linear-gradient(135deg,#24364494,#101d2966);border-left:1px solid var(--line);gap:clamp(4px,.95vh,14px)}
-#fwInfo>small{color:var(--accent);font-weight:700;letter-spacing:.12em}
-#fwInfo h1{margin:0;font-size:2.05em;line-height:1.24}
-#fwInfo p{margin:0 0 .4em;color:#c3d3de;font-size:.94em}
-.fw-split,.fw-foot{justify-content:space-between}
-.fw-split span{font:500 .9em monospace}
-#fwInfo i{margin:0 0 .8em}
-.fw-stat{display:grid;grid-template-columns:1fr .66fr .7fr;align-items:center}
-.fw-stat b,.fw-stat span{text-align:right;font:600 1em monospace}
-.fw-stat span{color:#7bdcc2;font-size:.9em}
-#forge #fwEquip{margin-top:.65em;font-weight:750;background:var(--orange);color:#101921;padding:.7em}
-#forge #fwEquip:disabled{background:#273643;color:#b4c1cc}
-#fwInfo label{text-align:center;cursor:pointer}
-#forge input{accent-color:var(--orange);vertical-align:middle}
-#fwPath{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,1fr);gap:.64vw}
-#forge #fwPath button{border-top:2px solid var(--tier);background:linear-gradient(130deg,color-mix(in srgb,var(--tier) 9%,transparent),transparent);align-content:center}
-#forge #fwPath button[aria-pressed=true]{outline:1px solid var(--tier);outline-offset:-1px;background:color-mix(in srgb,var(--tier) 16%,transparent)}
-#fwPath small{color:var(--tier)}
-#fwPath span{font-size:.8em;color:#bbcbd6}
-.fw-foot{padding:1vh 0 2vh}
-#fwGuide{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(560px,92vw);z-index:5;background:#102030;padding:2em;box-shadow:0 0 0 100vmax #02070bd9;border:1px solid var(--line);max-height:90vh;overflow:auto}
-#fwGuide button{float:right}
-#fwGuide h2{margin-top:0}
-#fwGuide p{line-height:1.8;color:#d3e4ed}
 #menu .forge-locked,#backpack .forge-locked{position:relative;color:#9bafbf;opacity:.72}
 .forge-locked:after{content:'';position:absolute;right:2px;top:6px;width:7px;height:6px;background:#c7ac76;border-radius:1px}
 .forge-locked:before{content:'';position:absolute;right:3px;top:2px;width:5px;height:6px;border:1px solid #c7ac76;border-radius:4px}
@@ -80,8 +15,156 @@
 #forgeRewards img{width:100%;height:76px;object-fit:contain;animation:forge-in .8s ease-out}
 #scope.sun-scope .sc-housing{outline:2px solid #ffd782;filter:drop-shadow(0 0 6px #f89535)}
 @keyframes forge-in{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
-@media(max-width:1160px){#menu.ops #lobbyTabs{gap:1.4vw}#menu.ops .lobby-top{gap:2vw}.fw-stage footer small,.fw-top>span{display:none}}
-@media(max-width:920px),(max-height:680px){#forge{font-size:12px;padding-inline:12px}.fw-layout{gap:8px;padding-top:10px;grid-template-columns:123px minmax(320px,1fr) 197px}#forge #fwPath button{padding:.42em}#fwActions{gap:3px}#forge .fw-stage button{padding:.52em}.fw-foot{padding-bottom:5px}#fwInfo{padding:10px}.fw-top{height:48px}#forge[open]{grid-template-rows:auto minmax(447px,1fr) auto}}
-
 #menu .inventory-item:disabled:not(.active) > small{visibility:visible;color:#d7ba83}
 #menu .inventory-item:disabled:not(.active){opacity:.83}
+#forge{
+  --line:#cee5f12b;--muted:#b0bec7;--pad:4.25vw;--head:clamp(64px,10vh,96px);
+  padding:0;margin:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;
+  font:500 clamp(13px,1.08vw,19px)/1.45 Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:#080f15 url(../assets/ui/field/armory-hangar.webp) center/cover;
+  color:#f4f6f6;overflow:hidden;isolation:isolate;user-select:none
+}
+#forge::backdrop{background:#061017}
+#forge *{box-sizing:border-box}
+#forge [hidden]{display:none!important}
+#forge::before,#vaGlow{content:'';position:absolute;inset:0;pointer-events:none}
+#forge::before{background:linear-gradient(90deg,#050c13ed,#07101a88 22%,transparent 46%,transparent 64%,#050b11c9),linear-gradient(#06111ba1,transparent 31%,transparent 60%,#020810f7 99%)}
+#forge:not([data-page=home],[data-page=reveal])::before{background:linear-gradient(90deg,#04101bf0,#091626aa,#08101bef);backdrop-filter:blur(6px)}
+#forge :is(button,select){font:inherit;color:inherit;background:#0e1b26bf;border:1px solid var(--line);border-radius:0;cursor:pointer;box-shadow:none;padding:.72em 1.2em;transition:color .2s,border-color .18s,background-color .2s,filter .2s}
+#forge button:not(:disabled):hover,#forge button:focus-visible{border-color:var(--accent);color:white;filter:brightness(1.18)}
+#forge button:active:not(:disabled){translate:0 1px}
+#forge button:disabled{cursor:not-allowed;opacity:.54}
+#forge small{font-size:.83em;color:var(--muted);letter-spacing:.045em}
+#forge h1,#forge h2,#forge h3,#forge h4,#forge p{margin:0}
+#forge h1{font:bold clamp(32px,3.65vw,72px)/1.3 Arial,"PingFang SC",sans-serif;letter-spacing:.045em}
+#forge svg{width:1.36em;height:1.36em;vertical-align:middle;flex-shrink:0}
+.va-head,.va-head nav,#vaBank,#vaBank span,.va-wish button,.va-dock,.va-pay>div,.va-book header,.va-results header,.va-results footer,#fwActions,.va-stats,.va-card>div{display:flex;align-items:center}
+.va-head{position:relative;height:var(--head);z-index:4;gap:1.2vw;background:linear-gradient(180deg,#050b12e8,#09101777);padding:0 var(--pad);border-bottom:1px solid var(--line)}
+.va-head h2{font-size:1.56em;letter-spacing:.075em;white-space:nowrap}
+.va-head em,.va-hero i{display:inline-block;transform:skew(-24deg);background:var(--accent);width:.18em;height:.9em;box-shadow:.29em 0 var(--accent),.58em 0 var(--accent);margin-right:1em;vertical-align:-.05em}
+.va-head nav{align-self:stretch;margin-left:2vw;gap:2vw}
+#forge .va-head button,#forge .va-text{background:none;border:0;padding:0;color:#b6c2cc;white-space:nowrap}
+#forge .va-head nav button{position:relative;height:100%;font-size:1.08em}
+#forge .va-head nav [aria-pressed=true]{color:white;font-weight:700}
+.va-head nav [aria-pressed=true]:after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--accent);box-shadow:0 -4px 22px var(--accent)}
+#vaBank{margin-left:auto;gap:1.35vw}
+#vaBank span{gap:.38em;font-size:1.06em;font-weight:bold;font-variant-numeric:tabular-nums}
+#vaBank span:first-child svg,.va-buy svg{color:#ffc66e}
+#vaBank span:nth-child(2) svg{color:#ff8c99}
+#vaBank span:last-child svg{color:#85efff}
+#vaBank small{font-weight:400}
+#forge #fwClose,#forge #vaDismiss{font:300 2em/1 Arial;padding:0 .16em}
+#forge #vaSettings{border-left:1px solid var(--line);padding-left:1.4vw}
+#vaMain{position:absolute;inset:var(--head) 0 0;z-index:2;pointer-events:none}
+#vaMain :is(button,select,.va-book,.va-results,#fwInfo){pointer-events:auto}
+.va-hero,.va-wish,.va-dock,.va-choose,.va-inspect,#fwInfo,#fwActions{position:absolute}
+.va-hero{left:var(--pad);top:10%}
+#forge .va-hero>small,.va-inspect>small:first-of-type,#fwInfo>small,.va-caption small,.va-seq{font:600 .84em/1.6 ui-monospace,monospace;color:var(--accent);letter-spacing:.17em}
+.va-hero h1{margin:.15em 0 .58em!important}
+.va-hero i{font-size:.35em;margin-left:.58em;vertical-align:.02em}
+.va-hero nav{width:clamp(200px,19vw,364px);display:grid;gap:clamp(5px,1.03vh,15px)}
+#forge [data-pool]{display:flex;gap:1em;text-align:left;align-items:center;padding:clamp(10px,1.9vh,25px) 1.24em;border:0;border-left:3px solid transparent;background:linear-gradient(90deg,#4152614f,transparent);font-weight:700;font-size:1.13em}
+#forge [data-pool] small{display:block;font-size:.76em;font-weight:500;margin-top:.25em}
+#forge [data-pool] svg{width:1.7em;height:1.7em;color:#bdcbd3}
+#forge [data-pool][aria-pressed=true]{border-color:var(--accent);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 27%,#101419c9),transparent)}
+#forge [data-pool][aria-pressed=true] svg,#forge [data-pool][aria-pressed=true] span,#forge button:not([data-pool])[aria-pressed=true]:not(.va-head button){color:var(--accent);border-color:var(--accent)}
+#forge .va-text{margin-top:1.5em;border-bottom:1px solid var(--line);padding-bottom:.18em}
+.va-wish{top:10.5%;right:var(--pad);text-align:right}
+#forge .va-wish button{margin:.64em 0 .5em auto;gap:.7em;background:linear-gradient(90deg,transparent,#4816279e);border:0;border-right:2px solid #ff7485;color:#ffccd1}
+.va-wish p{font-size:.86em;color:#b7c1c9}
+.va-choose{top:7%;inset-inline:26%;display:flex;justify-content:center;gap:4px}
+#forge .va-choose button{padding:.6em 1em;background:#07131bd6}
+.va-dock{left:var(--pad);right:var(--pad);bottom:6.7%;justify-content:space-between;border-top:1px solid var(--line);padding-top:2.6vh;align-items:end}
+.va-pity h3{font-size:1.23em;font-weight:500;margin:.22em 0 .48em!important}
+.va-pity b,.va-results footer b{color:#ffab7b;font:700 1.5em Arial}
+.va-pity i,#fwInfo i{display:block;background:linear-gradient(90deg,var(--accent) var(--fill),#d6edff38 var(--fill));height:3px}
+.va-pay{text-align:right}
+.va-pay>div{justify-content:end;gap:.68em;margin-top:.66em}
+#forge .va-buy,#forge #fwEquip{min-width:clamp(175px,17vw,340px);display:flex;align-items:center;justify-content:space-between;gap:1em;background:#1e313feb;border-color:#9ab2bd8c;color:#f3f6f7;padding:1.12em 1.45em;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%)}
+#forge .va-buy b{font:750 1.28em/1.22 Arial,"PingFang SC",sans-serif;color:inherit}
+#forge .va-gold,#forge #fwEquip{background:linear-gradient(110deg,#ffce83,#ffa844);color:#19150e;border:1px solid #ffe1a8}
+#forge .va-gold svg{color:inherit}
+#forge .va-buy span{display:flex;align-items:center;gap:.33em;white-space:nowrap;font-weight:600;font-size:.92em}
+#forge .va-buy:disabled,#forge #fwEquip:disabled{background:#1c272f;color:#afbdc7;border-color:#657683}
+#vaHangar{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#forge[data-page=reveal] .va-head{visibility:hidden}
+#forge[data-page=reveal] #vaMain{top:0}
+#forge.legend:before{animation:va-black 2.6s both}
+#vaGlow{opacity:0;background:radial-gradient(ellipse,var(--accent),transparent 63%);mix-blend-mode:screen}
+#forge.rising #vaGlow{animation:va-blast 1.48s ease-out both}
+#fwCanvas{position:absolute;left:20%;top:18%;width:51%;height:61%;cursor:grab;touch-action:none;z-index:1}
+#forge[data-page=reveal] #fwCanvas{left:17%;top:14%;width:66%;height:57%;animation:va-lift 1.12s cubic-bezier(.21,.85,.23,1) both}
+.va-seq,#vaSkip,#vaNext,.va-caption{position:absolute}
+.va-seq{left:var(--pad);top:6%}
+#vaSkip{right:var(--pad);top:5.5%}
+#vaNext{right:var(--pad);bottom:6%}
+.va-caption{bottom:9%;text-align:center;left:15%;right:15%;opacity:0}
+#forge.rising .va-caption{animation:va-arrive .47s .27s both}
+.va-caption h1{text-shadow:0 4px 15px #000}
+.va-book,.va-results{height:100%;overflow:auto;padding:3vh var(--pad) 5vh;scrollbar-color:#667580 #10191d}
+.va-book header,.va-results header,.va-results footer{gap:2em;align-items:baseline}
+.va-book nav{display:flex;gap:.6em;margin:1.7em 0}
+.va-book header span,.va-results header span,.va-results footer span{color:var(--muted)}
+.va-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.12vw}
+.va-results{display:flex;flex-direction:column;justify-content:center;gap:3.8vh}
+.va-results footer{justify-content:space-between;align-items:center}
+.va-results .solo{width:min(41vh,40vw);grid-template-columns:1fr;align-self:center}
+#forge .va-card{position:relative;text-align:left;overflow:hidden;display:flex;flex-direction:column;padding:1.1em;isolation:isolate;min-height:152px;height:clamp(160px,26vh,23vw);background:radial-gradient(ellipse at 50% 51%,color-mix(in srgb,var(--t) 26%,transparent),transparent 73%),linear-gradient(145deg,#1c2a36,#0b141e);border:1px solid color-mix(in srgb,var(--t) 37%,transparent);border-bottom:3px solid var(--t);animation:va-arrive .42s calc(var(--i)*.061s) backwards}
+#forge .solo .va-card{height:40vh}
+.va-card:before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(117deg,transparent 0 10px,#cfe7ff0b 11px 12px);mask-image:linear-gradient(transparent,#000,transparent)}
+#forge .va-card:hover{border-color:var(--t);box-shadow:0 0 23px color-mix(in srgb,var(--t) 18%,transparent)}
+.va-card>div,.va-stats{justify-content:space-between}
+.va-card img{width:100%;height:0;flex:1;object-fit:contain;filter:brightness(1.43) drop-shadow(0 10px 6px #020509e3);transform:rotate(-13deg);transition:transform .28s}
+.va-card:hover img{transform:rotate(-7deg) scale(1.1)}
+.va-card.va-locked img{filter:brightness(.06) opacity(.66)}
+#forge .va-card small,.va-card strong{color:var(--t);font-size:.84em;letter-spacing:.08em}
+.va-card>span{color:#bdc7cc;font:600 .79em Arial;letter-spacing:.09em}
+.va-card>b{font-size:1.24em}
+.va-inspect{top:9%;left:var(--pad);width:16%;display:grid;gap:1.22em}
+.va-inspect p{font-size:1.33em;color:var(--accent)}
+.va-inspect h4{line-height:1.8;font-weight:500}
+#vaBack{justify-self:start}
+#fwInfo{top:7%;right:var(--pad);width:24%;min-width:238px;padding:1.7em;display:grid;gap:1.05vh;background:linear-gradient(130deg,#243543be,#0b1722c9);border:1px solid var(--line);max-height:89%;overflow:auto}
+#fwInfo p,.va-level{color:#acbbc4;font-size:.91em}
+#fwInfo .done{color:var(--accent)}
+.va-stats{margin:.38em 0;font-size:.93em}
+.va-stats b{color:var(--accent)}
+#forge #fwEquip{justify-content:center;width:100%;padding:.86em;min-width:0;font-weight:700}
+#fwActions{bottom:10%;left:20%;width:49%;justify-content:center;gap:5px;flex-wrap:wrap}
+#forge #fwActions button{padding:.68em 1em}
+#fwStatus{position:absolute;z-index:8;bottom:4vh;left:50%;translate:-50% 0;background:#07131bf2;box-shadow:0 5px 30px #0007;border-left:3px solid var(--accent);padding:1em 2em;pointer-events:none}
+#vaPanel{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:#02070bc9;backdrop-filter:blur(8px)}
+#vaPanel section{padding:2.5em;position:relative;width:min(600px,89vw);max-height:85vh;overflow:auto;background:linear-gradient(130deg,#1a2b39,#0b1722);border:1px solid #bccedd42;border-top:2px solid var(--accent)}
+#forge #vaDismiss{position:absolute;right:1em;top:.72em}
+#vaPanel p{margin:1.25em 0;color:#cbd5e0;line-height:1.75}
+.va-options{display:grid;grid-template-columns:1fr 1fr;gap:.65em;margin-bottom:1em}
+@keyframes va-arrive{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes va-lift{from{opacity:0;transform:translateY(46%) scale(.42)}to{opacity:1;transform:none}}
+@keyframes va-blast{0%{opacity:.98}55%{opacity:.53}100%{opacity:.23}}
+@keyframes va-black{0%,100%{background:#0002}29%,74%{background:#05030fe6}42%,61%{background:#6a0718ba}}
+@media(max-width:1070px),(max-height:650px){
+ #forge{--pad:3vw;--head:55px;font-size:12px}
+ #forge #vaBank small{display:none}
+ .va-hero,.va-wish{top:6%}
+ #forge [data-pool]{padding:.73em 1em}
+ .va-hero nav{width:185px}
+ #fwInfo{padding:1em;top:4%;gap:5px;max-height:94%}
+ #forge .va-results{justify-content:safe center;gap:2vh}
+ #forge .va-card{padding:.8em;min-height:132px;height:24vh}
+ #forge .va-choose button{padding:.56em}
+}
+@media(max-width:800px),(max-height:520px){
+ #forge{overflow:auto}
+ #vaMain{min-width:750px;min-height:460px}
+ .va-head{min-width:750px}
+}
+@media(prefers-reduced-motion:reduce){#forge *{animation:none!important;transition:none!important}}
+
+
+#forge .va-buy>span{color:inherit}
+#forge .va-card>div{width:100%}
+
+#forge .va-title{margin:-.6em 0 1em;color:#ffcd83}
+#killIcon .va-badge{display:block;position:absolute;top:98%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffdc92;letter-spacing:.09em;font:700 13px Arial,sans-serif;text-shadow:0 2px 4px black}
+
+#vaRare{position:absolute;right:var(--pad);top:calc(5.5% + 4.2em);color:#ffd292!important}

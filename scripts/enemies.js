@@ -238,6 +238,7 @@ export class Enemy {
     // sp 变 NaN → moveBy(NaN,NaN)；而 NaN 的所有比较都是 false，
     // blockedAt() 会**判成「哪儿都没被挡」**（假阴性），于是 NaN 一路写进 group.position，
     // 敌人从此既不可见也不再移动。moveBy 顶部那条 Number.isFinite 兜底拦的就是这一步。
+    this.chill=0;
     this.speed = (ENEMY_RUN_MIN + Math.random() * ENEMY_RUN_SPAN) * ENEMY_TUNING.speed;
     this.routeSerial = Math.floor(R(10) * 7);
     this.travelRunT = TRAVEL_RUN_MIN + R(11) * TRAVEL_RUN_SPAN;
@@ -559,7 +560,8 @@ export class Enemy {
     // Combat sidesteps still face the opponent instead of turning sideways.
     const turnError = Math.abs(angleDelta(targetRot, this.group.rotation.y));
     const cornerPace = !canSee && !this.airborne ? .28 + .72 * Math.max(0, Math.cos(turnError)) : 1;
-    const sp = this.speed * (blind ? 0.4 : 1) * pace * cornerPace;
+    this.chill=Math.max(0,this.chill-dt);
+    const sp = this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
     const tx = wl > 1e-4 ? (wx / wl) * sp : 0;
     const tz = wl > 1e-4 ? (wz / wl) * sp : 0;
     this.vel.x += (tx - this.vel.x) * k(MOVE_ACCEL);

@@ -1,11 +1,12 @@
-import {m4Forms} from './editions/m4_ultimate.js';
+import {hangar} from './vault_stage.js';
+import {score} from './vault_audio.js';
 import * as T from 'three';
 import {createOriginalView} from './original_armory.js';
 import {makeFinish} from './editions/atelier.js';
 import {publicEditions} from './editions/public.js?v=atelier-1';
 import {evolutionRig,theme,hue,evolutionMotion} from './evolution.js';
-import {cue} from './evolution_effects.js';
-import {weapons,ids,thresholds,grades,colors,title,stats,packFor,stages} from './progression.js';
+import {cue,bursts} from './evolution_effects.js';
+import {weapons,ids,grades,colors,title,stats,packFor,stages,cards,catalog,form,combat,goal,welcomeDraws} from './progression.js';
 
 const el=id=>document.getElementById(id);
 const models=new Map();
@@ -24,63 +25,28 @@ export function displayModel(id,skin,lv){
 }
 let timer;
 export function notifyProgress(event,progress,stage,sfx){
-  const {id,before,after}=event;
-  const upgrade=before<after,wake=stage&&event.changed;
-  if(!upgrade&&!wake&&progress.saved)return;
+  const {id,core,c}=event,wake=stage&&event.changed;
+  if(!core&&!wake&&progress.saved)return;
   const node=el('forgeToast');
-  node.style.setProperty('--tier',colors[after-1]);
-  const change=stats(id,after).mag-stats(id,before).mag;
-  const name=weapons[id].name;
-  const prize=after===5&&id!=='cfv_deagle'?Object.values(weapons[id].paths).map(p=>p[0]).join(' · '):grades[after-1];
-  node.innerHTML=upgrade?'<small>武器升级　/　'+name+'</small><b>LV.'+before+'　→　LV.'+after+'</b><span>'+prize+(change?'　弹匣 +'+change:'')+'　复活后生效</span>':
-    wake?'<small>'+name+'　/　连杀阶段 0'+stage+'</small><b>'+stages[stage]+'</b>':'';
-  if(!progress.saved)node.innerHTML+='<span>未能写入本机，请在工坊导出存档</span>';
+  node.style.setProperty('--tier',colors[c?.tier-1]||colors[0]);
+  node.innerHTML=core?'<small>'+weapons[id].name+' · '+c.name+'</small><b>觉醒核心 +1</b>':
+    wake?'<small>连杀阶段 0'+stage+'</small><b>'+stages[stage]+'</b>':'';
+  if(!progress.saved)node.innerHTML+='<span>未能写入本机，请在军械库导出存档</span>';
   node.hidden=false;node.getAnimations().forEach(a=>{a.cancel();a.play()});
   clearTimeout(timer);timer=setTimeout(()=>node.hidden=true,2550);
-  cue(sfx,'imperial',upgrade?'upgrade':'wake');
+  cue(sfx,'imperial',core?'upgrade':'wake');
 }
 
-const track=(lv,xp)=>lv===7?100:100*(xp-thresholds[lv-1])/(thresholds[lv]-thresholds[lv-1]);
-const textXP=(lv,xp)=>lv===7?'已满级':xp.toLocaleString()+' / '+thresholds[lv].toLocaleString()+' XP';
-export function showRewards(rows,sfx,image){
+export function showRewards(rows,sfx){
   const box=el('forgeRewards');
   box.hidden=!rows.length;
-  const wins=rows.filter(r=>r.after>r.before);
-  box.innerHTML='<header>武器经验 <small>含完赛与胜利奖励</small></header>'+rows.map(({id,before,after,xp,earned})=>
-    '<div style="--tier:'+colors[after-1]+'"><b>'+weapons[id].name+'　'+(before<after?'Lv.'+before+' → ':'')+'Lv.'+after+'</b><strong>+'+earned+' XP</strong><i style="--fill:'+track(after,xp)+'%"></i></div>').join('');
-  if(wins.length)cue(sfx,'imperial','upgrade');
-  for(const {id,before,after} of wins){
-    const w=weapons[id],names=[];
-    for(let lv=before+1;lv<=after;lv++){
-      if(lv<5)names.push(w.names[lv-1]);
-      else if(id!=='cfv_deagle')names.push(...Object.values(w.paths).map(p=>p[lv-5]));
-      else names.push(grades[lv-1]+'属性');
-    }
-    const prize=names.join(' · ');
-    const line=document.createElement('p');
-    line.textContent=w.name+'　解锁 '+prize;box.append(line);
-    if(after>=5&&id!=='cfv_deagle'){
-      const hero=document.createElement('img');
-      const skin=Object.keys(w.paths)[0];
-      try{hero.src=image(id,skin,after)}catch{hero.src='./assets/edition-cards/'+id+'-'+skin+'.webp'}
-      hero.alt=w.name+' · '+prize;box.append(hero);
-    }
-  }
+  if(!rows.length)return;
+  box.innerHTML='<header>本局军械币 <strong>＋'+rows.cash+'</strong></header>'+
+    '<p>完赛 +300　击杀与连杀 +'+rows.combat+(rows.win?'　胜利 +200　MVP +200':'')+'</p>'+
+    rows.map(r=>'<div><b>'+weapons[r.id].name+'</b><strong>熟练度 +'+r.earned+'</strong></div>').join('');
+  cue(sfx,'imperial','upgrade');
 }
 
-const descriptions={
-  eclipse:['暗紫能量沿枪身流动','黑曜装甲与悬浮晶片','暗影翼展开，核心聚变'],
-  imperial:['金属浮雕与皇家纹章','绯红珐琅与金色层甲','象牙白金翼与裁决光束'],
-  solar:['黄金雕纹与日轮','黑金镜筒与赤铜装甲','日冕镜环与金色散热翼'],
-  aurora:['晶体折射与流动极光','紫色星云与旋转核心','碧色星海与悬浮晶翼'],
-  thunder:['动态电弧与雷击','琥珀装甲与电磁线圈','白银装甲与闪电双叉']
-};
-const early={
-  ak:['原木枪托与钢制机匣','蓝黑钢与拉丝护木','赤焰流纹与金色镶边','紫色光路与装甲护套'],
-  cfv_m4a1:['导轨护木、提把与垂直前握把','钛金机匣与黑色散热槽','雪峰分色与冰蓝镶边','青色脉冲与分段护轨'],
-  barrett:['镂空枪托、长枪管与双脚架','军绿机匣与加固镜箍','荒漠迷彩与黄铜护套','熔岩光路与散热装甲'],
-  cfv_deagle:['拉丝不锈钢套筒与防滑握把','冷铬抛光与短护板','赤铜鳞纹与铜色底座','星火光路与加长护板']
-};
 const sizes={ak:.9,cfv_m4a1:.835,barrett:1.39,cfv_deagle:.267};
 const labels=['开火','换弹','出枪','击杀','觉醒'];
 // A small HDR light tent for the rotating model only. Three filters the
@@ -106,13 +72,13 @@ function studioReflection(){
   tex.needsUpdate=true;
   return tex;
 }
-function studio(canvas,sfx){
+function studio(canvas,sfx,tent){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setClearColor(0,0);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
   const fxScene=new T.Scene(),fxCamera=new T.PerspectiveCamera(32,1,.01,40);
-  const effects=publicEditions(fxScene,sfx),pivot=new T.Group(),views=new Map();
-  const tent=studioReflection();
+  const sparks=bursts(fxScene),effects=publicEditions(fxScene,sfx),pivot=new T.Group(),views=new Map();
+
   scene.add(pivot,new T.HemisphereLight(0xf3f8ff,0xb5a794,1.92));
   for(const [x,y,z,power,color] of [[4,3,-2,3.2,0xfff6de],[-3,1,3,4.8,0x89cfff],[1,-2,2,1.2,0xacc6ff]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
@@ -120,6 +86,7 @@ function studio(canvas,sfx){
   camera.position.set(4,.25,0);camera.lookAt(0,0,0);fxCamera.position.z=4;
   const flash=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffda92}));
   let v,id,skin,lv,intensity,angle=.17,tilt=.08,zoom=1,drag,raf=0,action='',start=0,wake=false;
+  let lift=0,speedBonus=0;
   const now=()=>performance.now()/1000;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
   canvas.onpointermove=e=>{if(drag){angle=drag[2]+(e.clientX-drag[0])*.008;tilt=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])*.008,-1.38,1.38)}};
@@ -131,7 +98,7 @@ function studio(canvas,sfx){
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:.245)*aspect)/zoom;
     camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-camera.top;camera.updateProjectionMatrix();
-    const speed=action==='reload'?1+stats(id,lv).handling/100:1;
+    const speed=action==='reload'?1+speedBonus/100:1;
     const clip=action&&age*speed<v.duration(action)?action:'idle_0';
     v.sample(clip,clip==='idle_0'?0:age*speed,{span:v.duration(clip)/speed});
     v.body.position.set(0,0,0);v.body.rotation.set(0,0,0);
@@ -141,17 +108,19 @@ function studio(canvas,sfx){
     const draw=clip==='select'?Math.pow(1-progress,2):0;
     const shot=clip==='fire'?Math.exp(-age*18):0;
     pivot.rotation.set(0,angle+draw*1.15,tilt+.21*reload+.045*shot+.026*Math.sin(t*1.3),'ZYX');
+    if(lift)pivot.rotation.y+=1.6*(1-T.MathUtils.smoothstep(t-lift,0,1.13));
     v.root.position.set(0,-len*.042+len*.08*reload,v.anchors.muzzle.position.z*-1-len*.5+shot*len*.032);
     flash.visible=shot>.32;flash.scale.set(.02*len,.03*len,.09*len).multiplyScalar(shot);
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
     renderer.autoClear=true;renderer.render(scene,camera);
     fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
-    effects.update(t,fxCamera);
+    effects.update(t,fxCamera);sparks.update(t);
     renderer.clearDepth();renderer.autoClear=false;renderer.render(fxScene,fxCamera);
     raf=requestAnimationFrame(frame);
   }
   return {
-    show(next,path,rank,amount){
+    show(next,path,rank,amount,animate=false,bonus=stats(next,rank).handling){
+      lift=animate?now():0;speedBonus=bonus;
       if(id!==next){angle=.17;tilt=.08;zoom=1}
       id=next;skin=path;lv=rank;intensity=amount;
       scene.environment=id!=='ak'&&lv<5?tent:null;
@@ -166,125 +135,252 @@ function studio(canvas,sfx){
     play(index){
       sfx.ensure();start=now();action=['fire','reload','select'][index]||'';
       if(index===0){sfx.shoot(id==='barrett'?'sniper':id==='cfv_deagle'?'pistol':'rifle',id,skin);if(lv>=5)cue(sfx,theme(id,skin),'shot')}
-      if(index===1)sfx.reload({id,dur:v.duration('reload')/(1+stats(id,lv).handling/100)});
-      if(index===3)effects.award(id,skin,new T.Vector3(0,-1.6,0),start,true,lv,wake?4:0,intensity);
+      if(index===1)sfx.reload({id,dur:v.duration('reload')/(1+speedBonus/100)});
+      if(index===3){
+        const at=new T.Vector3(0,-1.6,0);
+        if(lv<5)sparks.play(id,skin,at,start,6,0,intensity,true);
+        else effects.award(id,skin,at,start,true,lv,wake?4:0,intensity);
+      }
       if(index===4){wake=!wake;cue(sfx,theme(id,skin),'wake')}
       return wake;
     },
-    stop(){cancelAnimationFrame(raf);raf=0;effects.clear();drag=null},
+    stop(){cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
     reset(){angle=.17;tilt=.08;zoom=1}
   };
 }
 
-export function installWorkshop({progress,sfx,refresh,equip}){
+const pools={standard:['标准军械','全系列随机掉落','#ffb350'],focus:['定向军械','指定枪系概率 70%','#6fe7ec'],myth:['神话军械','史诗起步 · 神话 10%','#ff526c']};
+const glyphs={
+  standard:'M3 8L16 2L29 8L16 14Z M3 8V23L16 30L29 23V8 M16 14V30 M10 5L23 11V17',
+  focus:'M2 16H10M22 16H30M16 2V10M16 22V30 M16 5A11 11 0 1 0 16.01 5 M16 14V18',
+  myth:'M2 7L10 13L16 3L22 13L30 7L25 22L16 29L7 22Z M7 22L16 17L25 22 M16 17V29',
+  coin:'M16 2L28 9V23L16 30L4 23V9Z M11 11V19L16 22L21 19V11',
+  ticket:'M3 6H29V12Q22 16 29 20V26H3V20Q10 16 3 12Z M19 9V14 M19 18V23',
+  core:'M16 2L28 15L16 30L4 15Z M4 15H28 M12 15L16 2L20 15L16 30Z'
+};
+const icon=k=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
+const label=c=>weapons[c.id].name+' · '+c.name;
+const pad=n=>String(n).padStart(2,'0');
+const perks={ak:'狂暴　每三连杀触发 5 秒无限弹药',barrett:'天罚　第一处命中引发近距离冲击波',
+  cfv_deagle:'审判　爆头击杀补满弹匣，强化下一发',
+  imperial:'裁决　爆头击杀回复 8 发弹药',aurora:'冰魄　命中减速，击杀绽放冰晶',thunder:'雷霆　连续命中同一敌人两次触发电弧'};
+const bonus=['弹匣 +5','换弹速度 +10% · 专属动作','弹匣再 +5 · 击杀特效','后坐力 −15%','巅峰觉醒 · F 键检视'];
+export function installWorkshop({progress,sfx,refresh,equip,photo}){
   const dialog=el('forge');
-  dialog.innerHTML=`<header class="fw-top"><h2 id="forgeTitle">武器工坊</h2><span>ARMORY　/　01</span>
-    <label>特效 <select id="fwFX"><option value="2">完整</option><option value="1">精简</option><option value="0">关闭</option></select></label>
-    <button id="fwSave">导出存档</button><button id="fwRead">导入存档</button><input hidden type="file" id="fwFile" accept=".json">
-    <button id="fwClose" aria-label="返回大厅">×</button></header>
-    <div class="fw-layout"><aside id="fwList"></aside><section class="fw-stage">
-      <div id="fwSeries"></div><canvas id="fwCanvas" aria-label="拖动旋转枪械，滚轮缩放"></canvas>
-      <button id="fwReset">重置视角</button>
-      <footer><small>拖动旋转　滚轮缩放</small><div id="fwActions"></div></footer></section>
-      <section id="fwInfo"></section>
-      <nav id="fwPath" aria-label="进化等级"></nav>
-    </div><footer class="fw-foot"><span id="fwStatus" role="status"></span><button id="fwRules">经验与觉醒规则　?</button></footer>
-    <section id="fwGuide" hidden><button id="fwBack">关闭</button><h2>实战成长</h2>
-    <p>击杀 +100　爆头 +50　穿透击杀 +50</p><p>6 秒内衔接击杀，第 2 / 3 / 5 杀分别额外获得 50 / 100 / 200 XP。</p>
-    <p>完成比赛 +200，获胜再加 300。按贡献分配，每次击杀权重 20，每发子弹权重 1。未开枪时归入当前主武器。中途退出保留击杀经验。</p>
-    <p>升级后，下一次复活或新对局生效。用旧外观也能享受当前等级的属性。M4A1 三个系列共享等级。</p>
-    <p>主武器达到 Lv.5 后解锁同系列沙鹰和战斧。沙鹰独立升级，战斧不消耗经验。</p>
-    <p>终极形态在一条命内击杀 3 / 5 / 8 / 10 人依次进入蓄能、觉醒、超载和巅峰，阵亡后重置。</p>
-    <p>进度保存在当前浏览器，请定期导出备份。</p></section>`;
-  let id='ak',lv=1,branch='eclipse',viewer;
-  const setStatus=msg=>el('fwStatus').textContent=progress.saved?msg:'本机存储不可用，请导出存档备份';
-  const button=(label,key,on,attr)=>'<button '+attr+'="'+key+'" aria-pressed="'+on+'">'+label+'</button>';
-  function render(){
-    const w=weapons[id],rank=progress.rank(id),xp=progress.xp(id),skin=lv>4?branch:w.base;
-    const allowed=progress.allowed(id,skin),idx=packFor(id,skin),gift=id==='cfv_deagle'&&lv===5&&allowed;
-    const ok=allowed&&(rank>=lv||gift),next=Math.min(7,lv+1);
-    const a=stats(id,lv),b=stats(id,next),stat=(label,value,future,suffix='')=>
-      '<div class="fw-stat"><small>'+label+'</small><b>'+value+suffix+'</b><span>'+(next===lv?'满级':value===future?'—':'→ '+future+suffix)+'</span></div>';
-    dialog.style.setProperty('--accent',colors[lv-1]);
-    el('fwList').innerHTML='<small>武器熟练度</small>'+ids.map((k,i)=>{
-      const n=progress.rank(k);
-      return button('<small>0'+(i+1)+'　/　LV.'+n+'</small><b>'+weapons[k].name+'</b><i style="--fill:'+track(n,progress.xp(k))+'%"></i>',k,k===id,'data-gun');
-    }).join('');
-    el('fwSeries').innerHTML=Object.keys(w.paths).map(p=>button(w.paths[p][0],p,p===branch&&lv>=5,'data-path')).join('');
-    el('fwActions').innerHTML=labels.map((label,i)=>'<button data-action="'+i+'" '+((i===4&&lv<7)||(i===3&&lv<5)||(!progress.fx&&i>=3)?'disabled':'')+'>'+label+'</button>').join('');
-    const description=id==='cfv_m4a1'&&lv===7?m4Forms[skin]:
-      lv<5?early[id][lv-1]:descriptions[theme(id,skin)][lv-5];
-    el('fwInfo').innerHTML=`<small>${grades[lv-1]}　/　LV.0${lv}</small>
-      <h1>${title(id,lv,skin)}</h1><p>${description}</p>
-      <div class="fw-split"><b>LV.${rank}</b><span>${textXP(rank,xp)}</span></div>
-      <i style="--fill:${track(rank,xp)}%"></i>
-      <div class="fw-split"><small>属性预览</small><small>Lv.${lv} ${lv===7?'满级':'→ '+next}</small></div>
-      ${stat('弹匣容量',a.mag,b.mag)}${stat('换弹速度','+'+a.handling,'+'+b.handling,'%')}${stat('后坐力','−'+a.handling,'−'+b.handling,'%')}${stat('移动散布','−'+a.movement,'−'+b.movement,'%')}
-      <button id="fwEquip" ${ok?'':'disabled'}>${ok?(id==='cfv_deagle'?'装备到当前背包':'装备到背包 '+(idx+1)):!allowed&&id==='cfv_deagle'?'需主武器解锁该系列':'还需 '+Math.max(0,thresholds[lv-1]-xp).toLocaleString()+' XP'}</button>
-      <label><input id="fwAuto" type="checkbox" ${progress.auto(id,skin)&&lv===progress.look(id,skin)?'checked':''} ${ok&&lv<=rank?'':'disabled'}> 随等级自动进化</label>`;
-    el('fwPath').innerHTML=grades.map((g,i)=>{
-      const k=i+1,s=k>=5?branch:w.base,open=progress.allowed(id,s)&&(rank>=k||k===5&&id==='cfv_deagle');
-      return button('<small>LV.0'+k+'　'+g+'</small><b>'+title(id,k,s)+'</b><span>'+(open?'已解锁':thresholds[i].toLocaleString()+' XP')+'</span>',k,k===lv,'data-level').replace('<button ','<button style="--tier:'+colors[i]+'" ');
-    }).join('');
-    el('fwFX').value=progress.fx;
-    setStatus(gift&&rank<5?'已获赠外观　·　沙鹰属性按独立等级计算，当前弹匣 '+stats(id,rank).mag+' 发':ok?'当前进度已保存在本机　·　外观可自由切换':'预览中　·　达到对应等级后即可装备');
-    viewer.show(id,skin,lv,progress.fx);
+  dialog.innerHTML=`
+    <header class="va-head"><h2 id="forgeTitle"><em></em>军械库</h2>
+      <nav><button data-tab-v="home">军械补给</button><button data-tab-v="book">收藏与觉醒</button><button data-tab-v="history">抽取记录</button></nav>
+      <div id="vaBank"></div><button id="vaSettings" aria-label="设置与存档">设置</button>
+      <button id="fwClose" aria-label="返回大厅">×</button></header>
+    <main id="vaMain"></main>
+    <canvas id="vaHangar" aria-hidden="true"></canvas>
+    <canvas id="fwCanvas" hidden aria-label="拖动旋转，滚轮缩放"></canvas>
+    <div id="vaGlow"></div><div id="fwStatus" role="status"></div>
+    <aside id="vaPanel" hidden></aside><input hidden type="file" id="fwFile" accept=".json">`;
+  const main=el('vaMain'),panel=el('vaPanel'),canvas=el('fwCanvas'),tent=studioReflection();
+  let tab='home',pool='standard',target='cfv_m4a1',group='ak',batch=[],index=0,count=1,previous='book';
+  let viewer,stage,voice,selected,timer,auto,final=false;
+  const state=()=>progress.vault;
+  const owned=progress.owned,entry=progress.entry;
+  const remaining=()=>80-state().pity[2];
+  function status(s){
+    clearTimeout(timer);const node=el('fwStatus');node.textContent=progress.saved?s:'本机存储不可用，请在设置中导出备份';
+    node.hidden=false;timer=setTimeout(()=>node.hidden=true,2600);
   }
-  function selectGun(k){
-    id=k;lv=progress.rank(id);
-    const paths=Object.keys(weapons[id].paths);
-    branch=paths.find(p=>progress.allowed(id,p))||paths[0];
-    if(id==='cfv_deagle'&&lv>=5&&!progress.allowed(id,branch))lv=4;
-    render();
+  function bank(){
+    const d=state();
+    el('vaBank').innerHTML=[['coin',d.coins,'军械币'],['ticket',d.tickets,'神话凭证'],['core',d.universal,'通用核心']].map(([k,n,name])=>
+      '<span title="'+name+'">'+icon(k)+n.toLocaleString()+'<small>'+name+'</small></span>').join('');
   }
-  el('openForge').onclick=()=>{
-    dialog.showModal();
-    viewer??=studio(el('fwCanvas'),sfx);selectGun(id);
+  function reset(page,tint='#ffbb64'){
+    tab=page;dialog.dataset.page=page;dialog.style.setProperty('--accent',tint);
+    dialog.classList.remove('legend','rising');panel.hidden=true;canvas.hidden=true;
+    viewer?.stop();stage?.stop();voice?.();clearTimeout(auto);
+    el('fwStatus').hidden=true;bank();
+    dialog.querySelectorAll('[data-tab-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tabV===page));
+  }
+  function cost(n){
+    const p=progress.price(pool,n);
+    return (p.free?'赠送 × '+p.free:'')+(p.coins?(p.free?' + ':'')+icon('coin')+p.coins:'')+(p.tickets?icon('ticket')+p.tickets:'');
+  }
+  function purchase(n,again=false){
+    return '<button class="va-buy '+(n===10||again?'va-gold':'')+'" data-count="'+n+'" '+(progress.price(pool,n).ok?'':'disabled')+'><b>'+(again?'再抽':'抽取')+(n===10?'十次':'一次')+'</b><span>'+cost(n)+'</span></button>';
+  }
+  function home(){
+    const [name,,tint]=pools[pool],d=state(),wish=catalog[d.wish];
+    reset('home',tint);
+    main.innerHTML=`<section class="va-hero"><small>UNDERTOW　 /　 SUPPLY 　${pad(Object.keys(pools).indexOf(pool)+1)}</small><h1>${name}<i></i></h1>
+      <nav>${Object.entries(pools).map(([k,[n,h]])=>`<button data-pool="${k}" aria-pressed="${pool===k}">${icon(k)}<span>${n}<small>${h}</small></span></button>`).join('')}</nav>
+      <button data-panel="rules" class="va-text">概率与规则　↗</button></section>
+      ${pool==='focus'?'<div class="va-choose">'+ids.map(id=>'<button data-target="'+id+'" aria-pressed="'+(id===target)+'">'+weapons[id].name+'</button>').join('')+'</div>':''}
+      <aside class="va-wish"><small>心愿武器　/　${d.owed?'下次神话必得':'神话定向'}</small>
+        <button data-panel="wish">${icon('myth')}<b>${wish?label(wish):'选择神话心愿'}</b>　›</button>
+        <p>${d.repeat?'下次神话优先未收藏武器':'每两次神话优先获得新武器'}</p></aside>
+      <footer class="va-dock"><div class="va-pity">${pool==='myth'?`<small>神话凭证　/　${d.total%50} 份进度</small><h3>再抽 <b>${50-d.total%50}</b> 次常规池获 1 张凭证</h3>`:
+      `<small>共享保底　/　史诗 ${10-d.pity[0]}　传说 ${30-d.pity[1]}</small><h3>至多 <b>${remaining()}</b> 次必得神话</h3>`}
+      <i style="--fill:${pool==='myth'?2*(d.total%50):d.pity[2]*1.25}%"></i></div>
+      <div class="va-pay"><small>${pool==='myth'?'仅消耗神话凭证 · 不影响常规保底':d.free?'首批补给　剩余 '+d.free+' 次免费抽取':'每 50 抽赠 1 张神话凭证　·　进度 '+d.total%50+' / 50'}</small>
+        <div>${purchase(1)}${purchase(10)}</div></div></footer>`;
+    stage??=hangar(el('vaHangar'),tent);stage.show({color:tint,fx:progress.fx});
+    if(!progress.saved)status('');
+  }
+  function pic(c,lv=c.tier){
+    return '<img alt="" src="'+photo(c.id,c.skin,lv)+'">';
+  }
+  function card(c,i,result){
+    const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?'★ '+e.star:'未收录';
+    const lv=e?form(c,e.star):c.tier;
+    return `<button class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
+      <div><small>${grades[c.tier-1]}</small><strong>${stamp}</strong></div>${pic(c,lv)}
+      <span>${weapons[c.id].name}</span><b>${title(c.id,lv,c.skin)}</b></button>`;
+  }
+  function book(history=false){
+    reset(history?'history':'book');
+    const list=history?state().history.map(k=>catalog[k]):cards.filter(c=>c.id===group);
+    const n=cards.filter(owned).length;
+    main.innerHTML=`<div class="va-book"><header><h1>${history?'抽取记录':'武器图鉴'}</h1><span>${history?'最近 50 抽 · 最新在前':'已收录 '+n+' / '+cards.length+'　·　集齐枪系赠凭证、称号、徽记与手套'}</span></header>
+      ${history?'':'<nav>'+ids.map(id=>{
+        const all=cards.filter(c=>c.id===id);
+        return '<button data-gun="'+id+'" aria-pressed="'+(group===id)+'">'+weapons[id].name+'　'+all.filter(owned).length+' / '+all.length+'</button>';
+      }).join('')+'</nav>'}
+      ${!history&&state().collections.includes(group)?'<p class="va-title">已获收藏奖励　·　'+weapons[group].name+' 典藏大师　 /　专属手套与击杀徽记已启用</p>':''}<div class="va-grid">${list.map((c,i)=>card(c,i)).join('')||'<p>暂无抽取记录</p>'}</div></div>`;
+  }
+  function inspect(c,back){
+    previous=back;selected=c;group=c.id;
+    reset('inspect',colors[c.tier-1]);
+    const e=entry(c),lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
+    const ok=e&&lv<=form(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
+    main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
+      <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5):'未收录　/　外观预览'}</p>
+      ${max?`<button id="vaForm">${final?'查看初始形态':'预览终极形态'}　↻</button><h4>${info}</h4>`:''}
+      <small>拖动旋转　·　滚轮缩放</small></section>
+      <section id="fwInfo"><small>AWAKENING　 /　${pad(star)}</small><h2>武器觉醒</h2>
+      <div class="va-stats"><span>弹匣　<b>${a.mag}</b></span><span>换弹　<b>+${a.handling}%</b></span><span>后坐力　<b>−${a.recoil}%</b></span></div>
+      ${bonus.map((s,i)=>'<div class="va-level '+(star>i?'done':'')+'">'+(star>i?'★':'☆')+'　'+s+'</div>').join('')}
+      <p>${full?'已满星　重复获得转为通用核心':'实战核心进度　'+(e?.combat||0)+' / '+goal(star)}</p>
+      <i style="--fill:${full?100:100*(e?.combat||0)/goal(star)}%"></i>
+      <button id="vaAwake" ${!e||full||!(e.cores||state().universal)?'disabled':''}>${full?'觉醒完成':e?.cores?'觉醒　·　专属核心 × '+e.cores:'觉醒　·　通用核心 × '+state().universal}</button>
+      <button id="fwEquip" ${ok?'':'disabled'}>${ok?(c.id==='cfv_deagle'?'装备到当前背包':'装备到背包 '+(packFor(c.id,c.skin)+1)):e?'五星解锁终极形态':'尚未获得'}</button>
+      </section><div id="fwActions">${labels.map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
+    canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
+  }
+  function report(){
+    reset('results',colors[Math.max(...batch.map(r=>r.c.tier))-1]);
+    const fresh=batch.filter(r=>r.isNew).length,complete=batch.filter(r=>r.complete).length;
+    main.innerHTML=`<section class="va-results"><header><h1>军械入库</h1><span>新增 ${pad(fresh)}　 /　 核心 ${pad(batch.length-fresh)}${complete?'　·　集齐枪系，凭证 +'+complete:''}</span></header>
+      <div class="va-grid ${batch.length===1?'solo':''}">${batch.map((r,i)=>card(r.c,i,r)).join('')}</div>
+      <footer><button data-tab-v="home">返回补给</button><span>常规池距神话保底　<b>${remaining()}</b> 次</span>${purchase(count,true)}</footer></section>`;
+    if(!progress.saved)status('');
+  }
+  function reveal(){
+    const r=batch[index],c=r.c,style=theme(c.id,c.skin),tier=c.tier,top=tier===6,tint=colors[tier-1];
+    const impact=top?2.33:tier===5?1.68:1.24;
+    reset('reveal',tint);dialog.classList.toggle('legend',top);
+    main.innerHTML=`<div class="va-seq">${pad(index+1)}　/　${pad(batch.length)}</div>
+      <div class="va-caption"><small>${grades[tier-1]}　 /　 ${r.isNew?'首次收录':r.universal?'通用核心 +1':'觉醒核心 +1'}</small><h1>${label(c)}</h1></div>
+      <button id="vaSkip">跳过动画　≫</button>${batch.length>1&&batch.slice(index+1).some(x=>x.c.tier>=5)?'<button id="vaRare">直达传说 / 神话　›</button>':''}<button id="vaNext" hidden>${index+1===batch.length?'查看结果':'下一件'}　›</button>`;
+    viewer??=studio(canvas,sfx,tent);viewer.reset();
+    // Prepare the actual view before the audio and lid clocks start.
+    canvas.hidden=false;viewer.show(c.id,c.skin,c.tier,progress.fx);viewer.stop();canvas.hidden=true;
+    const lift=()=>{
+      dialog.classList.add('rising');canvas.hidden=false;
+      viewer.show(c.id,c.skin,c.tier,progress.fx,true);
+      if(top&&progress.fx)viewer.play(3);
+      el('vaNext').hidden=false;
+    };
+    voice=score(sfx,tier,style,impact);
+    stage.show({color:tint,tier,impact,style,fx:progress.fx,onLift:lift,onEnd:()=>{
+      auto=setTimeout(next,top&&r.isNew?2000:tier>4?1030:370);
+    }});
+  }
+  function next(){if(++index===batch.length)report();else reveal()}
+  function start(n){
+    const list=progress.draw(pool,n,target);if(!list)return;
+    count=n;batch=list;index=0;refresh();
+    if(!progress.fx||matchMedia('(prefers-reduced-motion: reduce)').matches)report();
+    else reveal();
+  }
+  function overlay(name){
+    const d=state();
+    const body=name==='rules'?`<h2>补给规则</h2>
+      <p>标准与定向基础概率　普通 40% · 精良 28% · 稀有 18% · 史诗 9% · 传说 4% · 神话 1%。定向池先抽品质，再按 70% 选择枪系，心愿与防重优先。</p>
+      <p>常规两池共享 10 / 30 / 80 抽保底，分别保证史诗 / 传说 / 神话或以上。高品质同时重置低档计数。每 50 抽赠 1 张凭证。神话池独立，史诗 60%、传说 30%、神话 10%。</p>
+      <p>每第二次神话优先未收录。心愿首次 50%，落空后下次必得，所有池共享。已拥有的武器转为专属核心，满星转通用核心。每次觉醒消耗 1 枚，专属优先。持枪击杀也能积累核心。</p>
+      <p>首次赠送 ${welcomeDraws} 抽。单抽 100 军械币，十连 900，先用免费次数，十连不足的部分每次 90。完赛 +300，胜利及 MVP 各 +200，击杀 +15，爆头另 +10，三 / 五 / 十连杀另 +50 / 100 / 300。</p>
+      <p>每局会投放临时军械，靠近自动领取。集齐任一枪系可获凭证、专属称号、击杀徽记和手套配色。本机保存，可在设置中导出备份。</p>`:
+      name==='wish'?`<h2>选择心愿武器</h2><p>${d.owed?'已触发心愿保底。下一把神话必得心愿武器。':'抽到神话时有 50% 概率命中心愿。若未命中，下次神话必得。'}</p>
+      <div class="va-options">${cards.filter(c=>c.tier===6).map(c=>'<button data-wish="'+c.key+'" aria-pressed="'+(d.wish===c.key)+'" '+(owned(c)?'disabled':'')+'>'+label(c)+(owned(c)?'　✓':'')+'</button>').join('')}</div><button data-wish="">取消心愿</button>`:
+      `<h2>军械设置</h2><p>关闭神话能力后，保留枪械外观与觉醒属性。</p>
+      <button id="vaPerks">神话能力　${d.perks?'开启':'关闭'}</button>
+      <label>　特效　<select id="fwFX"><option value="2">完整</option><option value="1">精简</option><option value="0">关闭</option></select></label>
+      <p>军械库、心愿和保底进度保存在当前浏览器。支持导入旧版工坊存档。</p>
+      <button id="fwSave">导出存档</button> <button id="fwRead">导入存档</button>`;
+    panel.innerHTML='<section><button id="vaDismiss" aria-label="关闭面板">×</button>'+body+'</section>';
+    panel.hidden=false;if(el('fwFX'))el('fwFX').value=progress.fx;
+    el('vaDismiss').focus();
+  }
+  el('openForge').onclick=()=>{dialog.showModal();home()};
+  dialog.onclose=()=>{reset('closed');refresh()};
+  dialog.onkeydown=e=>{
+    e.stopPropagation();
+    if(e.key==='Escape'){
+      e.preventDefault();
+      if(!panel.hidden)panel.hidden=true;
+      else if(tab==='reveal')report();
+      else if(tab==='inspect')back();
+      else if(tab!=='home')home();else dialog.close();
+    }
   };
-  el('fwClose').onclick=()=>dialog.close();
-  dialog.onclose=()=>{viewer?.stop();el('fwGuide').hidden=true};
-  dialog.onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'&&!el('fwGuide').hidden){e.preventDefault();el('fwGuide').hidden=true}};
+  function back(){if(previous==='results')report();else book(previous==='history')}
   dialog.onclick=e=>{
-    const b=e.target.closest('button');if(!b||b.disabled)return;
-    const d=b.dataset;
-    if(d.gun)selectGun(d.gun);
-    else if(d.path){branch=d.path;lv=Math.max(lv,5);render()}
-    else if(d.level){lv=Number(d.level);render()}
-    else if(d.action!=null){
-      const wake=viewer.play(Number(d.action));
-      if(d.action==='4')b.textContent=wake?'收起':'觉醒';
-    }else if(b.id==='fwEquip'){
-      const skin=lv>=5?branch:weapons[id].base;
-      const auto=el('fwAuto').checked;
-      if(!progress.choose(id,skin,auto||lv>progress.rank(id)?null:lv)||!equip(id,skin))return;
-      sfx.ui('switch');render();setStatus('已装备　'+weapons[id].name+' · '+title(id,lv,skin)+'　/　'+(progress.auto(id,skin)?'自动进化':'固定外观'));
-    }
+    if(e.target===panel){panel.hidden=true;return}
+    const b=e.target.closest('button');if(!b||b.disabled||!panel.hidden&&!panel.contains(b))return;
+    const d=b.dataset,k=b.id;
+    if(tab==='reveal'){
+      if(k==='vaSkip')report();
+      else if(k==='vaNext')next();
+      else if(k==='vaRare'){
+        const rare=batch.findIndex((r,i)=>i>index&&r.c.tier>=5);
+        if(rare>=0){index=rare;reveal()}
+      }
+      return}
+    sfx.ui('click');
+    if(k==='fwClose')dialog.close();
+    else if(k==='vaDismiss')panel.hidden=true;
+    else if(k==='vaSettings')overlay('settings');
+    else if(k==='vaPerks'){progress.toggle();overlay('settings')}
+    else if(d.panel)overlay(d.panel);
+    else if(d.wish!==undefined){progress.wish(d.wish||null);home()}
+    else if(d.tabV){if(d.tabV==='home')home();else book(d.tabV==='history')}
+    else if(d.pool){pool=d.pool;home()}
+    else if(d.target){target=d.target;home()}
+    else if(d.count)start(+d.count);
+    else if(d.gun){group=d.gun;book()}
+    else if(d.card){const c=catalog[d.card];final=entry(c)?.star===5;inspect(c,tab)}
+    else if(k==='vaBack')back();
+    else if(k==='vaForm'){final=!final;inspect(selected,previous)}
+    else if(k==='vaAwake'&&progress.awaken(selected)){
+      final=entry(selected).star===5;inspect(selected,previous);
+      voice=score(sfx,selected.tier,theme(selected.id,selected.skin));viewer.play(final&&selected.tier===6?4:2);
+      status('觉醒成功　★ '+entry(selected).star);refresh();
+    }else if(k==='fwEquip'){
+      const c=selected,lv=final&&c.tier===6?7:c.tier;
+      if(progress.choose(c.id,c.skin,lv)&&equip(c.id,c.skin)){sfx.ui('switch');status('已装备　'+label(c))}
+    }else if(k==='fwReset')viewer.reset();
+    else if(d.action!==undefined)viewer.play(+d.action);
+    else if(k==='fwSave'){
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([progress.exportSave()],{type:'application/json'}));
+      a.download='暗潮行动-军械库.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+    }else if(k==='fwRead')el('fwFile').click();
   };
-  dialog.onchange=e=>{
-    if(e.target.id==='fwAuto'){
-      const skin=lv>=5?branch:weapons[id].base;
-      progress.choose(id,skin,e.target.checked?null:lv);
-      if(e.target.checked)lv=progress.look(id,skin);
-      refresh();render();
-    }
-  };
-  el('fwReset').onclick=()=>viewer.reset();
-  el('fwFX').onchange=e=>{progress.setFX(+e.target.value);render()};
-  el('fwRules').onclick=()=>el('fwGuide').hidden=false;
-  el('fwBack').onclick=()=>el('fwGuide').hidden=true;
-  el('fwSave').onclick=()=>{
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([progress.exportSave()],{type:'application/json'}));a.download='暗潮行动-武器进度.json';
-    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);
-  };
-  el('fwRead').onclick=()=>el('fwFile').click();
+  dialog.onchange=e=>{if(e.target.id==='fwFX'){progress.setFX(+e.target.value);home()}};
   el('fwFile').onchange=async e=>{
     const file=e.target.files[0];e.target.value='';if(!file)return;
     try{
-      if(file.size>16384)throw Error();
+      if(file.size>32768)throw Error();
       const data=await file.text();
-      if(!confirm('用导入的武器等级和外观设置替换当前进度？'))return;
-      progress.importSave(data);refresh();selectGun(id);setStatus('已导入武器进度');
-    }catch{setStatus('存档格式或等级异常，原进度已保留')}
+      if(!confirm('用存档替换军械、觉醒、货币和保底进度？'))return;
+      progress.importSave(data);refresh();home();status('已导入军械库存档');
+    }catch{panel.hidden=true;status('存档格式异常，原进度已保留')}
   };
 }

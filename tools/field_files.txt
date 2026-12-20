@@ -55,6 +55,7 @@ assets/transport-materials/sky/nz.webp
 assets/transport-materials/sky/px.webp
 assets/transport-materials/sky/py.webp
 assets/transport-materials/sky/pz.webp
+assets/ui/field/armory-hangar.webp
 assets/ui/field/brigadier-general.svg
 assets/ui/field/captain.svg
 assets/ui/field/colonel.svg
@@ -332,6 +333,9 @@ scripts/skins.js
 scripts/texturekit.js
 scripts/tracer_muzzle.js
 scripts/transport_geometry_index.js
+scripts/vault_audio.js
+scripts/vault_combat.js
+scripts/vault_stage.js
 scripts/viewmodel_bob.js
 scripts/viewmodel_look_inertia.js
 scripts/weapon_preview.js

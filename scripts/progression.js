@@ -46,74 +46,221 @@ function validate(data){
   return {version:1,xp:mapIds(id=>data.xp[id]),looks,fx:[0,1,2].includes(data.fx)?data.fx:2};
 }
 
-export function createProgress(storage){
-  let data={version:1,xp:mapIds(()=>0),looks:{},fx:2},saved=true;
-  try{const raw=storage.getItem(key);if(raw)data=validate(JSON.parse(raw))}catch{saved=false}
-  let ranks,visits,earned,previous,settled,kills;
-  const rank=id=>level(data.xp[id]);
+// Levels are renderer variants only. Ownership, cores and combat progress
+// belong to an individual card, including each of the themed M4s.
+export const cards=ids.flatMap(id=>{
+  const w=weapons[id];
+  function item(skin,tier){
+    return {id,skin,tier,key:[id,skin,tier].join('.'),name:title(id,tier,skin)};
+  }
+  return [1,2,3,4].map(n=>item(w.base,n)).concat(Object.keys(w.paths).flatMap(s=>[item(s,5),item(s,6)]));
+});
+const branches=new Map();
+for(const c of cards){
+  const k=c.id+'/'+c.skin;
+  if(!branches.has(k))branches.set(k,[]);
+  branches.get(k).unshift(c);
+}
+export const catalog=Object.fromEntries(cards.map(c=>[c.key,c]));
+const myths=cards.filter(c=>c.tier===6);
+export const cardFor=(id,skin,lv)=>catalog[[id,skin,Math.min(lv,6)].join('.')];
+export const form=(c,star)=>c.tier===6&&star===5?7:c.tier;
+export const combat=(c,star)=>{
+  const a=stats(c.id,c.tier);
+  return {mag:a.mag+5*(Number(star>=1)+Number(star>=3)),handling:a.handling+(star>=2?10:0),
+    recoil:a.handling+(star>=4?15:0),movement:a.movement};
+};
+export const welcomeDraws=300;
+export const goal=star=>[1000,1500,2000,2500,3000,0][star];
+const token=()=>({star:0,cores:0,combat:0});
+const has=(o,k)=>Object.hasOwn(o,k);
+function migrate(old){
+  const d={...old,version:2,coins:0,free:welcomeDraws,tickets:0,total:0,universal:0,owned:{},
+    pity:[0,0,0],wish:null,owed:false,repeat:false,perks:true,collections:[],history:[]};
+  for(const c of cards){
+    const lvl=level(d.xp[c.id]);
+    const gift=c.id==='cfv_deagle'&&c.tier>=5&&editionPacks.some(b=>b.skin===c.skin&&level(d.xp[b.primary])>=5);
+    if(c.tier<=4?c.tier<=lvl:c.id==='cfv_deagle'?gift&&c.tier<=Math.max(5,lvl):lvl>=c.tier){
+      const entry=d.owned[c.key]=token();
+      // A former maximum-rank collection keeps its final form. Earlier
+      // ranks still have a last star to earn through the new system.
+      let xp=Math.floor(d.xp[c.id]*.5);
+      while(entry.star<5&&xp>=goal(entry.star)){xp-=goal(entry.star);entry.star++}
+      if(entry.star<5)entry.combat=xp;
+    }
+  }
+  for(const id of ids){
+    if(cards.filter(c=>c.id===id).every(c=>d.owned[c.key])){
+      d.collections.push(id);d.tickets++;
+    }
+  }
+  return d;
+}
+function read(raw){
+  const d=JSON.parse(raw);
+  if(d.version===1)return migrate(validate(d));
+  const num=(x,n=1e10)=>Number.isSafeInteger(x)&&x>=0&&x<=n;
+  const check=ok=>{if(!ok)throw Error('无效的军械库存档')};
+  check(d.version===2&&ids.every(id=>num(d.xp[id]))&&num(d.fx,2)&&num(d.free,welcomeDraws));
+  check(['coins','total','tickets','universal'].every(k=>num(d[k])));
+  check(['perks','repeat','owed'].every(k=>typeof d[k]==='boolean'));
+  check(Array.isArray(d.pity)&&d.pity.length===3&&d.pity.every((x,i)=>num(x,[9,29,79][i])));
+  check(Array.isArray(d.collections)&&d.collections.every(id=>ids.includes(id)));
+  check(ids.every(id=>d.collections.includes(id)===cards.filter(c=>c.id===id).every(c=>d.owned[c.key])));
+  check(Array.isArray(d.history)&&d.history.length<=50&&d.history.every(k=>has(catalog,k)));
+  for(const [k,e] of Object.entries(d.owned))check(has(catalog,k)&&num(e.star,5)&&num(e.cores)&&num(e.combat,goal(e.star)));
+  check(cards.every(c=>c.tier!==1||d.owned[c.key]));
+  check(d.wish===null||catalog[d.wish]?.tier===6&&!d.owned[d.wish]);
+  for(const [k,v] of Object.entries(d.looks)){
+    const [id,skin]=k.split('/'),c=cardFor(id,skin,v);
+    check(k===id+'/'+skin&&num(v,7)&&c&&d.owned[c.key]&&v<=form(c,d.owned[c.key].star));
+  }
+  return d;
+}
+export function createProgress(storage,random=Math.random){
+  let data=migrate({xp:mapIds(()=>0),looks:{},fx:2}),saved=true;
+  try{const raw=storage.getItem(key);if(raw)data=read(raw)}catch{saved=false}
   function save(){
     try{storage.setItem(key,JSON.stringify(data));saved=true}catch{saved=false}
   }
-  function spawn(){ranks=mapIds(rank);kills=0}
-  function begin(){
-    spawn();visits=mapIds(()=>0);earned=mapIds(()=>0);previous=mapIds(rank);settled=false;
-  }
-  begin();
-  const packOpen=i=>i>=0&&(i<3||!!editionPacks[i-3]&&rank(editionPacks[i-3].primary)>=5);
+  const entry=c=>c&&data.owned[c.key];
+  const owned=c=>!!entry(c);
+  const bestCard=(id,skin)=>branches.get(id+'/'+skin)?.find(owned);
+  const packOpen=i=>i>=0&&i<3||!!editionPacks[i-3]&&!!bestCard(editionPacks[i-3].primary,editionPacks[i-3].skin);
   const gift=skin=>editionPacks.some((b,i)=>b.skin===skin&&packOpen(i+3));
-  function allowed(id,skin){
-    if(id==='knife'||id==='cfv_deagle')return skin==='stock'||gift(skin);
-    return weapons[id]?.base===skin||!!weapons[id]?.paths[skin]&&rank(id)>=5;
-  }
-  function look(id,skin,lv=rank(id)){
+  const allowed=(id,skin)=>id==='knife'?skin==='stock'||gift(skin):!!bestCard(id,skin);
+  const rank=id=>Math.max(1,...cards.filter(c=>c.id===id&&owned(c)).map(c=>form(c,entry(c).star)));
+  function look(id,skin){
     if(!weapons[id])return 1;
-    // A companion finish is awarded by its primary. Its stats still use pistol XP.
-    const series=!!weapons[id].paths[skin];
-    const cap=series?Math.max(5,lv):Math.min(4,lv);
-    return Math.min(data.looks[id+'/'+skin]??cap,cap);
+    const lv=data.looks[id+'/'+skin];
+    if(lv)return lv;
+    const best=bestCard(id,skin);
+    return best?form(best,entry(best).star):weapons[id].paths[skin]?5:1;
   }
-  function add(id,xp){
-    const before=rank(id),actual=Math.min(20000-data.xp[id],xp);
-    data.xp[id]+=actual;earned[id]+=actual;
-    return {id,before,after:rank(id),xp:actual};
+  function choose(id,skin,lv){
+    const k=id+'/'+skin;
+    if(!allowed(id,skin))return false;
+    if(lv==null)delete data.looks[k];
+    else{
+      const c=cardFor(id,skin,lv);
+      if(!owned(c)||!Number.isInteger(lv)||lv>form(c,entry(c).star))return false;
+      data.looks[k]=lv;
+    }
+    save();return true;
   }
-  function kill(id,head,wood,multi){
-    if(settled||!ids.includes(id))return null;
-    kills++;
-    visits[id]+=20;
-    const result=add(id,100+(head?50:0)+(wood?50:0)+({2:50,3:100,5:200}[multi]||0));
-    save();
-    return {...result,stage:stage(kills),changed:stage(kills)>stage(kills-1)};
+  function awaken(c){
+    const e=entry(c);
+    if(!e||e.star>=5||!(e.cores||data.universal))return false;
+    if(e.cores)e.cores--;else data.universal--;
+    if(++e.star===5){
+      data.universal+=e.cores;e.cores=0;e.combat=0;
+      const k=c.id+'/'+c.skin;
+      if(c.tier===6&&data.looks[k]===6)data.looks[k]=7;
+    }
+    save();return true;
+  }
+  function price(pool,n){
+    const tickets=pool==='myth'?n:0,free=tickets?0:Math.min(n,data.free);
+    const coins=tickets?0:(n-free)*(n===10?90:100);
+    return {tickets,free,coins,ok:coins<=data.coins&&tickets<=data.tickets};
+  }
+  const pick=list=>list[Math.floor(random()*list.length)];
+  function roll(pool,target){
+    const special=pool==='myth',p=data.pity,x=random()*100;
+    let tier=special?(x<10?6:x<40?5:4):x<1?6:x<5?5:x<14?4:x<32?3:x<60?2:1;
+    if(!special){
+      tier=Math.max(tier,p[2]===79?6:p[1]===29?5:p[0]===9?4:1);
+      data.pity=p.map((v,i)=>tier>=i+4?0:v+1);
+      if(++data.total%50===0)data.tickets++;
+    }
+    let list=cards.filter(c=>c.tier===tier);
+    if(tier===6){
+      const fresh=myths.filter(c=>!owned(c)),wish=catalog[data.wish];
+      if(data.repeat&&fresh.length)list=fresh;
+      if(wish){
+        if(data.owed||random()<.5)list=[wish];
+        else list=list.filter(c=>c!==wish);
+        if(!list.length)list=[wish];
+      }
+    }
+    const focus=list.filter(c=>c.id===target),others=list.filter(c=>c.id!==target);
+    if(pool==='focus'&&focus.length&&others.length)list=random()<.7?focus:others;
+    const c=pick(list),isNew=!owned(c);
+    if(tier===6){
+      data.repeat=!data.repeat;
+      if(data.wish===c.key){data.wish=null;data.owed=false}
+      else if(data.wish)data.owed=true;
+    }
+    const universal=!isNew&&entry(c).star===5;
+    if(isNew){
+      // Unlocking a new finish must not replace the one already equipped.
+      const k=c.id+'/'+c.skin;
+      if(bestCard(c.id,c.skin)&&data.looks[k]==null)data.looks[k]=look(c.id,c.skin);
+      data.owned[c.key]=token();
+    }
+    else if(universal)data.universal++;
+    else entry(c).cores++;
+    data.history.unshift(c.key);data.history.length=Math.min(50,data.history.length);
+    let complete=false;
+    if(isNew&&!data.collections.includes(c.id)&&cards.filter(a=>a.id===c.id).every(owned)){
+      data.collections.push(c.id);data.tickets++;complete=true;
+    }
+    return {c,isNew,universal,complete};
+  }
+  function draw(pool,n,target){
+    if(!['standard','focus','myth'].includes(pool)||![1,10].includes(n)||pool==='focus'&&!ids.includes(target))return null;
+    const cost=price(pool,n);if(!cost.ok)return null;
+    data.coins-=cost.coins;data.free-=cost.free;data.tickets-=cost.tickets;
+    const results=Array.from({length:n},()=>roll(pool,target));
+    save();return results;
+  }
+  let ranks,kills,settled,earned,coins,visits;
+  function spawn(){ranks=mapIds(rank);kills=0}
+  function begin(){spawn();settled=false;earned=mapIds(()=>0);coins=0;visits=mapIds(()=>0)}
+  begin();
+  function kill(id,head,wood,multi,skin,trial=false){
+    if(settled)return null;
+    const cash=15+(head?10:0)+({3:50,5:100,10:300}[multi]||0);
+    data.coins+=cash;coins+=cash;
+    if(!ids.includes(id)||trial){save();return null}
+    kills++;visits[id]+=20;
+    const xp=100+(head?50:0)+(wood?50:0)+({2:50,3:100,5:200}[multi]||0);
+    earned[id]+=xp;data.xp[id]+=xp;
+    skin??=weapons[id].base;
+    const c=cardFor(id,skin,look(id,skin)),e=entry(c);
+    let core=false;
+    if(e&&e.star<5){
+      e.combat+=xp;
+      if(e.combat>=goal(e.star)){e.combat-=goal(e.star);e.cores++;core=true}
+    }
+    save();return {id,xp,core,c,stage:stage(kills),changed:stage(kills)>stage(kills-1)};
   }
   function finish(win,fallback){
     if(settled)return [];
     settled=true;
+    // Solo TDM has one player on blue. A victory also grants the scoreboard MVP.
+    const reward=300+(win?400:0);data.coins+=reward;
     let total=ids.reduce((n,id)=>n+visits[id],0);
     if(!total){visits[ids.includes(fallback)?fallback:'ak']=1;total=1}
     const budget=win?500:200;
     let count=0;
     const rows=ids.filter(id=>visits[id]).map(id=>{
       const bonus=Math.round((count+visits[id])*budget/total)-Math.round(count*budget/total);
-      count+=visits[id];add(id,bonus);
-      return {id,before:previous[id],after:rank(id),earned:earned[id],xp:data.xp[id],bonus};
+      count+=visits[id];data.xp[id]+=bonus;
+      return {id,earned:earned[id]+bonus,bonus,xp:data.xp[id]};
     });
+    rows.cash=coins+reward;rows.win=win;rows.combat=coins;
     save();return rows;
   }
-  return {rank,look,allowed,packOpen,gift,begin,spawn,kill,finish,
+  return {rank,look,choose,allowed,packOpen,gift,begin,spawn,kill,finish,entry,owned,price,draw,awaken,
+    get vault(){return data},get saved(){return saved},get fx(){return data.fx},
+    wish(k){if(k!==null&&(catalog[k]?.tier!==6||data.owned[k]))return false;
+      data.wish=k;save();return true},
+    toggle(){data.perks=!data.perks;save()},
     xp:id=>data.xp[id],life:id=>ranks[id],stage:()=>stage(kills),death:()=>{kills=0},
     shot:id=>{if(!settled&&ids.includes(id))visits[id]++},
-    get saved(){return saved},get fx(){return data.fx},
     setFX(value){if([0,1,2].includes(value)){data.fx=value;save()}},
-    choose(id,skin,lv){
-      const k=id+'/'+skin;
-      if(!allowed(id,skin))return false;
-      if(lv==null)delete data.looks[k];
-      else if(Number.isInteger(lv)&&lv<=rank(id)&&(skin===weapons[id]?.base?lv>=1&&lv<=4:lv>=5))data.looks[k]=lv;
-      else return false;
-      save();return true;
-    },
-    auto:(id,skin)=>data.looks[id+'/'+skin]==null,
     exportSave:()=>JSON.stringify(data,null,2),
-    importSave(text){const next=validate(JSON.parse(text));data=next;save();begin()},
+    importSave(text){data=read(text);save();begin()},
   };
 }

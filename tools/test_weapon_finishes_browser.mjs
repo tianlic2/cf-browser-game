@@ -31,16 +31,19 @@ try{
  await p.waitForSelector('#menu:not(.hidden) #startBtn');
  await p.click('#openForge');
  const paths=[['ak','eclipse'],['cfv_m4a1','imperial'],['barrett','imperial'],['cfv_deagle','imperial'],['cfv_m4a1','aurora'],['cfv_m4a1','thunder'],['cfv_deagle','aurora'],['cfv_deagle','thunder'],['cfv_deagle','eclipse']];
- await p.selectOption('#fwFX','0');
+ await p.click('#vaSettings');await p.selectOption('#fwFX','0');
+ await p.click('[data-tab-v=book]');
  const frames=await p.evaluate(async paths=>{
    const $=s=>document.querySelector(s),shots=[];
-   const canvas=$('#fwCanvas'),ctx=canvas.getContext('webgl2');
+   const canvas=$('#fwCanvas');
    const delay=()=>new Promise(requestAnimationFrame);
    for(const [idx,[id,skin]] of paths.entries()){
      $('[data-gun="'+id+'"]').click();
      for(let n=idx<4?1:5;n<=7;n++){
-       if(n===5)$('[data-path="'+skin+'"]').click();
-       $('[data-level="'+n+'"]').click();
+       const code=id+'.'+(n<5?(id==='ak'?'classic':'stock'):skin)+'.'+Math.min(6,n);
+       $('[data-card="'+code+'"]').click();
+       if(n===7)$('#vaForm').click();
+       const ctx=canvas.getContext('webgl2');
        await delay();await delay();
        if(ctx.getError())throw Error('WebGL '+id+' '+skin+' '+n);
        const copy=document.createElement('canvas');
@@ -49,7 +52,8 @@ try{
        const pixels=cc.getImageData(0,0,copy.width,copy.height).data;
        let count=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>150)count++;
        if(count<3000)throw Error('blank '+id+' '+skin+' '+n+' '+count);
-       shots.push([idx,n,$('#fwInfo h1').textContent,copy.toDataURL()]);
+       shots.push([idx,n,$('.va-inspect h1').textContent,copy.toDataURL()]);
+       $('#vaBack').click();
      }
    }
    // Compare opaque, on-weapon pixels, excluding any interface, FX or background.

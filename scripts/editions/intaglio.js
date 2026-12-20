@@ -34,7 +34,35 @@ function die(id){
       }
     });
   }
-  if(id==='cfv_m4a1'){
+  if(id==='zeus'){
+    for(const [x,y,r] of [[-202,63,19],[70,76,24],[316,84,12],[114,-45,13]])cartouche(x,y,r,12);
+    for(const [x,y,angle,n] of [[-224,88,.045,6],[1,93,0,6],[11,149,-.05,6],[183,82,0,8],[104,-5,-1.42,5]]){
+      at(x,y,angle,1,()=>{
+        for(let j=0;j<n;j++)at(18*j,0,0,1,()=>{
+          cut('M-9 -3 L-5 -3 V3 H6 V-1 H0 V1 M6 -3 H9',.86,true);
+          cut('M-9 5 H9 M-9 -5 H9',.68);
+        });
+      });
+    }
+    for(let i=0;i<5;i++)at(196+i*31,84,0,1,()=>{
+      cut('M-8 16 L7 11 L3 9 L15 0 L3 -9 L7 -11 L-8 -17 M1 5 L7 0 L1 -5',1);
+    });
+  }else if(id==='genesis'){
+    for(const [x,y,r] of [[-161,78,44],[67,79,29],[261,89,40],[116,-53,29]]){
+      at(x,y,0,r/36,()=>{
+        for(let i=0;i<48;i++){
+          g.rotate(Math.PI/24);
+          cut(i%4?'M32 0 H35':'M26 0 L31 1.5 L36 0 L31 -1.5 Z',.85,i%4===0);
+        }
+      });
+    }
+    for(const [x,y,a] of [[-202,71,.33],[6,81,.08],[115,75,.12],[29,148,-.03],[90,145,-.06],[191,88,.03],[323,85,.09],[112,-78,.38]]){
+      at(x,y,a,.84,()=>{
+        cut('M-29 3 L-13 -3 L-1 1 L6 -4 L23 4 L29 3 M-1 1 L-5 7',.74,true);
+        for(const [u,v] of [[-13,-3],[-1,1],[6,-4],[23,4]])cartouche(u,v,3.3,4);
+      });
+    }
+  }else if(id==='cfv_m4a1'){
     cut('M-235 35 Q-202 65 -172 62 T-93 89 M-234 39 Q-202 69 -172 66 T-93 93',1.3);
     at(-184,79,.12,1.15,scroll);at(-222,58,.55,.66,scroll);
     for(const [x,y,a,s] of [[10,94,-.18,.87],[59,93,.06,.8],[124,98,-.06,.84],[107,40,.39,.92],[45,64,.11,.69],[32,147,0,.56],[99,146,0,.48]])at(x,y,a,s,scroll);
@@ -116,6 +144,25 @@ const finish=`
     vec3 spill=vec3(.02,.26,1.);
     float focus=exp(-abs(h-92.)*.081)*smoothstep(260.,324.,station)+.41*within;
     float speed=2150.;
+  #elif defined(ION_STORM)
+    vec3 spill=vec3(.012,.23,1.);
+    float focus=exp(-abs(h-83.-7.*sin(station*.07))*.135)*smoothstep(110.,185.,station)+.25*etch.b;
+    float speed=2480.;
+  #elif defined(STAR_FIELD)
+    vec2 orbitXY=vec2(station-261.,h-89.);
+    float orbitR=length(orbitXY);
+    float angle=atan(orbitXY.y,orbitXY.x+.00001);
+    float spiral=.5+.5*sin(3.*angle-.25*orbitR-clockwork*.62);
+    vec3 spill=mix(vec3(.38,.055,.98),vec3(.026,.69,1.),spiral);
+    float focus=exp(-orbitR*.044)+.28*etch.b;
+    float speed=1310.;
+    #ifdef CUT_STONE
+      vec2 field=orbitXY+ray.xy*4.;
+      vec2 cell=floor(field*.42);
+      float starlight=step(.81,fract(sin(dot(cell,vec2(11.7,73.1)))*1851.4));
+      float glint=exp(-35.*dot(fract(.42*field)-.5,fract(.42*field)-.5));
+      outgoingLight+=spill*(.09+.47*spiral*spiral)+vec3(1.2)*starlight*glint;
+    #endif
   #elif defined(FROST_VEIN)
     vec3 spill=vec3(.002,.55,1.);
     float focus=exp(-length((vec2(station,h)-vec2(300.,94.))*vec2(.033,.105)))+
@@ -184,6 +231,8 @@ export function chaseFinish(id,materials,light,hot,view){
   for(const mat of materials){
     const base=mat.onBeforeCompile;
     if(mat===light||mat===hot)mat.defines.LIVE_WIRE=1;
+    if(id==='zeus')mat.defines.ION_STORM=1;
+    if(id==='genesis')mat.defines.STAR_FIELD=1;
     if(id==='ak')mat.defines.FROST_VEIN=1;
     if(id==='barrett')mat.defines.SKY_DIAL=1;
     mat.customProgramCacheKey=()=> 'intaglio-3';

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {chaseFinish} from './intaglio.js';
 import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
 const colours={
@@ -15,7 +16,9 @@ export function crest(view,id,style,lv,assembly,fit){
   group.scale.setScalar(.001);badge.scale.setScalar(.001);
   const body=assembly(group),mag=assembly(badge);
   const pistol=id==='cfv_deagle',heavy=id==='barrett',ak=id==='ak',final=lv===7;
-  const [base,alloy,pearl,stone,glint]=colours[style];
+  const themed=pistol&&final&&(style==='aurora'||style==='thunder');
+  const [base,alloy,pearl,stone,glint]=themed?(style==='thunder'?
+    [0x0a1932,0xdeaa56,0xb4d3e7,0x0a409e,0x39befd]:[0x241647,0xdcb477,0xb2d7f8,0x8241cb,0x6fe6ff]):colours[style];
   const dark=lustre(base,.36),gold=lustre(alloy,.24),silver=lustre(pearl,.21);
   const gem=lustre(stone,.16,true),ink=lustre(0x0c101b,.42);
   const light=luminousWire(glint);
@@ -177,16 +180,35 @@ export function crest(view,id,style,lv,assembly,fit){
     }
     for(const s of both){
       arch(rim,[[-1.13,.38*s,.01],[-.4,.87*s,.14],[.41,.8*s,.1],[.83,.27*s,.01]],4);
-      if(final){
+      if(final&&!pistol){
         arch(silver,[[-1.22,.18*s,.01],[-.71,1.27*s,.14],[.12,1.19*s,.13],[.8,.36*s,.01]],5);
         arch(light,[[-1.08,.31*s,.01],[-.67,1.12*s,.045],[.25,1.02*s,.04],[.63,.47*s,.01]],6,1);
       }
     }
   }
+  if(themed&&style==='thunder'){
+    // Follow the checked grip and slide. Leave the bore and sights clear.
+    set(body,dark,20,[-37,-61,-29,-12,-17,17,11,24,3,-52,-10,-63],3);
+    chase(body,gold,22,[[-32,-56,.1],[-20,3,2.1],[-7,16,2.4],[9,19,.16]],1.5);
+    chase(body,silver,22,[[-32,-61,.1],[-8,-56,2.6],[2,-21,1.7],[10,17,.1]],1.7);
+    chase(body,light,23,[[1,10,.1],[-19,-22,1.7],[-9,-18,1.3],[-22,-49,.1]],1);
+    cutStone(body,gem,23,-13,-19,6,10,3);
+    for(const s of both){
+      arch(gold,[[-1.05,.03,.1],[-.51,s*.32,.12],[-.55,s*.15,.04],[-.15,s*.53,.05]],5,1.4);
+      arch(light,[[-1.04,.03,.01],[-.59,s*.19,.064],[-.63,s*.05,.04],[-.18,s*.34,.01]],6,1);
+    }
+  }
   dial(drive,W+7,0,0,hub);
   body.finish();drive.finish();mag.finish();
+  let polish;
+  if(themed){
+    const mats=new Set();
+    for(const root of [group,badge])root.traverse(o=>{if(o.isMesh)mats.add(o.material)});
+    polish=chaseFinish(style==='thunder'?'zeus':'genesis',mats,light,null,view);
+  }
   view.body.add(group);view.body.getObjectByName('magazine').add(badge);
   return {group,badge,step(time,stage,fx){
+    polish?.(time,stage,fx);
     const clip=view.clip,t=T.MathUtils.clamp(view.seconds/view.duration(clip),0,1);
     const load=clip==='reload'?Math.sin(t*Math.PI):0,draw=clip==='select'?(1-t)**2:0;
     const kick=clip.startsWith('fire')?Math.exp(-view.seconds*19):0;

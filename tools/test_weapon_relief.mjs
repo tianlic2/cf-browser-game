@@ -56,6 +56,17 @@ for(const [id,series] of Object.entries(paths)){
       apply(skin,rank,1.2,4,2);
       body.updateMatrixWorld(true);
       body.traverseVisible(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+      if(id==='cfv_m4a1'&&skin==='thunder'&&rank===7){
+        const v=new T.Vector3();
+        active.traverseVisible(mesh=>{
+          if(!mesh.isMesh)return;
+          const pos=mesh.geometry.attributes.position;
+          for(let i=0;i<pos.count;i++){
+            v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
+            if(-v.z>.408)assert.ok(Math.hypot(v.x,v.y-.085)<.016,'Zeus shroud beyond barrel');
+          }
+        });
+      }
       // Imperial side inlays stay below the original handle and slide.
       // Check the moving attachments at full charge as well as the idle pose.
       if(skin==='imperial'&&id!=='barrett'){

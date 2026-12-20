@@ -1,3 +1,4 @@
+import {isZeus} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
 import {supplyDrop,resonance} from './vault_combat.js';
@@ -1590,7 +1591,7 @@ function lockReason(index){
 }
 const sfx = new SFX();
 const editions = PUBLIC_DEPLOY
-  ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx)
+  ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx,strikeContact)
   : null;
 const enemyManager = new EnemyManager(scene, 60);
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
@@ -3884,7 +3885,7 @@ function flushPlayerTracers() {
   camera.updateMatrixWorld(true);
   vmCamera.updateMatrixWorld(true);
   const vm = vmCamera.projectionMatrix.elements, world = camera.projectionMatrix.elements;
-  for (const {weaponId, end} of pendingPlayerTraces) {
+  for (const {weaponId, end, electric} of pendingPlayerTraces) {
     const view = fieldViews[weaponId];
     if (!view || weaponId !== vizId()) continue;
     view.muzzle(traceMuzzle).applyMatrix4(vmCamera.matrixWorldInverse);
@@ -3896,7 +3897,7 @@ function flushPlayerTracers() {
     traceMuzzle.y *= vm[5] / world[5];
     const startDepth = Math.min(-traceMuzzle.z, Math.max(camera.near * 1.01, endDepth * .6));
     traceMuzzle.multiplyScalar(startDepth / -traceMuzzle.z).applyMatrix4(camera.matrixWorld);
-    impactVfx.tracer(traceMuzzle, end, "player", {weaponId, startDepth, endDepth});
+    impactVfx.tracer(traceMuzzle, end, "player", {weaponId, startDepth, endDepth, electric});
   }
   pendingPlayerTraces.length = 0;
 }
@@ -4394,7 +4395,9 @@ function fire() {
   WEAPON_STATE.cooldown = 0.07;
   // 第二个参数是**武器 id**：`def.type` 对 AK 与 M4 都是 "rifle"，只有 id 能区分两者
   // （AK 与 M4A1-C 各播自己的原速采样，见 audio.js 的 GUN 表）。
-  sfx.shoot(def.type, def.id, activeSkinId(def.id));
+  const shotSkin=activeSkinId(def.id),shotRank=appearance(def.id,shotSkin);
+  const zeus=isZeus(def.id,shotSkin,shotRank);
+  sfx.shoot(def.type,def.id,shotSkin,shotRank);
   enemyManager.hearPlayer(player.pos, def.type === 'sniper' ? 52 : 36);
 
   if (currentId === 'hbr7') {
@@ -4426,9 +4429,8 @@ function fire() {
   // 旧写法是 `setTimeout(..., 55)` —— 既不受 pause() 影响、又与帧率脱钩：60fps 下正好
   // 一帧多就没了，掉一帧就整发不显示；连发时多个定时器还会互相踩着关灯。
   progress.shot(def.id);
-  const shotSkin=activeSkinId(def.id);
-  if(!trialActive(def.id,shotSkin)&&progress.entry(cardFor(def.id,shotSkin,appearance(def.id,shotSkin)))?.star===5)cue(sfx,'solar','shot');
-  if(appearance(def.id,shotSkin)>=5&&progress.fx)cue(sfx,theme(def.id,shotSkin),'shot');
+  if(!zeus&&!trialActive(def.id,shotSkin)&&progress.entry(cardFor(def.id,shotSkin,appearance(def.id,shotSkin)))?.star===5)cue(sfx,'solar','shot');
+  if(!zeus&&shotRank>=5&&progress.fx)cue(sfx,theme(def.id,shotSkin),'shot');
   triggerMuzzleFlash(def);
 
   // 移动/跳跃时所有枪械都在准心周围真实散布；不开镜狙击枪另外保留腰射圆环。
@@ -4462,7 +4464,7 @@ function fire() {
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
   if (playerTracerEnabled(def))
-    pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone()});
+    pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),electric:zeus&&progress.fx>0});
   for (const h of impacts) {
     if(state!=='playing')break;
     if (h.object.userData.enemy) {
@@ -4570,14 +4572,15 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
     }
     const stars=trialActive(id,skin)?0:progress.entry(cardFor(id,skin,lv))?.star||0;
     if(position){
+      const zeus=isZeus(id,skin,lv);
       editions?.award(id,skin,position,time,headshot,lv,stage,progress.fx);
-      if(stars>=3&&progress.fx)for(let i=0;i<9;i++){
+      if(!zeus&&stars>=3&&progress.fx)for(let i=0;i<9;i++){
         const a=i*Math.PI*2/9;
         emit(position.clone().add(new THREE.Vector3(0,.94,0)),hue(id,skin,lv)||0xdafaff,false,
           new THREE.Vector3(Math.cos(a)*2,1.5+Math.sin(a*3),Math.sin(a)*2),4,.4);
       }
       if(stars===5){
-        cue(sfx,theme(id,skin),'wake');
+        if(!zeus)cue(sfx,theme(id,skin),'wake');
         if(progress.fx)matchNotice('巅峰击杀',gunDisplayName(id,skin));
       }
     }
@@ -6093,6 +6096,17 @@ function placePlayerAtClearSpawn() {
 
 // Find the highest supporting surface under the player, including underground slabs.
 // 只取够得着的（c.h <= 脚底 + 一个台阶）—— 远高于脚底的平台不该在当前帧接住你。
+function strikeContact({x,y,z}){
+  const floor=supportAt(x,z,y,.1),head=floor+1.25;
+  let ceiling=mapData?.ceilingSurfaceAt?.(x,z,head,floor+28,.05);
+  if(!Number.isFinite(ceiling)||ceiling<head)ceiling=Infinity;
+  for(const c of brushCandidates(playerColliders,x,z,.05)){
+    const bottom=brushBottom(c,x,z,.05);
+    if(bottom>=head)ceiling=Math.min(ceiling,bottom);
+  }
+  return {floor,ceiling};
+}
+
 function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
   let top = mapData?.floorY ?? 0;
   if (mapData?.surfaceAt) {

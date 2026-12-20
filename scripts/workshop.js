@@ -1,3 +1,4 @@
+import {isZeus} from './editions/catalog.js';
 import {hangar} from './vault_stage.js';
 import {score,settle} from './vault_audio.js';
 import * as T from 'three';
@@ -148,7 +149,7 @@ function studio(canvas,sfx,tent){
     },
     play(index){
       sfx.ensure();start=now();action=['fire','reload','select'][index]||'';
-      if(index===0){sfx.shoot(id==='barrett'?'sniper':id==='cfv_deagle'?'pistol':'rifle',id,skin);if(lv>=5)cue(sfx,theme(id,skin),'shot')}
+      if(index===0){sfx.shoot(id==='barrett'?'sniper':id==='cfv_deagle'?'pistol':'rifle',id,skin,lv);if(lv>=5&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot')}
       if(index===1)sfx.reload({id,dur:v.duration('reload')/(1+speedBonus/100)});
       if(index===3){
         const at=new T.Vector3(0,-1.6,0);

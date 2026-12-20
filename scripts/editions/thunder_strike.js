@@ -5,8 +5,7 @@ import * as T from 'three';
 const height=1.02, life=.86, poolSize=4;
 const sky=26;
 const blueLight=`
-  uniform float age,accent;
-  const float skyHeight=${sky.toFixed(1)};
+  uniform float age,accent,zeus,reach;
   const vec3 blue=vec3(.078,.342,1.);
   const vec3 ice=vec3(.44,.85,1.);
   const vec3 violet=vec3(.49,.23,.99);
@@ -15,7 +14,7 @@ const blueLight=`
   float strike(float peak,float fall){
     return smoothstep(peak-.025,peak,age)*exp(-max(0.,age-peak)*fall);
   }
-  float energy(){return strike(.078,14.)+.84*strike(.209,19.);}
+  float energy(){return zeus>.5?1.27*strike(.064,24.)+.58*strike(.114,35.)+.91*strike(.211,22.):strike(.078,14.)+.84*strike(.209,19.);}
 `;
 
 // Two vertices per node, including the tiny branches. Topology and random
@@ -35,7 +34,7 @@ function channel(){
   geometry.setIndex(indices);
   const points=()=>Array.from({length:129},()=>new T.Vector3());
   const core=points(),fork=points(),twig=points();
-  let seed=1,count=0,face=0;
+  let seed=1,count=0,face=0,ceiling=sky;
   function unit(){
     seed=(1664525*seed+1013904223)>>>0;
     return seed/4294967296;
@@ -60,7 +59,7 @@ function channel(){
       const taper=type===0?1:Math.sqrt(1-.94*i/n);
       const w=size*taper*(.88+.23*unit());
       for(let s=0;s<2;s++){
-        pos.setXYZ(k+s,p.x,p.y,p.z);
+        pos.setXYZ(k+s,p.x,Math.min(p.y,ceiling),p.z);
         axis.setXYZ(k+s,b.x-a.x,b.y-a.y,b.z-a.z);
         data.setXYZW(k+s,s*2-1,w,brightness*taper,type);
       }
@@ -71,15 +70,25 @@ function channel(){
       }
     }
   }
-  function shape(key){
-    seed=key;count=0;face=0;
+  function shape(key,ultimate,top){
+    ceiling=ultimate?top:Infinity;seed=key;count=0;face=0;
     core[0].set(0,0,0);
-    core[128].set(signed()*3.2,sky,signed()*3.2);
-    split(core,0,128,1.96,false);
-    strip(core,128,.242,1.,0);
+    const scale=top/sky;
+    core[128].set(signed()*3.2*scale,top,signed()*3.2*scale);
+    split(core,0,128,1.96*scale,false);
+    strip(core,128,ultimate?.18:.242,1.,0);
+    if(ultimate){
+      // A faint adjacent channel follows the ionised path on the return stroke.
+      for(let i=0;i<=128;i++){
+        const spread=.105*Math.sin(Math.PI*i/128)*Math.sqrt(scale);
+        twig[i].copy(core[i]);twig[i].x+=spread*(1+.4*signed());twig[i].z+=spread*signed();
+      }
+      strip(twig,128,.073,.89,4);
+    }
     // Bias bifurcations towards the lower, most visible reach of the arc.
-    for(let i=0;i<15;i++){
-      const a=core[5+Math.floor(113*((i+.28)/15)**1.63)];
+    const branches=ultimate?Math.ceil(8+12*scale):15;
+    for(let i=0;i<branches;i++){
+      const a=core[5+Math.floor(113*((i+.28)/branches)**1.63)];
       const r=.68+unit()*Math.min(3.1,.32+a.y*.39);
       const angle=i*2.39996+signed()*.47;
       fork[0].copy(a);
@@ -130,19 +139,26 @@ const wireFragment=`
   varying vec4 arc;
   void main(){
     float y=arc.w,dist=abs(arc.x);
-    float ground=step(1.5,arc.z),branch=step(.5,arc.z)*step(arc.z,1.5);
-    float travel=.052*(1.-clamp(y/skyHeight,0.,1.))+.011*branch+.008*ground;
+    float ground=step(1.5,arc.z)*step(arc.z,3.5),branch=step(.5,arc.z)*step(arc.z,1.5);
+    float travel=.052*(1.-clamp(y/reach,0.,1.))+.011*branch+.008*ground;
     float onset=smoothstep(travel,travel+.012,age);
     float leader=fade(.054,.104,age);
     float sweep=exp(-abs(age-.192-.0013*max(y,0.))*85.);
     float power=energy()+.41*sweep+.43*leader+.094;
+    if(zeus>.5){
+      float retrace=step(3.5,arc.z);
+      onset*=mix(1.,smoothstep(.18,.2,age),retrace);
+      power=(energy()+.42*sweep+.28*leader+.09*exp(-age*4.))*
+        (1.-branch*(.18+.32*smoothstep(.11,.24,age)));
+    }
     float brightness=arc.y*power*(1.+.14*accent);
     float edge=clamp(fwidth(arc.x),.003,.5);
-    float width=.062+.076*power;
+    float width=mix(.062+.076*power,.039+.048*power,zeus);
     float core=fade(width-edge*.51,width+edge*.51,dist);
     float blueBand=exp(-5.6*dist),glow=fade(.04,1.,dist);
     float tint=ground*.19+branch*.34+.12*accent;
     vec3 color=mix(blue,violet,tint)+ice*blueBand*.89;
+    color=mix(color,vec3(.025,.22,1.)+ice*blueBand*.92,zeus);
     color=mix(color,hot,core);
     float alpha=(glow*.34+blueBand*1.46+core)*brightness;
     float cool=fade(.26,.55+.16*ground,age);
@@ -167,6 +183,7 @@ const flashFragment=`
     float glare=exp(-6.*r)*2.17+exp(-5.*d)*.67;
     float beam=exp(-59.*abs(square.y))*exp(-2.3*abs(square.x));
     float heart=exp(-17.*r);
+    beam*=1.-.94*zeus;
     float v=glare+.92*beam+2.1*heart;
     vec3 col=mix(blue,ice,min(1.,v*.5))+hot*heart+ice*beam*.43;
     float close=mix(.22,1.,smoothstep(.44,2.44,1./gl_FragCoord.w));
@@ -198,6 +215,7 @@ const poolFragment=`
     float hotSpot=exp(-4.7*r)*flash;
     float rim=(outer*1.26+.51*inner)*falloff*broken;
     float spill=exp(-3.6*r)*exp(-5.*t);
+    rim*=1.-zeus; inner*=1.-zeus;
     vec3 color=mix(blue,ice,min(1.,hotSpot+rim))+.62*hot*hotSpot+.17*violet*inner;
     float alpha=2.42*hotSpot+rim+spill;
     gl_FragColor=vec4(color,min(1.,alpha)*smoothstep(.001,.022,t)*fade(.85,.99,r));
@@ -230,9 +248,10 @@ const sparkVertex=`
     float y=mix(.0,-.98,crown)+t*(.4+4.27*s.y+1.9*crown)-9.3*t*t;
     vec3 p=vec3(cos(angle)*r,y,sin(angle)*r);
     vec3 dir=vec3(cos(angle)*exp(-3.4*t),.24*(.4+4.27*s.y+1.9*crown-18.6*t),sin(angle)*exp(-3.4*t));
+    p.y=min(p.y,reach);
     vec4 eye=modelViewMatrix*vec4(p,1.);
     vec3 across=cross(eye.xyz,mat3(modelViewMatrix)*dir);
-    float width=(.011+.027*s.y)*(1.-.74*position.y);
+    float width=(1.-.54*zeus)*(.011+.027*s.y)*(1.-.74*position.y);
     eye.xyz+=across/max(.00001,length(across))*width*position.x;
     float alpha=smoothstep(.0,.026,v)*fade(.13+.13*s.x,.48+.13*s.y,v)*smoothstep(-1.,-.94,y);
     glow=vec3(position.x,position.y,alpha);
@@ -313,12 +332,26 @@ function thunder(sfx){
   return {play,stop};
 }
 
-export function createThunderStrike(scene,sfx){
+export function createThunderStrike(scene,sfx,contact){
+  let reports=[];
+  function clap(head){
+    const ctx=sfx?.ctx;
+    if(ctx?.state!=='running'||!sfx.enabled||sfx.muted)return;
+    const now=ctx.currentTime;
+    reports=reports.filter(h=>!h.stopped&&h.at+h.dur>now);
+    if(reports.length>=3)reports.shift().stop(.06);
+    for(const h of reports)h.gain.gain.setTargetAtTime(.12,now,.05);
+    const voice=sfx._sample?.('zeus_strike',{vol:head?.96:.87,rate:head?1.02:.97,rateJitter:.03,volJitter:.02,wet:.06});
+    if(voice)reports.push(voice);
+    else audio.play(head);
+  }
+  const light=new T.PointLight(0x74baff,0,5.6,2);
+  light.name='zeus-flash';scene.add(light);
   const audio=thunder(sfx);
   const plane=new T.PlaneGeometry(2,2),embers=sparkGeometry();
   const slots=Array.from({length:poolSize},()=>{
     const mesh=new T.Group(),path=channel();
-    const uniforms={age:{value:0},seed:{value:0},accent:{value:0}};
+    const uniforms={zeus:{value:0},reach:{value:sky},age:{value:0},seed:{value:0},accent:{value:0}};
     mesh.name='thunder-strike';mesh.visible=false;
     mesh.add(surface('ground',plane,uniforms,poolVertex,poolFragment,5,true),
       surface('channel',path.geometry,uniforms,wireVertex,wireFragment,6),
@@ -328,31 +361,44 @@ export function createThunderStrike(scene,sfx){
     return {mesh,path,uniforms,start:0};
   });
   let next=0,serial=0;
-  function award(feetPosition,time,head=false){
+  function award(feetPosition,time,head=false,ultimate=false,intensity=2){
+    if(ultimate)clap(head);
+    if(!intensity)return;
     if(!feetPosition||!Number.isFinite(time))return;
     const e=slots[next];next=(next+1)%slots.length;
     const key=Math.imul(++serial,0x9e3779b1)>>>0;
-    e.path.shape(key);
+    const hit=ultimate?contact?.(feetPosition):null;
+    const top=hit?T.MathUtils.clamp(hit.ceiling-hit.floor-height,.15,sky):sky;
+    e.uniforms.reach.value=top;e.uniforms.zeus.value=ultimate?1:0;
+    e.path.shape(key,ultimate,top);
     e.mesh.position.copy(feetPosition);
-    e.mesh.position.y+=height;
+    e.mesh.position.y=(hit?.floor??feetPosition.y)+height;
     e.mesh.visible=true;e.start=time;
     e.uniforms.age.value=0;
     e.uniforms.seed.value=key/4294967296;
     e.uniforms.accent.value=head?1:0;
-    audio.play(head);
+    if(!ultimate)audio.play(head);
   }
   // Camera-facing widths are derived from the current modelViewMatrix,
   // keeping the point of contact fixed under camera translation and rotation.
   function update(time,camera){
+    light.intensity=0;
     for(const e of slots){
       if(!e.mesh.visible)continue;
       const age=time-e.start;
       if(age<0||age>=life){e.mesh.visible=false;continue;}
       e.uniforms.age.value=age;
+      if(e.uniforms.zeus.value&&age<.44){
+        const pulse=(t,k)=>T.MathUtils.smoothstep(age,t-.025,t)*Math.exp(-Math.max(0,age-t)*k);
+        const power=28*(1.27*pulse(.064,24)+.58*pulse(.114,35)+.91*pulse(.211,22));
+        if(power>light.intensity){light.position.copy(e.mesh.position);light.intensity=power;}
+      }
     }
   }
   function clear(){
     for(const e of slots)e.mesh.visible=false;
+    light.intensity=0;
+    for(const h of reports)h.stop();reports.length=0;
     audio.stop();
   }
   // Prepare one complete set of shared shader programs behind the loading screen.

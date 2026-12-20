@@ -294,6 +294,9 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   const colors=lv===7&&id==='ak'?[0x536478,0x0c1727,0x8092a4,0xd6efff,0x095092,0x07deff]:
     lv===7&&id==='barrett'?[0xd5e6f2,0x10244f,0xd18d32,0xffebbc,0x1451cc,0x379cff]:
     lv===7&&id==='cfv_m4a1'&&skin==='imperial'?[0x27212a,0x38090f,0xb05d20,0xffdf80,0xc5100c,0xff2d08]:
+    lv===7&&(id==='cfv_m4a1'||id==='cfv_deagle')&&skin==='aurora'?[0x8095ad,0x261945,0xcca974,0xe8f9ff,0x633dbc,0x60dbff]:
+    lv===7&&id==='cfv_deagle'&&skin==='thunder'?[0xb0c9de,0x102c66,0xce984b,0xe6f6ff,0x1437b4,0x3299ff]:
+    lv===7&&id==='cfv_m4a1'&&skin==='thunder'?[0x293b55,0x09162e,0xb98240,0xc7e3ff,0x0a3c95,0x3299ff]:
     grades[series]?.[lv-6]||palette[skin];
   const centre=lv<6||lv===7&&(id==='ak'||id==='barrett'||id==='cfv_m4a1'&&skin==='imperial')?null:id==='cfv_deagle'?[42,66,13]:id==='ak'?[81,76,25]:
     id==='barrett'?[109,89,32]:id==='cfv_m4a1'?(lv===7?[67,76,29]:[60,78,24]):null;

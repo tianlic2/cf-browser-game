@@ -11,7 +11,7 @@ import {sceneGlass,createCurtain} from './aurora.js';
 import {createThunderArcs} from './thunder_arcs.js';
 import {createThunderStrike} from './thunder_strike.js';
 import {axeSweep} from './sweep.js';
-import {editionSkins} from './catalog.js';
+import {editionSkins,isZeus} from './catalog.js';
 
 // Arc profiles in metres from the player's hand. Each silhouette has its
 // own support points independent of weapon sway, the magazine and forearms.
@@ -80,7 +80,7 @@ function bind(id,view,glass){
   };
 }
 
-export function publicEditions(scene,sound){
+export function publicEditions(scene,sound,contact){
   installEditionCards();
   const glass=sceneGlass(),rigs=new Map(),rotation=new T.Matrix4();
   const burst=bursts(scene);
@@ -89,7 +89,7 @@ export function publicEditions(scene,sound){
     star:createRegaliaFX(scene,'star'),moon:createRegaliaFX(scene,'moon'),
     eclipse:seriesEffects(scene,sound,createMark,k=>k?[[181,47,.082],[1047,392,.035],[1568,784,.022]]:[[285,77,.054],[476,1410,.026]]),
     aurora:seriesEffects(scene,sound,createCurtain,k=>k?[[138,54,.069],[659,660,.03],[987,990,.026],[1976,1974,.016]]:[[493,987,.022],[1479,1481,.016]]),
-    thunder:createThunderStrike(scene,sound)
+    thunder:createThunderStrike(scene,sound,contact)
   };
   const pool=Object.values(fx);
   function effect(id,skin){
@@ -109,6 +109,10 @@ export function publicEditions(scene,sound){
     },
     capture(renderer){if(current==='aurora')glass.capture(renderer)},
     award(id,skin,pos,time,head,lv=5,stage=0,intensity=2){
+      if(isZeus(id,skin,lv)){
+        fx.thunder.award(pos,time,head,true,intensity);
+        return;
+      }
       if(!intensity)return;
       effect(id,skin)?.award(pos,time,head);
       burst.play(id,skin,pos,time,lv,stage,intensity,head);

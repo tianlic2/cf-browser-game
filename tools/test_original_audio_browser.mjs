@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,100);
+assert.equal(entries.length,102);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Array.from({length:6},(_,i)=>'steps/stone_'+(i+1)+'.wav'));
 for (const [file,info] of entries) {
@@ -169,6 +169,19 @@ try {
     s.cancelCombatVoices();
     await new Promise(resolve=>setTimeout(resolve,220));
     check(!active('streak').length&&s.reports.gain.value>.98,'pause restores the mix');
+    const calls=[],sample=s._sample.bind(s);
+    s._sample=(id,options)=>{const h=sample(id,options);if(h)calls.push(id);return h};
+    s.shoot('rifle','cfv_m4a1','thunder',7);
+    check(!calls.includes('zeus_arc'),'muted discharge');
+    s.setMuted(false);
+    for(const [id,type] of [['cfv_m4a1','rifle'],['cfv_deagle','pistol']]){
+      for(const [skin,level] of [['thunder',6],['thunder',7],['aurora',7]]){
+        calls.length=0;
+        s.shoot(type,id,skin,level);
+        check(calls.includes(id+':shot'),'missing base shot');
+        check(calls.includes('zeus_arc')===(skin==='thunder'&&level===7),'discharge on wrong form');
+      }
+    }
     return result;
   });
   await page.waitForFunction(()=>s.audioState().voices===0,null,{timeout:6000});

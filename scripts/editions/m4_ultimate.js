@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {chaseFinish} from './intaglio.js';
 import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
 // Stations follow the original M4 grip frame in millimetres: forward = -Z,
@@ -7,7 +8,7 @@ import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 export const m4Forms={
   imperial:'红宝石镶座与贴身金丝嵌纹',
   aurora:'星核与双层行星轨道',
-  thunder:'分离式电磁双轨与脉冲线圈'
+  thunder:'鎏金雷纹与内嵌电弧'
 };
 
 export function m4Ultimate(view,skin,assembly){
@@ -20,10 +21,10 @@ export function m4Ultimate(view,skin,assembly){
   const light=luminousWire;
   const gold=metal(0xe7a23b,.24),ivory=metal(0xffe8bc),wine=metal(0x4a0a18);
   const shell=metal(0x101b39),silver=metal(0xb4d3e7,.25),blue=metal(0x15346b);
-  const violet=metal(0x56348e),ice=metal(0x4aded7);
-  const gleam=light(0xffd478),plasma=light(0x6ffaff),pink=light(0xff83fb);
+  const violet=metal(0x38235f),ice=metal(0x75b3c9);
+  const gleam=light(0xffd478),plasma=light(0x39befd),pink=light(0xff83fb);
   const jewel=color=>lustre(color,.155,true);
-  const ruby=jewel(0xae0718),core=jewel(0x1472be),opal=jewel(0xbb43ed);
+  const ruby=jewel(0xae0718),core=jewel(0x283f90),opal=jewel(0x9351df);
   const both=[-1,1],tau=2*Math.PI;
   function pivot(name,a,y,x=0){
     const node=new T.Group();node.name=name;group.add(node);node.position.set(x,y,-a);
@@ -116,6 +117,10 @@ export function m4Ultimate(view,skin,assembly){
   function genesis(){
     // A miniature armillary sphere. The outer track, eccentric meridian
     // and satellites turn on independent axes around a faceted star.
+    // Slender crescent butt cap follows the same elliptical sweep as the dial.
+    side(shell,[-261,-12,-267,17,-267,93,-249,117,-170,121,-99,98,-90,85,-205,85,-231,58,-244,3],0,51);
+    chase(fixed,silver,28,[[-259,-7,.24],[-263,72,4],[-249,111,5],[-186,120,3.3],[-109,100,.16]],3);
+    chase(fixed,gold,28,[[-252,3,.2],[-254,69,2],[-243,103,1.9],[-161,112,.2]],2);
     side(violet,[-235,18,-229,98,-203,112,-114,102,-77,84,-100,66,-181,53],28,4);
     chase(fixed,ice,31,[[-237,8,.3],[-228,87,5],[-200,110,6],[-155,107,4],[-84,82,.25]],3);
     chase(fixed,silver,31,[[-236,16,.25],[-215,45,3],[-183,57,2],[-103,69,.3]],2);
@@ -132,13 +137,19 @@ export function m4Ultimate(view,skin,assembly){
       stone(fixed,plasma,a,78,32,4,4,2);
     }
     side(ice,[-16,79,12,59,111,60,155,72,93,66,20,67],29);
-    hoop(fixed,plasma,67,79,31,27,2.5);
+    chase(fixed,gold,17,[[5,151,.1],[38,149,1.6],[99,146,1.1],[130,146,.15]],1.65);
+    hoop(fixed,gold,67,79,31,24,1.85);
+    hoop(fixed,plasma,67,79,31,19,.86,.6,-.54);
+    for(const sign of both){
+      const curl=(m,x,w)=>chase(fixed,m,x,[[8,78+sign*5,.1],[42,78+sign*13,w],[81,78+sign*18,w*.64],[152,78-sign*3,.16]],1.64);
+      curl(silver,30,2.2);curl(gold,31,.86);
+    }
     stone(fixed,opal,67,79,33,8,20,5);
     stone(fixed,silver,67,79,34,21,5,5);
     side(shell,[161,85,191,56,308,50,358,77,352,107,207,116],35,5);
     side(ice,[154,83,201,59,283,54,320,64,226,68],39,4);
     const centre=261,cy=89;
-    disk(fixed,violet,centre,cy,39,47,8,32);
+    disk(fixed,violet,centre,cy,39,46,8,48);
     disk(fixed,shell,centre,cy,44,42,4);
     for(const sign of both){
       const orb=new T.IcosahedronGeometry(1,2).scale(15,33,33);
@@ -147,16 +158,16 @@ export function m4Ultimate(view,skin,assembly){
     for(let i=0;i<12;i++){
       const t=i*tau/12;
       const wind=(u,r,w)=>[centre+Math.cos(t+u)*r,cy+Math.sin(t+u)*r,w];
-      chase(fixed,i%3?ice:silver,46,[wind(0,33,.12),wind(.29,45,3),wind(.34,55,1.9),wind(.25,63,.12)],2.6);
+      chase(fixed,i%3?ice:gold,46,[wind(0,32,.12),wind(.29,41,2.7),wind(.58,44,1.5),wind(.78,46,.12)],2.6);
     }
-    hoop(fixed,silver,centre,cy,50,40,2);
+    hoop(fixed,gold,centre,cy,48,40,1.5);
     hoop(fixed,plasma,centre,cy,58,34,1.6);
     stone(fixed,silver,centre,cy,65,4,25,2);
     stone(fixed,silver,centre,cy,65,22,4,2);
     stone(fixed,opal,centre,cy,68,8,8,3);
     const ecliptic=pivot('m4-ecliptic',centre,cy);
-    hoop(ecliptic,silver,0,0,49,87,3.6,1,0,.23,2.6);
-    hoop(ecliptic,ice,0,0,49,87,3.6,1,0,3.37,2.6);
+    hoop(ecliptic,gold,0,0,49,87,2.6,1,0,.23,2.6);
+    hoop(ecliptic,ice,0,0,49,87,2.6,1,0,3.37,2.6);
     hoop(ecliptic,plasma,0,0,49,80,1.35);
     for(let i=0;i<24;i++){
       const a=i*tau/24;
@@ -166,6 +177,9 @@ export function m4Ultimate(view,skin,assembly){
       disk(ecliptic,violet,87*sign,0,50,11,7,10);
       stone(ecliptic,opal,87*sign,0,56,7,9,4);
     }
+    hoop(ecliptic,silver,0,0,50,74,1.15);
+    hoop(ecliptic,violet,0,0,48,85,5);
+    hoop(ecliptic,silver,0,0,50,90,1.45);
     ecliptic.finish();
     const orbit=pivot('m4-meridian',centre,cy);
     hoop(orbit,ice,0,0,68,108,3.5,.36);
@@ -189,79 +203,64 @@ export function m4Ultimate(view,skin,assembly){
       chase(mag,silver,22,[[116+s*27,-13,.1],[116+s*11,-24,2],[116+s*9,-34,.2]],1.65);
       chase(mag,ice,23,[[116+s*27,-92,.1],[116+s*11,-82,2],[116+s*9,-72,.2]],1.65);
     }
-    stone(mag,opal,116,-53,24,7,15,6);foot(ice,plasma);
+    stone(mag,opal,116,-53,24,7,15,6);foot(violet,gold);
     return (t,wake,kick,reload,draw,fx)=>{
       ecliptic.node.rotation.x=fx*t*.44+.68*reload+.41*draw;
       orbit.node.rotation.x=.46+fx*.23*Math.sin(t*.94)+.49*wake+.21*kick;
-      orbit.node.scale.setScalar(1+.08*wake+.04*kick-.13*draw);
-      ecliptic.node.scale.setScalar(1+.10*wake+.09*reload+.05*kick);
+      orbit.node.scale.setScalar(.87+.04*wake+.03*kick-.08*draw);
+      ecliptic.node.scale.setScalar(.92+.045*wake+.035*reload+.02*kick);
       core.emissiveIntensity=.32+.14*fx*Math.sin(t*2.4)+.52*wake+.65*kick;
     };
   }
 
   function zeus(){
-    const copper=metal(0xe28b44,.22);
-    // Suspended conductors travel through an open split shell. The return
-    // paths follow the comb before folding back at the heel.
-    side(shell,[-239,12,-242,96,-218,117,-134,109,-81,85,-114,59,-190,45],27,5);
-    chase(fixed,silver,31,[[-242,7,.3],[-234,90,6],[-203,117,8],[-135,109,5],[-83,81,.4]],4);
-    chase(fixed,blue,32,[[-235,22,.2],[-205,48,7],[-142,58,6],[-85,78,.3]],4);
-    for(let j=0;j<5;j++){
-      const x=-217+j*20,y=51+j*3;
-      chase(fixed,copper,32,[[x,y,.3],[x+11,y+13,4],[x+10,89,4],[x+18,104-j*1.5,.25]],3);
-      chase(fixed,plasma,35,[[x+4,y+4,.1],[x+12,y+15,1.6],[x+12,87,1.4],[x+15,96,.1]],1);
-    }
-    side(shell,[-18,68,8,102,120,99,154,83,129,58,56,44],25,5);
-    chase(fixed,silver,28,[[-25,69,.1],[4,101,5],[97,102,5],[146,90,.3]]);
-    chase(fixed,blue,27,[[-13,68,.2],[44,52,6],[118,57,5],[151,82,.3]]);
-    hoop(fixed,copper,70,76,31,32,2.6,1,0,.18,2.58);
-    hoop(fixed,copper,70,76,31,32,2.6,1,0,3.32,2.58);
-    disk(fixed,blue,70,76,29,25,5);
-    for(let j=0;j<12;j++){
-      const t=j*tau/12;
-      disk(fixed,j%3?copper:plasma,70+27*Math.cos(t),76+27*Math.sin(t),33,1.7,2,8);
-    }
-    side(copper,[38,64,76,108,94,108,72,82,104,82,50,35,67,66],35,3);
-    side(plasma,[48,68,78,103,84,103,65,79,94,79,60,47,75,69],37,1.3);
-    side(blue,[156,87,201,117,302,116,354,93,323,54,208,48],35,5);
-    for(let i=0;i<7;i++){
-      const x=184+i*21,rise=12*Math.sin(i*.52);
-      chase(fixed,copper,39,[[x,58-rise,.2],[x+11,74,5],[x+9,96,6],[x+18,115+rise,.3]],4);
-      chase(fixed,plasma,43,[[x+7,65-rise,.1],[x+12,76,1.9],[x+11,98,2],[x+16,110+rise,.2]],1.3);
-    }
+    const copper=metal(0xdeaa56,.215);
+    // Flush, overlapping plates. The discharge runs along the milled seams.
+    side(shell,[-277,-16,-269,97,-241,120,-125,110,-81,85,-96,58,-202,54,-239,33,-250,-18],0,56);
+    side(blue,[-272,-17,-247,-23,-186,-7,-99,39,-87,67,-116,49,-200,6,-249,-7],0,44);
+    side(blue,[-277,-16,-269,97,-244,113,-242,97,-256,-20],29,4);
+    chase(fixed,copper,32,[[-266,-17,.3],[-267,19,2.7],[-257,95,3],[-221,113,.25]],2);
+    chase(fixed,silver,24,[[-260,-19,.1],[-234,-16,2],[-189,-3,2],[-103,44,.1]],2);
+    const line=(m,x,v,d=2)=>chase(fixed,m,x,v,d);
+    line(silver,29,[[-244,-7,.1],[-243,93,4],[-223,111,5],[-131,107,3],[-79,84,.1]],3);
+    line(copper,30,[[-247,21,.3],[-217,52,3],[-167,58,3],[-98,65,.1]]);
+    line(blue,30,[[-240,15,.3],[-219,60,9],[-157,74,13],[-98,79,.1]],4);
+    line(copper,33,[[-242,34,.1],[-211,63,2],[-150,82,2.8],[-94,80,.2]]);
+    line(plasma,33,[[-219,48,.1],[-166,71,1.3],[-183,59,1],[-107,80,.12]],1);
+    stone(fixed,core,-202,63,33,11,9,4);
+    side(shell,[-24,69,7,104,128,103,158,84,132,55,55,44],25,5);
+    line(silver,28,[[-24,69,.1],[4,101,4],[97,102,3],[152,88,.3]]);
+    line(copper,28,[[-16,66,.1],[44,51,3],[108,56,3],[155,82,.2]]);
+    line(copper,17,[[3,152,.1],[43,150,1.9],[107,146,1.4],[133,145,.2]],1.3);
     for(const sign of both){
-      const rail=(m,x,o,w)=>chase(fixed,m,x,[[148,86,.25],[208,85+sign*(33+o),w],
-        [261,85+sign*(42+o),w*.87],[320,85+sign*(32+o),w],[368,86,.2]],3.2);
-      rail(shell,40,0,8.5);rail(silver,43,1,5.5);rail(blue,46,2,2.4);
+      line(blue,29,[[70+sign*86,82,.1],[70+sign*51,79,9],[70+sign*20,72,6],[70,75,.12]],3);
+      line(silver,31,[[70+sign*74,83,.1],[70+sign*39,86,2.3],[70+sign*16,92,.3]]);
+      line(plasma,32,[[70+sign*70,81,.1],[70+sign*34,78,1.2],[70+sign*43,72,.8],[70,76,.18]],1);
     }
-    band(shell,409,557,20);band(copper,412,433,29);band(copper,536,559,26);
-    for(let j=0;j<7;j++){
-      const a=431+j*15;
-      band(j%2?blue:plasma,a,a+7,23,23,12);
-    }
-    const sliders=[];
+    disk(fixed,shell,70,76,30,24,6,12);
+    hoop(fixed,copper,70,76,33,22,1.7);
+    stone(fixed,core,70,76,34,18,19,4);
+    side(copper,[55,73,76,97,83,97,71,80,86,80,59,52,69,73],39,2);
+    side(plasma,[61,75,78,94,68,78,81,78,64,60,73,75],40,1);
+    side(shell,[154,83,195,116,290,118,359,93,336,53,277,33,223,35,175,55],34,6);
     for(const sign of both){
-      const rail=pivot(sign>0?'m4-upper-rail':'m4-lower-rail',0,85);
-      // Reflect the enclosure about the bore, leaving the discharge gap open.
-      const jaw=(mat,profile,x,d)=>panel(rail,mat,profile.map((v,i)=>i%2?v*sign:v),x,d);
-      jaw(shell,[309,18,358,54,412,61,493,45,552,59,582,38,564,27,473,26,378,27,343,13],25,20);
-      const spar=(m,x,points,d)=>chase(rail,m,x,points.map(([a,h,w])=>[a,sign*h,w]),d);
-      spar(silver,36,[[312,23,.2],[365,57,7],[411,61,8],[482,49,6],[552,57,7],[578,37,.2]],4);
-      spar(blue,39,[[329,25,.3],[380,49,6],[437,47,7],[496,40,4],[571,36,.2]],4);
-      spar(plasma,41,[[351,25,.25],[387,33,2.7],[491,31,1.8],[540,33,3],[574,41,.1]],1.6);
-      spar(copper,42,[[490,40,.2],[532,49,3],[557,56,5],[581,38,.2]],3);
-      for(let i=0;i<5;i++){
-        const x=371+i*15;
-        jaw(shell,[x,42,x+6,53,x+12,53,x+6,42],43,2);
-      }
-      for(const a of [361,459,550]){
-        const h=(a===459?40:44)*sign;
-        disk(rail,shell,a,h,43,6,3,16);
-        disk(rail,copper,a,h,45,4.5,2,16);
-        disk(rail,blue,a,h,46,2.7,2,6);
-      }
-      rail.finish();sliders.push({rail,sign});
+      const ridge=(m,x,o,w)=>line(m,x,[[154,84,.16],[201,81+sign*(29+o),w],
+        [266,80+sign*(39+o),w*.74],[321,81+sign*(28+o),w],[362,87,.2]],3);
+      ridge(blue,37,0,7);ridge(silver,39,1,3.7);ridge(copper,41,-3,1.27);
     }
+    for(let i=0;i<5;i++){
+      const a=169+i*31,h=25-2.5*Math.abs(i-2);
+      side(i%2?blue:shell,[a,84+h,a+39,84+h-3,a+59,83,a+25,81-h,a-2,80-h,a+30,83],38,4);
+      for(const sign of both){
+        line(copper,41,[[a+1,83+sign*h,.14],[a+23,83+sign*(h-6),2.6],[a+39,84+sign*5,1.6],[a+46,84,.18]]);
+        line(plasma,41,[[a+9,83+sign*(h-7),.1],[a+25,84+sign*8,1.3],[a+33,84,.1]],1);
+      }
+    }
+    stone(fixed,core,318,84,41,18,10,4);
+    stone(fixed,plasma,318,84,45,10,3,1.4);
+    // Retain the original muzzle and front sight. No moving barrel shrouds.
+    band(blue,411,429,15,12,32);band(copper,411,414,15,15,32);
+    band(silver,520,534,12,14,32);band(copper,534,537,14,14,32);
     shoe(shell,[76,1,144,1,158,-101,92,-113],18,4);
     for(const s of both){
       chase(mag,silver,21,[[116+s*35,0,.2],[116+s*31,-30,2],[116+s*30,-86,1.6],[116+s*19,-105,.13]],1.4);
@@ -272,23 +271,29 @@ export function m4Ultimate(view,skin,assembly){
       chase(mag,blue,22,[[x,y-4,.3],[x+16,y-13,2],[x+47,y,.35]],1.8);
     }
     shoe(plasma,[141,-6,146,-6,155,-94,150,-94],23,2);
-    foot(blue,copper);
+    side(blue,[160,81,185,57,239,35,304,36,349,64,333,45,300,25,251,20,192,34],0,49);
+    line(copper,26,[[165,75,.1],[197,37,2],[258,24,3],[303,29,2],[337,48,.1]]);
+    shoe(shell,[84,-96,160,-84,173,-99,176,-133,163,-145,103,-154,87,-142],0,45);
+    shoe(blue,[87,-110,164,-96,174,-124,162,-139,106,-148,91,-140],24,3);
+    chase(mag,copper,26,[[88,-113,.3],[107,-120,3],[153,-111,3],[169,-101,.1]],2);
+    chase(mag,silver,26,[[90,-132,.3],[109,-146,3],[161,-137,3],[175,-126,.2]],2);
+    chase(mag,plasma,26,[[96,-127,.1],[119,-134,1.5],[160,-126,.1]],1.2);
     return (t,wake,kick,reload,draw,fx)=>{
-      for(const {rail,sign} of sliders){
-        rail.node.position.y=85+sign*(wake*11+kick*5+reload*4);
-        rail.node.position.z=draw*26+kick*19+reload*13-wake*6;
-      }
       plasma.emissiveIntensity=.37+fx*.12*Math.sin(11*t)+.37*wake+1.1*kick;
     };
   }
 
   const animate=skin==='imperial'?royal():skin==='aurora'?genesis():zeus();
   fixed.finish();mag.finish();
+  const materials=new Set();
+  for(const part of [group,badge])part.traverse(o=>{if(o.isMesh)materials.add(o.material)});
+  const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus':'genesis',materials,plasma,pink,view);
   view.body.add(group);view.body.getObjectByName('magazine').add(badge);
   let charge=0,lastTime;
   return {group,badge,step(time,stage,fx){
     // Ease through live streak changes. A cold equip or a new life must
     // never replay a previously cached awakening.
+    polish?.(time,stage,fx);
     const dt=time-lastTime;
     lastTime=time;
     const target=stage*.25;

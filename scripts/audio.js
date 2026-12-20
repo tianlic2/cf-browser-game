@@ -1,3 +1,4 @@
+import {isZeus} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
 import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
@@ -526,11 +527,14 @@ export class SFX {
 
   // 枪声。`id` 是**武器 id**（ak/m4/awm/barrett/pistol）—— 只有它能区分 AK 与 M4，两者的
   // `def.type` 都是 "rifle"。省略时按 type 兜底。
-  shoot(kind, id, skin) {
+  shoot(kind, id, skin, rank=1) {
     if (!this.ready()) return;
     const profile = weaponShotProfile(kind,id,skin);
     this._playMapped("shoot", profile.options,
       profile.syntheticFallback ? () => this._shootSynth(kind) : undefined);
+    if(isZeus(id,skin,rank)&&!this.muted){
+      this._playMapped('discharge',{id:'zeus_arc',quiet:true,report:true,vol:.91,wet:.065,volJitter:.045,rateJitter:.055});
+    }
     const spec = cfSpec(id);
     if (spec?.fireEvents.length) this.cfEvents(id, spec.fireEvents, 'bolt');
     if (profile.crack > 0) this._crackLayer(profile.crack);

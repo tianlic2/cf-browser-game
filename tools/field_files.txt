@@ -152,6 +152,7 @@ audio/original/arms/side_shot_1.wav
 audio/original/arms/side_shot_2.wav
 audio/original/arms/side_shot_3.wav
 audio/original/arms/smoke.wav
+audio/original/arms/zeus_arc.wav
 audio/original/impacts/blade_1.wav
 audio/original/impacts/blade_2.wav
 audio/original/impacts/body_1.wav
@@ -182,6 +183,7 @@ audio/original/impacts/strike_3.wav
 audio/original/impacts/wake_1.wav
 audio/original/impacts/wake_2.wav
 audio/original/impacts/wake_3.wav
+audio/original/impacts/zeus.wav
 audio/original/impacts/wall_1.wav
 audio/original/impacts/wall_2.wav
 audio/original/impacts/wall_3.wav

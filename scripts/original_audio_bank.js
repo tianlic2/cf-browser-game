@@ -39,6 +39,8 @@ export const SAMPLES = {
   knife_wall:variants('impacts/blade',2),
   knife_flesh:variants('impacts/slice'),
   bodyfall:variants('impacts/body',2),
+  zeus_arc:wav('arms/zeus_arc'),
+  zeus_strike:wav('impacts/zeus'),
   whiz:variants('impacts/wake'),
   bullet_crack:variants('impacts/snap'),
   headshot:wav('interface/hit'),

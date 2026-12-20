@@ -166,7 +166,7 @@ export class ImpactVfx {
     }
 
     // The two presentations reuse the same forty moving slots.
-    this.tracerCursor = 0;this.pendingImpacts=[];
+    this.tracerCursor = 0;this.pendingImpacts=[];this.dischargeSeed=0;
     this.tracerGeometry=new THREE.PlaneGeometry(1,1);
     this.enemyTracerMaterial=createTracerMaterial();
     this.playerTracerMaterial=createTracerMaterial(true);
@@ -275,6 +275,7 @@ export class ImpactVfx {
     item.distance = distance;
     item.dir.multiplyScalar(1 / item.distance);
     item.kind=kind;
+    item.electric=kind==="player"&&options.electric?(this.dischargeSeed=this.dischargeSeed%4093+1):0;
     const profile=enemyRoundProfile(options.weaponId);
     item.speed=options.speed||profile.speed;
     item.radius=profile.radius;

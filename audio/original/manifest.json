@@ -363,6 +363,14 @@
     "recipe": "detonator",
     "sha256": "8e8fe0450ebd2ddefadb2dda5c419d25cd64b98f2f787ebf28a93d999f2a6808"
   },
+  "arms/zeus_arc.wav": {
+    "bytes": 13868,
+    "channels": 1,
+    "duration": 0.144,
+    "parameters": [],
+    "recipe": "coil_discharge",
+    "sha256": "e194d7b21ed53e12038a52c1e9a9735e08957713d72f8985840719cbb3f73ca3"
+  },
   "impacts/blade_1.wav": {
     "bytes": 24812,
     "channels": 1,
@@ -722,6 +730,14 @@
     ],
     "recipe": "impact",
     "sha256": "d037b04727914d5c62cb7e54e8a187eeea541a00f70e45449710486c95372f0c"
+  },
+  "impacts/zeus.wav": {
+    "bytes": 476204,
+    "channels": 2,
+    "duration": 2.48,
+    "parameters": [],
+    "recipe": "thunderclap",
+    "sha256": "bd9cb6ac48ba652feccb1bf590487f93bd706d8db401b47385e11b924f7cec24"
   },
   "interface/click.wav": {
     "bytes": 11852,

@@ -10,7 +10,7 @@ export function createTracerMaterial(player=false) {
     toneMapped:false, side:THREE.DoubleSide, forceSinglePass:true,
     uniforms:{
       viewport:{value:new THREE.Vector4()}, nearPlane:{value:.1},
-      intensity:{value:1},phase:{value:new THREE.Vector2(0,1)},
+      electric:{value:0},intensity:{value:1},phase:{value:new THREE.Vector2(0,1)},
     },
     vertexShader:`
       uniform vec4 viewport;
@@ -51,7 +51,14 @@ export function createTracerMaterial(player=false) {
         gl_Position=pos;
       }`,
     fragmentShader:`
-      uniform float intensity;
+      uniform float intensity,electric;
+      #ifdef PLAYER_TRACER
+      float fork(float x){
+        vec2 n=floor(x)+vec2(0.,1.);
+        vec2 h=fract(sin(n*12.61+electric*7.14)*4375.15);
+        return mix(h.x,h.y,fract(x))*2.-1.;
+      }
+      #endif
       uniform vec4 viewport;
       varying vec4 pixelEnds;
       varying vec4 profile;
@@ -90,6 +97,28 @@ export function createTracerMaterial(player=false) {
           float coverage=(1.-.33*smoothstep(20.,80.,eye))*smoothstep(.12,.6,eye);
           float halo=.40;
         #endif
+        #ifdef PLAYER_TRACER
+          if(electric>0.){
+            // The swept mesh is still the real, depth-tested shot segment.
+            // Pin both ends and keep the straight white filament under the arc.
+            float len=sqrt(len2);
+            float lateral=dot(pixel,vec2(-axis.y,axis.x))/max(len,.001);
+            float u=s*len/footprint;
+            float window=smoothstep(0.,8.,min(s,1.-s)*len);
+            float arc=window*(3.15*fork(u/13.)+1.38*fork(u/4.7)) * min(1.22,footprint);
+            float d=abs(lateral-arc);
+            float gate=smoothstep(0.,.18,s)*smoothstep(0.,.035,1.001-s);
+            float twig=abs(lateral-arc-4.3*window*fract(u/32.));
+            float bolt=exp(-d*d/(.64*footprint))+.37*exp(-twig*twig/.43)*gate;
+            float sheath=exp(-.15*d*d)+.29*exp(-.26*d2);
+            float filament=exp(-.9*d2);
+            float alpha=(bolt+.54*sheath+.37*filament)*(.64+.45*t)*coverage*intensity;
+            if(len2<.0001||dot(pixel,axis)<0.||dot(pixel,axis)>len2||alpha<.006)discard;
+            gl_FragColor=vec4(mix(vec3(.002,.064,1.),vec3(.29,.77,1.),min(1.,bolt*.91+filament*.28)),min(alpha,.995));
+            #include <colorspace_fragment>
+            return;
+          }
+        #endif
         float core=exp(-.5*d2/(sigma*sigma));
         float falloff=sigma*2.45;
         float fringe=exp(-.5*d2/(falloff*falloff));
@@ -108,6 +137,7 @@ export function bindTracer(renderer,camera,tracer,material) {
   const uniforms=material.uniforms;
   renderer.getCurrentViewport(uniforms.viewport.value);
   uniforms.nearPlane.value=camera.near;
+  uniforms.electric.value=tracer.electric||0;
   uniforms.intensity.value=tracer.opacity;
   uniforms.phase.value.set(tracer.tailPhase,tracer.headPhase);
   material.uniformsNeedUpdate=true;

@@ -21,3 +21,6 @@ export function editionSkins(id){
   }
   return result;
 }
+
+// Both weapons in the Thunder pack share the final form, independently unlocked.
+export const isZeus=(id,skin,rank)=>skin==='thunder'&&rank===7&&(id==='cfv_m4a1'||id==='cfv_deagle');

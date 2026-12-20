@@ -394,7 +394,50 @@ def combat(kind):
     raise ValueError(kind)
 
 
+def coil_discharge():
+    # The corona emerges just behind the dry rifle transient. The uneven
+    # sputter ends before the next shot, without a continuous oscillator.
+    t = clock(.144)
+    air = noise(t,2850,11500)
+    v = t*98 + .45*np.sin(185*t) + .17*np.sin(411*t)
+    flicker = np.maximum(0,np.sin(TAU*v))**4
+    arc = noise(t,930,5150)*(.26+.88*flicker)
+    arc += .47*np.sin(TAU*(640*t+29*(1-np.exp(-36*t)))+.42*air)
+    y = .48*arc*decay(t,.058,.008,.003)
+    for start in (.002,.018,.033,.057,.069,.094):
+        y += .36*air*decay(t,.004,start,.0001)
+    return .87*np.tanh(y*1.36)*np.clip((t[-1]-t)/.033,0,1)
+
+
+def thunderclap():
+    # Infinita08, Lightning Thunder Crack (CC0). Keep both stereo channels
+    # of the field recording. Centre the initial corona for mono playback.
+    import subprocess
+    source = RECORDINGS/'thunder.mp3'
+    if sha256(source.read_bytes()).hexdigest() != '5770b84504726a386b7fa2cbe55ca335a1da677e2b80fc0fc4786b3cf213c2e2':
+        raise ValueError('Expected the CC0 HQ preview listed in audio/original/README.md')
+    raw = subprocess.check_output([FFMPEG,'-v','error','-i',str(source),'-ar',str(SR),'-ac','2','-f','f32le','-'])
+    t = clock(2.48)
+    x = np.frombuffer(raw,'<f4').reshape(-1,2).astype(float)
+    start = round(7.292*SR)
+    x = band(x[start:start+len(t)],34,15500)
+    y = 3.25*x + 1.65*band(x,48,205) + 1.15*band(x,1750,8500)
+    # Leader, contact and a weaker restrike. Leave the middle of the
+    # spectrum quiet during the voice callout and fade the rolling thunder.
+    snap = np.zeros_like(t)
+    for at,gain,tail in [(.006,.075,.009),(.026,.089,.007),(.064,.27,.028),(.079,.12,.014),(.217,.136,.026)]:
+        snap += gain*noise(t,2100,13200)*decay(t,tail,at,.00035)
+    u = np.maximum(0,t-.064)
+    punch = np.sin(TAU*(47*u+3.9*(1-np.exp(-u*26))))*decay(t,.118,.064,.003)
+    y += (snap + .42*punch)[:,None]
+    y += .58*band(np.roll(x,round(SR*.154),axis=0),47,560)*decay(t,.61,.215,.024)[:,None]
+    y *= (1-.49*np.clip((t-.39)/.55,0,1))[:,None]
+    return .925*np.tanh(y)*np.clip((t[-1]-t)/.64,0,1)[:,None]
+
+
 def combat_bank():
+    render('impacts/zeus',thunderclap)
+    render('arms/zeus_arc',coil_discharge)
     render('arms/frag',detonator,'frag')
     render('arms/release',combat,'throw')
     for i in range(1,4):
@@ -501,8 +544,9 @@ def render(name, factory, *args, loop=False):
     y = factory(*args)
     if not loop:
         y = band(y,27,18800)
-        y *= np.clip((len(y)-1-np.arange(len(y)))/(.008*SR),0,1)
-        y[:6] *= np.linspace(0,1,6)
+        fade = np.clip((len(y)-1-np.arange(len(y)))/(.008*SR),0,1)
+        fade[:6] *= np.linspace(0,1,6)
+        y *= fade[:,None] if y.ndim == 2 else fade
     assert np.isfinite(y).all() and rms(y)>1e-4, name
     if np.max(np.abs(y))>.92:
         y = .92*unit(y)

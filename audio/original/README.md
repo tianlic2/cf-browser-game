@@ -1,8 +1,10 @@
 # 公开版音库
 
-100 条音频中有 99 条 48 kHz 单声道 PCM WAV 和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
+102 条音频中有 100 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
 
 ## 录音署名与改编
+
+- **宙斯雷击**采用 Infinita08 的 [Lightning Thunder Crack](https://freesound.org/people/Infinita08/sounds/729539/)，[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。将[高质量 MP3](https://cdn.freesound.org/previews/729/729539_7818039-hq.mp3) 保存为 `thunder.mp3`。取 7.292 秒开始的立体声片段，均衡并混入放电、回击和低频冲击，输出 `impacts/zeus.wav`。单发放电声 `arms/zeus_arc.wav` 由本项目程序合成，叠加在宙斯 M4 和沙鹰的原枪声上。
 
 - **连杀播报**由 VoiceBosch 录制和制作，选自 [WARLORD – Announcer Audio Pack](https://voicebosch.itch.io/warlord-announcer-audio-pack)。原作与本目录的改编音频 `radio/2.wav` 至 `radio/8.wav` 均按 [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) 发布。按顺序采用 03 Double Kill、04 Triple Kill、05 Dominating、02 Rampage、06 Unstoppable、26 Eradication、24 Annihilation。改动包括转单声道、重采样、裁剪、均衡、电平匹配及尾音淡出。运行时不变调。此许可适用于这些改编录音。
 - **破片手雷喊话**来自 Kenney 的 [Voiceover Pack](https://opengameart.org/content/voiceover-pack-40-lines)，男声 Jeffrey M. Smith，CC0。将 [war_fire_in_the_hole.ogg](https://github.com/kapishdima/soundcn/blob/7cbfbb3f56e8548b81fb26410bdcea657447d087/assets/kenney_voiceover-pack/Male/war_fire_in_the_hole.ogg) 保存为 `throw.ogg`。裁剪、滤波、匹配音量后生成 `radio/throw.wav`。

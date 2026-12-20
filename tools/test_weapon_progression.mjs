@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createProgress,ids,level,stats,stage,thresholds,packFor,cards,catalog,combat,goal} from '../scripts/progression.js';
+import {createProgress,ids,level,stats,stage,thresholds,packFor,cards,catalog,combat,goal,collection,axeCards} from '../scripts/progression.js';
 const db=new Map(),storage={getItem:k=>db.get(k),setItem:(k,v)=>db.set(k,v)};
 const old=(values={},looks={})=>JSON.stringify({version:1,xp:{ak:0,cfv_m4a1:0,cfv_deagle:0,barrett:0,...values},looks});
 let rng=.99;
@@ -16,7 +16,7 @@ assert.deepEqual(ids.map(k=>stats(k,1).mag),[40,30,15,7]);
 assert.deepEqual(['imperial','aurora','thunder'].map(s=>packFor('cfv_m4a1',s)),[3,5,6]);
 p.importSave(old({cfv_m4a1:7000,cfv_deagle:3500}));
 assert.deepEqual(packs(),[1,2,3,4,6,7]);
-assert.ok(p.allowed('knife','thunder'));
+assert.ok(!p.allowed('knife','thunder'));
 assert.ok(p.allowed('cfv_deagle','aurora'));
 assert.equal(p.look('cfv_deagle','aurora'),5);
 assert.equal(p.allowed('barrett','imperial'),false);
@@ -123,3 +123,36 @@ offline.kill('barrett',false,false,1);
 assert.equal(offline.saved,false);
 assert.equal(JSON.parse(offline.exportSave()).xp.barrett,100);
 console.log('PASS 34 cards, costs, shared and independent pity, wish, duplicate protection, cores, settlement and save migration');
+
+// Same series, distinct owned tiers. Both forms of a fully awakened mythic
+// must be selectable. XP follows the card equipped in this particular pack.
+p.importSave(old({ak:20000,barrett:20000,cfv_m4a1:20000,cfv_deagle:20000}));
+assert.equal(p.inventory().length,43);
+for(const c of cards)assert.ok(p.ownsForm(c.id,c.skin,c.tier));
+assert.equal(collection.length,38);
+assert.equal(axeCards.length,4);
+assert.ok(axeCards.every(c=>!p.allowed('knife',c.skin)));
+assert.ok(p.allowed('knife','stock'));
+p.importSave(old({cfv_m4a1:3500}));
+assert.deepEqual(p.inventory().filter(c=>c.id==='cfv_m4a1').map(c=>c.lv),[1,2,3,4]);
+p.kill('cfv_m4a1',false,false,1,'stock',false,2);
+assert.equal(p.entry(catalog['cfv_m4a1.stock.2']).combat,850);
+assert.equal(p.entry(catalog['cfv_m4a1.stock.4']).combat,750);
+p.importSave(old());
+const legends=collection.filter(c=>c.tier===5);
+for(const c of axeCards){
+  const rolls=[.02,(legends.indexOf(c)+.5)/legends.length];
+  const q=createProgress({getItem:()=>p.exportSave(),setItem(){}},()=>rolls.shift());
+  assert.equal(q.draw('standard',1)[0].c.key,c.key);
+  assert.ok(q.allowed('knife',c.skin));
+  assert.equal(q.vault.collections.length,0);
+  assert.ok(!q.awaken(c));
+  assert.ok(axeCards.every(a=>q.allowed('knife',a.skin)===(c===a)));
+  rolls.push(.02,(legends.indexOf(c)+.5)/legends.length);
+  assert.ok(q.draw('standard',1)[0].universal);
+  assert.equal(q.vault.universal,1);
+  const restored=createProgress({getItem:()=>q.exportSave()});
+  assert.ok(restored.allowed('knife',c.skin));
+  assert.equal(restored.vault.history[0],c.key);
+}
+console.log('PASS independent loadout forms, per-card combat and four draw-only axe skins');

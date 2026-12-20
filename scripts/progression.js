@@ -1,4 +1,4 @@
-import {editionPacks} from './editions/catalog.js';
+import {editionPacks,editionSkins} from './editions/catalog.js';
 
 export const weapons={
   ak:{name:'AK-47',base:'classic',mags:[40,40,45,45,50,55,60],names:['原型','黑钢','赤焰','暗蚀'],paths:{eclipse:['永夜','深渊','霜牙']}},
@@ -55,13 +55,19 @@ export const cards=ids.flatMap(id=>{
   }
   return [1,2,3,4].map(n=>item(w.base,n)).concat(Object.keys(w.paths).flatMap(s=>[item(s,5),item(s,6)]));
 });
+// Cosmetic axes participate in legendary draws, never in firearm XP,
+// supply drops, magazine upgrades or the firearm collection rewards.
+export const axeCards=editionSkins('knife').map(({id:skin,name})=>({
+  id:'knife',skin,name,tier:5,key:'knife.'+skin+'.5'
+}));
+export const collection=[...cards,...axeCards];
 const branches=new Map();
 for(const c of cards){
   const k=c.id+'/'+c.skin;
   if(!branches.has(k))branches.set(k,[]);
   branches.get(k).unshift(c);
 }
-export const catalog=Object.fromEntries(cards.map(c=>[c.key,c]));
+export const catalog=Object.fromEntries(collection.map(c=>[c.key,c]));
 const myths=cards.filter(c=>c.tier===6);
 export const cardFor=(id,skin,lv)=>catalog[[id,skin,Math.min(lv,6)].join('.')];
 export const form=(c,star)=>c.tier===6&&star===5?7:c.tier;
@@ -127,8 +133,7 @@ export function createProgress(storage,random=Math.random){
   const owned=c=>!!entry(c);
   const bestCard=(id,skin)=>branches.get(id+'/'+skin)?.find(owned);
   const packOpen=i=>i>=0&&i<3||!!editionPacks[i-3]&&!!bestCard(editionPacks[i-3].primary,editionPacks[i-3].skin);
-  const gift=skin=>editionPacks.some((b,i)=>b.skin===skin&&packOpen(i+3));
-  const allowed=(id,skin)=>id==='knife'?skin==='stock'||gift(skin):!!bestCard(id,skin);
+  const allowed=(id,skin)=>id==='knife'?skin==='stock'||owned(cardFor(id,skin,5)):!!bestCard(id,skin);
   const rank=id=>Math.max(1,...cards.filter(c=>c.id===id&&owned(c)).map(c=>form(c,entry(c).star)));
   function look(id,skin){
     if(!weapons[id])return 1;
@@ -137,20 +142,35 @@ export function createProgress(storage,random=Math.random){
     const best=bestCard(id,skin);
     return best?form(best,entry(best).star):weapons[id].paths[skin]?5:1;
   }
+  function ownsForm(id,skin,lv){
+    const c=cardFor(id,skin,lv);
+    return Number.isInteger(lv)&&owned(c)&&lv<=form(c,entry(c).star);
+  }
+  // The same series can have several cards. A five-star mythic also keeps
+  // its initial form, sharing stars and combat progress with its final form.
+  function inventory(){
+    const items=[];
+    for(const c of cards){
+      const e=entry(c);
+      if(!e)continue;
+      for(let lv=c.tier;lv<=form(c,e.star);lv++)
+        items.push({id:c.id,skin:c.skin,lv,star:e.star});
+    }
+    return items;
+  }
   function choose(id,skin,lv){
     const k=id+'/'+skin;
     if(!allowed(id,skin))return false;
     if(lv==null)delete data.looks[k];
     else{
-      const c=cardFor(id,skin,lv);
-      if(!owned(c)||!Number.isInteger(lv)||lv>form(c,entry(c).star))return false;
+      if(!ownsForm(id,skin,lv))return false;
       data.looks[k]=lv;
     }
     save();return true;
   }
   function awaken(c){
     const e=entry(c);
-    if(!e||e.star>=5||!(e.cores||data.universal))return false;
+    if(c?.id==='knife'||!e||e.star>=5||!(e.cores||data.universal))return false;
     if(e.cores)e.cores--;else data.universal--;
     if(++e.star===5){
       data.universal+=e.cores;e.cores=0;e.combat=0;
@@ -173,7 +193,7 @@ export function createProgress(storage,random=Math.random){
       data.pity=p.map((v,i)=>tier>=i+4?0:v+1);
       if(++data.total%50===0)data.tickets++;
     }
-    let list=cards.filter(c=>c.tier===tier);
+    let list=collection.filter(c=>c.tier===tier);
     if(tier===6){
       const fresh=myths.filter(c=>!owned(c)),wish=catalog[data.wish];
       if(data.repeat&&fresh.length)list=fresh;
@@ -191,7 +211,7 @@ export function createProgress(storage,random=Math.random){
       if(data.wish===c.key){data.wish=null;data.owed=false}
       else if(data.wish)data.owed=true;
     }
-    const universal=!isNew&&entry(c).star===5;
+    const universal=!isNew&&(c.id==='knife'||entry(c).star===5);
     if(isNew){
       // Unlocking a new finish must not replace the one already equipped.
       const k=c.id+'/'+c.skin;
@@ -202,7 +222,7 @@ export function createProgress(storage,random=Math.random){
     else entry(c).cores++;
     data.history.unshift(c.key);data.history.length=Math.min(50,data.history.length);
     let complete=false;
-    if(isNew&&!data.collections.includes(c.id)&&cards.filter(a=>a.id===c.id).every(owned)){
+    if(isNew&&c.id!=='knife'&&!data.collections.includes(c.id)&&cards.filter(a=>a.id===c.id).every(owned)){
       data.collections.push(c.id);data.tickets++;complete=true;
     }
     return {c,isNew,universal,complete};
@@ -218,7 +238,7 @@ export function createProgress(storage,random=Math.random){
   function spawn(){ranks=mapIds(rank);kills=0}
   function begin(){spawn();settled=false;earned=mapIds(()=>0);coins=0;visits=mapIds(()=>0)}
   begin();
-  function kill(id,head,wood,multi,skin,trial=false){
+  function kill(id,head,wood,multi,skin,trial=false,lv){
     if(settled)return null;
     const cash=15+(head?10:0)+({3:50,5:100,10:300}[multi]||0);
     data.coins+=cash;coins+=cash;
@@ -227,7 +247,7 @@ export function createProgress(storage,random=Math.random){
     const xp=100+(head?50:0)+(wood?50:0)+({2:50,3:100,5:200}[multi]||0);
     earned[id]+=xp;data.xp[id]+=xp;
     skin??=weapons[id].base;
-    const c=cardFor(id,skin,look(id,skin)),e=entry(c);
+    const c=cardFor(id,skin,lv??look(id,skin)),e=entry(c);
     let core=false;
     if(e&&e.star<5){
       e.combat+=xp;
@@ -252,7 +272,7 @@ export function createProgress(storage,random=Math.random){
     rows.cash=coins+reward;rows.win=win;rows.mvp=win&&mvp;rows.combat=coins;
     save();return rows;
   }
-  return {rank,look,choose,allowed,packOpen,gift,begin,spawn,kill,finish,entry,owned,price,draw,awaken,
+  return {rank,look,choose,ownsForm,inventory,allowed,packOpen,begin,spawn,kill,finish,entry,owned,price,draw,awaken,
     get vault(){return data},get saved(){return saved},get fx(){return data.fx},
     wish(k){if(k!==null&&(catalog[k]?.tier!==6||data.owned[k]))return false;
       data.wish=k;save();return true},

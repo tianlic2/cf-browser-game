@@ -2,7 +2,7 @@ import {isZeus} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
 import {supplyDrop,resonance} from './vault_combat.js';
-import {createProgress, weapons as tracks,cardFor,combat,grades,title as evolutionName} from './progression.js';
+import {createProgress, weapons as tracks,cardFor,combat,grades,colors as gradeColors,title as evolutionName} from './progression.js';
 import {hue,theme,evolutionMotion} from './evolution.js';
 import {cue} from './evolution_effects.js';
 import {installWorkshop,notifyProgress,showRewards,displayModel} from './workshop.js';
@@ -1096,9 +1096,9 @@ function loadDedicatedUiModel(id) {
   });
 }
 
-function weaponUiPreviewSource(id, skinId) {
+function weaponUiPreviewSource(id, skinId, level) {
   if(tracks[id]&&(progress.allowed(id,skinId)||trialActive(id,skinId))){
-    const lv=appearance(id,skinId);
+    const lv=level??appearance(id,skinId);
     // These three share the detailed workshop outline, including the
     // original finish. Never substitute an old pre-rendered card for it.
     if(id!=='ak'||(lv!==1&&lv!==5))return displayModel(id,skinId,lv);
@@ -1533,9 +1533,17 @@ let flashT = 0, flashDur = 0, flashIntensity = 0;
 const progress=createProgress({
   getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)
 });
-function appearance(id,skin){
-  if(trialActive(id,skin))return supply.loan.tier;
+function packLevel(pack,id,skin){
+  if(pack.primary===id&&pack.skin===skin)return pack.primaryLevel??progress.look(id,skin);
+  if(pack.secondary===id&&pack.secondarySkin===skin)return pack.secondaryLevel??progress.look(id,skin);
   return progress.look(id,skin);
+}
+function appearance(id,skin){
+  if(!tracks[id])return 1;
+  if(trialActive(id,skin))return supply.loan.tier;
+  const pickup=lifePickup[WEAPON_DEFS[id].slot];
+  if(pickup?.id===id&&pickup.skin===skin&&pickup.lv)return pickup.lv;
+  return packLevel(BACKPACKS[curBp],id,skin);
 }
 const supply={loan:null,overdrive:0,charged:false,inspect:0};
 const airdrop=supplyDrop(scene);
@@ -1580,10 +1588,10 @@ function updateSupply(dt){
 function trialActive(id,skin){
   return state==='playing'&&supply.loan?.id===id&&supply.loan.skin===skin&&lifePickup.primary?.loan;
 }
-function ability(id,skin=activeSkinId(id)){
+function ability(id,skin=activeSkinId(id),level){
   if(!tracks[id])return null;
-  const c=cardFor(id,skin,appearance(id,skin));
-  return c?combat(c,trialActive(id,skin)?0:progress.entry(c)?.star||0):null;
+  const c=cardFor(id,skin,level??appearance(id,skin));
+  return c?combat(c,level==null&&trialActive(id,skin)?0:progress.entry(c)?.star||0):null;
 }
 function lockReason(index){
   const b=editionPacks[index-3];
@@ -2124,7 +2132,7 @@ function rememberPack(index){
   try{localStorage.setItem(activePackKey,String(index))}catch{}
 }
 
-// 副武器种类由背包选，皮肤仍按枪型共用；近战装备不变。
+// 副武器和近战外观以背包为准，这里只保留原厂回退值。
 const GEAR_SKIN = { deagle: STOCK, knife: STOCK };
 
 // 出厂配装的一份只读副本。
@@ -2137,56 +2145,68 @@ const LOADOUT_DEFAULT = {
   gear: { ...GEAR_SKIN },
 };
 const LOADOUT_STORAGE_KEY = 'cf.backpackLoadouts.v1';
-const loadoutChoices = {
-  primary: LOADOUT_DEFAULT.packs.map(({primary,skin})=>({id:primary,skin})),
-  secondary: Object.values(WEAPON_DEFS).filter(d=>d.slot==='secondary' && (!PUBLIC_DEPLOY || d.id==='cfv_deagle'))
-    .flatMap(d=>PUBLIC_DEPLOY?skinsFor(d.id).map(s=>({id:d.id,skin:s.id})):[{id:d.id,skin:DEFAULT_SKIN[d.id] || STOCK}]),
-  melee: skinsFor('knife').map(s=>({id:'knife',skin:s.id})),
-};
-// All weapons currently admitted to the local game remain available even
-// after none of the backpacks happens to equip one of them.
-for (const id of PRIMARY_IDS) if (!loadoutChoices.primary.some(c=>c.id===id))
-  loadoutChoices.primary.push({id,skin:DEFAULT_SKIN[id] || STOCK});
-let savedLoadouts = LOADOUT_DEFAULT.packs.map(b=>({secondarySkin:STOCK,...b}));
-function validLoadoutChoice(slot,id,skin) {
-  return progress.allowed(id,skin) && loadoutChoices[slot]?.some(c=>c.id===id && c.skin===skin) || false;
+// Old saves contain only a weapon and a series. Resolve their existing look
+// until a particular form is chosen for that slot, independently of other packs.
+const meleeChoices=skinsFor('knife').map(s=>({id:'knife',skin:s.id}));
+function validLoadoutChoice(slot,id,skin,lv){
+  if(slot==='melee')return id==='knife'&&meleeChoices.some(c=>c.skin===skin)&&progress.allowed(id,skin);
+  return (slot==='primary'||slot==='secondary')&&WEAPON_DEFS[id]?.slot===slot&&
+    progress.allowed(id,skin)&&(lv==null||progress.ownsForm(id,skin,lv));
 }
-try {
+function restorePack(index,saved){
+  const b={secondarySkin:STOCK,...LOADOUT_DEFAULT.packs[index],primaryLevel:null,secondaryLevel:null};
+  if(!progress.packOpen(index)){
+    b.meleeSkin=STOCK;
+    return b;
+  }
+  for(const slot of ['primary','secondary']){
+    const field=slot==='primary'?'skin':'secondarySkin',key=slot+'Level';
+    const id=saved?.[slot],skin=saved?.[field]??STOCK;
+    if(validLoadoutChoice(slot,id,skin)){
+      b[slot]=id;b[field]=skin;
+      if(progress.ownsForm(id,skin,saved[key]))b[key]=saved[key];
+    }
+  }
+  if(validLoadoutChoice('melee','knife',saved?.meleeSkin))b.meleeSkin=saved.meleeSkin;
+  if(!progress.allowed(b.secondary,b.secondarySkin))b.secondarySkin=STOCK;
+  return b;
+}
+let savedLoadouts=[];
+try{
   const saved=JSON.parse(localStorage.getItem(LOADOUT_STORAGE_KEY));
-  if (Array.isArray(saved)) savedLoadouts=savedLoadouts.map((fallback,i)=>{
-    const b=saved[i]; if (!b || typeof b!=='object'||!progress.packOpen(i)) return fallback;
-    const p=validLoadoutChoice('primary',b.primary,b.skin);
-    const s=validLoadoutChoice('secondary',b.secondary,b.secondarySkin || STOCK);
-    const m=validLoadoutChoice('melee','knife',b.meleeSkin);
-    return {...fallback,...(p?{primary:b.primary,skin:b.skin}:{}),
-      ...(s?{secondary:b.secondary,secondarySkin:b.secondarySkin || STOCK}:{}),
-      ...(m?{meleeSkin:b.meleeSkin}:{})};
-  });
-} catch { /* Keep default loadouts when storage is unavailable or invalid. */ }
-function resetLoadout() {
-  BACKPACKS.forEach((b, i) => {
-    const saved=savedLoadouts[i], base=LOADOUT_DEFAULT.packs[i];
-    if(!progress.packOpen(i)){Object.assign(b,base);return}
-    if(!progress.allowed(saved.primary,saved.skin))Object.assign(saved,base);
-    if(!progress.allowed(saved.secondary,saved.secondarySkin))saved.secondarySkin=STOCK;
-    if(!progress.allowed('knife',saved.meleeSkin))saved.meleeSkin=STOCK;
-    Object.assign(b,saved);
-  });
+  if(Array.isArray(saved))savedLoadouts=saved;
+}catch{}
+function resetLoadout(){
+  BACKPACKS.forEach((b,i)=>Object.assign(b,restorePack(i,savedLoadouts[i])));
   if(!progress.packOpen(curBp))rememberPack(0);
   GEAR_SKIN.deagle = LOADOUT_DEFAULT.gear.deagle;
   GEAR_SKIN.knife = LOADOUT_DEFAULT.gear.knife;
 }
 resetLoadout();
-function setBackpackLoadout(index,slot,id,skin) {
-  if (state === 'playing' || !BACKPACKS[index] || !progress.packOpen(index) || !validLoadoutChoice(slot,id,skin)) return false;
+function persistLoadouts(){
+  try{localStorage.setItem(LOADOUT_STORAGE_KEY,JSON.stringify(savedLoadouts))}catch{}
+}
+function setBackpackLoadout(index,slot,id,skin,lv){
+  if(state==='playing'||!BACKPACKS[index]||!progress.packOpen(index)||!validLoadoutChoice(slot,id,skin,lv))return false;
   const b=BACKPACKS[index];
-  if(slot==='primary') { b.primary=id;b.skin=skin; }
-  else if(slot==='secondary') { b.secondary=id;b.secondarySkin=skin; }
-  else if(slot==='melee') b.meleeSkin=skin;
-  else return false;
-  savedLoadouts=BACKPACKS.map(pack=>({...pack}));
-  try { localStorage.setItem(LOADOUT_STORAGE_KEY,JSON.stringify(savedLoadouts)); } catch {}
+  if(slot==='melee')b.meleeSkin=skin;
+  else{
+    b[slot]=id;
+    b[slot==='primary'?'skin':'secondarySkin']=skin;
+    b[slot+'Level']=lv??progress.look(id,skin);
+  }
+  savedLoadouts[index]={...b};
+  persistLoadouts();rememberPack(index);
   return true;
+}
+function awakenLoadouts(card){
+  if(card.tier!==6||progress.entry(card)?.star!==5)return;
+  for(const b of savedLoadouts){
+    if(!b)continue;
+    if(b.primary===card.id&&b.skin===card.skin&&b.primaryLevel===6)b.primaryLevel=7;
+    if(b.secondary===card.id&&b.secondarySkin===card.skin&&b.secondaryLevel===6)b.secondaryLevel=7;
+  }
+  persistLoadouts();
 }
 
 // 「**这条命**捡来的枪」。形状 `null` 或 `{ id, skin }`（skin 在 pickUpItem 里已过
@@ -2260,9 +2280,9 @@ function startingReserve(id, stats, skinId = activeSkinId(id)) {
     ? IRONBEAST_RESERVE_SIZE : (stats.reserve ?? 0);
   return reserve;
 }
-function magazineSizeFor(id, skinId = activeSkinId(id)) {
+function magazineSizeFor(id, skinId = activeSkinId(id), level) {
   if (id === "m4" && skinId === "ironbeastgold") return IRONBEAST_MAG_SIZE;
-  return ability(id,skinId)?.mag ?? WEAPON_DEFS[id]?.stats.magSize ?? 0;
+  return ability(id,skinId,level)?.mag ?? WEAPON_DEFS[id]?.stats.magSize ?? 0;
 }
 function syncMagazineCapacity(id, skinId = activeSkinId(id), freshLoadout = false) {
   const st = owned[id]?.state;
@@ -2291,12 +2311,12 @@ function skinForGun(gunId, wantedSkin) {
 // 「AWM-紫电」这种带皮肤的显示名（CF 的英雄级武器就是这么印在 HUD 上的），
 // 原厂只写枪名。HUD、拾取/丢弃 toast、击杀信息条、死亡面板四处共用这一份 ——
 // 以前这段三元表达式只写在 updateAmmoHud 里，别处各自硬编码，改一处就漏三处。
-function gunDisplayName(id, skinId) {
+function gunDisplayName(id, skinId, level) {
   const def = WEAPON_DEFS[id];
   if (!def) return "枪械";
   const sid = skinId === undefined ? activeSkinId(id) : skinId;
   if(tracks[id]&&(sid===tracks[id].base||tracks[id].paths[sid])){
-    const lv=appearance(id,sid);
+    const lv=level??appearance(id,sid);
     if(lv>1)return tracks[id].name+' · '+evolutionName(id,lv,sid);
   }
   const selectedSkin = sid ? findSkin(id, sid) : null;
@@ -3007,7 +3027,7 @@ function updateBackpack() {
     row.textContent = String(i + 1);
     row.classList.toggle("forge-locked",!!lockReason(i));
     row.setAttribute("aria-disabled",String(!!lockReason(i)));
-    row.title = lockReason(i) || "背包 " + (i + 1) + " · " + gunDisplayName(bp.primary, bp.skin);
+    row.title = lockReason(i) || "背包 " + (i + 1) + " · " + gunDisplayName(bp.primary, bp.skin, packLevel(bp,bp.primary,bp.skin));
     if (i === 9) row.title += " · 数字键 0";
     row.setAttribute("aria-label", row.title);
     row.setAttribute("aria-pressed", String(i === curBp));
@@ -3030,8 +3050,8 @@ function updateBackpack() {
 function backpackAmmoState(bpIndex,id,skin,slot) {
   const st=owned[id]?.state,def=WEAPON_DEFS[id];
   if(!st||!def||def.type==="grenade"||def.type==="melee")return null;
-  if(slot!=="primary"||bpIndex===curBp)return {mag:st.mag,reserve:st.reserve};
-  const magSize=magazineSizeFor(id,skin);
+  if(bpIndex===curBp&&!lifePickup[slot])return {mag:st.mag,reserve:st.reserve};
+  const magSize=magazineSizeFor(id,skin,packLevel(BACKPACKS[bpIndex],id,skin));
   if(!actedThisLife)return {mag:magSize,reserve:startingReserve(id,def.stats,skin)};
   const excess=Math.max(0,st.mag-magSize);
   return {mag:Math.min(st.mag,magSize),reserve:st.reserve+excess};
@@ -3053,25 +3073,26 @@ function updateBackpackLoadout() {
   ];
   for (const [label, id, skin, slot] of slots) {
     const st = owned[id]?.state;
+    const lv=packLevel(bp,id,skin);
     const ammo = backpackAmmoState(previewBp,id,skin,slot);
-    const absent = (!!emptySlot[slot] && (slot !== "primary" || previewBp === curBp)) ||
+    const absent = (!!emptySlot[slot] && previewBp === curBp) ||
       (WEAPON_DEFS[id].type === "grenade" && !(st?.count > 0));
     const card = document.createElement("div");
     card.className = "bp-weapon-card bp-slot-" + slot + (absent ? " is-empty" : "");
     card.dataset.weapon = id;
-    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label + (tracks[id]?"  ·  "+grades[Math.min(6,appearance(id,skin))-1]:"");
+    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label + (tracks[id]?"  ·  "+grades[lv-1]:"");
     const name = document.createElement("div");name.className = "bp-weapon-name";
-    name.textContent = absent ? (slot === "throwable" ? "已使用" : "未装备") : gunDisplayName(id, skin);
+    name.textContent = absent ? (slot === "throwable" ? "已使用" : "未装备") : gunDisplayName(id, skin,lv);
     card.append(type, name);
     if (!absent) {
       const picture = document.createElement("div");picture.className = "bp-weapon-picture";
       try {
-        const source = weaponUiPreviewSource(id, skin);
+        const source = weaponUiPreviewSource(id, skin,lv);
         const previewSource = source?.userData?.previewSource || 'world-model';
         const url = weaponPreview(renderer, source, previewSource + ":" + id + ":" + (skin || "default"), scene.environment,
           slot === "throwable" || slot === "melee");
         if (url) {
-          const img = document.createElement("img");img.src = url;img.alt = gunDisplayName(id, skin);
+          const img = document.createElement("img");img.src = url;img.alt = gunDisplayName(id, skin,lv);
           img.dataset.previewSide = "default";
           img.dataset.previewSource = previewSource;
           picture.append(img);
@@ -3215,7 +3236,7 @@ function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle 
   const item = {
     id, skin, slotKind, root, blob, blobBaseY, t: Math.random() * 6.283, baseY,
     armed: !!armed, x, z,
-    loan: lifecycle?.loan===true,enemyDrop: lifecycle?.enemyDrop === true,
+    lv:lifecycle?.lv,loan: lifecycle?.loan===true,enemyDrop: lifecycle?.enemyDrop === true,
     age: 0,
     lifetime: Number.isFinite(lifecycle?.lifetime) ? Math.max(.1, lifecycle.lifetime) : Infinity,
     mag, reserve,   // 自带弹药（见函数头）；pickUpItem 按它写回 owned[id].state
@@ -3274,7 +3295,7 @@ function dropWeapon() {
   const dropStart = player.pos.clone().addScaledVector(dropForward, .38).addScaledVector(dropRight, .18);
   dropStart.y += (player.crouching ? CROUCH_EYE : player.eyeH) - .32;
   if (!spawnGroundGun(id, skin, slot, px, pz, supportAt(px, pz, player.pos.y), true, ammo, {
-    loan:trialActive(id,skin),playerThrow: { start: dropStart.toArray(), yaw: player.yaw },
+    lv:appearance(id,skin),loan:trialActive(id,skin),playerThrow: { start: dropStart.toArray(), yaw: player.yaw },
   })) {
     sfx.empty();
     showToast("暂时无法丢下这把枪", true);
@@ -3302,7 +3323,7 @@ function pickUpItem(it, idx) {
   // 免得 `activeSkinId` 把别的枪的皮肤套到它身上（`findSkin` 找不到会按原厂处理，枪变黑）。
   lifePickup[it.slotKind] = it.loan&&supply.loan
     ? {id:it.id,skin:it.skin,loan:true}
-    : {id:it.id,skin:skinForGun(it.id,it.skin)};
+    : {id:it.id,skin:skinForGun(it.id,it.skin),lv:it.lv};
   // 弹药按**这把掉落的枪自带的那份**写回武器状态（见 spawnGroundGun 的 ammo 那条）。
   // 少了这一步，捡到的枪会沿用玩家手上同型号那把的剩弹 —— 也就是「敌人掉的枪有几发，
   // 取决于我自己那把还剩几发」。换弹/拉栓/射速闸门一起清掉：捡起来的是一把**新枪**，
@@ -3634,15 +3655,16 @@ function lobbyArsenalRows() {
 }
 
 function lobbyStorageRows() {
-  const card = (slot, gunId, skinId, cur) => {
+  const card = (slot, gunId, skinId, cur,pack=BACKPACKS[curBp]) => {
+    const lv=packLevel(pack,gunId,skinId);
     const def = WEAPON_DEFS[gunId];
     const skin = findSkin(gunId, skinId);
     return {
       slot,
-      gun: gunDisplayName(gunId,skinId),
+      gun: gunDisplayName(gunId,skinId,lv),
       // `skinLabel` 对原厂返回「原厂」、对皮肤返回它的中文名，与右下角 HUD 的
       // `gunDisplayName`（「AK-47-老兵」）是同一份数据的两种排版，不会打架。
-      skin: tracks[gunId]?grades[Math.min(6,appearance(gunId,skinId))-1]:skinLabel(gunId, skinId),
+      skin: tracks[gunId]?grades[lv-1]:skinLabel(gunId, skinId),
       // 「模型」徽章的判据是 `modelOf` 有没有值，**不是**「skinId ≠ stock」——
       // 原厂也是 stock，但原厂确实有对应的 GLB（见 AGENTS.md「原厂必须留着」）。
       model: !!modelOf(gunId, skinId),
@@ -3650,7 +3672,7 @@ function lobbyStorageRows() {
       cur,
     };
   };
-  const rows = BACKPACKS.map((bp, i) => card("背包 " + (i + 1), bp.primary, bp.skin, i === curBp));
+  const rows = BACKPACKS.map((bp, i) => card("背包 " + (i + 1), bp.primary, bp.skin, i === curBp,bp));
   rows.push(card("副武器", BACKPACKS[curBp].secondary,
     BACKPACKS[curBp].secondarySkin || GEAR_SKIN[BACKPACKS[curBp].secondary], false));
   rows.push(card("近战", "knife", BACKPACKS[curBp].meleeSkin, false));
@@ -3658,23 +3680,26 @@ function lobbyStorageRows() {
 }
 
 function lobbyInventoryData() {
-  const describe=(id,skin)=>{
+  const describe=(id,skin,lv)=>{
     let image=null;
     try {
-      const source=weaponUiPreviewSource(id,skin);
-      if(source) image=weaponPreview(renderer,source,
-        (source.userData?.previewSource || 'world-model')+':'+id+':'+skin,
-        scene.environment,id==='knife');
-    } catch { /* Names still allow equipping while models load. */ }
-    return {id,skin,name:gunDisplayName(id,skin),image,locked:!progress.allowed(id,skin)};
+      const source=weaponUiPreviewSource(id,skin,lv);
+      if(source)image=weaponPreview(renderer,source,
+        (source.userData?.previewSource || 'world-model')+':'+id+':'+skin,scene.environment,id==='knife');
+    }catch{ /* Names still allow equipping while models load. */ }
+    const gradeIndex=id==='knife'?(skin===STOCK?0:4):lv-1;
+    return {id,skin,lv,name:gunDisplayName(id,skin,lv),image,
+      grade:grades[gradeIndex],color:gradeColors[gradeIndex],star:progress.entry(cardFor(id,skin,lv))?.star};
   };
+  const choices={primary:[],secondary:[],melee:[]};
+  for(const {id,skin,lv} of progress.inventory())choices[WEAPON_DEFS[id].slot].push(describe(id,skin,lv));
+  for(const {id,skin} of meleeChoices)if(progress.allowed(id,skin))choices.melee.push(describe(id,skin));
   return {
-    current:curBp,
-    editable:state !== 'playing',
-    packs:BACKPACKS.map((b,i)=>({lock:lockReason(i),primary:describe(b.primary,b.skin),
-      secondary:describe(b.secondary,b.secondarySkin || STOCK),melee:describe('knife',b.meleeSkin)})),
-    choices:Object.fromEntries(Object.entries(loadoutChoices).map(([slot,items])=>
-      [slot,items.map(({id,skin})=>describe(id,skin))])),
+    current:curBp,editable:state!=='playing',choices,
+    packs:BACKPACKS.map((b,i)=>({lock:lockReason(i),
+      primary:describe(b.primary,b.skin,packLevel(b,b.primary,b.skin)),
+      secondary:describe(b.secondary,b.secondarySkin,packLevel(b,b.secondary,b.secondarySkin)),
+      melee:describe('knife',b.meleeSkin)})),
   };
 }
 
@@ -4558,8 +4583,9 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   const {sourceId:id,sourceSkin:skin,position,penetratedWood}=killDetails;
   if(state==='playing'&&!tracks[id])progress.kill(id,headshot,false,streakCount);
   if(state==='playing'&&tracks[id]){
-    const event=progress.kill(id,headshot,penetratedWood,streakCount,skin,trialActive(id,skin));
-    const lv=appearance(id,skin),stage=lv===7?progress.stage():0;
+    const lv=appearance(id,skin);
+    const event=progress.kill(id,headshot,penetratedWood,streakCount,skin,trialActive(id,skin),lv);
+    const stage=lv===7?progress.stage():0;
     if(mythic(id,skin)){
       const ammo=owned[id].state;
       if(id==='ak'&&streakCount%3===0){
@@ -7355,11 +7381,11 @@ async function init() {
   });
   installWorkshop({progress,sfx,
     photo:(id,skin,lv)=>weaponPreview(renderer,displayModel(id,skin,lv),'supply:'+id+':'+skin+':'+lv,scene.environment),
-    refresh:()=>{resetLoadout();lobby.refresh()},equip:(id,skin)=>{
-    const pistol=id==='cfv_deagle';
-    const index=pistol?curBp:LOADOUT_DEFAULT.packs.findIndex(b=>b.primary===id&&b.skin===skin);
-    if(!setBackpackLoadout(index,pistol?'secondary':'primary',id,skin))return false;
-    rememberPack(index);lobby.refresh();return true;
+    refresh:()=>{resetLoadout();lobby.refresh()},onAwaken:awakenLoadouts,
+    packs:()=>({current:curBp,open:BACKPACKS.map((_,i)=>progress.packOpen(i))}),
+    equip:(index,id,skin,lv)=>{
+      if(!setBackpackLoadout(index,WEAPON_DEFS[id].slot,id,skin,lv))return false;
+      lobby.refresh();return true;
   }});
   buildMenuMatch();
   // 敌人数量步进器（菜单里没有指针锁定，这是**唯一**能点选的地方）。

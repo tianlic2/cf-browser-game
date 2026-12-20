@@ -533,6 +533,7 @@ tools/test_unity_skin_motion_preview.mjs
 tools/test_unity_skin_preview.mjs
 tools/test_viewmodel_bob.mjs
 tools/test_weapon_asset_admission.mjs
+tools/test_warehouse_browser.mjs
 tools/test_weapon_evolution_browser.mjs
 tools/test_weapon_finishes_browser.mjs
 tools/test_weapon_progression.mjs

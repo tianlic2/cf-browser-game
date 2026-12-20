@@ -9,9 +9,7 @@
 //   · 字段一律下划线前缀（`_tab` / `_data` / `_ok`）—— 防「实例字段盖掉同名原型方法」
 //     那类事故（audio.js 里 `this.muffle` 盖掉 `muffle()` 让整局冻死过一次）。
 //
-// 本模块**只做展示**：三张只读表不许出现任何可点选项。
-// 「改配装」这件事在大厅里从来没有入口 —— 换主武器只有菜单外的 `B` 面板那条路
-// （见 AGENTS.md「背包与切枪」）。别在这里加 switchWeapon / setSkin 的调用。
+// 仓库通过 onEquip 提交配装，实际归属和背包权限由游戏统一校验。
 
 /**
  * 作战手册的键位表。
@@ -80,7 +78,7 @@ export class Lobby {
     this._getData = typeof opts.getData === "function" ? opts.getData : null;
     this._onUiSound = typeof opts.onUiSound === "function" ? opts.onUiSound : null;
     this._onEquip = typeof opts.onEquip === "function" ? opts.onEquip : null;
-    this._storagePack = 0;
+    this._storagePack = null;
     this._storageSlot = 'primary';
 
     this._tab = "play";
@@ -157,6 +155,7 @@ export class Lobby {
   /** 切到某个页签。未知名字忽略（保持当前页）。 */
   show(tab) {
     if (!this._ok || !TAB_NAMES[tab] || !this._panes.has(tab)) return;
+    if(tab==='storage')this._storagePack=null;
     this._tab = tab;
     for (const [name, btn] of this._tabs) {
       const on = name === tab;
@@ -385,7 +384,7 @@ export class Lobby {
     frag.append(
       this._head(
         "个人仓库",
-        "当前配置（只读）。主武器按背包各配一份，副武器与近战是全局一份；大厅里不提供改装配入口 —— 对局中按 B 打开背包面板。"
+        "每个背包独立保存主武器、副武器和近战武器。"
       )
     );
     const cards = el("div", "lv-cards");
@@ -411,8 +410,8 @@ export class Lobby {
   _renderInventory(inventory) {
     const frag=document.createDocumentFragment();
     if (!inventory?.packs?.length) return frag;
-    this._storagePack=Math.min(this._storagePack,inventory.packs.length-1);
-    frag.append(this._head('个人仓库',inventory.editable ? '选择背包与装备槽，再从右侧武器中选择装备。配置会保存在本机。' : '对局进行中可查看配装；返回大厅结束对局后可修改。'));
+    this._storagePack=Math.min(this._storagePack??inventory.current,inventory.packs.length-1);
+    frag.append(this._head('个人仓库',inventory.editable ? '选择背包和装备槽，点击已获得的武器即可装备。各背包独立保存，开局使用最后配装的背包。' : '对局进行中可查看配装；返回大厅结束对局后可修改。'));
     const root=el('div','inventory-layout'),left=el('section','inventory-pack'),right=el('section','inventory-collection');
     const packHeader=el('div','inventory-section-title','背包配置');left.append(packHeader);
     const tabs=el('div','inventory-pack-tabs');
@@ -446,11 +445,24 @@ export class Lobby {
     focus.append(focusVisual,focusCopy);right.append(focus);
     const grid=el('div','inventory-grid');
     for(const item of inventory.choices[this._storageSlot] || []) {
-      const equipped=item.id===selected.id&&item.skin===selected.skin;
+      const equipped=item.id===selected.id&&item.skin===selected.skin&&item.lv===selected.lv;
       const b=el('button',equipped?'inventory-item active':'inventory-item');b.type='button';
-      b.dataset.weapon=item.id;b.dataset.skin=item.skin;b.disabled=!inventory.editable||!!lock||item.locked;
-      b.setAttribute('aria-pressed',String(equipped));b.append(picture(item),el('strong',null,item.name),el('small',null,item.locked?'在军械库获取':lock?'背包未解锁':equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
-      b.onclick=()=>{if(this._onEquip?.(this._storagePack,this._storageSlot,item.id,item.skin)){this._onUiSound?.('switch');this._renderPane('storage');}};
+      b.dataset.weapon=item.id;b.dataset.skin=item.skin;
+      if(item.lv)b.dataset.level=item.lv;
+      b.disabled=!inventory.editable||!!lock;
+      const badge=el('span','inventory-grade',item.grade+(item.star?'  ★'+item.star:''));
+      badge.style.color=item.color;
+      b.setAttribute('aria-pressed',String(equipped));
+      b.append(badge,picture(item),el('strong',null,item.name),
+        el('small',null,lock?'背包未解锁':equipped?'已装备':'装备到背包 '+(this._storagePack+1)));
+      b.onclick=()=>{
+        if(this._onEquip?.(this._storagePack,this._storageSlot,item.id,item.skin,item.lv)){
+          this._onUiSound?.('switch');
+          const pane=this._panes.get('storage'),top=pane.scrollTop;
+          this._renderPane('storage');pane.scrollTop=top;
+          pane.querySelector('.inventory-item.active')?.focus({preventScroll:true});
+        }
+      };
       grid.append(b);
     }
     right.append(grid);root.append(left,right);frag.append(root);return frag;

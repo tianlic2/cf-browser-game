@@ -7,7 +7,7 @@ import {makeFinish} from './editions/atelier.js';
 import {publicEditions} from './editions/public.js?v=atelier-1';
 import {evolutionRig,theme,hue,evolutionMotion} from './evolution.js';
 import {cue,bursts} from './evolution_effects.js';
-import {weapons,ids,grades,colors,title,stats,packFor,stages,cards,catalog,form,combat,goal,welcomeDraws} from './progression.js';
+import {weapons,ids,grades,colors,title,stats,packFor,stages,collection as cards,catalog,form,combat,goal,welcomeDraws} from './progression.js';
 
 const el=id=>document.getElementById(id);
 const models=new Map();
@@ -16,7 +16,7 @@ export function displayModel(id,skin,lv){
   if(!models.has(key)){
     const v=createOriginalView(id);
     if(lv>=5)for(const m of v.parts)m.material=makeFinish(id,skin,m.material,null,lv);
-    evolutionRig(v)(skin,lv,1.4,0,1);
+    evolutionRig(v)?.(skin,lv,1.4,0,1);
     v.body.rotation.set(0,0,0);v.body.position.set(0,0,0);
     const centered=new T.Group();centered.add(v.body);
     v.body.position.sub(new T.Box3().setFromObject(centered).getCenter(new T.Vector3()));
@@ -48,7 +48,7 @@ export function showRewards(rows,sfx){
   cue(sfx,'imperial','upgrade');
 }
 
-const sizes={ak:.9,cfv_m4a1:.835,barrett:1.39,cfv_deagle:.267};
+const sizes={ak:.9,cfv_m4a1:.835,barrett:1.39,cfv_deagle:.267,knife:.53};
 const labels=['开火','换弹','出枪','击杀','觉醒'];
 // A small HDR light tent for the rotating model only. Three filters the
 // reflection once, so the view does not need a per-frame environment pass.
@@ -99,7 +99,7 @@ function studio(canvas,sfx,tent){
     const t=now(),age=t-start,ratio=Math.min(devicePixelRatio,1.6);
     const w=Math.max(2,Math.round(canvas.clientWidth*ratio)),h=Math.max(2,Math.round(canvas.clientHeight*ratio));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:.245)*aspect)/zoom;
+    const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:id==='knife'?.54:.245)*aspect)/zoom;
     camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-camera.top;camera.updateProjectionMatrix();
     const speed=action==='reload'?1+speedBonus/100:1;
     const clip=action&&age*speed<v.duration(action)?action:'idle_0';
@@ -120,6 +120,7 @@ function studio(canvas,sfx,tent){
       sweep.intensity=len*len*(.16+1.15*Math.sin(Math.PI*T.MathUtils.smoothstep(dt,.27,1.92)));
     }
     v.root.position.set(0,-len*.042+len*.08*reload,v.anchors.muzzle.position.z*-1-len*.5+shot*len*.032);
+    if(id==='knife')v.root.position.set(0,-.136,0);
     flash.visible=shot>.32;flash.scale.set(.02*len,.03*len,.09*len).multiplyScalar(shot);
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
     renderer.autoClear=true;renderer.render(scene,camera);
@@ -129,7 +130,7 @@ function studio(canvas,sfx,tent){
     raf=requestAnimationFrame(frame);
   }
   return {
-    show(next,path,rank,amount,lightColor=null,bonus=stats(next,rank).handling){
+    show(next,path,rank,amount,lightColor=null,bonus=next==='knife'?0:stats(next,rank).handling){
       lift=lightColor?now():0;speedBonus=bonus;
       edge.intensity=lightColor?2.8:0;edge.color.set(lightColor||0xffffff);
       sweep.intensity=0;pivot.position.y=0;
@@ -174,7 +175,8 @@ const glyphs={
   core:'M16 2L28 15L16 30L4 15Z M4 15H28 M12 15L16 2L20 15L16 30Z'
 };
 const icon=k=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
-const label=c=>weapons[c.id].name+' · '+c.name;
+const weaponName=id=>id==='knife'?'巡卫战斧':weapons[id].name;
+const label=c=>weaponName(c.id)+' · '+c.name;
 const pad=n=>String(n).padStart(2,'0');
 const scenes={
   solar:['sun','#ffb54f'],imperial:['sun','#ff9458'],eclipse:['sun','#c38aff'],
@@ -188,7 +190,7 @@ const perks={ak:'狂暴　每三连杀触发 5 秒无限弹药',barrett:'天罚�
   cfv_deagle:'审判　爆头击杀补满弹匣，强化下一发',
   imperial:'裁决　爆头击杀回复 8 发弹药',aurora:'冰魄　命中减速，击杀绽放冰晶',thunder:'雷霆　连续命中同一敌人两次触发电弧'};
 const bonus=['弹匣 +5','换弹速度 +10% · 专属动作','弹匣再 +5 · 击杀特效','后坐力 −15%','巅峰觉醒 · F 键检视'];
-export function installWorkshop({progress,sfx,refresh,equip,photo}){
+export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken}){
   const dialog=el('forge');
   dialog.innerHTML=`
     <header class="va-head"><h2 id="forgeTitle"><em></em>军械库</h2>
@@ -254,30 +256,50 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
     return '<img alt="" src="'+photo(c.id,c.skin,lv)+'">';
   }
   function card(c,i,result){
-    const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?'★ '+e.star:'未收录';
+    const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?(c.id==='knife'?'已获得':'★ '+e.star):'未收录';
     const lv=e?form(c,e.star):c.tier;
     const {style,plate}=backdrop(c);
     return `<button data-style="${style}" data-grade="${c.tier}" class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
       ${plate?'<i class="va-scene '+plate+' '+style+'"></i>':''}
       <div><small>${grades[c.tier-1]}</small><strong>${stamp}</strong></div>${pic(c,lv)}
       <em aria-hidden="true">${'<i></i>'.repeat(c.tier)}</em>
-      <span>${weapons[c.id].name}</span><b>${title(c.id,lv,c.skin)}</b></button>`;
+      <span>${weaponName(c.id)}</span><b>${c.id==='knife'?c.name:title(c.id,lv,c.skin)}</b></button>`;
   }
   function book(history=false){
     reset(history?'history':'book');
     const list=history?state().history.map(k=>catalog[k]):cards.filter(c=>c.id===group);
     const n=cards.filter(owned).length;
     main.innerHTML=`<div class="va-book"><header><h1>${history?'抽取记录':'武器图鉴'}</h1><span>${history?'最近 50 抽 · 最新在前':'已收录 '+n+' / '+cards.length+'　·　集齐枪系赠凭证、称号、徽记与手套'}</span></header>
-      ${history?'':'<nav>'+ids.map(id=>{
+      ${history?'':'<nav>'+[...ids,'knife'].map(id=>{
         const all=cards.filter(c=>c.id===id);
-        return '<button data-gun="'+id+'" aria-pressed="'+(group===id)+'">'+weapons[id].name+'　'+all.filter(owned).length+' / '+all.length+'</button>';
+        return '<button data-gun="'+id+'" aria-pressed="'+(group===id)+'">'+weaponName(id)+'　'+all.filter(owned).length+' / '+all.length+'</button>';
       }).join('')+'</nav>'}
       ${!history&&state().collections.includes(group)?'<p class="va-title">已获收藏奖励　·　'+weapons[group].name+' 典藏大师　 /　专属手套与击杀徽记已启用</p>':''}<div class="va-grid">${list.map((c,i)=>card(c,i)).join('')||'<p>暂无抽取记录</p>'}</div></div>`;
   }
+  function equipControls(c,ok,locked,destination){
+    if(!ok)return '<button id="fwEquip" disabled>'+locked+'</button>';
+    const {current,open}=packs();
+    const suggested=destination??(c.id==='knife'||c.id==='cfv_deagle'?current:packFor(c.id,c.skin));
+    const options=open.map((available,i)=>available?
+      '<option value="'+i+'" '+(suggested===i?'selected':'')+'>背包 '+(i+1)+(current===i?' · 当前':'')+'</option>':'').join('');
+    return '<div class="va-equip"><select id="fwPack" aria-label="装备到背包">'+options+'</select><button id="fwEquip">装备</button></div>';
+  }
   function inspect(c,back){
+    const destination=tab==='inspect'&&selected===c&&el('fwPack')?Number(el('fwPack').value):null;
     previous=back;selected=c;group=c.id;
     reset('inspect',colors[c.tier-1]);
-    const e=entry(c),lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
+    const e=entry(c);
+    if(c.id==='knife'){
+      main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button>
+        <small>传说　 /　巡卫战斧</small><h1>${c.name}</h1><p>${e?'已收录':'未收录　/　外观预览'}</p>
+        <small>拖动旋转　·　滚轮缩放</small></section>
+        <section id="fwInfo"><small>近身武器</small><h2>战斧涂装</h2>
+        <p>在军械补给中抽取。重复获得时转为 1 枚通用核心。</p>
+        ${equipControls(c,e,'尚未获得')}</section><div id="fwActions"><button id="fwReset">重置视角</button></div>`;
+      canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,5,progress.fx);
+      return;
+    }
+    const lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
     const ok=e&&lv<=form(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
     main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
       <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5-star):'未收录　/　外观预览'}</p>
@@ -289,7 +311,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
       <p>${full?'已满星　重复获得转为通用核心':'实战核心进度　'+(e?.combat||0)+' / '+goal(star)}</p>
       <i style="--fill:${full?100:100*(e?.combat||0)/goal(star)}%"></i>
       <button id="vaAwake" ${!e||full||!(e.cores||state().universal)?'disabled':''}>${full?'觉醒完成':e?.cores?'觉醒　·　专属核心 × '+e.cores:'觉醒　·　通用核心 × '+state().universal}</button>
-      <button id="fwEquip" ${ok?'':'disabled'}>${ok?(c.id==='cfv_deagle'?'装备到当前背包':'装备到背包 '+(packFor(c.id,c.skin)+1)):e?'五星解锁终极形态':'尚未获得'}</button>
+      ${equipControls(c,ok,e?'五星解锁终极形态':'尚未获得',destination)}
       </section><div id="fwActions">${labels.map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
     canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
   }
@@ -358,6 +380,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
       <p>标准与定向基础概率　普通 40% · 精良 28% · 稀有 18% · 史诗 9% · 传说 4% · 神话 1%。定向池先抽品质，再按 70% 选择枪系，心愿与防重优先。</p>
       <p>常规两池共享 10 / 30 / 80 抽保底，分别保证史诗 / 传说 / 神话或以上。高品质同时重置低档计数。每 50 抽赠 1 张凭证。神话池独立，史诗 60%、传说 30%、神话 10%。</p>
       <p>每第二次神话优先未收录。心愿首次 50%，落空后下次必得，所有池共享。已拥有的武器转为专属核心，满星转通用核心。每次觉醒消耗 1 枚，专属优先。持枪击杀也能积累核心。</p>
+      <p>帝冕、永夜、极光、雷霆战斧在三种补给的传说池中独立抽取，重复获得转为 1 枚通用核心。原厂战斧始终可用。</p>
       <p>首次赠送 ${welcomeDraws} 抽。单抽 100 军械币，十连 900，先用免费次数，十连不足的部分每次 90。完赛 +300，胜利及 MVP 各 +200，击杀 +15，爆头另 +10，三 / 五 / 十连杀另 +50 / 100 / 300。</p>
       <p>每局会投放临时军械，靠近自动领取。集齐任一枪系可获凭证、专属称号、击杀徽记和手套配色。本机保存，可在设置中导出备份。</p>`:
       name==='wish'?`<h2>选择心愿武器</h2><p>${d.owed?'已触发心愿保底。下一把神话必得心愿武器。':'抽到神话时有 50% 概率命中心愿。若未命中，下次神话必得。'}</p>
@@ -415,12 +438,15 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
     else if(k==='vaBack')back();
     else if(k==='vaForm'){final=!final;inspect(selected,previous)}
     else if(k==='vaAwake'&&progress.awaken(selected)){
-      final=entry(selected).star===5;inspect(selected,previous);
+      onAwaken(selected);final=entry(selected).star===5;inspect(selected,previous);
       voice=score(sfx,selected.tier,theme(selected.id,selected.skin));viewer.play(final&&selected.tier===6?4:2);
       status('觉醒成功　★ '+entry(selected).star);refresh();
     }else if(k==='fwEquip'){
       const c=selected,lv=final&&c.tier===6?7:c.tier;
-      if(progress.choose(c.id,c.skin,lv)&&equip(c.id,c.skin)){sfx.ui('switch');status('已装备　'+label(c))}
+      const index=Number(el('fwPack').value);
+      if(equip(index,c.id,c.skin,lv)){
+        sfx.ui('switch');status('背包 '+(index+1)+' 已装备　'+(c.id==='knife'?label(c):weaponName(c.id)+' · '+title(c.id,lv,c.skin)));
+      }else status('当前无法修改配装，请返回大厅后再试')
     }else if(k==='fwReset')viewer.reset();
     else if(d.action!==undefined)viewer.play(+d.action);
     else if(k==='fwSave'){

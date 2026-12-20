@@ -9,7 +9,7 @@ const names={ak:'AK-47',cfv_m4a1:'M4A1',barrett:'巴雷特',cfv_deagle:'沙鹰',
 export const editionPacks=[
   ['cfv_m4a1','imperial'],['ak','eclipse'],['cfv_m4a1','aurora'],
   ['cfv_m4a1','thunder'],['barrett','imperial'],
-].map(([primary,skin])=>({primary,skin,secondary:'cfv_deagle',secondarySkin:skin,meleeSkin:skin}));
+].map(([primary,skin])=>({primary,skin,secondary:'cfv_deagle',secondarySkin:skin,meleeSkin:'stock'}));
 export const editionIds=Object.keys(finishes);
 export function editionSkins(id){
   const result=[];

@@ -2,6 +2,8 @@ const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {createProgress,axeCards} from '../scripts/progression.js';
+import {editionPacks} from '../scripts/editions/catalog.js';
 import {renderCard} from './render_public_edition_cards.mjs';
 // Bake to a staging directory first. Run again without this flag on the
 // assembled site to check the delivered images and all gameplay states.
@@ -18,9 +20,15 @@ try{
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
  p.on('request',r=>{if(/assets\/local\/|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
  // Exercise the existing Lv.5 collection and the unpainted comparison rifle.
- await p.addInitScript(()=>localStorage.setItem('undertow.weapon-progress.v1',JSON.stringify({
+ const fixture=createProgress({getItem:()=>JSON.stringify({
    version:1,xp:{ak:7000,cfv_m4a1:7000,barrett:7000,cfv_deagle:7000},looks:{'cfv_m4a1/stock':1},fx:2
- })));
+ })});
+ const save=JSON.parse(fixture.exportSave());
+ for(const c of axeCards)save.owned[c.key]={star:0,cores:0,combat:0};
+ await p.addInitScript(({save,packs})=>{
+   localStorage.setItem('undertow.weapon-progress.v1',JSON.stringify(save));
+   localStorage.setItem('cf.backpackLoadouts.v1',JSON.stringify(packs));
+ },{save,packs:[null,null,null,...editionPacks.map(({skin})=>({meleeSkin:skin}))]});
  await p.addInitScript(()=>{let owner=null;Object.defineProperty(document,'pointerLockElement',{get:()=>owner});
    HTMLElement.prototype.requestPointerLock=function(){owner=this;document.dispatchEvent(new Event('pointerlockchange'));return Promise.resolve()};
    document.exitPointerLock=()=>{owner=null;document.dispatchEvent(new Event('pointerlockchange'))};
@@ -64,7 +72,8 @@ try{
    for(const [i,id] of kit(n).entries()){
      const key=id+'-'+names[n-1];
      assert.equal(pictures[i].id,id);
-     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=alloy1',p.url()).href);
+     if(id==='knife'||id==='ak')assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=alloy1',p.url()).href);
+     else assert.ok(pictures[i].url.startsWith('data:image/png;base64,')&&pictures[i].width===512);
      cards.add(key);
    }
    checks['backpack-'+n]=pictures;
@@ -165,7 +174,7 @@ try{
      t.player.pitch=-.081;
      return {held:t.backpackState().life.primary,remaining:t.groundItems().filter(it=>!it.enemyDrop).length};
    });
-   assert.deepEqual(picked,{held:{id:'cfv_m4a1',skin:'imperial'},remaining:0});
+   assert.deepEqual(picked,{held:{id:'cfv_m4a1',skin:'imperial',lv:5},remaining:0});
    checks.pickup=picked;
    await tick(4);await frame('4-picked-up',4,1);
  }

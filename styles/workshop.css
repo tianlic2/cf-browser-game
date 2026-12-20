@@ -222,3 +222,7 @@
  #forge .va-card em i{width:.2em;height:.6em}
  #forge .va-results footer button{padding:.63em .78em}
 }
+
+#forge .va-equip{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(66px,1fr);gap:6px}
+#forge #fwPack{min-width:0;padding:.6em .45em;background:#102231;color:#e6f4ff}
+#forge #fwPack:focus-visible{outline:2px solid var(--accent)}

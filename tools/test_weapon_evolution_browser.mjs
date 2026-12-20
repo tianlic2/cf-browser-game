@@ -129,7 +129,12 @@ try{
  await restore({version:1,xp:{ak:20000,cfv_m4a1:20000,cfv_deagle:20000,barrett:20000}});
  assert.equal(Object.keys((await read()).owned).length,34);
  assert.equal((await read()).free,300);
- await p.click('[data-tab-v=book]');await p.click('[data-gun=cfv_deagle]');
+ // Importing ownership keeps the chosen initial form. Equip the newly available final form explicitly.
+ await p.click('[data-tab-v=book]');await p.click('[data-gun=cfv_m4a1]');
+ await p.click('[data-card="cfv_m4a1.thunder.6"]');
+ await p.selectOption('#fwPack','1');await p.click('#vaForm');assert.equal(await p.inputValue('#fwPack'),'1');
+ await p.click('#vaForm');await p.selectOption('#fwPack','6');await p.click('#fwEquip');await p.click('#vaBack');
+ await p.click('[data-gun=cfv_deagle]');
  await p.click('[data-card="cfv_deagle.thunder.6"]');
  assert.equal(await stars.textContent(),'★★★★★');
  assert.ok(await p.locator('#vaAwake').isDisabled());

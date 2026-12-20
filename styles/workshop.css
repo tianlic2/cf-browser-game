@@ -90,15 +90,17 @@
 #forge[data-page=reveal] .va-head{visibility:hidden}
 #forge[data-page=reveal] #vaMain{top:0}
 #forge.legend:before{animation:va-black 2.6s both}
-#vaGlow{opacity:0;background:radial-gradient(ellipse,var(--accent),transparent 63%);mix-blend-mode:screen}
+#forge.legend:not(.rising):after{position:absolute;content:'';inset:0;pointer-events:none;background:linear-gradient(90deg,var(--light),transparent 14%,transparent 86%,var(--light));animation:va-alarm .41s .82s 3 both}
+@keyframes va-alarm{0%,100%{opacity:0}24%{opacity:.26}}
+#vaGlow{opacity:0;background:radial-gradient(ellipse,var(--light),transparent 63%);mix-blend-mode:screen}
 #forge.rising #vaGlow{animation:va-blast 1.48s ease-out both}
 #fwCanvas{position:absolute;left:20%;top:18%;width:51%;height:61%;cursor:grab;touch-action:none;z-index:1}
-#forge[data-page=reveal] #fwCanvas{left:17%;top:14%;width:66%;height:57%;animation:va-lift 1.12s cubic-bezier(.21,.85,.23,1) both}
+#forge[data-page=reveal] #fwCanvas{left:11%;top:8%;width:78%;height:63%;animation:va-lift 1.12s cubic-bezier(.21,.85,.23,1) both}
 .va-seq,#vaSkip,#vaNext,.va-caption{position:absolute}
 .va-seq{left:var(--pad);top:6%}
 #vaSkip{right:var(--pad);top:5.5%}
 #vaNext{right:var(--pad);bottom:6%}
-.va-caption{bottom:9%;text-align:center;left:15%;right:15%;opacity:0}
+.va-caption{bottom:8%;text-align:center;left:17%;right:17%;opacity:0}
 #forge.rising .va-caption{animation:va-arrive .47s .27s both}
 .va-caption h1{text-shadow:0 4px 15px #000}
 .va-book,.va-results{height:100%;overflow:auto;padding:3vh var(--pad) 5vh;scrollbar-color:#667580 #10191d}
@@ -108,15 +110,18 @@
 .va-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.12vw}
 .va-results{display:flex;flex-direction:column;justify-content:center;gap:3.8vh}
 .va-results footer{justify-content:space-between;align-items:center}
-.va-results .solo{width:min(41vh,40vw);grid-template-columns:1fr;align-self:center}
-#forge .va-card{position:relative;text-align:left;overflow:hidden;display:flex;flex-direction:column;padding:1.1em;isolation:isolate;min-height:152px;height:clamp(160px,26vh,23vw);background:radial-gradient(ellipse at 50% 51%,color-mix(in srgb,var(--t) 26%,transparent),transparent 73%),linear-gradient(145deg,#1c2a36,#0b141e);border:1px solid color-mix(in srgb,var(--t) 37%,transparent);border-bottom:3px solid var(--t);animation:va-arrive .42s calc(var(--i)*.061s) backwards}
-#forge .solo .va-card{height:40vh}
+.va-results footer>div{display:flex;gap:.65em}
+.va-results .solo{width:min(87vh,63vw);grid-template-columns:1fr;align-self:center}
+#forge .va-card{position:relative;text-align:left;overflow:hidden;display:flex;flex-direction:column;padding:1.1em;isolation:isolate;min-height:152px;height:clamp(160px,26vh,23vw);background:radial-gradient(ellipse at 50% 51%,color-mix(in srgb,var(--t) 26%,transparent),transparent 73%),linear-gradient(145deg,#1c2a36,#0b141e);border:1px solid color-mix(in srgb,var(--t) 37%,transparent);border-bottom:3px solid var(--t);animation:va-deal .48s cubic-bezier(.17,.87,.29,1) calc(var(--i)*.066s) backwards}
+#forge .solo .va-card{height:46vh;padding:1.6em;font-size:1.26em}
 .va-card:before{content:'';position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(117deg,transparent 0 10px,#cfe7ff0b 11px 12px);mask-image:linear-gradient(transparent,#000,transparent)}
 #forge .va-card:hover{border-color:var(--t);box-shadow:0 0 23px color-mix(in srgb,var(--t) 18%,transparent)}
 .va-card>div,.va-stats{justify-content:space-between}
-.va-card img{width:100%;height:0;flex:1;object-fit:contain;filter:brightness(1.43) drop-shadow(0 10px 6px #020509e3);transform:rotate(-13deg);transition:transform .28s}
+.va-card img{width:100%;height:0;flex:1;object-fit:contain;filter:brightness(1.55) drop-shadow(0 10px 6px #020509e3);transform:rotate(-12deg) scale(1.07);transition:transform .28s}
 .va-card:hover img{transform:rotate(-7deg) scale(1.1)}
-.va-card.va-locked img{filter:brightness(.06) opacity(.66)}
+#forge .va-card[data-style=aurora] img{filter:brightness(1.08) drop-shadow(0 8px 6px #01050bf0)}
+#forge .va-card[data-grade="1"] img{filter:brightness(1.92) drop-shadow(0 8px 5px #01050bef)}
+#forge .va-card.va-locked img{filter:brightness(.06) opacity(.72) drop-shadow(0 0 3px var(--shine))}
 #forge .va-card small,.va-card strong{color:var(--t);font-size:.84em;letter-spacing:.08em}
 .va-card>span{color:#bdc7cc;font:600 .79em Arial;letter-spacing:.09em}
 .va-card>b{font-size:1.24em}
@@ -139,9 +144,9 @@
 #vaPanel p{margin:1.25em 0;color:#cbd5e0;line-height:1.75}
 .va-options{display:grid;grid-template-columns:1fr 1fr;gap:.65em;margin-bottom:1em}
 @keyframes va-arrive{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-@keyframes va-lift{from{opacity:0;transform:translateY(46%) scale(.42)}to{opacity:1;transform:none}}
-@keyframes va-blast{0%{opacity:.98}55%{opacity:.53}100%{opacity:.23}}
-@keyframes va-black{0%,100%{background:#0002}29%,74%{background:#05030fe6}42%,61%{background:#6a0718ba}}
+@keyframes va-lift{from{opacity:0;transform:translateY(36%) scale(.59)}to{opacity:1;transform:none}}
+@keyframes va-blast{0%{opacity:.98}55%{opacity:.53}100%{opacity:0}}
+@keyframes va-black{0%,100%{background:#0002}29%,74%{background:#010512d6}42%,61%{background:#0307177a}}
 @media(max-width:1070px),(max-height:650px){
  #forge{--pad:3vw;--head:55px;font-size:12px}
  #forge #vaBank small{display:none}
@@ -167,4 +172,53 @@
 #forge .va-title{margin:-.6em 0 1em;color:#ffcd83}
 #killIcon .va-badge{display:block;position:absolute;top:98%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#ffdc92;letter-spacing:.09em;font:700 13px Arial,sans-serif;text-shadow:0 2px 4px black}
 
-#vaRare{position:absolute;right:var(--pad);top:calc(5.5% + 4.2em);color:#ffd292!important}
+/* The theme is revealed behind the physical lid. Cards reuse its plate. */
+.va-scene{position:absolute;inset:0;pointer-events:none;background:center 39% / cover no-repeat}
+.va-scene.storm{background-image:url(../assets/ui/field/vault-storm.webp)}
+.va-scene.sun{background-image:url(../assets/ui/field/vault-sun.webp)}
+.va-scene.ice{background-image:url(../assets/ui/field/vault-ice.webp)}
+.va-scene.eclipse{filter:hue-rotate(233deg) saturate(1.25)}
+.va-scene.imperial{filter:hue-rotate(-27deg)}
+#vaScenery{opacity:0;isolation:isolate}
+#vaScenery:after{content:'';position:absolute;inset:0;background:linear-gradient(#02060ed4,transparent 22%,transparent 53%,#040610c9 83%,#01030bee),radial-gradient(ellipse,#0002 42%,#0007)}
+#forge.featured.rising #vaScenery{animation:va-world .56s .09s ease-out both}
+#forge[data-page=reveal]:not(.featured).rising:before{background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--light) 21%,transparent),#050b12c7 62%,#02060be6)}
+#forge.encore #fwCanvas{animation-duration:.78s}
+#forge.encore #vaGlow{animation-duration:.78s}
+#forge.rising #fwCanvas{filter:drop-shadow(0 9px 7px #000a) drop-shadow(0 0 18px color-mix(in srgb,var(--light) 21%,transparent))}
+#forge[data-page=reveal] .va-caption{color:#fff;text-shadow:0 3px 12px #000}
+#forge .va-caption small{display:flex;justify-content:center;align-items:center;gap:.75em;color:var(--light);font:700 1.06em Arial,"PingFang SC",sans-serif;letter-spacing:.18em}
+.va-caption small:before,.va-caption small:after{content:'';height:1px;width:8vw;background:linear-gradient(90deg,transparent,var(--light))}
+.va-caption small:after{transform:scaleX(-1)}
+#forge .va-caption h1{font-size:clamp(34px,min(4.35vw,7.15vh),90px);line-height:1.4;letter-spacing:.07em}
+.va-caption p{color:#d6e3e9;letter-spacing:.14em;line-height:1.8}
+#forge .va-seq{color:#e1e7ea;font-size:.94em;text-shadow:0 1px 8px #020b10}
+.va-seq span{color:#aebdca}
+#forge #vaSkip{background:#050d177a;border-color:#ffffff47}
+#forge #vaNext{background:linear-gradient(110deg,#fff4dd,#ffb253);color:#141619;border:0;font-weight:700;padding:.95em 1.8em}
+#forge .va-card{--shine:color-mix(in srgb,var(--t) 46%,transparent);border-bottom:2px solid var(--t);background:radial-gradient(ellipse at 53% 44%,var(--shine),transparent 69%),linear-gradient(165deg,#16232f 10%,#07121c 88%);box-shadow:inset 0 1px #ffffff1c,0 7px 15px #0003}
+.va-card .va-scene{z-index:-2;opacity:.77}
+.va-card:before{background:linear-gradient(#040a13ca,transparent 29%,#0509122e 53%,#030910ec 98%),repeating-linear-gradient(117deg,transparent 0 14px,#cfe7ff08 15px 16px);mask-image:none}
+.va-card:after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(112deg,transparent 35%,#fff4 48%,#fff1 50%,transparent 62%);transform:translateX(-110%)}
+#forge .va-card:is([data-grade="5"],[data-grade="6"]){border-color:var(--t);box-shadow:inset 0 0 19px var(--shine),0 0 21px color-mix(in srgb,var(--t) 18%,transparent)}
+#forge .va-card:is([data-grade="5"],[data-grade="6"]):after{animation:va-sheen .84s calc(.18s + var(--i)*.066s) both}
+#forge .va-card:hover:after{animation:va-sheen .66s both}
+.va-card em{display:flex;position:absolute;bottom:1.22em;right:1em;gap:3px;transform:skew(-23deg)}
+.va-card em i{width:.29em;height:.8em;background:var(--t);box-shadow:0 0 6px var(--shine)}
+.va-card :is(b,span,small,strong){text-shadow:0 2px 5px #000}
+#forge .va-card strong{font-size:.8em;font-weight:700;letter-spacing:.06em}
+#forge .va-card img{min-height:0}
+#forge .solo .va-card img{transform:rotate(-8deg) scale(.98)}
+#forge .solo .va-card:hover img{transform:rotate(-5deg) scale(1.02)}
+#forge .va-gold{box-shadow:inset 0 2px #fff6;background:linear-gradient(115deg,#ffd591,#ffab44 70%,#ffbd65)}
+#forge .va-gold:hover{box-shadow:inset 0 0 14px #fffa}
+#forge[data-fx="0"] *,#forge[data-fx="0"] :after{animation:none!important}
+@keyframes va-world{from{opacity:0}to{opacity:1}}
+@keyframes va-deal{from{opacity:0;transform:perspective(750px) rotateY(68deg) translateY(32px) scale(.88)}to{opacity:1;transform:none}}
+@keyframes va-sheen{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){#forge :after{animation:none!important}}
+@media(max-width:960px){
+ #forge .va-card em{gap:2px;bottom:1em;right:.72em}
+ #forge .va-card em i{width:.2em;height:.6em}
+ #forge .va-results footer button{padding:.63em .78em}
+}

@@ -88,6 +88,9 @@ assets/ui/field/streak-4.svg
 assets/ui/field/streak-5.svg
 assets/ui/field/streak-6.svg
 assets/ui/field/streak-7.svg
+assets/ui/field/vault-ice.webp
+assets/ui/field/vault-storm.webp
+assets/ui/field/vault-sun.webp
 assets/ui/field/wall-gold-head.svg
 assets/ui/field/wall-head.svg
 assets/ui/field/wall-kill.svg

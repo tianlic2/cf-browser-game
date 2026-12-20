@@ -1,5 +1,5 @@
 import {hangar} from './vault_stage.js';
-import {score} from './vault_audio.js';
+import {score,settle} from './vault_audio.js';
 import * as T from 'three';
 import {createOriginalView} from './original_armory.js';
 import {makeFinish} from './editions/atelier.js';
@@ -83,6 +83,8 @@ function studio(canvas,sfx,tent){
   for(const [x,y,z,power,color] of [[4,3,-2,3.2,0xfff6de],[-3,1,3,4.8,0x89cfff],[1,-2,2,1.2,0xacc6ff]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
   }
+  const sweep=new T.PointLight(0xffffff,0,3),edge=new T.DirectionalLight(0xffffff,0);
+  edge.position.set(-2,1,-2);scene.add(sweep,edge);
   camera.position.set(4,.25,0);camera.lookAt(0,0,0);fxCamera.position.z=4;
   const flash=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffda92}));
   let v,id,skin,lv,intensity,angle=.17,tilt=.08,zoom=1,drag,raf=0,action='',start=0,wake=false;
@@ -93,8 +95,8 @@ function studio(canvas,sfx,tent){
   canvas.onlostpointercapture=()=>drag=null;
   canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0012),.63,2.6)};
   function frame(){
-    const t=now(),age=t-start,rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,1.6);
-    const w=Math.max(2,Math.round(rect.width*ratio)),h=Math.max(2,Math.round(rect.height*ratio));
+    const t=now(),age=t-start,ratio=Math.min(devicePixelRatio,1.6);
+    const w=Math.max(2,Math.round(canvas.clientWidth*ratio)),h=Math.max(2,Math.round(canvas.clientHeight*ratio));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
     const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:.245)*aspect)/zoom;
     camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-camera.top;camera.updateProjectionMatrix();
@@ -108,7 +110,14 @@ function studio(canvas,sfx,tent){
     const draw=clip==='select'?Math.pow(1-progress,2):0;
     const shot=clip==='fire'?Math.exp(-age*18):0;
     pivot.rotation.set(0,angle+draw*1.15,tilt+.21*reload+.045*shot+.026*Math.sin(t*1.3),'ZYX');
-    if(lift)pivot.rotation.y+=1.6*(1-T.MathUtils.smoothstep(t-lift,0,1.13));
+    if(lift){
+      const dt=t-lift,turn=1-T.MathUtils.smoothstep(dt,0,1.15);
+      pivot.rotation.y+=1.25*turn+.115*Math.sin(dt*1.8);
+      pivot.rotation.x=.52*turn-.135;
+      pivot.position.y=len*.012*Math.sin(dt*2);
+      sweep.position.set(len*.27,len*.25,len*(1.16*T.MathUtils.smoothstep(dt,.32,1.84)-.58));
+      sweep.intensity=len*len*(.16+1.15*Math.sin(Math.PI*T.MathUtils.smoothstep(dt,.27,1.92)));
+    }
     v.root.position.set(0,-len*.042+len*.08*reload,v.anchors.muzzle.position.z*-1-len*.5+shot*len*.032);
     flash.visible=shot>.32;flash.scale.set(.02*len,.03*len,.09*len).multiplyScalar(shot);
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
@@ -119,11 +128,15 @@ function studio(canvas,sfx,tent){
     raf=requestAnimationFrame(frame);
   }
   return {
-    show(next,path,rank,amount,animate=false,bonus=stats(next,rank).handling){
-      lift=animate?now():0;speedBonus=bonus;
+    show(next,path,rank,amount,lightColor=null,bonus=stats(next,rank).handling){
+      lift=lightColor?now():0;speedBonus=bonus;
+      edge.intensity=lightColor?2.8:0;edge.color.set(lightColor||0xffffff);
+      sweep.intensity=0;pivot.position.y=0;
       if(id!==next){angle=.17;tilt=.08;zoom=1}
       id=next;skin=path;lv=rank;intensity=amount;
-      scene.environment=id!=='ak'&&lv<5?tent:null;
+      const showing=canvas.closest('[data-page="reveal"]');
+      scene.environment=showing||id!=='ak'&&lv<5?tent:null;
+      scene.environmentIntensity=showing&&lv>=5?.23:1;
       action='';wake=false;effects.clear();pivot.clear();
       if(!views.has(id)){
         const item=createOriginalView(id);effects.bind(id,item);views.set(id,item);
@@ -161,6 +174,14 @@ const glyphs={
 const icon=k=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="'+glyphs[k]+'"/></svg>';
 const label=c=>weapons[c.id].name+' · '+c.name;
 const pad=n=>String(n).padStart(2,'0');
+const scenes={
+  solar:['sun','#ffb54f'],imperial:['sun','#ff9458'],eclipse:['sun','#c38aff'],
+  thunder:['storm','#70d9ff'],aurora:['ice','#78ffe6']
+};
+function backdrop(c){
+  const style=theme(c.id,c.skin),[plate,light]=scenes[style]||[];
+  return {style,plate,light:light||colors[c.tier-1]};
+}
 const perks={ak:'狂暴　每三连杀触发 5 秒无限弹药',barrett:'天罚　第一处命中引发近距离冲击波',
   cfv_deagle:'审判　爆头击杀补满弹匣，强化下一发',
   imperial:'裁决　爆头击杀回复 8 发弹药',aurora:'冰魄　命中减速，击杀绽放冰晶',thunder:'雷霆　连续命中同一敌人两次触发电弧'};
@@ -173,13 +194,14 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
       <div id="vaBank"></div><button id="vaSettings" aria-label="设置与存档">设置</button>
       <button id="fwClose" aria-label="返回大厅">×</button></header>
     <main id="vaMain"></main>
+    <div id="vaScenery" aria-hidden="true"></div>
     <canvas id="vaHangar" aria-hidden="true"></canvas>
     <canvas id="fwCanvas" hidden aria-label="拖动旋转，滚轮缩放"></canvas>
     <div id="vaGlow"></div><div id="fwStatus" role="status"></div>
     <aside id="vaPanel" hidden></aside><input hidden type="file" id="fwFile" accept=".json">`;
   const main=el('vaMain'),panel=el('vaPanel'),canvas=el('fwCanvas'),tent=studioReflection();
   let tab='home',pool='standard',target='cfv_m4a1',group='ak',batch=[],index=0,count=1,previous='book';
-  let viewer,stage,voice,selected,timer,auto,final=false;
+  let viewer,stage,voice,selected,timer,final=false,highlights=[],replay=false;
   const state=()=>progress.vault;
   const owned=progress.owned,entry=progress.entry;
   const remaining=()=>80-state().pity[2];
@@ -194,8 +216,10 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
   }
   function reset(page,tint='#ffbb64'){
     tab=page;dialog.dataset.page=page;dialog.style.setProperty('--accent',tint);
-    dialog.classList.remove('legend','rising');panel.hidden=true;canvas.hidden=true;
-    viewer?.stop();stage?.stop();voice?.();clearTimeout(auto);
+    dialog.classList.remove('legend','rising','featured','encore');
+    el('vaScenery').className='';dialog.dataset.fx=progress.fx;
+    panel.hidden=true;canvas.hidden=true;
+    viewer?.stop();stage?.stop();voice?.();
     el('fwStatus').hidden=true;bank();
     dialog.querySelectorAll('[data-tab-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tabV===page));
   }
@@ -221,7 +245,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
       <i style="--fill:${pool==='myth'?2*(d.total%50):d.pity[2]*1.25}%"></i></div>
       <div class="va-pay"><small>${pool==='myth'?'仅消耗神话凭证 · 不影响常规保底':d.free?'首批补给　剩余 '+d.free+' 次免费抽取':'每 50 抽赠 1 张神话凭证　·　进度 '+d.total%50+' / 50'}</small>
         <div>${purchase(1)}${purchase(10)}</div></div></footer>`;
-    stage??=hangar(el('vaHangar'),tent);stage.show({color:tint,fx:progress.fx});
+    stage??=hangar(el('vaHangar'),tent);stage.show({color:tint,pool,fx:progress.fx});
     if(!progress.saved)status('');
   }
   function pic(c,lv=c.tier){
@@ -230,8 +254,11 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
   function card(c,i,result){
     const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?'★ '+e.star:'未收录';
     const lv=e?form(c,e.star):c.tier;
-    return `<button class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
+    const {style,plate}=backdrop(c);
+    return `<button data-style="${style}" data-grade="${c.tier}" class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
+      ${plate?'<i class="va-scene '+plate+' '+style+'"></i>':''}
       <div><small>${grades[c.tier-1]}</small><strong>${stamp}</strong></div>${pic(c,lv)}
+      <em aria-hidden="true">${'<i></i>'.repeat(c.tier)}</em>
       <span>${weapons[c.id].name}</span><b>${title(c.id,lv,c.skin)}</b></button>`;
   }
   function book(history=false){
@@ -264,41 +291,64 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
       </section><div id="fwActions">${labels.map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
     canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
   }
-  function report(){
+  function report(arrival=false){
     reset('results',colors[Math.max(...batch.map(r=>r.c.tier))-1]);
+
     const fresh=batch.filter(r=>r.isNew).length,complete=batch.filter(r=>r.complete).length;
     main.innerHTML=`<section class="va-results"><header><h1>军械入库</h1><span>新增 ${pad(fresh)}　 /　 核心 ${pad(batch.length-fresh)}${complete?'　·　集齐枪系，凭证 +'+complete:''}</span></header>
       <div class="va-grid ${batch.length===1?'solo':''}">${batch.map((r,i)=>card(r.c,i,r)).join('')}</div>
-      <footer><button data-tab-v="home">返回补给</button><span>常规池距神话保底　<b>${remaining()}</b> 次</span>${purchase(count,true)}</footer></section>`;
+      <footer><div><button data-tab-v="home">返回补给</button>
+        ${motion()?'<button id="vaReplay">↻　回看亮点</button>':''}</div><span>常规池距神话保底　<b>${remaining()}</b> 次</span>${purchase(count,true)}</footer></section>`;
+    if(arrival&&motion())voice=settle(sfx,batch);
+    main.querySelector('footer [data-tab-v]').focus({preventScroll:true});
     if(!progress.saved)status('');
   }
+  const motion=()=>progress.fx&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Highlight each distinct legendary/mythic drop once. Never reorder the
+  // actual batch, and always show at least the best weapon from a ten-pull.
+  function showBatch(again=false){
+    index=0;replay=again;
+    if(!motion()){report();return}
+    const seen=new Set();
+    const ranked=[...batch].sort((a,b)=>b.c.tier-a.c.tier||Number(b.isNew)-Number(a.isNew));
+    highlights=ranked.filter((r,i)=>{
+      if((i&&r.c.tier<5)||seen.has(r.c.key))return false;
+      seen.add(r.c.key);return true;
+    });
+    reveal();
+  }
   function reveal(){
-    const r=batch[index],c=r.c,style=theme(c.id,c.skin),tier=c.tier,top=tier===6,tint=colors[tier-1];
-    const impact=top?2.33:tier===5?1.68:1.24;
-    reset('reveal',tint);dialog.classList.toggle('legend',top);
-    main.innerHTML=`<div class="va-seq">${pad(index+1)}　/　${pad(batch.length)}</div>
-      <div class="va-caption"><small>${grades[tier-1]}　 /　 ${r.isNew?'首次收录':r.universal?'通用核心 +1':'觉醒核心 +1'}</small><h1>${label(c)}</h1></div>
-      <button id="vaSkip">跳过动画　≫</button>${batch.length>1&&batch.slice(index+1).some(x=>x.c.tier>=5)?'<button id="vaRare">直达传说 / 神话　›</button>':''}<button id="vaNext" hidden>${index+1===batch.length?'查看结果':'下一件'}　›</button>`;
+    const r=highlights[index],c=r.c,{style,plate,light}=backdrop(c),tier=c.tier,top=tier===6,tint=colors[tier-1];
+    const follow=index>0,impact=follow?0:top?2.33:tier===5?1.68:1.24;
+    reset('reveal',tint);
+    dialog.classList.toggle('legend',top&&!follow);
+    dialog.classList.toggle('encore',follow);
+    dialog.classList.toggle('featured',!!plate);
+    dialog.style.setProperty('--light',light);
+    if(plate)el('vaScenery').className='va-scene '+plate+' '+style;
+    const last=index+1===highlights.length;
+    main.innerHTML=`<div class="va-seq">${replay?'精彩回放':batch.length>1?'十连补给':'单次补给'}　 /　 ${pad(index+1)} <span>／ ${pad(highlights.length)}</span></div>
+      <div class="va-caption"><small>${tier>=5?icon('myth'):icon('core')}${grades[tier-1]}　 /　 ${r.isNew?'首次收录':r.universal?'通用核心 +1':'觉醒核心 +1'}</small>
+      <h1>${label(c)}</h1>${top?'<p>'+ (perks[c.id]||perks[c.skin])+'</p>':''}</div>
+      <button id="vaSkip">跳过动画　≫</button><button id="vaNext" hidden>${last?'查看结果':'下一件'}　›</button>`;
+    el('vaSkip').focus({preventScroll:true});
     viewer??=studio(canvas,sfx,tent);viewer.reset();
-    // Prepare the actual view before the audio and lid clocks start.
+    // Warm the actual model in a correctly sized canvas before starting
+    // the clock. The reveal's three-dimensional sweep replaces the kill FX.
     canvas.hidden=false;viewer.show(c.id,c.skin,c.tier,progress.fx);viewer.stop();canvas.hidden=true;
     const lift=()=>{
       dialog.classList.add('rising');canvas.hidden=false;
-      viewer.show(c.id,c.skin,c.tier,progress.fx,true);
-      if(top&&progress.fx)viewer.play(3);
+      viewer.show(c.id,c.skin,c.tier,progress.fx,light);
       el('vaNext').hidden=false;
     };
     voice=score(sfx,tier,style,impact);
-    stage.show({color:tint,tier,impact,style,fx:progress.fx,onLift:lift,onEnd:()=>{
-      auto=setTimeout(next,top&&r.isNew?2000:tier>4?1030:370);
-    }});
+    stage.show({color:light,pool,tier,impact,style,follow,fx:progress.fx,onLift:lift,
+      duration:top?3.85:tier===5?2.7:2.05,onEnd:next});
   }
-  function next(){if(++index===batch.length)report();else reveal()}
+  function next(){if(++index===highlights.length)report(true);else reveal()}
   function start(n){
     const list=progress.draw(pool,n,target);if(!list)return;
-    count=n;batch=list;index=0;refresh();
-    if(!progress.fx||matchMedia('(prefers-reduced-motion: reduce)').matches)report();
-    else reveal();
+    count=n;batch=list;refresh();showBatch();
   }
   function overlay(name){
     const d=state();
@@ -321,14 +371,20 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
   }
   el('openForge').onclick=()=>{dialog.showModal();home()};
   dialog.onclose=()=>{reset('closed');refresh()};
+  // A page transition can remove the focused button. Native Escape then
+  // reaches the dialog via cancel rather than through a child keydown.
+  dialog.oncancel=e=>{e.preventDefault();escapePage()};
+  function escapePage(){
+    if(!panel.hidden)panel.hidden=true;
+    else if(tab==='reveal')report();
+    else if(tab==='inspect')back();
+    else if(tab!=='home')home();else dialog.close();
+  }
   dialog.onkeydown=e=>{
     e.stopPropagation();
     if(e.key==='Escape'){
       e.preventDefault();
-      if(!panel.hidden)panel.hidden=true;
-      else if(tab==='reveal')report();
-      else if(tab==='inspect')back();
-      else if(tab!=='home')home();else dialog.close();
+      if(!e.repeat)escapePage();
     }
   };
   function back(){if(previous==='results')report();else book(previous==='history')}
@@ -337,12 +393,8 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
     const b=e.target.closest('button');if(!b||b.disabled||!panel.hidden&&!panel.contains(b))return;
     const d=b.dataset,k=b.id;
     if(tab==='reveal'){
-      if(k==='vaSkip')report();
+      if(k==='vaSkip')report(true);
       else if(k==='vaNext')next();
-      else if(k==='vaRare'){
-        const rare=batch.findIndex((r,i)=>i>index&&r.c.tier>=5);
-        if(rare>=0){index=rare;reveal()}
-      }
       return}
     sfx.ui('click');
     if(k==='fwClose')dialog.close();
@@ -354,6 +406,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
     else if(d.tabV){if(d.tabV==='home')home();else book(d.tabV==='history')}
     else if(d.pool){pool=d.pool;home()}
     else if(d.target){target=d.target;home()}
+    else if(k==='vaReplay')showBatch(true);
     else if(d.count)start(+d.count);
     else if(d.gun){group=d.gun;book()}
     else if(d.card){const c=catalog[d.card];final=entry(c)?.star===5;inspect(c,tab)}

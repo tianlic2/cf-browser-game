@@ -77,6 +77,14 @@ assets/ui/field/ops-word.svg
 assets/ui/field/palace-boot.webp
 assets/ui/field/palace-load.webp
 assets/ui/field/palace-lobby.webp
+assets/ui/field/port-brick.webp
+assets/ui/field/port-dawn.webp
+assets/ui/field/port-paving.webp
+assets/ui/field/port-plaster.webp
+assets/ui/field/port-wood.webp
+assets/ui/field/quarter-dawn.jpg
+assets/ui/field/quarter-sky.u8
+assets/ui/field/quarter-survey.u8
 assets/ui/field/second-lieutenant.svg
 assets/ui/field/sergeant.svg
 assets/ui/field/sfc.svg
@@ -219,6 +227,7 @@ scripts/cf_vanilla_catalog.js
 scripts/chat.js
 scripts/chunked_asset.js
 scripts/classic_soldier.js
+scripts/demolition.js
 scripts/distributed_spawns.js
 scripts/editions/atelier.js
 scripts/editions/aurora.js
@@ -258,6 +267,7 @@ scripts/fox_idle.js
 scripts/fox_soldier.js
 scripts/fullscreen_keyboard.js
 scripts/gltf.js
+scripts/goldsrc_surface.js
 scripts/graphics_recovery.js
 scripts/grenade_vfx.js
 scripts/grenades.js
@@ -284,6 +294,7 @@ scripts/npc_motion.js
 scripts/npc_names.js
 scripts/npc_ranks.js
 scripts/npc_tactics.js
+scripts/old_quarter.js
 scripts/operations.js
 scripts/original_armory.js
 scripts/original_audio_bank.js
@@ -292,6 +303,7 @@ scripts/original_grain.js
 scripts/player_flight.js
 scripts/player_jump_motion.js
 scripts/player_skills.js
+scripts/port_map.js
 scripts/progression.js
 scripts/public_weapons.js
 scripts/render_budget.js
@@ -345,6 +357,7 @@ scripts/weapon_preview.js
 scripts/weapon_tuning.js
 scripts/workshop.js
 styles/boot.css
+styles/demolition.css
 styles/edition_cards.css
 styles/game.css
 styles/graphics-recovery.css
@@ -364,6 +377,7 @@ tools/build_field_type.py
 tools/build_gamebanana_weapons.py
 tools/build_hud_font.py
 tools/build_ironbeast_world.py
+tools/build_old_quarter.py
 tools/build_original_audio.py
 tools/chunk_publish_assets.py
 tools/extract_npc_gait.py
@@ -413,6 +427,7 @@ tools/test_browser_shortcuts.mjs
 tools/test_crosshair_settings.mjs
 tools/test_deagle_festa.mjs
 tools/test_death_review.mjs
+tools/test_demolition_browser.mjs
 tools/test_distributed_spawns.mjs
 tools/test_edge_stability_browser.mjs
 tools/test_enemy_ballistics.mjs

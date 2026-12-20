@@ -1,3 +1,4 @@
+import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
 import {supplyDrop,resonance} from './vault_combat.js';
 import {createProgress, weapons as tracks,cardFor,combat,grades,title as evolutionName} from './progression.js';
@@ -445,8 +446,13 @@ scene.add(sun);
 // ---------- 地图 ----------
 let gameReady = false;
 let mapData = null;
-const MAP_ID = 'ruins';
-const MAP_META = Object.freeze({ name: '霜林遗宫', poster: './assets/map-posters/ruins.jpg?v=palace-1' });
+let MAP_ID = 'ruins';
+const bombMode=()=>MAP_ID!=='ruins';
+const quarterMeta={name:'黑色城镇',poster:'./assets/ui/field/quarter-dawn.jpg'};
+const maps=new Map();
+const palaceMeta={ name: '霜林遗宫', poster: './assets/map-posters/ruins.jpg?v=palace-1' };
+const portMeta={name:'赤沙港',poster:'./assets/ui/field/port-dawn.webp'};
+let MAP_META=palaceMeta;
 let cachedMap = null;
 let pendingMapStart = false;
 let mapLoading = false;
@@ -505,9 +511,18 @@ async function ensureMapLoaded(onProgress) {
   const beforeMap = new Set(scene.children);
   const { background, environment, fog } = scene;
   try {
+    if(MAP_ID==='quarter'){
+      const {buildQuarter}=await import('./old_quarter.js');
+      cachedMap=await buildQuarter(scene,f=>onProgress(.12+f*.83));
+    }else if(bombMode()){
+      const {buildPort}=await import('./port_map.js');
+      cachedMap=await buildPort(scene,f=>onProgress(.12+f*.83));
+    }else{
     const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
     onProgress(.12);
     cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
+    }
+    maps.set(MAP_ID,cachedMap);
     onProgress(1);
     return cachedMap;
   } catch (error) {
@@ -1808,11 +1823,11 @@ function renderScoreboard() {
     '<span class="sb-k">' + k + "</span>" +
     '<span class="sb-d">' + d + "</span></div>";
   const playerScore = kills;
-  document.getElementById("sbBlueScore").textContent = playerScore;
-  document.getElementById("sbRedScore").textContent = enemyScore;
-  document.getElementById("sbLimit").textContent = TDM_LIMIT;
+  document.getElementById("sbBlueScore").textContent = bombMode()?bomb.score[0]:playerScore;
+  document.getElementById("sbRedScore").textContent = bombMode()?bomb.score[1]:enemyScore;
+  document.getElementById("sbLimit").textContent = bombMode()?bombRules.win:TDM_LIMIT;
   document.getElementById("sbBlueRows").innerHTML =
-    row(PLAYER_NAME, playerScore, playerDeaths, true);
+    row(PLAYER_NAME, playerScore, playerDeaths, true)+(bombMode()?bomb.allies.map(a=>row(a.name,a.kills,a.deaths,false)).join(""):"");
   // 红队按击杀降序（和 CF 一样）。Array.sort 自 ES2019 起保证稳定，
   // 所以同为 0 杀时会保持名册原有次序，不会莫名其妙按拼音重排。
   const sorted = roster.slice().sort((a, b) => b.kills - a.kills);
@@ -1840,23 +1855,23 @@ function resultRows(entries, winning) {
 }
 
 function renderGameover(result) {
-  const mine = kills, foe = enemyScore;
+  const [mine,foe]=bombMode()?bomb.score:[kills,enemyScore];
   const playerResult = result === "win" ? "WIN" : result === "lose" ? "LOSE" : "DRAW";
   const opponentResult = result === "win" ? "LOSE" : result === "lose" ? "WIN" : "DRAW";
-  const blueName = "保卫者", redName = "潜伏者";
-  const blueCode = "GLOBAL RISK", redCode = "BLACK LIST";
-  const playerEntry = { name: PLAYER_NAME, kills: mine, deaths: playerDeaths, me: true };
-  const blueEntries = [playerEntry];
+  const blueName = bombMode()?"我方":"保卫者", redName = bombMode()?"对方":"潜伏者";
+  const blueCode = bombMode()?"BLUE":"GLOBAL RISK", redCode = bombMode()?"RED":"BLACK LIST";
+  const playerEntry = { name: PLAYER_NAME, kills: kills, deaths: playerDeaths, me: true };
+  const blueEntries = [playerEntry,...(bombMode()?bomb.allies:[])].sort((a,b)=>b.kills-a.kills);
   const redEntries = roster.slice().sort((a, b) => b.kills - a.kills)
     .map((entry) => ({ name: entry.name, kills: entry.kills, deaths: entry.deaths, me: false }));
   const blueResult = playerResult, redResult = opponentResult;
   const blueWon = blueResult === "WIN", redWon = redResult === "WIN";
   const totalSeconds = TDM_TIME;
-  const elapsed = Math.max(0, Math.min(totalSeconds, Math.round(totalSeconds - timeLeft)));
+  const elapsed = bombMode()?Math.round(bomb.result().elapsed):Math.max(0, Math.min(totalSeconds, Math.round(totalSeconds - timeLeft)));
   const elapsedLabel = String(Math.floor(elapsed / 60)).padStart(2, "0") + ":" +
     String(elapsed % 60).padStart(2, "0");
   const mapName = MAP_META.name;
-  const modeName = "团队竞技";
+  const modeName = bombMode()?"爆破模式":"团队竞技";
   const subtitle = { win: "TEAM VICTORY", lose: "TEAM DEFEATED", draw: "MATCH DRAW" }[result] || "MATCH OVER";
 
   gameover.dataset.result = result;
@@ -1870,7 +1885,7 @@ function renderGameover(result) {
   document.getElementById("goMap").textContent = mapName;
   document.getElementById("goMode").textContent = modeName;
   document.getElementById("goDuration").textContent = elapsedLabel;
-  document.getElementById("goLimit").textContent = TDM_LIMIT;
+  document.getElementById("goLimit").textContent = bombMode()?bombRules.win:TDM_LIMIT;
   document.getElementById("goBlueName").textContent = blueName;
   document.getElementById("goBlueCode").textContent = blueCode;
   document.getElementById("goRedName").textContent = redName;
@@ -3402,6 +3417,16 @@ function enemyWeaponName(e) {
 // `skinForGun()` 保留着：皮肤归属校验的那条不变式（「M4 不许挂着 AK 的 skin id」）依然成立，
 // 只是现在唯一的触发点是 `__tactical.setSkin` 这类程序化改动。删掉它会让那条不变式重新变成
 // 「靠调用方自觉」（见文件上方 skins 一节的说明）。
+let palaceOpponents=8;
+function selectBattle(id){
+  if(state!=='menu'||mapLoading||MAP_ID===id)return;
+  if(!bombMode())palaceOpponents=enemyTarget;
+  MAP_ID=id;MAP_META=id==='quarter'?quarterMeta:bombMode()?portMeta:palaceMeta;
+  cachedMap=maps.get(MAP_ID)||null;
+  enemyTarget=bombMode()?5:palaceOpponents;
+  sfx.ui('switch');updateMatchUi();buildMenuMatch();lobby?.refresh();
+}
+document.querySelectorAll('button[data-battle]').forEach(b=>b.onclick=()=>selectBattle(b.dataset.battle));
 function buildMenuMatch() {
   const val = document.getElementById("enemyCountVal");
   if (val) val.textContent = String(enemyTarget);
@@ -3437,7 +3462,21 @@ function updateMatchUi() {
   const eyebrow = document.getElementById('lobbyMapEyebrow');
   if (eyebrow) eyebrow.textContent = name + ' / LOCAL MATCH';
   const chip = document.getElementById("lobbyMapChip");
-  const modeLabel = '团队竞技';
+  const modeLabel = bombMode()?'爆破模式':'团队竞技';
+  menu.dataset.battle=MAP_ID;
+  document.querySelectorAll('[data-battle]:is(button)').forEach(b=>b.setAttribute('aria-pressed',String(MAP_ID===b.dataset.battle)));
+  document.getElementById('opsCallsign').textContent=MAP_ID==='quarter'?'BLACK TOWN':bombMode()?'EMBER PORT':'FROSTFALL PALACE';
+  document.getElementById('battleCode').textContent=bombMode()?'BOMB DEFUSAL':'TEAM DEATHMATCH';
+  document.getElementById('portFormat').hidden=!bombMode();
+  document.getElementById('lobbyGoal').innerHTML=bombMode()?'先赢 4 回合':'<b id="lobbyLimit">40</b> 杀';
+  document.getElementById('lobbyTime').textContent=bombMode()?'01:45':'10:00';
+  document.querySelector('.sb-target').firstChild.textContent=bombMode()?'目标回合 ':'目标击杀 ';
+  const locationArt=document.querySelector('.ops-locations img');
+  locationArt.src=posterUrl;locationArt.alt=name;
+  mapLoadScreen.setAttribute('aria-label',name+'加载中');
+  document.querySelector('.ops-tactics p').innerHTML=bombMode()?
+    '进攻方在 A / B 区长按 E 安装，防守方长按 E 拆除。<br>每回合一条命，靠近掉落装置自动拾取。':
+    '穿过庭院时，留意两侧的回廊。<br>沿西侧钟楼的石阶下行，可进入地宫。';
   if (chip) chip.textContent = name + ' · ' + modeLabel;
   const poster = document.getElementById('lobbyMapPoster');
   if (poster) {
@@ -3462,6 +3501,11 @@ function updateMatchUi() {
 function activateMap(selected) {
   if (state === "playing" || !selected) return false;
   clearShotEffects(); editions?.clear(); sfx.cancelFlybys();
+  if(mapData!==selected){
+    mapData?.setActive?.(false);
+    for(const visual of mapData?.visuals||[])visual.removeFromParent();
+    for(const visual of selected.visuals)if(!visual.parent)scene.add(visual);
+  }
   mapData = selected;
 
   mapData.setActive?.(true);
@@ -3478,7 +3522,8 @@ function activateMap(selected) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     renderer.shadowMap.needsUpdate = true;
   }
-  Object.assign(shadowCamera, { left:-50, right:50, top:48, bottom:-38 });
+  Object.assign(shadowCamera, MAP_ID==='quarter'?{left:-91,right:91,top:81,bottom:-78}:
+    {left:-50,right:50,top:48,bottom:-38});
   shadowCamera.updateProjectionMatrix();
   sun.shadow.normalBias = .025;
   sun.shadow.bias = -.0004;
@@ -3493,8 +3538,8 @@ function activateMap(selected) {
   colliders = mapData.colliders;
   playerColliders = colliders.filter(collider => !collider.dynamicCover);
   // Filtering creates a new array, so it cannot use the NPC grid keyed
-  // by the original list. Only the fixed palace opts in here.
-  if (mapData.source === 'ruins') indexStaticBrushes(playerColliders, mapData.bounds);
+  // by the original list. Index each fixed map independently.
+  if (mapData.source) indexStaticBrushes(playerColliders, mapData.bounds);
   playerSkills.bindColliders(colliders);
   obstacleMeshes = mapData.obstacles;
   obstacleFlat = [];
@@ -3630,9 +3675,9 @@ function lobbyData() {
           status: state === "playing" ? "对局中" : "准备",
         };
       }),
-      players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" }],
+      players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" },...(bombMode()?bomb.allies.map(a=>({name:a.name,role:"队友",status:"准备"})):[])],
     },
-    ticker: "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
+    ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · 5 对 5 · 长按 E 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
     arsenal: lobbyArsenalRows(),
     storage: lobbyStorageRows(),
@@ -4301,6 +4346,7 @@ const SNIPER_HIP_SPREAD_MIN = 0.045;
 const SNIPER_HIP_SPREAD_MAX = 0.12;
 
 function fire() {
+  if(bombMode()&&(bomb.using||bomb.ended))return;
   const def = activeWeaponDef(currentId);
   // dead 是兜底闸门：死亡视角期间左键、自动连发（走这条）、__tactical.forceFire 全部到此为止
   if (state !== "playing" || dead) return;
@@ -4540,7 +4586,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
                !!headshot, false, currentId, activeSkinId(currentId));
   if (streakCount >= 2) showStreak(streakCount);
   updateScoreHud();
-  if (state === "playing" && kills >= TDM_LIMIT) endTDM("win");
+  if (!bombMode() && state === "playing" && kills >= TDM_LIMIT) endTDM("win");
 }
 
 function refillEnemies() {
@@ -4570,6 +4616,7 @@ function refreshEnemyCountUi() {
 //         两个敌人共用一条 → 阵亡时战绩互相覆盖；
 //   调小：refillEnemies 的 `alive >= enemyTarget` 恒成立、直接 return，多出来的人永远不下线。
 function setEnemyTarget(n) {
+  if(bombMode())return enemyTarget;
   const want = Math.max(ENEMY_MIN, Math.min(ENEMY_MAX, Math.round(Number(n) || ENEMY_MIN)));
   if (want === enemyTarget) { refreshEnemyCountUi(); return enemyTarget; }
   enemyTarget = want;
@@ -4791,6 +4838,45 @@ function enemySeesPlayer(e) {
   return !smokeBlocks(from.x, from.y + eyeHeight, from.z,
     to.x, to.y + EYE, to.z);
 }
+// Both squads use the existing animation, sight, cover and spatial audio.
+function squadShot(a,b,actors){
+  const origin=a.eyeline,q=b===player?player.pos:b.group.position;
+  const aim=q.clone();aim.y+=b.crouching?1.05:1.46;
+  if(!grenadeExposure(origin,aim)||smokeBlocks(origin.x,origin.y,origin.z,aim.x,aim.y,aim.z))return;
+  const line=aim.clone().sub(origin),len=line.length();line.normalize();
+  for(const peer of actors){
+    if(peer===a||peer===b)continue;
+    const p=peer===player?player.pos:peer.group.position;
+    const delta=p.clone().sub(origin);delta.y+=1;
+    const t=delta.dot(line);if(t<0||t>=len)continue;
+    delta.addScaledVector(line,-t);
+    if(Math.abs(delta.y)<.92&&Math.hypot(delta.x,delta.z)<.39)return;
+  }
+  if(!a.onShot())return;
+  a.recoil();
+  const muzzle=a.muzzleWorld(_mz),from=grenadeExposure(origin,muzzle)?muzzle:origin;
+  sfx.enemyShoot(from.x,from.y,from.z,a.gunId,a.gunSkin);
+  const hit=Math.random()<Math.max(.12,.61-len*.012)*(a.objective.friendly?1:ENEMY_TUNING.acc);
+  if(!hit){aim.x+=line.z*.91;aim.z-=line.x*.91;aim.y+=Math.random()-.5}
+  const dir=aim.clone().sub(from).normalize();
+  raycaster.set(from,dir);raycaster.far=hit?from.distanceTo(aim):110;
+  const wall=raycaster.intersectObjects(obstacleFlat,false)[0];
+  const end=wall?.point||(hit?aim:from.clone().addScaledVector(dir,100));
+  const tr=emitEnemyRound(from,end,a.gunId,{hit:hit&&!wall});
+  if(wall){queueEnemyImpact(wall,dir,tr);return}
+  if(!hit)return;
+  if(b===player){damagePlayer(a.damage,true,a);return}
+  if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir))return;
+  a.roster.kills++;b.roster.deaths++;b.roster.enemy=null;
+  pushKillFeed(a.name,a.weaponName,b.name,false,!a.objective.friendly,a.gunId,a.gunSkin);
+  dropEnemyGun(b);
+}
+const friends=new EnemyManager(scene,60);
+const bomb=demolition({scene,player,red:enemyManager,blue:friends,sfx,clear:grenadeExposure,
+  smoke:smokeBlocks,fire:squadShot,notify:matchNotice,blast:p=>{
+    const center=p.clone();center.y+=.4;
+    grenadeVfx.explode(center);sfx.explosion(center);emit(center,0xffb340,true);
+  }});
 function enemiesShoot() {
   if (dead || state !== "playing" || !enemyManager.enemies.length) return;
   const eye = listenerEye().clone();
@@ -4879,7 +4965,7 @@ function enemiesShoot() {
 
 // ---------- 玩家受击 ----------
 function damagePlayer(amount, byEnemy = true, killer = null) {
-  if (state !== "playing") return;
+  if (state !== "playing" || bombMode()&&bomb.ended) return;
   // 死亡视角期间不重复计伤；敌人停火另由 loseTarget 和 enemiesShoot 的守卫保证。
   if (dead) return;
   if (player.invuln > 0) return;
@@ -4900,7 +4986,7 @@ function damagePlayer(amount, byEnemy = true, killer = null) {
       pushKillFeed(killer ? killer.name : "敌人", enemyWeaponName(killer), "你", false, true,
                    killer && killer.gunId, killer && killer.gunSkin);
       updateScoreHud();
-      if (enemyScore >= TDM_LIMIT) { endTDM("lose"); return; }
+      if (!bombMode() && enemyScore >= TDM_LIMIT) { endTDM("lose"); return; }
     }
     beginDeath(killer, byEnemy);
   }
@@ -4923,7 +5009,7 @@ function beginDeath(killer, byEnemy = true) {
   playerSkills.cancelTransient(player);
   hideStreakCallout();
   dead = true;
-  matchNotice("已阵亡","等待复活",1400);
+  matchNotice("已阵亡",bombMode()?"空格切换观战队友":"等待复活",1400);
   // 当帧清掉待发射，同时把击杀者和其队友送入短暂的战后转移：击杀者换位/找掩体，
   // 其他人继续巡逻搜索。不得把玩家尸体的实时坐标继续当成活目标。
   enemyManager.loseTarget(killer, player.pos);
@@ -4985,7 +5071,7 @@ function beginDeath(killer, byEnemy = true) {
   // （比如某处在死亡块之前每帧抛异常），这里保证「永远卡在死亡态」不可能发生。
   // 判据是**帧号有没有推进**，不是墙上时钟：低帧率机器上倒计时本来就会慢于真实时间
   // （实测 1.2fps 下 3 秒要走 6.4 秒墙上时钟），只看秒数会把好机器误判成卡死。
-  armDeathWatchdog();
+  if(!bombMode())armDeathWatchdog();
 }
 
 function armDeathWatchdog() {
@@ -5189,6 +5275,7 @@ document.addEventListener("keydown", (e) => {
   // 死亡视角期间不换弹、不切枪、不开背包面板（枪模都藏起来了，换枪没有意义）。
   // Tab 战绩面板在上面已经处理过，不受这里影响。
   if (dead) {
+    if(bombMode()&&e.code==="Space"&&!e.repeat)bomb.cycle();
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
     return;
   }
@@ -5303,7 +5390,7 @@ function toggleMatchPause() {
   updateGameMenu();
 }
 function refreshPlayerPosition() {
-  if (state !== "playing" || dead || !gameMenuOpen()) return;
+  if (bombMode() || state !== "playing" || dead || !gameMenuOpen()) return;
   const spawns = mapData.spawns?.player;
   const spawnIndex = selectPlayerSpawnIndex();
   if (spawns?.length) player.pos.fromArray(spawns[spawnIndex]);
@@ -5323,6 +5410,8 @@ function refreshPlayerPosition() {
 function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
   state = "menu";
+  if(bombMode())bomb.clear();
+  document.body.classList.remove("port-match");
   resetSupply();
   mapData?.siteEvents?.reset();
   updateMatchUi();
@@ -5663,13 +5752,19 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- 开始 / 结束 ----------
-function gameStart() {
+function gameStart(nextRound=false) {
+  if(bombMode()){
+    if(!nextRound)bomb.begin(mapData);
+    clearBackpackInput();cancelGrenade();cancelMelee();
+    player.onGround=true;player.jumpBuf=0;
+  }
+  document.body.classList.toggle('port-match',bombMode());
   mapData?.siteEvents?.reset(true);
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
   viewport.style.visibility = 'visible';
   document.getElementById('combatName').textContent = playerNickname;
-  document.getElementById('limitVal').textContent = TDM_LIMIT;
+  document.getElementById('limitVal').textContent = bombMode()?bombRules.win:TDM_LIMIT;
   document.querySelector('.hud-match-details').firstChild.textContent = '敌人数 ';
   matchPaused = false;
   closeGameMenu();
@@ -5677,14 +5772,13 @@ function gameStart() {
   sfx.cancelCombatVoices(); sfx.cancelFlybys();
   hideStreakCallout();
   state = "playing";
-  resetSupply();progress.begin();
+  resetSupply();if(nextRound)progress.spawn();else progress.begin();
   document.getElementById("forgeToast").hidden=true;
   playerSkills.resetMatch();
   document.getElementById('skillHud').hidden = !playerSkillsRuntimeEnabled();
   clearShotEffects(); editions?.clear(); sfx.cancelFlybys();
   updateMatchUi();
-  kills = 0;
-  enemyScore = 0;
+  if(!nextRound){kills = 0;enemyScore = 0;}
   // 死亡中重开一局：必须连死亡计时一起清掉，否则新一局会继承上一局的倒计时
   // 而自己「复活」一次（面板残留 + 无端瞬移 + 冒出一句「已复活」）
   cancelDeath();
@@ -5780,19 +5874,20 @@ function gameStart() {
   enemyManager.corpses = [];
   enemyManager.wave = 0;
   enemyManager.resetNamePool();
-  initRoster();
+  if(!nextRound)initRoster();
+  if(bombMode()){bomb.deploy(roster);timeLeft=bomb.time;rememberPlayerSpawn(0)}
   refreshEnemyCountUi();
   showScoreboard(false);
   document.getElementById("gameover").classList.add("hidden");
   menu.classList.add("hidden");
-  matchNotice('团队竞技', '率先击杀 '+TDM_LIMIT+' 人获胜', 1500);
+  if(!bombMode())matchNotice('团队竞技', '率先击杀 '+TDM_LIMIT+' 人获胜', 1500);
   hud.classList.remove("hidden");
   updateHpHud();
   updateAmmoHud();
   updateScoreHud();
   updateTimerHud();
   showToast("");
-  refillEnemies();
+  if(!bombMode())refillEnemies();
 }
 
 // result: "win" | "lose" | "draw"
@@ -5825,7 +5920,8 @@ function endTDM(result) {
   chat.clear();
   // 结算和击杀分别入账，避免重复发放。
   renderGameover(result);
-  showRewards(progress.finish(result==='win',equippedPrimary()),sfx);
+  const topScorer=!bombMode()||bomb.allies.every(a=>a.kills<=kills);
+  showRewards(progress.finish(result==='win',equippedPrimary(),topScorer),sfx);
   gameover.classList.remove("hidden");
   hud.classList.add("hidden");
   releasePointerLock('match-end');
@@ -5879,14 +5975,14 @@ function updateAmmoHud() {
   updateScoreHud();
 }
 function updateScoreHud() {
-  updateTeamScore(teamScoreVal, kills);
-  updateTeamScore(enemyScoreVal, enemyScore);
+  updateTeamScore(teamScoreVal, bombMode()?bomb.score?.[0]||0:kills);
+  updateTeamScore(enemyScoreVal, bombMode()?bomb.score?.[1]||0:enemyScore);
   aceBadge.classList.toggle("active", kills > 0 && kills >= Math.max(0, ...roster.map(r => r.kills)));
 }
 function updateTeamScore(element, score) {
   if (element.textContent === String(score)) return;
   element.textContent = score;
-  element.parentElement.style.setProperty('--score', Math.min(1, score / TDM_LIMIT));
+  element.parentElement.style.setProperty('--score', Math.min(1, score / (bombMode()?bombRules.win:TDM_LIMIT)));
 }
 function updateTimerHud() {
   const t = Math.max(0, Math.ceil(timeLeft));
@@ -5939,6 +6035,7 @@ function depenetratePlayerFromBrushes(stepHeight = 0) {
 
 function liveActorBodies() {
   const actors = enemyManager.enemies.filter(e => !e.dead);
+  if(bombMode())actors.push(...friends.enemies.filter(e=>!e.dead));
   return actors;
 }
 
@@ -6016,7 +6113,7 @@ let playerSkillsSettingEnabled = false;
 try { playerSkillsSettingEnabled = localStorage.getItem('cf.playerSkillsEnabled') === 'true'; }
 catch { /* Default to disabled when storage is unavailable. */ }
 function playerSkillsRuntimeEnabled() {
-  return playerSkillsSettingEnabled && state === 'playing';
+  return !bombMode() && playerSkillsSettingEnabled && state === 'playing';
 }
 function playerSkillsEnabled() {
   return playerSkillsRuntimeEnabled() && !dead && !gameMenuOpen() && !backpackOpen();
@@ -6895,6 +6992,17 @@ function update(dt, rawDt) {
 
   if (state !== "playing") return;
 
+  if(bombMode()){
+    const canUse=keys.KeyE&&!dead&&locked&&!chat.isTyping()&&!backpackOpen()&&!gameMenuOpen()&&
+      !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.Space&&!fireEnabled&&!knifeHeavyHeld&&
+      !WEAPON_STATE.reloading&&!switchBlocking()&&!grenadeAction&&player.onGround;
+    const step=bomb.tick(dt,canUse,enemyManager.frozen);
+    timeLeft=bomb.time;updateTimerHud();updateScoreHud();
+    if(step==='next'){gameStart(true);return}
+    if(step==='win'||step==='lose'){endTDM(step);return}
+    if(step==='wait')return;
+    discharge.step(dt);
+  }else{
   // 回合计时：时间到按比分判胜负
   timeLeft -= dt;
   if (timeLeft <= 0) {
@@ -6905,6 +7013,7 @@ function update(dt, rawDt) {
   }
   updateTimerHud();
   updateSupply(dt);
+  }
 
   decayPunch(dt);
   updateBolt(dt);
@@ -6916,7 +7025,7 @@ function update(dt, rawDt) {
   // 上限 1 秒只是防标签页切回来时 rawDt 是个巨大的数、一帧就把死亡跳过。
   const ddt = Math.min(1, Number.isFinite(rawDt) && rawDt > 0 ? rawDt : dt);
   let respawnedThisFrame = false;
-  if (dead) {
+  if (dead && !bombMode()) {
     deathT -= ddt;
     stepDeathCam(ddt);
     updateDeathBar(1 - Math.max(0, deathT) / DEATH_DELAY);
@@ -7011,6 +7120,7 @@ function update(dt, rawDt) {
   bpAcc += dt;
   if (bpAcc >= 0.25) { bpAcc = 0; if (backpackOpen()) updateBpHint(); }
 
+  if(bombMode())return;
   spawnAcc += dt;
   if (spawnAcc >= TDM_SPAWN_INTERVAL) { spawnAcc = 0; refillEnemies(); }
 
@@ -7112,10 +7222,21 @@ function loop(now) {
     // 把这一帧挡住，画面看起来是凝固的。
     const lobbyCover = !!(menu && !menu.classList.contains("hidden"));
     if (!lobbyCover && !mapLoading) {
+      let observed;
+      if(bombMode()&&state==='playing'){
+        if(dead){
+          observed=bomb.spectate(camera);
+          if(observed)sfx.updateListener(camera.position,camera.rotation.y);
+        }
+        camera.updateMatrixWorld();bomb.project(camera);
+      }
       mapData?.beforeRender?.(renderer, scene, camera, false,
         state === 'playing' && locked && !matchPaused && !document.hidden ? rawDt * 1000 : undefined);
       renderer.clear();
-      renderer.render(scene, camera);
+      if(observed){
+        observed.visible=false;
+        try{renderer.render(scene,camera)}finally{observed.visible=true}
+      }else renderer.render(scene, camera);
     }
     // 清深度但**不清颜色**：视模从此在「深度归零」的画布上重画一遍，
     // 于是枪和手永远压在世界之上 —— 这就是防穿墙的全部机制。
@@ -7236,7 +7357,7 @@ async function init() {
   // 雷达在大厅只建 UI，地图的 topdown 布局由 activateMap() 在开局前按需写入。
   minimap = new Minimap(document.getElementById("mmCanvas"));
   limitVal.textContent = TDM_LIMIT;
-  document.getElementById("goLimit").textContent = TDM_LIMIT;
+  document.getElementById("goLimit").textContent = bombMode()?bombRules.win:TDM_LIMIT;
   // 大厅「战况简报」里的目标击杀与时限。时限用与 HUD 同一个格式化口径
   // （`fmtClock` 那套是 mm:ss，这里只显示总时长，所以直接按分钟取整）。
   const lobbyLimitEl = document.getElementById("lobbyLimit");
@@ -7383,8 +7504,10 @@ async function init() {
       jumpProfile:()=>({gravity:GRAVITY,velocity:jumpVelocityForHeightScale(JUMP_VEL,mapData?.jumpHeightScale),airDuck:!!mapData?.airDuck,standHeight:PLAYER_TOP,duckHeight:CROUCH_TOP}),
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
-      mapState: () => ({ id: MAP_ID, name: MAP_META.name, mode: 'tdm',
-        available: [MAP_ID], loaded: cachedMap ? [MAP_ID] : [], bounds: { ...bounds },
+      demolitionState:()=>bombMode()?bomb.result():null,
+      demolitionActors:()=>bombMode()?{blue:friends.enemies,red:enemyManager.enemies,sites:mapData.sites,nav:mapData.navigation}:null,
+      mapState: () => ({ id: MAP_ID, name: MAP_META.name, mode: bombMode()?'demolition':'tdm',
+        available: ["ruins","quarter","port"], loaded: [...maps.keys()], bounds: { ...bounds },
         colliders: colliders.length, obstacles: obstacleFlat.length,
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),
@@ -8388,7 +8511,7 @@ async function init() {
     viewport.style.visibility = 'visible';
     // Local visual QA can inspect authored rooms without NPCs replacing the
     // requested camera pose during the loading-screen transition.
-    if (debugParams.get('debugNoEnemies') === '1') enemyTarget = 0;
+    if (!bombMode() && debugParams.get('debugNoEnemies') === '1') enemyTarget = 0;
     gameStart();
     // Visual QA can start at a specific authored prop without changing normal
     // spawn logic. Format: debugPlayer=x,y,z,yaw,pitch (angles in radians).

@@ -269,3 +269,5 @@ function ageMaterial(m,id,maps){
     `);
   };
 }
+
+export {grainMap};

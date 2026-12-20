@@ -1,0 +1,26 @@
+#menu.ops .ops-mission button{font:inherit;letter-spacing:.09em;color:#bbc9d2;border:1px solid #f1f5f833;background:#09172294;padding:.7em 1.26em;cursor:pointer}
+#menu.ops .ops-mission button:is(:hover,[aria-pressed=true]){color:#ffdaae;background:#321d13db;border-color:#ffa967;box-shadow:inset 0 -2px #f89747}
+#menu.ops[data-battle=port]:before,#mapLoadScreen[data-map=port] .boot-grid{background-image:url('../assets/ui/field/port-dawn.webp');background-position:center;background-size:cover}
+#menu.ops:not([data-battle=ruins]) .menu-setup .ml-row:has(#enemyMinus){display:none}
+#menu.ops #portFormat{color:#ffe0ac;font-size:1.06em;letter-spacing:.06em;border-left:2px solid #ff9944;padding:.65em .85em;background:linear-gradient(90deg,#311e13d6,transparent)}
+#bombHud,#bombAction,#bombMarkers span{position:absolute;z-index:4;pointer-events:none;font:600 clamp(12px,1vw,19px)/1.45 system-ui;color:#fff;background:linear-gradient(90deg,transparent,#0b141ee6 14% 86%,transparent);text-shadow:0 1px 4px #000;letter-spacing:.06em;white-space:nowrap}
+#bombHud,#bombAction{left:50%;transform:translateX(-50%);padding:.46em 3em;text-align:center}
+#bombHud{top:clamp(72px,10.8vh,115px)}
+#bombHud.armed{color:#ffbf85}
+#bombAction{top:63%;color:#ffe2a8;min-width:19em;font-size:1.18em}
+#bombAction div{margin-top:.45em;height:4px;background:#fff4}
+#bombProgress{display:block;height:100%;background:#ffba65;box-shadow:0 0 12px #ffaa4a}
+#bombMarkers span{transform:translate(-50%,-100%);color:#ffe1a4;padding:.24em 1.1em;border-bottom:2px solid #f6b064;background:#281f14c4}
+#bombMarkers .partner{font-size:12px;color:#8af3ff;background:#00213185;border:none;padding:.08em .36em}
+#bombMarkers [hidden],#bombHud[hidden],#bombAction[hidden],#portFormat[hidden]{display:none!important}
+body.port-match .death-review,body.port-match #deathKillerMarker{display:none!important}
+body.port-match .death-vig{opacity:.2}
+body.port-match .hud-match-details{display:none!important}
+@media(max-height:650px){#bombHud{top:62px;font-size:11px}#menu.ops .ops-mission button{padding:.46em 1em}}
+#spectator,body.port-match #skillSettingToggle,body.port-match #gameMenuReset{display:none!important}
+body.port-match #spectator{display:block!important;position:absolute;bottom:13%;left:50%;transform:translateX(-50%);padding:.7em 2em;border-bottom:2px solid #74eaf2;color:#ddffff;background:linear-gradient(90deg,transparent,#061320de 14% 86%,transparent);font:600 clamp(13px,1.2vw,22px)/1.45 system-ui;letter-spacing:.08em}
+
+#menu.ops[data-battle=quarter]:before,#mapLoadScreen[data-map=quarter] .boot-grid{background-image:url('../assets/ui/field/quarter-dawn.jpg');background-position:center;background-size:cover}
+@media(max-width:950px){#menu.ops .ops-mission #battleCode{display:none}}
+
+@media(max-width:780px){#menu.ops .ops-mission{gap:.35em;font-size:11px}#menu.ops .ops-mission button{padding:.6em .55em}}

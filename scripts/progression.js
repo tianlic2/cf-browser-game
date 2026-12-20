@@ -235,11 +235,11 @@ export function createProgress(storage,random=Math.random){
     }
     save();return {id,xp,core,c,stage:stage(kills),changed:stage(kills)>stage(kills-1)};
   }
-  function finish(win,fallback){
+  function finish(win,fallback,mvp=win){
     if(settled)return [];
     settled=true;
-    // Solo TDM has one player on blue. A victory also grants the scoreboard MVP.
-    const reward=300+(win?400:0);data.coins+=reward;
+    // Solo TDM has one player on blue. In demolition the scoreboard picks the winner.
+    const reward=300+(win?200:0)+(win&&mvp?200:0);data.coins+=reward;
     let total=ids.reduce((n,id)=>n+visits[id],0);
     if(!total){visits[ids.includes(fallback)?fallback:'ak']=1;total=1}
     const budget=win?500:200;
@@ -249,7 +249,7 @@ export function createProgress(storage,random=Math.random){
       count+=visits[id];data.xp[id]+=bonus;
       return {id,earned:earned[id]+bonus,bonus,xp:data.xp[id]};
     });
-    rows.cash=coins+reward;rows.win=win;rows.combat=coins;
+    rows.cash=coins+reward;rows.win=win;rows.mvp=win&&mvp;rows.combat=coins;
     save();return rows;
   }
   return {rank,look,choose,allowed,packOpen,gift,begin,spawn,kill,finish,entry,owned,price,draw,awaken,

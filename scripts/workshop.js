@@ -42,7 +42,7 @@ export function showRewards(rows,sfx){
   box.hidden=!rows.length;
   if(!rows.length)return;
   box.innerHTML='<header>本局军械币 <strong>＋'+rows.cash+'</strong></header>'+
-    '<p>完赛 +300　击杀与连杀 +'+rows.combat+(rows.win?'　胜利 +200　MVP +200':'')+'</p>'+
+    '<p>完赛 +300　击杀与连杀 +'+rows.combat+(rows.win?'　胜利 +200':'')+(rows.mvp?'　MVP +200':'')+'</p>'+
     rows.map(r=>'<div><b>'+weapons[r.id].name+'</b><strong>熟练度 +'+r.earned+'</strong></div>').join('');
   cue(sfx,'imperial','upgrade');
 }

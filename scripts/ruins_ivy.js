@@ -332,3 +332,5 @@ export function overgrowth(root){
   ivy.name='ruins-trailing-ivy';ivy.receiveShadow=true;ivy.castShadow=true;
   root.add(ivy);
 }
+
+export {atlas as ivyAtlas};

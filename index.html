@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫。浏览器第一人称射击游戏，在深秋行宫与电脑对手展开团队竞技。" />
+    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫团队竞技，黑色城镇与赤沙港 5 对 5 爆破模式。" />
     <meta name="application-name" content="暗潮行动" />
     <title>暗潮行动 · UNDERTOW</title>
     <link rel="icon" type="image/svg+xml" href="./assets/ui/field/ops-mark.svg" />
@@ -25,7 +25,8 @@
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-7a7fa7e626f9" />
-    <script defer src="./scripts/operations.js?v=undertow-db1b113c31a0"></script>
+    <link rel="stylesheet" href="./styles/demolition.css?v=undertow-27ba98ec382f" />
+    <script defer src="./scripts/operations.js?v=undertow-37923d8b2b2c"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -144,6 +145,8 @@
         <span class="x x-dot"></span>
       </div>
       <!-- 顶部：团队竞技比分 + 回合倒计时（时间到按比分判胜负） -->
+      <div id="bombHud" hidden></div><div id="bombMarkers" hidden></div>
+      <div id="bombAction" hidden><b id="bombPrompt"></b><div><i id="bombProgress"></i></div></div>
       <div class="match-strip">
         <div class="rb-side rb-a"><svg id="allyCrest" class="rb-team" viewBox="0 0 48 40" role="img" aria-label="我方">
           <path d="M1 4 18 9 24 3 30 9 47 4 40 14 30 17 24 28 18 17 8 14Z M7 18 17 21 24 32 31 21 41 18 35 28 24 38 13 28Z"/>
@@ -243,7 +246,7 @@
 
       <!-- 阵亡回顾：镜头追踪击杀者，并显示其状态、武器、距离与复活倒计时。 -->
       <div id="deathScreen" class="death hidden">
-        <div class="death-vig"></div>
+        <div class="death-vig"></div><div id="spectator"></div>
         <div id="deathKillerMarker" class="death-enemy-marker hidden" aria-hidden="true">
           <span>击杀者</span>
           <b id="deathMarkerName">敌人</b>
@@ -414,7 +417,12 @@
           <section class="lobby-content">
             <div class="lobby-pane" data-pane="play">
               <div class="ops-play">
-                <div class="ops-mission"><i data-symbol="tdm"></i>团队竞技<span>TEAM DEATHMATCH</span></div>
+                <div class="ops-mission">
+                  <button data-battle="ruins" aria-pressed="true">团队竞技</button>
+                  <button data-battle="quarter" aria-pressed="false">爆破模式 · 黑色城镇</button>
+                  <button data-battle="port" aria-pressed="false">爆破模式 · 赤沙港</button>
+                  <span id="battleCode">TEAM DEATHMATCH</span>
+                </div>
                 <div class="ops-intel">
                   <p class="ops-kicker" id="opsCallsign">FROSTFALL PALACE</p>
                   <h2 id="lobbyMapName">霜林遗宫</h2>
@@ -423,6 +431,7 @@
                     <span><i data-symbol="clock"></i><b id="lobbyTime">10:00</b></span>
                   </div>
                   <div class="menu-setup">
+                    <div id="portFormat" hidden>5 对 5　·　第 4 回合换边</div>
                     <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
                     <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
                   </div>
@@ -596,10 +605,10 @@
           "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=undertow-d5757fcb498e",
           "three": "./vendor/three/build/three.module.js",
           "three/addons/": "./vendor/three/examples/jsm/",
-          "./scripts/progression.js": "./scripts/progression.js?build=undertow-bd34bf71c01e",
+          "./scripts/progression.js": "./scripts/progression.js?build=undertow-25f0f47a6bae",
           "./scripts/evolution.js": "./scripts/evolution.js?build=undertow-3da374b343ef",
           "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-d396f989a3d2",
-          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-96b2b6de96e7",
+          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-796a4ae042b1",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-73b42b28d6c3",
           "./scripts/original_armory.js": "./scripts/original_armory.js?build=undertow-76496610cbd2",
           "./scripts/original_grain.js": "./scripts/original_grain.js?build=undertow-649bf0966e7a",
@@ -608,7 +617,11 @@
           "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-44c5d880aec1",
           "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-b01f7d1b7e44",
           "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
-          "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4"
+          "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4",
+          "./scripts/port_map.js": "./scripts/port_map.js?build=undertow-289e469f0e49",
+          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-87eca1260ac7",
+          "./scripts/goldsrc_surface.js": "./scripts/goldsrc_surface.js?build=undertow-cab792f2afd5",
+          "./scripts/old_quarter.js": "./scripts/old_quarter.js?build=undertow-ad12767f9aaa"
         }
       }
     </script>
@@ -624,6 +637,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-67681c9658a4"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-06efaa6fa5a2"></script>
   </body>
 </html>

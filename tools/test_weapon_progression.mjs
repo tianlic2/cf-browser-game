@@ -111,6 +111,7 @@ assert.equal(rewards.cash,715);
 assert.deepEqual(p.finish(true,'ak'),[]);
 assert.equal(p.kill('ak',true,true,1),null);
 p.begin();assert.equal(p.finish(false,'barrett')[0].earned,200);
+p.begin();const squadWin=p.finish(true,'ak',false);assert.equal(squadWin.cash,500);assert.equal(squadWin.mvp,false);
 p.setFX(0);assert.equal(createProgress(storage).fx,0);
 const saved=p.exportSave();
 for(const bad of ['{','{}',old({ak:20001}),old({ak:-1}),old({ak:1.3}),old({},{'ak/eclipse':5}),

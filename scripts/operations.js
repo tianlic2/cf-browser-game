@@ -40,11 +40,12 @@
   watch(loading,()=>{
     if(loading.classList.contains('hidden')) return;
     for (const dialog of menu.querySelectorAll('dialog[open]')) dialog.close();
-    text('opsMapKicker', 'FROSTFALL PALACE');
+    const port=loading.dataset.map!=='ruins';
+    text('opsMapKicker', loading.dataset.map==='quarter'?'BLACK TOWN':port?'EMBER PORT':'FROSTFALL PALACE');
     if (loading.classList.contains('is-error')) el('mapLoadRetry').focus({preventScroll:true});
     text('opsBrief', [el('lobbyMode').textContent,el('lobbyGoal').textContent,el('lobbyTime').textContent]
       .join('　 /　 '));
-    text('opsTip','穿过钟楼下方的沉水石窟，在岔路口向西走，可经秘库绕到地宫侧翼。');
+    text('opsTip',port?'按住 E 安装或拆除装置。持包者阵亡后，靠近装置即可拾取。':'穿过钟楼下方的沉水石窟，在岔路口向西走，可经秘库绕到地宫侧翼。');
   },{attributes:true,attributeFilter:['class','data-map']});
   // Keep the lobby out of the tab order while another screen owns the page.
   const syncFocus = () => {

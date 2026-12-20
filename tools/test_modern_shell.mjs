@@ -27,7 +27,11 @@ assert.match(skin, /ops-mark\.svg/);
 assert.match(await read('assets/ui/field/ops-word.svg'), /aria-label="UNDERTOW"/);
 assert.match(html, /id="mapLoadScreen"[\s\S]*id="mapLoadName"[\s\S]*id="mapLoadProgress"/,
   'selected map gets its own loading screen');
-assert.match(main, /const MAP_ID = 'ruins'/);
+assert.match(html, /data-battle="quarter"[^>]*>爆破模式 · 黑色城镇/);
+assert.doesNotMatch(html, /id="fieldFile"/);
+assert.match(html, /data-battle="port"[^>]*>爆破模式/);
+assert.match(main, /await import\('\.\/port_map\.js/);
+assert.match(main, /let MAP_ID = 'ruins'/);
 assert.match(main, /name: '霜林遗宫', poster: '\.\/assets\/map-posters\/ruins\.jpg\?v=palace-1'/);
 assert.match(main, /await import\('\.\/ruins_map\.js/);
 assert.ok((await stat(new URL('assets/map-posters/ruins.jpg', root))).size > 100_000,
@@ -85,7 +89,7 @@ assert.match(main, /if \(chat\.handleKey\(e\)\) return/);
 assert.match(main, /bindHudAction\("hudPauseBtn", \(\) => \{[\s\S]*?openGameMenu\(\);\s*toggleMatchPause\(\);/);
 assert.match(main, /sfx\.setMuted\(!sfx\.muted\)/);
 assert.match(main, /requestFullscreen\(\)/);
-assert.match(main, /const modeLabel = '团队竞技'[\s\S]*?hudSession\.textContent = '本地 · ' \+ modeLabel/,
+assert.match(main, /const modeLabel = bombMode\(\)\?'爆破模式':'团队竞技'[\s\S]*?hudSession\.textContent = '本地 · ' \+ modeLabel/,
   'HUD identifies local team deathmatch');
 assert.match(audio, /setMuted\(muted\)[\s\S]*setTargetAtTime/,
   'mute control changes the real audio buses');

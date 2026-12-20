@@ -53,17 +53,32 @@ try{
      }
    }
    // Compare opaque, on-weapon pixels, excluding any interface, FX or background.
+   const decode=async src=>{
+     const img=new Image();img.src=src;await img.decode();
+     const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
+     const g=c.getContext('2d');g.drawImage(img,0,0);
+     return g.getImageData(0,0,c.width,c.height).data;
+   };
+   // Compare the three M4 finals by outline alone. Identical attachments
+   // in different colours should fail even if the RGB comparisons pass.
+   const finals=shots.filter(([i,n])=>paths[i][0]==='cfv_m4a1'&&n===7);
+   const masks=await Promise.all(finals.map(row=>decode(row[3])));
+   const outlines=[];
+   for(let i=0;i<masks.length;i++)for(let j=0;j<i;j++){
+     let union=0,delta=0;
+     for(let k=3;k<masks[i].length;k+=4){
+       const a=masks[i][k]>128,b=masks[j][k]>128;
+       if(a||b)union++;
+       if(a!==b)delta++;
+     }
+     outlines.push([finals[i][2],finals[j][2],delta/union]);
+   }
+   window.outlines=outlines;
    const diffs=[];
    for(let i=1;i<shots.length;i++){
      const [series,lv,name,url]=shots[i];
      if(lv===1)continue;
      const old=lv===5&&series>=4?shots.find(([row,n])=>row===(series<6?1:3)&&n===4):shots[i-1];
-     const decode=async src=>{
-       const img=new Image();img.src=src;await img.decode();
-       const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
-       const g=c.getContext('2d');g.drawImage(img,0,0);
-       return g.getImageData(0,0,c.width,c.height).data;
-     };
      const [a,b]=await Promise.all([decode(old[3]),decode(url)]);
      let total=0,changed=0;
      for(let j=0;j<a.length;j+=4){
@@ -97,8 +112,12 @@ try{
      }
      return c.toDataURL('image/jpeg',.96).split(',')[1]
    }
-   return [await build([0,1,2,3],1,7,335,143),await build([1,4,5],5,7,420,178),await build([3,6,7,8],5,7,300,175)];
+   return [await build([0,1,2,3],1,7,335,143),await build([1,4,5],5,7,420,178),await build([3,6,7,8],5,7,300,175),await build([1,4,5],7,7,520,220)];
  },paths);
+ const outlines=await p.evaluate(()=>window.outlines);
+ console.log('M4 Lv.7 outlines',outlines);
+ assert.equal(outlines.length,3);
+ for(const [a,b,delta] of outlines)assert.ok(delta>.16,a+' / '+b+' '+delta);
  const diffs=await p.evaluate(()=>window.review);
  console.log(diffs.sort((a,b)=>a.ratio-b.ratio).slice(0,6));
  assert.equal(diffs.length,39);

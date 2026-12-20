@@ -1,3 +1,4 @@
+import {m4Forms} from './editions/m4_ultimate.js';
 import * as T from 'three';
 import {createOriginalView} from './original_armory.js';
 import {makeFinish} from './editions/atelier.js';
@@ -186,8 +187,10 @@ export function installWorkshop({progress,sfx,refresh,equip}){
     }).join('');
     el('fwSeries').innerHTML=Object.keys(w.paths).map(p=>button(w.paths[p][0],p,p===branch&&lv>=5,'data-path')).join('');
     el('fwActions').innerHTML=labels.map((label,i)=>'<button data-action="'+i+'" '+((i===4&&lv<7)||(i===3&&lv<5)||(!progress.fx&&i>=3)?'disabled':'')+'>'+label+'</button>').join('');
+    const description=id==='cfv_m4a1'&&lv===7?m4Forms[skin]:
+      lv<5?early[id][lv-1]:descriptions[theme(id,skin)][lv-5];
     el('fwInfo').innerHTML=`<small>${grades[lv-1]}　/　LV.0${lv}</small>
-      <h1>${title(id,lv,skin)}</h1><p>${lv<5?early[id][lv-1]:descriptions[theme(id,skin)][lv-5]}</p>
+      <h1>${title(id,lv,skin)}</h1><p>${description}</p>
       <div class="fw-split"><b>LV.${rank}</b><span>${textXP(rank,xp)}</span></div>
       <i style="--fill:${track(rank,xp)}%"></i>
       <div class="fw-split"><small>属性预览</small><small>Lv.${lv} ${lv===7?'满级':'→ '+next}</small></div>

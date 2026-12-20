@@ -225,6 +225,7 @@ scripts/editions/engraving.js
 scripts/editions/gold.js
 scripts/editions/horizon.js
 scripts/editions/insignia.js
+scripts/editions/m4_ultimate.js
 scripts/editions/public.js
 scripts/editions/regalia.js
 scripts/editions/series.js

@@ -1,3 +1,4 @@
+import {m4Ultimate,m4Forms} from './editions/m4_ultimate.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {weaponAnchors} from './original_armory.js';
@@ -338,6 +339,7 @@ function bodyKit(id,lv,style,fixed,shoe,swatches){
 }
 
 function build(view,id,skin,lv){
+  if(id==='cfv_m4a1'&&lv===7&&Object.hasOwn(m4Forms,skin))return m4Ultimate(view,skin,assembly);
   const [width,h,base,front,muzzle,k]=fit[id],style=theme(id,skin);
   const advanced=lv>=6,ultimate=lv===7;
   const polar=style==='aurora',arc=style==='thunder',royal=style==='imperial',sun=style==='solar';

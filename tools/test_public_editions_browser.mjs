@@ -64,7 +64,7 @@ try{
    for(const [i,id] of kit(n).entries()){
      const key=id+'-'+names[n-1];
      assert.equal(pictures[i].id,id);
-     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=field9',p.url()).href);
+     assert.equal(pictures[i].url,new URL('assets/edition-cards/'+key+'.webp?v=alloy1',p.url()).href);
      cards.add(key);
    }
    checks['backpack-'+n]=pictures;

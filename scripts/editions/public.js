@@ -28,11 +28,12 @@ function bind(id,view,glass){
     mount.makeScale(length,length,-length).setPosition(0,h,-start);
     if(blade)mount.set(length,0,0,0, 0,0,length,start, 0,-length,0,0, 0,0,0,1);
   }
-  const evolve=evolutionRig(view);
+  const frame={value:new T.Matrix3()};
+  const evolve=evolutionRig(view,frame);
   const parts=view.parts.map(mesh=>({mesh,stock:mesh.material}));
   const looks=new Map();
   for(const {id:skin} of editionSkins(id)){
-    const u={royalBasis:{value:new T.Matrix3()},chronos:{value:0},
+    const u={finishFrame:frame,chronos:{value:0},
       tide:{value:new T.Vector2()},laurel:{value:0}};
     if(skin==='aurora')Object.assign(u,glass.uniforms);
     const materials=parts.map(({stock})=>makeFinish(id,skin,stock,u));
@@ -53,6 +54,7 @@ function bind(id,view,glass){
   }
   let previous,previousRank;
   return (skin,time,rotation,interval,pulse,lv,stage,fx)=>{
+    frame.value.setFromMatrix4(rotation);
     const look=looks.get(skin);
     if(previous!==skin||previousRank!==lv){
       let mats=look?.materials;
@@ -70,7 +72,6 @@ function bind(id,view,glass){
     const {u}=look;
     const select=view.clip==='select',phase=select?T.MathUtils.clamp(view.seconds/view.duration('select'),0,1):0;
     const glow=Math.sin(Math.PI*phase);
-    u.royalBasis.value.setFromMatrix4(rotation);
     u.chronos.value=time;u.laurel.value=pulse;u.tide.value.set(phase,glow);
     if(skin==='thunder'&&fx){
       const charge=.14+.86*(interval?Math.sin(Math.PI*view.seconds/view.duration(view.clip)):glow);
@@ -102,7 +103,8 @@ export function publicEditions(scene,sound){
       current=intensity?skin:null;
       const run=rigs.get(id);
       if(!run)return;
-      rotation.makeRotationFromQuaternion(camera.quaternion);
+      if(camera.isOrthographicCamera)rotation.identity();
+      else rotation.makeRotationFromQuaternion(camera.quaternion);
       run(skin,time,rotation,interval,effect(id,skin)?.pulse?.(time)||0,lv,stage,intensity);
     },
     capture(renderer){if(current==='aurora')glass.capture(renderer)},

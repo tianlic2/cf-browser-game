@@ -10,6 +10,10 @@ registerHooks({resolve(s,c,next){
 const T=await import('three');
 const {evolutionRig}=await import('../scripts/evolution.js');
 
+const {satinMap}=await import('../scripts/editions/metal.js');
+const texture=satinMap();
+assert.equal(texture,satinMap());
+assert.ok(texture.generateMipmaps&&texture.wrapS===T.RepeatWrapping&&texture.wrapT===T.RepeatWrapping);
 const paths={
   ak:['eclipse'],barrett:['imperial'],
   cfv_m4a1:['imperial','aurora','thunder'],
@@ -20,7 +24,8 @@ for(const [id,series] of Object.entries(paths)){
   const body=new T.Group(),mag=new T.Group();
   mag.name='magazine';body.add(mag);
   const view={body,id,parts:[],clip:'idle',seconds:0,duration:()=>1};
-  const apply=evolutionRig(view);
+  const frame={value:new T.Matrix3()};
+  const apply=evolutionRig(view,frame);
   for(const skin of series)for(const rank of [6,7]){
     apply(skin,rank,0,0,0);
     const enabled=parent=>parent.children.filter(c=>c!==mag&&c.visible);
@@ -30,6 +35,15 @@ for(const [id,series] of Object.entries(paths)){
     let triangles=0,batches=0;
     body.traverseVisible(m=>{
       if(!m.isMesh)return;
+      // All carriers, including the moving magazine, must read the same
+      // live orientation without reallocating a texture or patching Three.
+      const shader={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,
+        fragmentShader:T.ShaderLib.standard.fragmentShader};
+      m.material.onBeforeCompile(shader);
+      assert.equal(shader.uniforms.finishFrame,frame);
+      assert.equal(shader.uniforms.brushedAlloy.value,texture);
+      assert.match(shader.fragmentShader,/finishFrame \* reflectVec/);
+      assert.match(shader.fragmentShader,/finishFrame \* worldNormal/);
       const {position,normal}=m.geometry.attributes;
       assert.equal(position.count,normal.count);
       assert.ok(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));

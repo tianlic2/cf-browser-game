@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {rolled,chase,cutStone,lustre} from './relief.js';
+import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
 // Stations follow the original M4 grip frame in millimetres: forward = -Z,
 // height = Y. Keep the actual barrel exit (592,85) and both hand guides.
@@ -17,7 +17,7 @@ export function m4Ultimate(view,skin,assembly){
   group.scale.setScalar(.001);badge.scale.setScalar(.001);
   const fixed=assembly(group),mag=assembly(badge);
   const metal=lustre;
-  const light=color=>new T.MeshBasicMaterial({color,toneMapped:false});
+  const light=luminousWire;
   const gold=metal(0xe7a23b,.24),ivory=metal(0xffe8bc),wine=metal(0x4a0a18);
   const shell=metal(0x101b39),silver=metal(0xb4d3e7,.25),blue=metal(0x15346b);
   const violet=metal(0x56348e),ice=metal(0x4aded7);
@@ -312,7 +312,7 @@ export function m4Ultimate(view,skin,assembly){
         rail.node.position.y=85+sign*(wake*11+kick*5+reload*4);
         rail.node.position.z=draw*26+kick*19+reload*13-wake*6;
       }
-      plasma.color.setHex(0x6ffaff).multiplyScalar(.85+fx*.14*Math.sin(11*t)+.46*wake+1.1*kick);
+      plasma.emissiveIntensity=.37+fx*.12*Math.sin(11*t)+.37*wake+1.1*kick;
     };
   }
 

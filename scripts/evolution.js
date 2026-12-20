@@ -2,7 +2,8 @@ import {m4Ultimate,m4Forms} from './editions/m4_ultimate.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {crest} from './editions/crest.js';
-import {rolled} from './editions/relief.js';
+import {alignAssembly} from './editions/metal.js';
+import {rolled,lustre} from './editions/relief.js';
 
 // Dimensions in the same grip frame as original_armory, measured in metres.
 const fit={
@@ -93,18 +94,20 @@ function coating(stock,id,lv){
       vec3 graphite=vec3(.018,.031,.048);
       vec3 paint;float pinstripe;
       ${process}
-      float levelMask=1.-coatedGlass;
+      float grip=smoothstep(.515,.54,vMapUv.y)*(1.-smoothstep(.78,.805,vMapUv.y));
+      float levelMask=(1.-coatedGlass)*(1.-.93*grip);
       float sheen=.32+1.14*sqrt(grain)+.12*scratch;
       float reveal=1.-smoothstep(.22,.53,abs(q.z));
       paint=mix(paint,glint,pinstripe*.89);
       diffuseColor.rgb=mix(diffuseColor.rgb,paint*sheen*wear,levelMask);
-      roughnessFactor=mix(roughnessFactor,clamp(.18+roughnessFactor*.35-.095*pinstripe,.16,.55),levelMask);
+      roughnessFactor=mix(roughnessFactor,clamp(.136+roughnessFactor*.54-.117*pinstripe-.062*scratch,.16,.59),levelMask);
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
-      metalnessFactor=mix(metalnessFactor,${lv===2?'.58':lv===3?'.32':'.48'},levelMask);
+      float alloy=mix(${lv===2?'.82':lv===3?'.61':'.73'},.94,pinstripe);
+      metalnessFactor=mix(metalnessFactor,alloy,levelMask*(1.-smoothstep(.298,.32,vMapUv.y)));
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      totalEmissiveRadiance+=levelMask*(paint*(.057+.048*reveal)+glint*pinstripe*${lv===4?'1.18':'.12'});
+      totalEmissiveRadiance+=levelMask*(paint*(.022+.018*reveal)+glint*pinstripe*${lv===4?'1.18':'.12'});
     `);
   };
   return m;
@@ -125,7 +128,7 @@ function assembly(root){
     }
   }};
 }
-const metal=(color,roughness=.28)=>new T.MeshStandardMaterial({color,roughness,metalness:.66});
+const metal=(color,roughness=.31)=>lustre(color,roughness,false,1000);
 // Profiles follow the same forward/up millimetre stations as the original
 // receivers. Each part is joined to the receiver or to the moving magazine.
 const fittings={
@@ -299,7 +302,7 @@ function build(view,id,skin,lv){
   }};
 }
 
-export function evolutionRig(view){
+export function evolutionRig(view,frame){
   const id=view.id;
   if(!fit[id])return null;
   const stock=view.parts.map(m=>m.material),cache=new Map();
@@ -312,7 +315,13 @@ export function evolutionRig(view){
       active=null;return;
     }
     if(lv<5)view.parts.forEach((m,i)=>m.material=stock[i]);
-    if(!cache.has(key))cache.set(key,build(view,id,skin,lv));
+    if(!cache.has(key)){
+      const item=build(view,id,skin,lv);
+      const materials=new Set(item.mats);
+      for(const root of [item.group,item.badge])root.traverse(m=>{if(m.isMesh)materials.add(m.material)});
+      for(const mat of materials)alignAssembly(mat,frame);
+      cache.set(key,item);
+    }
     active=cache.get(key);
     if(active.mats)view.parts.forEach((m,i)=>m.material=active.mats[i]);
     active.group.visible=active.badge.visible=true;

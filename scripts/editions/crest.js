@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {rolled,chase,cutStone,lustre} from './relief.js';
+import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
 const colours={
   eclipse:[0x20132f,0x9970cf,0xecd3ff,0x9537e5,0xe1a1ff],
@@ -18,7 +18,7 @@ export function crest(view,id,style,lv,assembly,fit){
   const [base,alloy,pearl,stone,glint]=colours[style];
   const dark=lustre(base,.36),gold=lustre(alloy,.24),silver=lustre(pearl,.21);
   const gem=lustre(stone,.16,true),ink=lustre(0x0c101b,.42);
-  const light=new T.MeshBasicMaterial({color:glint});
+  const light=luminousWire(glint);
   const rim=final?silver:gold,both=[-1,1],tau=2*Math.PI;
   const [guard,comb,barrel,foot]=fit;
   function set(dst,m,x,pts,d=2,b=.45,r=4){
@@ -195,6 +195,6 @@ export function crest(view,id,style,lv,assembly,fit){
     pivot.rotation.x=.11*load-.13*draw+.047*kick;
     pivot.scale.setScalar(1+.035*load+.04*heat*energy);
     gem.emissiveIntensity=.17+energy*(.12+.21*heat+.42*kick+.22*load);
-    light.color.setHex(glint).multiplyScalar(.7+energy*(.17+.12*Math.sin(time*2.1)+.36*heat+.6*kick));
+    light.emissiveIntensity=.24+energy*(.17+.12*Math.sin(time*2.1)+.36*heat+.6*kick);
   }};
 }

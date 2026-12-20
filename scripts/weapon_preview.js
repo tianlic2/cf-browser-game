@@ -5,7 +5,7 @@ const cards=new Map();
 if(publicDeployment()){
   for(const {primary,secondary,skin} of editionPacks){
     for(const id of [primary,secondary,'knife']){
-      cards.set(id+':'+skin,'./assets/edition-cards/'+id+'-'+skin+'.webp?v=field9');
+      cards.set(id+':'+skin,'./assets/edition-cards/'+id+'-'+skin+'.webp?v=alloy1');
     }
   }
 }

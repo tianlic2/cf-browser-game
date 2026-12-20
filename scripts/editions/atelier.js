@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {orientSky,satinMap,satinGLSL} from './metal.js';
 import {engraving, proportions} from './engraving.js';
 
 // Body, recessed lacquer, raised metal, diamond cut, cabochon and its light.
@@ -31,30 +32,17 @@ const grades={
 const orbit={
   ak:[.584,.180,.029], cfv_deagle:[.353,.176,.045], knife:[.153,.268,.048]
 };
-// A shared band-limited finish. No screen-space noise on moving guns.
-let satin;
-function brush(){
-  if(satin)return satin;
-  let state=5827;
-  const bits=new Uint8Array(256*256);
-  for(let i=0;i<bits.length;i++){
-    state=state*16807%2147483647;
-    bits[i]=state&255;
-  }
-  satin=new T.DataTexture(bits,256,256,T.RedFormat);
-  satin.wrapS=satin.wrapT=T.RepeatWrapping;
-  satin.minFilter=T.LinearMipmapLinearFilter;satin.magFilter=T.LinearFilter;
-  satin.generateMipmaps=true;satin.needsUpdate=true;
-  return satin;
-}
 const header=`
   varying vec3 vLivery;
-  uniform sampler2D stamp,brushMap;
+  uniform sampler2D stamp;
+  ${satinGLSL}
+  varying vec3 vMill;
   uniform vec3 body, lacquer, gold, cut, gem, plasma, medallion;
   uniform float forgeRank;
+  uniform vec3 setting;
   uniform vec2 scaleYZ, tide;
   uniform float chronos, laurel;
-  uniform mat3 royalBasis;
+
   #ifdef SCENE_GLASS
     uniform sampler2D crystalFrame;
     uniform vec2 crystalSize;
@@ -67,6 +55,7 @@ const header=`
 const base=`
   // Keep the original bevels, recesses and machining, without recolouring
   // skin, gloves or the original lettering. Derivatives use physical units.
+  vec3 bare=diffuseColor.rgb;
   float patina=clamp(dot(sqrt(max(diffuseColor.rgb,vec3(0.))),vec3(.26,.61,.13)),0.,1.);
   vec3 coord=vLivery*vec3(1.,scaleYZ);
   vec3 face=abs(cross(dFdx(coord),dFdy(coord)));
@@ -75,8 +64,21 @@ const base=`
   vec4 mask=texture2D(stamp,clamp(vLivery.xy,vec2(.0002),vec2(.9998)));
   float x=vLivery.x, z=abs(vLivery.z);
   float across=coord.y+coord.z*.66;
-  float grain=texture2D(brushMap,vec2(x*.62,across*8.)).r-.5;
-  float hairline=texture2D(brushMap,vec2(x*.19,across*2.2)).r-.5;
+  vec3 brushed=brushing(vMill);
+  float grain=brushed.r,hairline=brushed.g;
+  // UV bands are authored per part in original_forging. The rubber grip,
+  // blackened recesses and the coated objective must survive the repaint.
+  float atlasY=vMapUv.y;
+  float grip=smoothstep(.51,.538,atlasY)*(1.-smoothstep(.78,.804,atlasY));
+  float lens=smoothstep(.977,.983,atlasY);
+  #ifdef CARBINE
+    // Keep the carbine’s ribbed foregrip matte below the metal clamp.
+    grip=max(grip,(1.-smoothstep(15.,17.,abs(vMill.z+286.)))*(1.-smoothstep(34.,36.,vMill.y))*step(-55.,vMill.y));
+  #endif
+  float hard=1.-smoothstep(.301,.319,atlasY);
+  float cutout=hard*(1.-smoothstep(.061,.184,patina));
+  float backing=clamp(grip+lens+.92*cutout,0.,1.);
+
   // The exposed top rib has its own inlaid double track with centre spine.
   // Wrap barrel bands around the cylindrical surfaces. Stop end grain streaks.
   float rib=face.y*(1.-side);
@@ -131,41 +133,62 @@ const base=`
   #endif
   float polished=clamp(.58+.4*gleam-.47*jewel*applied-.24*applied*(1.-plate),.06,1.);
   float relief=(plate+.34*channels.b-.45*jewel)*applied+rib*(lineB+spine)+patina*.24;
-  float tooling=grain*.23+hairline*.19;
-  diffuseColor.rgb=finish*(.49+1.43*patina+tooling)*diffuse;
+  float tooling=grain*.21+hairline*.29+brushed.b*.065;
+  float alloy=hard*(1.-backing);
+  float reliefEdge=smoothstep(.025,.23,abs(dFdx(relief))+abs(dFdy(relief)))*reveal;
+  float brightCut=clamp(gleam*.63+reliefEdge*.33+hairline*.45,0.,1.);
+  float shadowSeat=mix(.66,1.,smoothstep(.09,.34,patina));
+  // Fade contact under the raised centrepiece into the surrounding enamel.
+  // The parts share the authored grip frame, even during reload.
+  float seat=length(vec2(-vMill.z,vMill.y)-setting.xy);
+  shadowSeat*=1.-.47*(1.-smoothstep(setting.z-2.,setting.z+6.,seat))*side;
+  finish=mix(finish,mix(finish,vec3(.89,.88,.84),.4),alloy*max(0.,hairline)*.66);
+  vec3 plated=finish*(.40+1.34*patina+tooling)*diffuse;
+  // Colour the checked grips by the recessed lacquer, keeping the grooves
+  // dark and the raised rubber diffuse. Preserve the black optic baffles.
+  float check=clamp(1.+2.2*(sampledDiffuseColor.r-.875),.38,1.18);
+  vec3 rubber=(bare*.74+lacquer*.23+.012*gold)*check;
+  diffuseColor.rgb=mix(plated,mix(bare,rubber,grip),backing);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.016,.023),lens);
 `;
 const emboss=`
   // Height gradients in screen space stay attached to the skinned surface.
   vec2 slope=vec2(dFdx(relief),dFdy(relief));
-  slope+=vec2(.026,.087)*grain;
-  normal=normalize(normal-vec3(slope,0.)*(.25*reveal));`;
+  vec2 brushDir=vec2(dFdx(vMill.y+.64*vMill.x),dFdy(vMill.y+.64*vMill.x));
+  slope+=brushDir/max(.01,length(brushDir))*(.21*grain+.19*hairline)*alloy;
+  normal=normalize(normal-vec3(slope,0.)*(.31*reveal*(1.-backing)));`;
 const light=`
-  vec3 rayLocal=reflect(-normalize(vViewPosition),normal);
-  vec3 direction=royalBasis*rayLocal;
+  vec3 eye=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+  vec3 direction=finishFrame*inverseTransformDirection(reflect(-eye,normal),viewMatrix);
   float s=dot(direction,vec3(.29,.922,-.26));
   float strip=1.-smoothstep(.037,.17,abs(s-.52));
   float flash=1.-smoothstep(.006,.048,abs(s+.36));
-  float edge=pow(1.-abs(clamp(dot(normal,normalize(vViewPosition)),-1.,1.)),4.);
+  float edge=pow(1.-abs(clamp(dot(normal,eye),-1.,1.)),4.);
   vec3 shine=mix(finish,sqrt(finish),.32);
   // Long soft reflection and a sharper bevel highlight. Sample the dressing
   // along the surface in metres so it reads even on the flat side elevation.
   float ramp=dot(direction,vec3(.31,.55,.34))+coord.y*3.8+.44*x;
   float reflection=1.-smoothstep(.045,.29,abs(ramp-.92));
   float pin=1.-smoothstep(.004,.044,abs(ramp-.67));
-  inlayLight+=shine*polished*(reflection*.66+pin*.47);
+  float field=dot(direction,vec3(.24,.913,-.29))+coord.y*2.74+x*.42;
+  float blur=.032+roughnessFactor*roughnessFactor;
+  float spec=1.-smoothstep(.017,.017+blur,abs(field-.51));
+  float shade=1.-smoothstep(.025,.035+blur,abs(field-.38));
+  vec3 reflectionTint=mix(shine,vec3(.97,.98,1.),.13+.37*edge);
+  inlayLight+=reflectionTint*polished*(reflection*.36+pin*.37+.91*spec)*alloy;
   #ifdef TELESCOPE
     // Cylindrical gloss & circumferential lathe lines on the objective
     // and ocular. Keep the bases, flat lens and adjustment drum separate.
     float land=angle+.33*s+.11*sin(angle*2.);
     float key=pow(max(0.,cos(land*2.-1.41)),12.);
     float lip=pow(max(0.,cos(land*3.+.41)),28.);
-    float bands=texture2D(brushMap,vec2(x*5.,.24)).r-.5;
+    float bands=brushed.r;
     float maskTube=tube*(1.-smoothstep(.72,.94,face.x));
     inlayLight+=(shine+vec3(.14,.12,.1))*maskTube*(.84*key+.74*lip+.055+bands*.11);
     inlayLight+=turret*optical*vec3(.32,.19,.06)*(.5+.5*cos(x*2250.));
   #endif
-  inlayLight+=shine*(strip*.83+flash*1.28+edge*.33)*polished;
-  inlayLight+=shine*(.025+.125*gleam+.73*surge+.26*laurel);
+  inlayLight+=reflectionTint*(strip*.39+flash*.89+edge*.29)*polished*alloy;
+  inlayLight+=shine*(.054+.125*gleam+.73*surge+.26*laurel);
   inlayLight*=1.+tooling*.7;
   #ifdef PRISM
     // Long facets follow the barrel instead of a screen-space triangular grid.
@@ -194,25 +217,34 @@ const light=`
     inlayLight=inlayLight*(1.-.67*pane)+pane*(glass*.57+vec3(.26,.7,1.)*edge);
     inlayLight+=vec3(.64,.95,1.)*pow(wave,12.)*(.21*gleam+energy);
   #endif
-  totalEmissiveRadiance+=inlayLight;`;
+  inlayLight*=1.-backing;
+  totalEmissiveRadiance+=inlayLight*shadowSeat;
+  totalEmissiveRadiance+=lens*(vec3(.014,.047,.064)*strip+edge*vec3(.06,.21,.23));`;
 
 class Inlay extends T.MeshStandardMaterial{
   copy(other){super.copy(other);this.print=other.print;return this}
-  customProgramCacheKey(){return 'public-inlay-1'}
+  customProgramCacheKey(){return 'public-inlay-2'}
   onBeforeCompile(shader){
     Object.assign(shader.uniforms,this.print);
-    shader.vertexShader='attribute vec3 atelierPos; varying vec3 vLivery;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\nvLivery=atelierPos;');
+    orientSky(shader,this.print.finishFrame);
+    shader.vertexShader='attribute vec3 atelierPos; varying vec3 vLivery; varying vec3 vMill;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvLivery=atelierPos;vMill=position*1000.;');
     const add=(chunk,code)=>{const token='#include <'+chunk+'>';
       shader.fragmentShader=shader.fragmentShader.replace(token,token+'\n'+code)};
     shader.fragmentShader=header+'\n'+shader.fragmentShader;
     add('color_fragment',base);
-    add('roughnessmap_fragment','roughnessFactor=clamp(.39-.224*polished-.048*patina+tooling*.33,.135,.49);');
-    add('metalnessmap_fragment','metalnessFactor=metalness*(.60+.40*polished);');
+    add('roughnessmap_fragment',`
+      float machining=.37-.164*polished-.082*brightCut+.54*(roughnessFactor-.433)
+        +grain*.089+brushed.b*.05-hairline*.147;
+      roughnessFactor=mix(clamp(machining,.135,.56),roughnessFactor,backing);
+      roughnessFactor=mix(roughnessFactor,.62+.11*grain,grip);
+      roughnessFactor=mix(roughnessFactor,.128,lens);`);
+    add('metalnessmap_fragment','metalnessFactor=mix(metalnessFactor,mix(.83,.995,polished),alloy);metalnessFactor*=1.-max(grip,lens);');
     add('normal_fragment_maps',emboss);
     add('emissivemap_fragment',light);
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      outgoingLight*=.86+.14*patina;
+      outgoingLight*=mix(1.,shadowSeat*(.86+.19*patina)*(1.-.54*shade*polished),alloy);
+      outgoingLight+=alloy*brightCut*reflectionTint*(.055+.35*spec+.14*edge);
       #ifdef ORRERY
         outgoingLight*=shadowCore;
       #endif
@@ -220,7 +252,7 @@ class Inlay extends T.MeshStandardMaterial{
         outgoingLight*=mix(1.,.58+.48*key+.53*lip,maskTube);
       #endif
       #ifdef PRISM
-        outgoingLight=mix(outgoingLight,glass*.96+inlayLight*.71,pane*.61);
+        outgoingLight=mix(outgoingLight,glass*.96+inlayLight*.71,pane*.46*(1.-backing));
       #endif
       // Roll off the broad enamel highlights, preserving the brighter
       // engraved lines and the brief discharge travelling along them.
@@ -234,7 +266,8 @@ class Inlay extends T.MeshStandardMaterial{
 
 export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   const m=new Inlay({name:skin+'-atelier-'+id,vertexColors:stock.vertexColors,map:stock.map,side:T.DoubleSide,
-    metalness:skin==='aurora'?.55:.95,roughness:.25,envMapIntensity:1.13});
+    roughnessMap:stock.roughnessMap,metalnessMap:stock.metalnessMap,
+    bumpMap:stock.bumpMap,bumpScale:stock.bumpScale,metalness:1,roughness:1,envMapIntensity:.86});
   if(skin==='aurora'){
     m.defines.PRISM=1;
     if(uniforms?.crystalFrame)m.defines.SCENE_GLASS=1;
@@ -242,11 +275,14 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   if(skin==='eclipse')m.defines.ORRERY=1;
   if(skin==='thunder')m.defines.STORM=1;
   if(id==='barrett')m.defines.TELESCOPE=1;
+  if(id==='cfv_m4a1')m.defines.CARBINE=1;
   const series=skin==='imperial'&&id==='barrett'?'solar':skin;
   const colors=grades[series]?.[lv-6]||palette[skin];
-  const u=m.print={forgeRank:{value:lv},brushMap:{value:brush()},stamp:{value:engraving(id,skin)},scaleYZ:{value:new T.Vector2(...proportions[id])},
+  const centre=lv<6?null:id==='cfv_deagle'?[42,66,13]:id==='ak'?[81,76,25]:
+    id==='barrett'?[109,89,32]:id==='cfv_m4a1'?(lv===7?[67,76,29]:[60,78,24]):null;
+  const u=m.print={setting:{value:new T.Vector3(...(centre||[0,0,-10]))},forgeRank:{value:lv},brushedAlloy:{value:satinMap()},stamp:{value:engraving(id,skin)},scaleYZ:{value:new T.Vector2(...proportions[id])},
     medallion:{value:new T.Vector3(...(orbit[id]||[0,0,1]))},chronos:{value:1.4},
-    royalBasis:{value:new T.Matrix3()},tide:{value:new T.Vector2()},laurel:{value:0},...uniforms};
+    finishFrame:{value:new T.Matrix3()},tide:{value:new T.Vector2()},laurel:{value:0},...uniforms};
   ['body','lacquer','gold','cut','gem','plasma'].forEach((k,i)=>u[k]={value:new T.Color(colors[i])});
   return m;
 }

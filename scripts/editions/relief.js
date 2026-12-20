@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {satinMap,satinGLSL} from './metal.js';
 
 // Ornaments use (station, height, lateral offset) in millimetres. Carriers
 // and magazines keep their own local basis when a weapon animates.
@@ -77,37 +78,61 @@ export function cutStone(dst,m,x,a,y,w,h,d){
   dst.add(g,m,-x,y,-a,0,Math.PI);
 }
 
-// The highlight follows the local bevel. Filter the hairlines by footprint
-// so they vanish in a distant thumbnail rather than flicker during reload.
-export function lustre(color,roughness=.28,gem=false){
-  const mat=new T.MeshStandardMaterial({color,roughness,metalness:gem?.31:.78,
-    emissive:gem?color:0,emissiveIntensity:gem?.19:0,envMapIntensity:.78});
+// Match the polish of the receiver and its raised metalwork. Reliefs are
+// authored in mm, while the lower tier inlays have already been scaled.
+export function lustre(color,roughness=.28,gem=false,units=1){
+  const mat=new T.MeshStandardMaterial({color,roughness,metalness:gem?.12:.885,
+    emissive:gem?color:0,emissiveIntensity:gem?.13:0,envMapIntensity:gem?.66:.93});
   if(gem)mat.defines.CUT_STONE=1;
+  mat.defines.MILL_SCALE=units.toFixed(1);
   mat.onBeforeCompile=s=>{
+    s.uniforms.brushedAlloy={value:satinMap()};
     s.vertexShader='varying vec3 vChase;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nvChase=position;');
-    s.fragmentShader='varying vec3 vChase;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      '#include <begin_vertex>\nvChase=position*MILL_SCALE;');
+    s.fragmentShader=satinGLSL+'varying vec3 vChase;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      float grainCoord=vChase.y+.22*vChase.x+.026*vChase.z;
-      float grain=(sin(grainCoord*6.4)+.5*sin(12.1*grainCoord+.09*vChase.z))*(1.-smoothstep(.18,1.3,fwidth(grainCoord)));
-      roughnessFactor=clamp(roughnessFactor+.031*grain,.13,.55);
-      diffuseColor.rgb*=.93+.044*grain;
+      #ifndef CUT_STONE
+        vec3 lap=brushing(vChase);
+        roughnessFactor=clamp(roughnessFactor+.11*lap.r-.19*lap.g+.067*lap.b,.115,.52);
+        diffuseColor.rgb*=.96+.13*lap.r+.27*lap.g+.045*lap.b;
+      #endif
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      #ifndef CUT_STONE
+        float ordinate=vChase.y+.64*vChase.x;
+        vec2 axis=vec2(dFdx(ordinate),dFdy(ordinate));
+        normal=normalize(normal+vec3(axis/max(.04,length(axis)),0.)*(lap.r*.047+lap.g*.032));
+      #endif
     `).replace('#include <opaque_fragment>',`
-      vec3 eyeDir=normalize(vViewPosition);
-      vec3 ray=reflect(-eyeDir,normal);
+      vec3 eyeDir=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+      vec3 ray=inverseTransformDirection(reflect(-eyeDir,normal),viewMatrix);
+      #ifdef FIELD_FINISH
+        ray=finishFrame*ray;
+      #endif
       float fres=pow(clamp(1.-dot(eyeDir,normal),0.,1.),3.);
-      float strip=dot(ray,vec3(.34,.83,-.21))+.0027*vChase.y-.0007*vChase.z;
-      float windowLight=1.-smoothstep(.03,.32,abs(strip+.13));
-      float lip=1.-smoothstep(.008,.065,abs(strip-.28));
-      vec3 tint=sqrt(max(diffuse,vec3(.001)));
+      float strip=dot(ray,vec3(.24,.913,-.29))+.0032*vChase.y-.00052*vChase.z;
+      float blur=.022+roughnessFactor*roughnessFactor;
+      float windowLight=1.-smoothstep(.032,.164+blur,abs(strip-.25));
+      float lip=1.-smoothstep(.007,.008+blur,abs(strip-.47));
+      float flag=1.-smoothstep(.028,.05+blur,abs(strip-.393));
+      vec3 tint=mix(diffuse,vec3(.96,.98,1.),.065+.33*fres);
       #ifdef CUT_STONE
-        float refraction=pow(.5+.5*cos(8.*ray.y+5.*ray.x),4.);
-        outgoingLight=outgoingLight*(.48+.57*refraction)+diffuse*(.15+1.25*refraction)
-          +mix(tint,vec3(1.),.55)*(.62*lip+.54*fres+.21*windowLight);
+        float facet=pow(.5+.5*cos(8.*ray.y+5.*ray.x),4.);
+        outgoingLight=outgoingLight*(.24+.62*facet)+diffuse*(.058+1.04*facet)
+          +mix(tint,vec3(1.),.76)*(1.4*lip+.47*fres+.14*windowLight);
       #else
-        outgoingLight=outgoingLight*(.76+.19*windowLight)+tint*(.05+.17*windowLight+.34*lip+.28*fres);
+        outgoingLight=outgoingLight*(.82+.27*windowLight-.39*flag)
+          +tint*(.062+.32*windowLight+.84*lip+.14*fres+max(0.,lap.g)*.36);
       #endif
       #include <opaque_fragment>`);
   };
+  return mat;
+}
+
+// Lit metal carries the fine glint even with the energy effect at rest.
+export function luminousWire(color){
+  const mat=lustre(color,.195);
+  mat.metalness=.71;
+  mat.emissive.setHex(color);mat.emissiveIntensity=.45;
   return mat;
 }

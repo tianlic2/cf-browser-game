@@ -9,6 +9,25 @@ const palette={
   aurora:  [0x80bad8,0x14314b,0x659cc0,0xeeffff,0x1e93be,0x60f6ff],
   thunder: [0x2153a3,0x0b1736,0xf1ad49,0xe3f4ff,0x156ad4,0x3acfff]
 };
+// Preserve the engraved fifth-tier pattern. Higher tiers keep that crest,
+// but exchange the entire substrate, accent metal, cabochons and enamel.
+const grades={
+  imperial:[
+    [0xaa111c,0x300b15,0xc83724,0xffcf76,0xff5125,0xffb137],
+    [0xfff3da,0x882118,0xffb224,0xfff5b5,0xe51912,0xff5822]],
+  solar:[
+    [0x181a2b,0x2d0c18,0xe45523,0xffbf56,0xff420c,0xff7e16],
+    [0xffe2aa,0x541411,0xff940d,0xfff2c8,0xfe4411,0xffcf55]],
+  eclipse:[
+    [0x231333,0x10092c,0x9c3bff,0xe67cff,0x6900ef,0xff33ee],
+    [0x9a75df,0x180d37,0xdac5ff,0xffdfbc,0x8929ff,0xff78de]],
+  aurora:[
+    [0x381392,0x130c48,0x9846ff,0xeacfff,0xf533ff,0x66eeff],
+    [0x19cabd,0x163674,0xa8fff5,0xfff4db,0xd92eff,0x43ffff]],
+  thunder:[
+    [0x13202c,0x181225,0xff9027,0xffdf84,0xffa117,0x36cfff],
+    [0xd7eaff,0x132869,0x2286ff,0xffea81,0x145aff,0x68faff]]
+};
 const orbit={
   ak:[.584,.180,.029], cfv_deagle:[.353,.176,.045], knife:[.153,.268,.048]
 };
@@ -32,6 +51,7 @@ const header=`
   varying vec3 vLivery;
   uniform sampler2D stamp,brushMap;
   uniform vec3 body, lacquer, gold, cut, gem, plasma, medallion;
+  uniform float forgeRank;
   uniform vec2 scaleYZ, tide;
   uniform float chronos, laurel;
   uniform mat3 royalBasis;
@@ -162,6 +182,14 @@ const light=`
         glass*=.3+1.06*scene*scene;
       }
     #endif
+    if(forgeRank>5.5){
+      float skyBand=.5+.5*sin(x*11.+across*21.+chronos*.66);
+      vec2 stars=coord.xy*vec2(110.,140.);
+      float seed=fract(sin(dot(floor(stars),vec2(46.7,17.2)))*6421.3);
+      float star=step(.84,seed)*(1.-smoothstep(.026,.18,length(fract(stars)-.5)));
+      vec3 nebula=mix(lacquer,body,skyBand)*(.48+ridge*.73);
+      glass=mix(glass,nebula,.86)+star*vec3(2.1,1.77,2.7)+gem*pow(skyBand,8.)*.28;
+    }
     float pane=clamp((1.-applied)+jewel*.58+plate*.32,.0,.83);
     inlayLight=inlayLight*(1.-.67*pane)+pane*(glass*.57+vec3(.26,.7,1.)*edge);
     inlayLight+=vec3(.64,.95,1.)*pow(wave,12.)*(.21*gleam+energy);
@@ -198,7 +226,7 @@ class Inlay extends T.MeshStandardMaterial{
   }
 }
 
-export function makeFinish(id,skin,stock,uniforms=null){
+export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   const m=new Inlay({name:skin+'-atelier-'+id,vertexColors:stock.vertexColors,map:stock.map,side:T.DoubleSide,
     metalness:skin==='aurora'?.55:.95,roughness:.25,envMapIntensity:1.13});
   if(skin==='aurora'){
@@ -208,9 +236,11 @@ export function makeFinish(id,skin,stock,uniforms=null){
   if(skin==='eclipse')m.defines.ORRERY=1;
   if(skin==='thunder')m.defines.STORM=1;
   if(id==='barrett')m.defines.TELESCOPE=1;
-  const u=m.print={brushMap:{value:brush()},stamp:{value:engraving(id,skin)},scaleYZ:{value:new T.Vector2(...proportions[id])},
+  const series=skin==='imperial'&&id==='barrett'?'solar':skin;
+  const colors=grades[series]?.[lv-6]||palette[skin];
+  const u=m.print={forgeRank:{value:lv},brushMap:{value:brush()},stamp:{value:engraving(id,skin)},scaleYZ:{value:new T.Vector2(...proportions[id])},
     medallion:{value:new T.Vector3(...(orbit[id]||[0,0,1]))},chronos:{value:1.4},
     royalBasis:{value:new T.Matrix3()},tide:{value:new T.Vector2()},laurel:{value:0},...uniforms};
-  ['body','lacquer','gold','cut','gem','plasma'].forEach((k,i)=>u[k]={value:new T.Color(palette[skin][i])});
+  ['body','lacquer','gold','cut','gem','plasma'].forEach((k,i)=>u[k]={value:new T.Color(colors[i])});
   return m;
 }

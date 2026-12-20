@@ -90,6 +90,7 @@ try{
  await p.click('#fwEquip');
  assert.match(await p.textContent('#fwStatus'),/已装备/);
  await p.click('#fwClose');
+ await p.reload();await p.waitForSelector('#menu:not(.hidden) #startBtn');
  await p.click('[data-tab=storage]');
  await shot('max-storage');await p.click('[data-tab=play]');
  await p.click('#startBtn');

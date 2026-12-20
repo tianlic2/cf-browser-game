@@ -12,7 +12,7 @@ export function displayModel(id,skin,lv){
   const key=[id,skin,lv].join('-');
   if(!models.has(key)){
     const v=createOriginalView(id);
-    if(lv>=5)for(const m of v.parts)m.material=makeFinish(id,skin,m.material);
+    if(lv>=5)for(const m of v.parts)m.material=makeFinish(id,skin,m.material,null,lv);
     evolutionRig(v)(skin,lv,1.4,0,1);
     v.body.rotation.set(0,0,0);v.body.position.set(0,0,0);
     const centered=new T.Group();centered.add(v.body);
@@ -69,12 +69,17 @@ export function showRewards(rows,sfx,image){
 
 const descriptions={
   eclipse:['暗紫能量沿枪身流动','黑曜装甲与悬浮晶片','暗影翼展开，核心聚变'],
-  imperial:['金属浮雕与皇家纹章','红宝石与金色层甲','象牙白金翼与裁决光束'],
-  solar:['黄金雕纹与日轮','旋转能量环与黑金装甲','散热翼展开，日耀冲击波'],
-  aurora:['晶体折射与流动极光','星云晶片与旋转核心','悬浮晶翼与星辰坍缩'],
-  thunder:['动态电弧与雷击','电磁线圈与双侧导轨','雷电核心与分叉闪电']
+  imperial:['金属浮雕与皇家纹章','绯红珐琅与金色层甲','象牙白金翼与裁决光束'],
+  solar:['黄金雕纹与日轮','黑金镜筒与赤铜装甲','日冕镜环与金色散热翼'],
+  aurora:['晶体折射与流动极光','紫色星云与旋转核心','碧色星海与悬浮晶翼'],
+  thunder:['动态电弧与雷击','琥珀装甲与电磁线圈','白银装甲与闪电双叉']
 };
-const early=['保留原厂结构与射击手感','精磨金属与机匣铭牌','专属涂装与扩容弹匣','能量纹路与专属枪口焰'];
+const early={
+  ak:['原木枪托与钢制机匣','蓝黑钢与拉丝护木','赤焰流纹与金色镶边','紫色光路与装甲护套'],
+  cfv_m4a1:['原厂机匣与提把','钛金机匣与黑色散热槽','雪峰分色与冰蓝镶边','青色脉冲与分段护轨'],
+  barrett:['原厂重型枪管与瞄准镜','军绿机匣与加固镜箍','荒漠迷彩与黄铜护套','熔岩光路与散热装甲'],
+  cfv_deagle:['原厂钢制套筒与握把','冷铬抛光与短护板','赤铜鳞纹与铜色底座','星火光路与加长护板']
+};
 const sizes={ak:.9,cfv_m4a1:.835,barrett:1.39,cfv_deagle:.267};
 const labels=['开火','换弹','出枪','击杀','觉醒'];
 function studio(canvas,sfx){
@@ -99,7 +104,7 @@ function studio(canvas,sfx){
     const t=now(),age=t-start,rect=canvas.getBoundingClientRect(),ratio=Math.min(devicePixelRatio,1.6);
     const w=Math.max(2,Math.round(rect.width*ratio)),h=Math.max(2,Math.round(rect.height*ratio));
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,.245*aspect)/zoom;
+    const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:.245)*aspect)/zoom;
     camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-camera.top;camera.updateProjectionMatrix();
     const speed=action==='reload'?1+stats(id,lv).handling/100:1;
     const clip=action&&age*speed<v.duration(action)?action:'idle_0';
@@ -182,7 +187,7 @@ export function installWorkshop({progress,sfx,refresh,equip}){
     el('fwSeries').innerHTML=Object.keys(w.paths).map(p=>button(w.paths[p][0],p,p===branch&&lv>=5,'data-path')).join('');
     el('fwActions').innerHTML=labels.map((label,i)=>'<button data-action="'+i+'" '+((i===4&&lv<7)||(i===3&&lv<5)||(!progress.fx&&i>=3)?'disabled':'')+'>'+label+'</button>').join('');
     el('fwInfo').innerHTML=`<small>${grades[lv-1]}　/　LV.0${lv}</small>
-      <h1>${title(id,lv,skin)}</h1><p>${lv<5?early[lv-1]:descriptions[theme(id,skin)][lv-5]}</p>
+      <h1>${title(id,lv,skin)}</h1><p>${lv<5?early[id][lv-1]:descriptions[theme(id,skin)][lv-5]}</p>
       <div class="fw-split"><b>LV.${rank}</b><span>${textXP(rank,xp)}</span></div>
       <i style="--fill:${track(rank,xp)}%"></i>
       <div class="fw-split"><small>属性预览</small><small>Lv.${lv} ${lv===7?'满级':'→ '+next}</small></div>

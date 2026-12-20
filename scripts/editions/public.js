@@ -51,12 +51,17 @@ function bind(id,view,glass){
     arcs.root.visible=false;joint.add(arcs.root);
     if(blade)sweep=axeSweep(view);
   }
-  let previous;
+  let previous,previousRank;
   return (skin,time,rotation,interval,pulse,lv,stage,fx)=>{
     const look=looks.get(skin);
-    if(previous!==skin){
-      parts.forEach(({mesh,stock},i)=>mesh.material=look?look.materials[i]:stock);
-      previous=skin;
+    if(previous!==skin||previousRank!==lv){
+      let mats=look?.materials;
+      if(look&&lv>=6){
+        look.ranks??={};
+        mats=look.ranks[lv]??=parts.map(({stock})=>makeFinish(id,skin,stock,look.u,lv));
+      }
+      parts.forEach(({mesh,stock},i)=>mesh.material=mats?.[i]||stock);
+      previous=skin;previousRank=lv;
     }
     if(arcs)arcs.root.visible=skin==='thunder'&&fx>0;
     evolve?.(skin,lv,time,stage,fx);

@@ -45,6 +45,7 @@ function limb(left) {
         step.set(.032,.017,.034).multiplyScalar(near);
         twist.identity().slerp(overhand,near);grp.quaternion.multiply(twist);
       }else if(hatchet||round)step.set(-.056,-.025,.008).multiplyScalar(near);
+      else if(id==='cfv_m4a1')step.set(.008,.021,0).multiplyScalar(near*T.MathUtils.smoothstep(1-near,.2,.6));
       else step.set(id==='ak'?.009:.008,id==='ak'?.012:id==='barrett'?.014:.021,0).multiplyScalar(near);
       grp.position.add(step.applyQuaternion(grp.quaternion));
     } else if(sidearm) {grp.quaternion.multiply(twist.setFromAxisAngle(axis,.205));grp.position.add(step.set(0,-.002,.008).applyQuaternion(grp.quaternion));

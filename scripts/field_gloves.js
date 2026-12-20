@@ -99,12 +99,9 @@ function cradle(width,depth=0,pistol=false,thumb=width){
     [[-42,-14-depth,16],[-thumb-11,1-depth,12],[-thumb-11,17-depth,-2],
      [-thumb-10,27-depth,-18],[-thumb-8,32-depth,-34]]);
 }
-const leftSupport=cradle(21,0,false,22),rifleSupport=cradle(26,0,false,30),heavySupport=cradle(36);
+const leftSupport=cradle(21,0,false,22),heavySupport=cradle(36);
 // Stagger the last knuckle at each change of rail or magazine section.
 for(const point of leftSupport.digits[3]){point[1]-=.0018;point[0]+=.0008;}
-for(const [i,finger] of rifleSupport.digits.entries()){
-  for(const p of finger.slice(2))p[0]+=[.0013,.0012,.0007,.0022][i];
-}
 for(const [i,finger] of heavySupport.digits.entries()){
   for(const p of finger.slice(3))p[0]-=[.004,.0025,.0017,.003][i];
 }
@@ -433,8 +430,13 @@ const pistolGrip=profile([38,-21,50],[42,-3,-9],[0,.99,-.10],[1,.09,.08],[
   [[28,-31,-4],[24,-35,-22],[5,-38,-25],[-16,-38,-24],[-26,-37,-12]]],
   [[31,0,38],[17,15,37],[-4,23,32],[-20,25,25],[-27,23,6]]);
 const pistolSqueezed={...pistolGrip,squeeze:true};
+// Support hand around the compact vertical grip, in the local grip frame.
+const verticalSupport=profile([-56,-31,45],[-29.3,-2,-9],[0,1,0],[-1,-.1,.06],
+  [27,9,-9,-26].map((y,i)=>[[-25,y,-5],[-17,y-1,-21],[-1,y-2,-26],
+    [16-i,y-3,-19.5],[22.5-i*.5,y-4,-4-i*1.5]]),
+  [[-33,-3,21],[-23,13,22],[-7,22,25.4],[9,23,23.1],[20,20,12]]);
 const leftSets={
-  ak:[leftSupport,curvedMag],cfv_m4a1:[rifleSupport,leftMag,chargingHook],
+  ak:[leftSupport,curvedMag],cfv_m4a1:[verticalSupport,leftMag,chargingHook],
   barrett:[heavySupport,heavyShoe],cfv_deagle:[cup,pistolShoe,slideGrip],
   free:[leftSupport,leftMag]
 };

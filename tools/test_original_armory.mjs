@@ -56,6 +56,36 @@ for(const id of originalWeaponIds){
     assert(muzzle[2]<0);
     assert(Math.abs(muzzle[2]-tight.min.z)<.004,id+' muzzle alignment');
   }
+  // Inspect actual triangles in the two LODs, independent of the finish.
+  // A dark decal on a solid side wall must not pass as a vent.
+  if(id==='cfv_m4a1'||id==='barrett'||id==='cfv_deagle'){
+    for(const mesh of [view.body.getObjectByName('receiver'),world.children[0]]){
+      const part=new T.Mesh(mesh.geometry,new T.MeshBasicMaterial({side:T.DoubleSide}));
+      const profile=(a,h)=>new T.Raycaster(new T.Vector3(.15,h*.001,-a*.001),
+        new T.Vector3(-1,0,0),0,.30).intersectObject(part,false).length>0;
+      if(id==='cfv_m4a1'){
+        assert.ok(profile(286,-31)&&!profile(245,-31),'vertical foregrip');
+        assert.ok(!profile(79,125)&&profile(79,144),'carry handle aperture');
+        assert.ok(!profile(229,97)&&profile(239,97),'ventilated rail');
+        assert.ok(!profile(571,85)&&profile(571,93),'open muzzle slot');
+      }else if(id==='barrett'){
+        assert.ok(!profile(-226,48)&&profile(-225,19),'open stock and heel');
+        assert.ok(!profile(1014,92)&&profile(1031,92)&&!profile(1049,92),'two brake openings');
+        assert.ok(!profile(403,98)&&profile(422,98),'shroud openings');
+        const p=part.geometry.attributes.position;
+        for(const side of [-1,1]){
+          let foot=false;
+          for(let j=0;j<p.count;j++)if(p.getX(j)*side>.045&&p.getY(j)<-.19)foot=true;
+          assert.ok(foot,'separate bipod feet');
+        }
+      }else{
+        assert.ok(!profile(61,23)&&profile(61,7),'open trigger guard');
+        const bore=new T.Raycaster(new T.Vector3(0,.072,-.25),new T.Vector3(0,0,1));
+        assert.ok(bore.intersectObject(part,false)[0].distance>.043,'recessed bore');
+      }
+      part.material.dispose();
+    }
+  }
   const rest=view.muzzle(new T.Vector3()).clone();
   assert(rest.z<-.2);
   const blade=id==='knife',firearm=!!times[id];

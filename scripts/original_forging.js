@@ -12,11 +12,17 @@ const layouts={ // front station, length, upper datum, total elevation, width
 const cache=new Map();
 function build(id,hi,splitMagazine) {
   const root=new T.Group(), batches=new Map();
+  const satin=id==='cfv_deagle',precision=satin||id==='cfv_m4a1'||id==='barrett';
+  const metals=satin?
+    new Map([[steel,0xaaa9a4],[edge,0xe2e0d6],[iron,0x656561],[black,0x222326],
+      [rubber,0x242426],[lacquer,0x303032]]):
+    new Map([[steel,0x606773],[edge,0x919599],[iron,id==='barrett'?0x3d4550:0x3b4047],
+      [black,0x1e2124],[rubber,0x232528],[lacquer,0x30343a]]);
   let zone='receiver',emptyCount;
   function emit(g,col){
     const key=hi||(splitMagazine&&zone==='magazine')?zone:'receiver';
     if(!batches.has(key))batches.set(key,[]);
-    const c=new T.Color(col),p=g.attributes.position,n=g.attributes.normal;
+    const c=new T.Color(precision?(metals.get(col)??col):col),p=g.attributes.position,n=g.attributes.normal;
     const rgb=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),v=new Float32Array(p.count*3);
     const [front,len,top,height,width]=layouts[id]||[35,70,90,180,70];
     for(let i=0;i<p.count;i++){
@@ -31,15 +37,24 @@ function build(id,hi,splitMagazine) {
       const age=1+(hi?.034:.053)*Math.sin(a*1.31+h*.965+x*.613);
       const light=(.90+.10*n.getY(i))*(1+bevel*burnish)*age;
       const tangent=a+x*.52+2.3*h, plane=h+.51*x;
-      const satin=hi&&id==='cfv_deagle'&&(col===steel||col===edge);
-      if(satin)rgb.set([c.r*light*1.43,c.g*light*1.25,c.b*light*1.11],3*i);
-      else rgb.set([c.r*light,c.g*light,c.b*light],3*i);
+      const gain=precision?(.84+.16*n.getY(i))*(1+bevel*.62)*(.65+.35*age):light;
+      rgb.set([c.r*gain,c.g*gain,c.b*gain],3*i);
       const tex=col===wood?[a/292+x/128,(432+plane*.93-50)/1024]:
         col===rubber?[tangent/390,(680+(plane-55)*.8)/1024]:
         col===lacquer?[(a+x)/300,(914+plane*.28)/1024]:
         [(a+x*.61)/338,(159+(plane-73)*.56)/1024];
+      // Keep longitudinal brush marks on the long flats. Wrap onto
+      // upper planes and end caps without pulling dots into vertical bars.
+      if(precision&&col!==rubber&&col!==lacquer){
+        tex[0]=(a+.48*x)/188;
+        tex[1]=(157+114*Math.sin((h-65+x*.71)/94))/1024;
+      }
+      if(satin&&col===rubber){
+        tex[0]=(a+.66*x)/134;
+        tex[1]=(680+(h+22)*2.4+x*.32)/1024;
+      }
       if(hi&&col===wood)tex[1]=(427+(h-58)*.87+x*.65)/1024;
-      if(hi&&col===0x4e7e8c)tex[1]=.985; // optic coating
+      if(col===0x4e7e8c)tex[1]=.985; // optic coating
       uv.set(tex,2*i);v.set([u,t,x/width],3*i);
     }
     g.scale(.001,.001,.001);
@@ -47,6 +62,25 @@ function build(id,hi,splitMagazine) {
     g.setAttribute('uv',new T.BufferAttribute(uv,2));
     g.setAttribute('atelierPos',new T.BufferAttribute(v,3));
     batches.get(key).push(g.index?g.toNonIndexed():g);
+  }
+  // Extrude the wall and its apertures together, including the inner
+  // returns. Through-holes stay open in the low-detail world silhouette.
+  function pierced(col,w,xy,slots,b=.65,x=0){
+    const shape=new T.Shape();
+    for(let i=0;i<xy.length;i+=2)shape[i?'lineTo':'moveTo'](xy[i],xy[i+1]);
+    shape.closePath();
+    for(const [a,y,l,h,r=Math.min(l,h)*.46] of slots){
+      const hole=new T.Path(),u=a-l/2,v=y-h/2;
+      hole.moveTo(u+r,v);hole.lineTo(u+l-r,v);hole.quadraticCurveTo(u+l,v,u+l,v+r);
+      hole.lineTo(u+l,v+h-r);hole.quadraticCurveTo(u+l,v+h,u+l-r,v+h);
+      hole.lineTo(u+r,v+h);hole.quadraticCurveTo(u,v+h,u,v+h-r);
+      hole.lineTo(u,v+r);hole.quadraticCurveTo(u,v,u+r,v);hole.closePath();
+      shape.holes.push(hole);
+    }
+    const k=hi?b:0;
+    const g=new T.ExtrudeGeometry(shape,{depth:w-2*k,bevelEnabled:hi,bevelSize:k,
+      bevelThickness:k,bevelSegments:1,curveSegments:hi?3:1});
+    g.rotateY(Math.PI/2);g.translate(x-w*.5+k,0,0);emit(g,col);
   }
   function plate(col,w,xy,b=1.4,x=0){
     const shape=new T.Shape();
@@ -83,7 +117,8 @@ function build(id,hi,splitMagazine) {
   // Stencil cut from an original, narrow shop alphabet. Strokes are geometry
   // on the actual part, with no billboards, font files or secondary passes.
   const alphabet={
-    A:'0005162520 0222',
+    A:'0005162520 0222',D:'00061625211000',G:'260600202313',L:'060020',
+    T:'0626 1610',
     M:'0006132620',F:'000626 0323',K:'0006 260320',E:'26060020 0323',
     S:'26060503232000',R:'0006262303 0320',
     '0':'0006262000','1':'05161610','2':'062623030020','3':'06262000 0323',
@@ -113,7 +148,7 @@ function build(id,hi,splitMagazine) {
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));g.computeVertexNormals();emit(g,col);
   }
   function mark(text,a,h,x,size,col=0xa8ab9f){
-    stamp(text,size,col,(du,dv)=>[x,h+dv,-a+du]);
+    stamp(text,size,col,(du,dv)=>[x,h+dv,-a-Math.sign(x)*du]);
   }
   // Recessed channels and raised shoulders cradling the first visible round.
   // All additions go into the movable magazine, in receiver coordinates.
@@ -191,19 +226,6 @@ function build(id,hi,splitMagazine) {
     collar(a-20,37,broad?17:15,h);
     screws(35,[[a-11,h],[a+8,h]],2.7);
   }
-  function brake(m,h){
-    collar(m-61,14,13,h);
-    ring(black,13,m-48,m-.45,h);
-    for(let i=0;i<7;i++){
-      const ang=i*Math.PI*2/7;
-      ring(steel,3.6,m-43,m-9,h+12*Math.cos(ang),12*Math.sin(ang));
-    }
-    collar(m-11,10,16,h);
-    ring(edge,14,m-1,m-.31,h);
-    ring(deep,9.7,m-.2,m,h);
-  }
-  // A rounded laminated blank with oval cross-sections and pinched ends.
-  // The end rings disappear into their retaining bands.
   function walnut(stations){
     const p=[],idx=[],N=24,shape=v=>Math.sign(v)*Math.pow(Math.abs(v),.69);
     for(let j=0;j<stations.length;j++){
@@ -355,33 +377,29 @@ function build(id,hi,splitMagazine) {
   }
   function carbine(){
     handle(); fingerBow(12,68,39,4);
-    // Adjustable heel, buffer threads and its angled latch.
-    ring(iron,18,-224,-14);
-    plate(lacquer,51,[-234,-6,-234,98,-219,106,-121,104,-87,94,-80,76,-87,66,-120,63,-151,51,-206,-5],2.5);
-    plate(black,54,[-242,-8,-242,99,-235,102,-231,-6],1.1);
-    plate(rubber,53,[-229,79,-221,99,-123,98,-96,85,-106,69,-190,67],1.3);
-    plate(iron,37,[-201,17,-152,48,-85,56,-77,49,-133,35,-161,33],1.5);
+    // Telescoping stock, hollow sling loop, release lever and heel pad.
+    ring(iron,17,-220,-15);
+    tube(lacquer,25,-226,85,-77,85,0,23,hi?36:10);
+    plate(lacquer,38,[-228,84,-75,84,-76,38,-121,38,-182,12,-189,13,-189,35,-226,13],1.6);
+    pierced(black,48,[-242,8,-242,102,-236,111,-206,111,-198,101,-218,93,-228,6],
+      [[-221,105,24,5,1.8]],.65);
+    plate(rubber,51,[-244,6,-245,98,-242,107,-237,108,-235,12,-238,5],1);
+    plate(iron,40,[-194,12,-184,9,-129,39,-87,39,-87,52,-151,50],1);
+    for(const side of [-1,1]){
+      block(black,3,-208,54,36,6,.8,side*19);
+      block(iron,2,-208,54,31,3,.5,side*20);
+      if(hi){
+        block(black,2,-155,72,142,2,.3,side*24);
+        block(iron,2,-155,74,142,1,.2,side*24);
+        for(const t of [-213,-89])block(black,2,t,63,3,15,.6,side*20);
+      }
+    }
     if(hi){
-      // A fitted cheek pad with a moulded perimeter and two retaining
-      // screws. The player sees the upper face when pulling the rear latch.
-      plate(black,43,[-228,104,-211,108,-126,106,-107,101,-127,100,-220,100],1.6);
-      plate(rubber,39,[-222,105,-211,109,-126,107,-115,102,-124,101,-222,101],1.1);
-      for(const side of [-1,1]){
-        plate(black,2.4,[-211,104,-126,102,-114,98,-132,96,-205,98],.5,24*side);
-        for(const a of [-205,-132]){
-          const h=100-(a+205)*.022;
-          pin(iron,2.9,a,h,25.3*side,1.75);
-          pin(deep,1.45,a,h,26.21*side,.26,6);
-        }
-      }
-      for(let j=0;j<16;j++){
-        const a=-197+3.86*j;
-        const h=109-(a+211)*2/85+1.09;
-        block(0x282b2b,31,a,h,1.28,.53,.119);
-      }
-      for(let i=0;i<15;i++)block(black,53,-240,90-i*6,5,3,.55);
-      for(let i=0;i<8;i++)ring(i%2?steel:black,18.7,-77+i*3,-75+i*3);
-      screws(55,[[-221,89],[-122,86],[-166,41]]);
+      for(let i=0;i<15;i++)block(black,49,-245,95-i*6,3,3,.45);
+      for(let i=0;i<5;i++)ring(i%2?iron:black,18.7,-73+i*3,-71+i*3);
+      tube(black,5,-129,42,-129,24);tube(iron,8,-129,25,-129,20);
+      pin(black,5,-128,45,0,44);pin(steel,2.6,-128,45,0,45);
+      mark('M4A1',-117,80,-25.2,4.4,0x787a77);
     }
     collar(-57,14,20);collar(-43,12,23);
     // Forged lower, flared mag well and stepped upper.
@@ -430,10 +448,10 @@ function build(id,hi,splitMagazine) {
     }
     // Carry handle with true tunnel, drum sight and two protective ears.
     block(black,38,64,111,189,9,1.7);
-    plate(iron,31,[-32,109,-32,147,-15,151,8,150,148,135,154,113,137,112,132,127,
-      19,137,9,135,7,112],1.6);
-    plate(steel,28,[-16,148,5,148,148,134,148,137,9,153,-16,153],1);
-    for(const sign of [-1,1])plate(iron,6,[-36,137,-33,157,-21,159,15,153,17,141],.9,sign*14);
+    pierced(iron,30,[-32,110,-32,148,-17,158,133,150,146,146,152,137,152,110],
+      [[78,126,128,23,7]],1);
+    plate(steel,28,[-19,155,-9,159,134,151,142,148,130,148,-18,155],.55);
+    for(const sign of [-1,1])plate(iron,6,[-36,137,-33,157,-21,159,12,155,14,141],.9,sign*14);
     // Rear aperture supported by paired ears, with actual clear centre.
     block(black,31,-36,124,9,22,2);
     block(iron,28,-41,124,7,17,1);
@@ -469,8 +487,7 @@ function build(id,hi,splitMagazine) {
       }
       for(let i=0;i<6;i++)block(black,29,8+17*i,111,10,6,.52);
       for(const x of [-1,1]){
-        plate(steel,2,[-8,142,107,131,118,133,8,146],.38,x*15.6);
-        plate(black,2,[-8,141,107,130,116,131,8,144],.35,x*16.2);
+        plate(steel,2,[7,149,133,143,135,145,7,153],.38,x*15.3);
         plate(black,2,[-26,98,3,98,6,103,-26,103],.43,x*21);
       }
     }
@@ -485,30 +502,93 @@ function build(id,hi,splitMagazine) {
         pin(j===0?brass:edge,.76,-12+8.25*Math.sin(t),128+8.25*Math.cos(t),-18.6,.85,6);
       }
       mark('3',-12,134,-19.62,2.55);
-      for(let i=0;i<7;i++)block(black,26,25+14*i,149-1.4*i,8,2,.5);
+      mark('M4A1',110,44,26.39,5.5,0x999b93);
+      mark('41-8356',110,36,26.39,3.8,0x8d9190);
+      mark('S',2,55,21.65,4.8,0x9e9d93);
+      mark('F',21,67,21.65,4.4,0xa2523a);
+      block(black,3.6,49,59,14,11,1.15,23);
+      for(let i=0;i<5;i++)block(iron,1,44+i*2.5,59,1.25,8,.26,25);
+      // Right-hand ejection door, hinge, case deflector and spring latch.
+      plate(black,3,[14,79,18,99,126,99,132,92,130,76,19,76],.7,22);
+      block(iron,3,75,88,102,17,1,24);
+      block(steel,2,75,89,102,13,.6,26);
+      block(black,2,75,89,25,11,.6,27);
+      block(iron,1.8,75,89,22,9,.5,28);
+      block(edge,1,75,84,19,1,.2,29);
+      ring(steel,2.4,20,129,76,24);
+      for(const a of [28,58,91,116])ring(black,2.7,a,a+6,76,24);
+      plate(iron,12,[-4,82,-1,101,11,103,17,79,3,76],1.4,23);
+      for(let i=0;i<7;i++)block(iron,31,20+i*17,114,10,3,.5);
     }
-    // Two-piece ribbed handguard over tapered inner tube.
-    tube(lacquer,32,166,85,359,85,0,24);
-    collar(149,24,32);collar(173,12,33);
-    collar(348,13,26);
-    for(let i=0;i<12;i++){
-      const a=187+i*13;
-      tube(black,33-i*.54,a,85,a+6,85,0,33-i*.54);
+    // A ventilated quad rail. Keep the hollow space above the barrel.
+    ring(deep,7,150,350);
+    ring(black,9,350,551);
+    collar(154,23,29);collar(345,14,26);
+    const vents=Array.from({length:8},(_,i)=>[189+i*20,96,14,9,2.6]);
+    pierced(iron,45,[175,66,175,105,345,105,345,66],vents);
+    if(hi)for(const s of [-1,1]){
+      for(let i=0;i<8;i++){
+        const a=189+i*20;
+        block(black,1.4,a,99.7,12,1.5,.28,s*22.4);
+        block(steel,1.4,a,91,14,1,.21,s*22.4);
+      }
+      for(const a of [178,342])block(iron,3,a,86,4,36,.66,s*23);
+    }
+    block(black,29,260,107,168,5,.6);
+    block(black,29,260,62,168,8,.6);
+    for(const side of [-1,1]){
+      block(black,5,260,81,167,13,.8,24*side);
       if(hi){
-        tube(lacquer,33.7-i*.54,a+1,85,a+5,85,0,33.7-i*.54);
-        tube(deep,3,a+9,111.2-i*.54,a+9,116.6-i*.54,0,3,8);
+        for(const y of [70,101])block(steel,2.5,260,y,167,1.25,.2,23*side);
+        for(let i=0;i<12;i++){
+          const a=183+i*14;
+          block(black,7,a,80,8,20,.84,27*side);
+          block(iron,3,a,81,6.8,15,.48,30*side);
+          if(i%3===1){
+            pin(steel,2.6,a,81,side*31.6,1.5,10);
+            pin(deep,1.65,a,81,side*32.5,.5,6);
+          }
+        }
       }
     }
-    for(const sign of [-1,1])plate(iron,3,[183,79,184,90,338,89,339,79],.6,sign*28);
-    ring(iron,11,354,563);
-    frontSight(392,85,true);
-    collar(422,11,13);collar(473,7,12);brake(592,85);
+    for(let i=0;i<13;i++){
+      const a=181+i*13;
+      block(iron,23,a,112,7,5,.7);
+      if(hi)block(iron,22,a,56,7,5,.65);
+    }
+    // Vertical support and ribbed cap.
+    block(black,36,286,51,45,13,2);
+    pin(iron,4,286,51,0,39,8);
+    tube(black,19,286,46,286,34,0,15);
+    tube(lacquer,15,286,34,286,-47,0,14);
+    tube(black,15,286,-47,286,-55,0,12);
+    if(hi){
+      for(let j=0;j<7;j++)tube(black,14.95,286,-13-5.1*j,286,-15.9-5.1*j,0,14.95,20);
+      pin(deep,2.5,286,51,0,40,6);
+      tube(iron,10,286,-54,286,-56);
+      ring(iron,10,409,463);ring(black,9.2,463,478);ring(iron,10,478,533);
+      for(let i=0;i<3;i++)ring(steel,11,534+5*i,537+5*i);
+      pierced(black,8,[365,70,397,70,396,53,387,47,369,49],[[381,58,19,10,3]]);
+    }
+    plate(iron,14,[352,93,390,150,399,149,363,93],.7);
+    plate(iron,17,[390,95,392,149,403,150,405,97],.9);
+    block(iron,20,381,100,48,7,1);
+    collar(360,45,16);
+    for(const sign of [-1,1])plate(black,4,[387,145,390,157,402,157,406,145],.5,sign*8);
+    if(hi){
+      block(steel,3,396,150,4,11,.3);
+      screws(34,[[369,84],[397,84]],2.3);
+    }
+    ring(black,12,535,554);
+    pierced(iron,24,[551,73,584,73,591,78,591,92,584,97,551,97],[[570,85,21,6,2]]);
+    ring(black,11,588,591.7);ring(deep,7,591.7,592);
     // Curved box, reinforcing ribs and base shoe.
     zone='magazine';
     plate(iron,30,[75,27,142,27,146,-39,157,-97,91,-112,78,-47],1.8);
     for(let i=0;i<4;i++){
       const a=84+14*i;
-      plate(steel,33,[a,17,a+5,17,a+9,-43,a+18,-106+i*3,a+13,-107+i*3,a+4,-46],.7);
+      if(hi)plate(black,31,[a-1,17,a+7,17,a+11,-43,a+20,-106+i*3,a+12,-107+i*3,a+3,-46],.42);
+      plate(iron,33,[a,17,a+5,17,a+9,-43,a+18,-106+i*3,a+13,-107+i*3,a+4,-46],.7);
     }
     plate(black,35,[87,-103,158,-91,160,-99,89,-114],.8);
     if(hi){
@@ -544,35 +624,78 @@ function build(id,hi,splitMagazine) {
     // composite side scales. The magazine travels inside this frame.
     plate(steel,30,[-36,-56,-15,16,-14,34,-36,42,-45,52,-44,57,153,57,
       158,47,142,35,55,35,37,31,24,20,2,-62],1.6);
-    plate(black,33,[-41,-58,-21,14,-20,29,24,28,21,8,2,-61],1.6);
+    plate(black,33,[-41,-58,-21,14,-20,29,19,28,15,8,-3,-61],1.6);
     plate(rubber,37,[-35,-54,-17,13,-15,21,18,19,14,7,-2,-55],2);
-    plate(iron,39,[-25,-47,-12,8,9,10,-4,-47],1);
-    pin(brass,8,-8,-19,0,40,hi?24:12);pin(iron,6.5,-8,-19,0,40.5,8);
-    pin(brass,3.5,-8,-19,0,41,5);
+    // Black moulded grip with a fine stippled field and flush medallion.
+    plate(rubber,39,[-31,-49,-14,12,12,14,13,8,-3,-51,-24,-51],.85);
+    pin(black,8,-8,-19,0,40,hi?24:12);pin(lacquer,6.5,-8,-19,0,40.5,hi?24:10);
+    pin(black,3.5,-8,-19,0,41,5);
+    if(hi)for(const s of [-1,1]){
+      plate(lacquer,.6,[-31,-48,-14,11,11,12,10,5,-2,-8,-17,-14],.15,s*19.5);
+      plate(rubber,.65,[-29,-44,-13,9,10,10,-2,-6,-17,-12],.12,s*19.84);
+    }
     screws(39,[[-6,14],[-17,-48]],3);
-    fingerBow(22,80,37,4,steel);
+    plate(steel,12,[22,37,27,37,27,19,29,14,34,10,40,9,64,9,71,11,75,16,
+      76,37,82,37,82,13,79,8,73,5,63,4,38,4,31,6,26,9,22,15],.95);
+    plate(iron,9,[37,38,48,38,42,30,41,23,44,16,51,10,45,11,39,16,35,24],.55);
     // Barrel shroud with stepped vent rib, blade sight and gas plug.
-    ring(black,13,47,210.8,72);
-    plate(edge,34,[59,84,69,88,200,88,210,83,210,60,198,52,71,52,56,57],2);
-    plate(iron,35.2,[71,59,80,57,199,57,207,62,207,74,201,80,83,80,73,76],.9);
-    plate(steel,36,[75,62,84,60,199,60,203,64,203,75,198,77,83,77,75,75],.5);
-    block(black,15,132,89,148,5,1.1);
-    if(hi)for(let i=0;i<17;i++)block(steel,15,68+i*8,91,5,1.9,.4);
-    plate(black,6,[186,89,186,98,190,98,201,91],.8);
-    block(0xf07033,3.1,185,95,1.4,4,.25);
-    ring(steel,12,208.2,210.6,72);ring(deep,8.4,210.65,211,72);
+    // Recess the barrel face in a turned crown. The long upper planes
+    // have different normals from the brushed sides and catch a moving edge.
+    const cross=new T.Shape();
+    const profile=[[-17,54],[-17,75],[-11,86],[-7,88],[7,88],[11,86],
+      [17,75],[17,54],[12,49],[-12,49]];
+    cross.moveTo(...profile[0]);
+    for(const [x,y] of profile.slice(1))cross.lineTo(x,y);
+    cross.closePath();
+    const bore=new T.Path();
+    bore.absarc(0,72,8.2,0,2*Math.PI,true);cross.holes.push(bore);
+    const jacket=new T.ExtrudeGeometry(cross,{depth:145,bevelEnabled:hi,
+      bevelThickness:.85,bevelSize:.62,bevelSegments:2,curveSegments:hi?8:3});
+    jacket.translate(0,0,-209.6);emit(jacket,steel);
+    ring(black,9.4,49,198,72);ring(deep,8.4,198,206,72);
+    annular(edge,210.4,72,9.8,.65);
     ring(iron,6,148,202,53);
+    block(black,15,132,89,148,4,1);
     if(hi){
+      mark('DESERT EAGLE',122,68,18.32,4.05,0x33322f);
+      mark('50 AE',122,63,18.32,2.9,0x434541);
+      mark('44-072959',-8,47,15.09,3.3,0x33312e);
+      mark('DE-07',186,66,18.32,3.6,0x353c3e);
+      for(const x of [-1,1]){
+        plate(black,2.1,[37,45,47,50,66,50,70,47,60,43,44,43],.42,16*x);
+        for(let j=0;j<5;j++)block(iron,1.6,46+j*3.4,46.5,1.65,5,.19,17.2*x);
+      }
+    }
+    plate(black,6,[186,89,186,98,190,98,201,91],.65);
+    block(0xdacba5,2.6,185,95,1.4,3.5,.25);
+    for(const side of [-1,1]){
+      plate(iron,1.3,[69,61,76,58,199,58,204,62,204,74,193,75,78,75,69,73],.35,17.25*side);
+      plate(steel,1.15,[70,62,76,59,198,59,203,62,203,73,76,73],.28,17.65*side);
+      if(hi){
+        plate(edge,.8,[72,72,199,72,203,73,76,74],.18,18.1*side);
+        plate(black,.77,[67,55,197,55,202,56,197,57,68,57],.17,17.7*side);
+        for(let i=0;i<4;i++){
+          const a=173+7.6*i;
+          // Dark port insets wrap down the sloping shoulder into the side.
+          const slot=new T.CapsuleGeometry(2.12,10,3,10);
+          slot.scale(.52,1,1).rotateZ(side*.491).rotateX(-.21);
+          slot.translate(14.4*side,81,-a);emit(slot,deep);
+        }
+      }
+    }
+    if(hi){
+      for(let j=0;j<15;j++)block(iron,16,72+j*8,91,5,3,.5);
+      tube(iron,12.1,49,74,71,74,0,12.1,32);
       block(black,29,108,42,24,8,1);
       screws(34,[[103,43],[116,43]],1.8);
       // Machine the existing shoulder, leaving a continuous step along the
       // barrel. The slide can move without dragging this engraving with it.
-      mark('50 AE',142,69,-18.08,6.9,0x24282a);
-      mark('DE-07',97,69,-18.08,4.6,0x353c3e);
-      for(const s of [-1,1]){
-        plate(black,.7,[76,55,197,55,202,57,198,58,77,58],.22,s*17.3);
-        plate(edge,.8,[71,81,197,81,203,83,198,84,70,84],.19,s*16.5);
-        block(iron,3.1,137,89.4,132,2.5,.68,s*8);
+      mark('50 AE',137,67,-18.26,4.8,0x373534);
+      mark('DE-07',92,67,-18.26,3.6,0x353c3e);
+      mark('44-072959',14,46,-17.54,3.2,0x3c3b38);
+      for(const side of [-1,1]){
+        block(iron,3.1,137,89.4,132,2.5,.68,side*8);
+        plate(edge,1.3,[76,38,135,38,147,41,140,42,75,42],.38,15.1*side);
       }
       // Undercut dust cover and recoil spring clearance.
       ring(iron,8.8,140,195,48);ring(black,6.5,194,200,48);
@@ -602,17 +725,24 @@ function build(id,hi,splitMagazine) {
     }
     // Separate slide, extractor and rear notch.
     zone='action';
-    plate(steel,37,[-39,56,-42,80,-30,88,58,88,65,80,65,59,54,54],2.1);
+    plate(steel,37,[-39,56,-42,80,-30,88,44,88,47,84,47,68,54,64,65,64,65,59,54,54],2);
+    ring(black,13,46,65,74);
+    ring(iron,12.5,47,64,75);
+    if(hi)for(const x of [-1,1]){
+      plate(iron,1,[45,85,46,69,50,65,66,65,66,68,50,68,48,85],.25,x*18.4);
+      plate(edge,1,[43,82,44,70,45,69,45,82],.21,x*18.7);
+    }
     block(black,21,7,89,93,5,.65);
     block(iron,28,-22,91,13,7,1.1);
     for(const sign of [-1,1]){
       block(black,8,-22,94,15,8,.65,sign*10);
       ring(0xe1ebd3,1.75,-30.2,-29,95,sign*9.5);
-      plate(iron,2,[-33,61,-29,74,-17,75,-4,69,-5,63],1,sign*19);
+      plate(black,2,[-33,61,-29,74,-17,75,-4,69,-5,63],1,sign*19);
     }
-    for(let i=0;i<9;i++){
+    for(let i=0;i<8;i++){
       const a=1+i*5;
-      plate(black,39,[a,58,a+1.5,58,a+6.3,85,a+5,85],.27);
+      plate(deep,39,[a,58,a+2.6,58,a+7.3,85,a+4.7,85],.23);
+      if(hi)plate(iron,39.2,[a+.9,58,a+2.7,58,a+7.4,85,a+5.6,85],.26);
     }
     pin(black,7,-23,68,0,42);pin(edge,5.3,-23,68,0,43);
     for(const sign of [-1,1])plate(iron,4,[-23,71,-11,70,-4,64,-23,65],.7,sign*22);
@@ -649,15 +779,15 @@ function build(id,hi,splitMagazine) {
       for(const x of [-5,-2.5,0,2.5,5])block(iron,1.21,5,92.29,39,.56,.13,x);
       // Safety index stripe and the moving cocking grooves.
       pin(0xe7694e,1.77,-23,77.4,0,39.2);
-      for(let i=0;i<9;i++){
+      for(let i=0;i<8;i++){
         const a=1+i*5;
-        plate(steel,39.34,[a,58,a+.31,58,a+5.4,84,a+5.1,84],.09);
+        plate(edge,39.34,[a,58,a+.31,58,a+5.4,84,a+5.1,84],.09);
       }
     }
     zone='magazine';
     plate(iron,20,[-35,-66,-5,25,17,25,-8,-67],1.5);
-    plate(black,40,[-44,-68,-43,-61,3,-59,4,-70,-34,-73],1.25);
-    block(steel,39,-19,-69,45,3,.7);
+    plate(steel,40,[-44,-68,-43,-61,3,-59,4,-70,-34,-73],1.25);
+    block(iron,39,-19,-69,45,3,.7);
     if(hi){
       for(let j=0;j<4;j++){
         const a=-5-j*4.9,h=4-j*16.5;
@@ -672,22 +802,60 @@ function build(id,hi,splitMagazine) {
   }
   function antiMateriel(){
     handle();fingerBow(6,72,41,4);
-    // Back pad, cheek weld, angular folded chassis and extended vented shroud.
-    plate(iron,65,[-298,116,-270,123,-29,121,137,127,309,119,368,121,628,110,630,58,
-      568,50,277,47,215,34,29,37,-11,47,-62,69,-226,68,-286,8],3);
-    plate(rubber,69,[-310,9,-308,113,-301,118,-290,118,-290,17,-299,8],3);
-    block(lacquer,70,-162,120,181,12,3);
-    block(black,67,162,66,888,12,2);
-    block(steel,68,158,74,899,5,1);
+    // Folded sheet receiver with an open heel and a separate return strap.
+    plate(iron,65,[-297,116,-279,122,-29,121,137,126,299,119,311,110,
+      311,55,277,47,215,34,29,37,-11,47,-62,69,-272,69,-292,54],2.4);
+    plate(rubber,69,[-310,5,-308,113,-301,118,-290,118,-284,17,-293,5],2);
+    plate(iron,50,[-297,9,-161,9,-153,16,-142,71,-153,71,-164,29,-282,29,-288,52],1.8);
+    block(black,67,-154,71,275,6,1);
+    block(lacquer,68,-172,120,190,9,2);
+    block(black,67,130,66,339,11,1.5);
+    block(steel,68,14,74,548,3.5,.9);
     block(iron,70,2,96,451,33,2);
-    plate(black,72,[241,83,258,107,589,105,604,84,587,77,262,77],1.2);
-    for(let i=0;i<13;i++){
-      const a=265+i*26;
-      plate(iron,74,[a,78,a+10,78,a+22,107,a+12,107],.8);
+    // The shroud is a pair of pierced walls with a barrel between them.
+    // Its lower lip retains the original support-hand contact surface.
+    const vents=Array.from({length:8},(_,i)=>[325+39*i,92,29,15,6]);
+    const wall=[296,55,296,114,312,119,607,119,626,111,626,55];
+    if(hi){
+      for(const side of [-1,1]){
+        pierced(iron,4,wall,vents,.85,side*31.45);
+        block(steel,2,459,68,316,2.1,.43,side*32.48);
+        block(black,2,459,65,316,1.75,.27,side*32.48);
+        for(const a of [308,611]){
+          pin(black,5.3,a,78,side*33.5,2,12);
+          pin(steel,3.2,a,78,side*34.5,1,8);
+        }
+      }
+      ring(deep,10,293,629,83);
+      mark('M82 A1',-63,94,35.17,8.2,0x929899);
+      mark('82-3014',-63,84,35.17,4.7,0x8a9091);
+      for(let j=0;j<8;j++){
+        const a=321+j*39;
+        block(black,15,a,120,23,1.8,.65);
+        block(iron,12,a,120.7,19,1.1,.35);
+      }
+    }else pierced(iron,69,wall,vents);
+    block(iron,66,457,115,330,9,1.8);
+    block(black,67,459,54,329,12,1.6);
+    block(steel,67,459,61,326,2.6,.8);
+    block(iron,72,298,87,13,74,1.8);
+    block(iron,71,621,85,12,68,1.5);
+    screws(72,[[-246,101],[-96,93],[-56,92],[54,92],[182,92],[208,91],[249,90]],4);
+    plate(iron,67,[63,51,240,51,232,22,70,16],1);
+    block(black,69,151,25,179,6,.9);
+    if(hi){
+      // Fold-down carry loop and the small stowed iron sights.
+      plate(iron,10,[273,107,284,108,291,0,308,-8,308,-16,281,-10],1,-38);
+      tube(black,9,208,-11,304,-11,-38);
+      for(let j=0;j<7;j++)ring(lacquer,9.5,219+j*11,226+j*11,-11,-38);
+      pin(black,9,280,102,-36,15);
+      pin(steel,5,280,102,-44,2,8);
+      for(const a of [-121,579]){
+        block(iron,28,a,128,38,8,1);
+        plate(black,15,[a-16,130,a-10,145,a+14,134,a+16,129],1);
+        screws(30,[[a-9,133]],2.6);
+      }
     }
-    screws(72,[[-246,101],[-96,93],[-56,92],[54,92],[182,92],[208,91],[249,90],[602,92]],4);
-    block(black,67,151,34,175,22,2);
-    block(steel,69,151,25,179,7,.9);
     // Sight base and real cross-slots.
     block(iron,39,97,126,430,10,1.2);
     if(hi)for(let i=0;i<32;i++){
@@ -806,46 +974,68 @@ function build(id,hi,splitMagazine) {
       for(let i=0;i<5;i++)block(black,2.91,-28+3.5*i,94,1.5,7,.41,-39.9);
       block(black,70,166,116,249,3.5,.84);
       block(steel,71,166,117.5,236,1.3,.41);
-      for(let j=0;j<7;j++){
-        const a=275+39*j;
-        const shoulder=a<368?121:121-(a-368)*.042;
-        block(iron,41,a,shoulder+1,28,4,.67);
-        block(black,33,a,shoulder+3,23,2,.6);
-      }
       block(black,2.5,99,93,211,19,.76,35.24);
       block(iron,2.1,93,92,195,12,.61,35.7);
       block(black,74,183,40,47,18,2.6);
       screws(76,[[193,40]],3.6);
     }
-    // Thick fluted barrel, two-port baffle and folded telescopic legs.
-    ring(steel,17,612,995,92);
-    for(const a of [614,631,927,951])collar(a,15,21,92);
-    for(let i=0;i<8;i++)ring(iron,3,661,918,92+16*Math.cos(i*Math.PI/4),16*Math.sin(i*Math.PI/4));
-    plate(black,61,[970,74,998,65,1078,64,1078,120,998,119,970,112],1.5);
-    for(const sign of [-1,1]){
-      plate(iron,6,[967,74,980,72,1010,117,992,119,968,110],1.5,sign*32);
-      for(let i=0;i<2;i++){
-        const t=994+36*i;
-        plate(steel,6,[t,68,t+15,67,t+42,116,t+26,116],1,sign*32);
-      }
+    // Long fluted barrel with an open two-port brake, not painted stripes.
+    ring(iron,14,614,999,92);
+    for(const a of [621,962])collar(a,14,17,92);
+    if(hi)for(let i=0;i<10;i++){
+      const t=i*Math.PI/5;
+      tube(steel,2.1,650,92+13*Math.cos(t),949,92+13*Math.cos(t),13*Math.sin(t),2.1,6);
     }
-    block(iron,74,1033,119,91,7,1);
-    block(iron,74,1033,64,91,7,1);
-    ring(deep,13,1079.5,1080,92);
-    pin(black,21,528,49,0,94);
+    pierced(iron,64,[985,78,998,71,1069,71,1079,79,1079,105,1069,113,998,113,985,106],
+      [[1014,92,22,30,3],[1049,92,23,30,3]],1.4);
+    ring(deep,12,1079.1,1080,92);
+    if(hi){
+      for(const a of [1000,1031,1064])block(black,67,a,92,4,36,.95);
+      annular(steel,1079,92,12.5,.9,18);
+      // Front glass recessed inside the objective housing.
+      ring(black,32,316,321,175);ring(glass,27.5,321,321.5,175);
+      annular(iron,321,175,30,2,24);
+    }
+    // Splayed telescopic bipod. Leg perforations and the sliding runners
+    // remain separate so that the holes show the scene from oblique angles.
+    pin(black,17,521,48,0,93);
     for(const s of [-1,1]){
       const x=s*43;
-      tube(iron,13,530,39,701,10,x);
-      tube(black,10,700,10,847,-15,x);
-      tube(rubber,17,833,-13,858,-17,x);
-      if(hi)for(let j=0;j<13;j++)tube(steel,14,576+j*8,31-j*1.35,579+j*8,30.5-j*1.35,x,14,10);
+      const leg=new T.Shape();
+      leg.moveTo(-12,0);leg.lineTo(-12,-180);leg.lineTo(12,-180);leg.lineTo(12,0);leg.closePath();
+      for(let i=0;i<(hi?11:6);i++){
+        const hole=new T.Path();
+        hole.absarc(0,-22-i*(hi?14:27),hi?4.6:5.4,0,Math.PI*2,true);
+        leg.holes.push(hole);
+      }
+      const g=new T.ExtrudeGeometry(leg,{depth:9,bevelEnabled:hi,bevelThickness:.55,
+        bevelSize:.5,bevelSegments:1,curveSegments:hi?4:2});
+      const tilt=.10*s,angle=.12+s*.063;
+      function legPart(g,col){
+        g.rotateZ(tilt);g.rotateX(angle);g.translate(x,41,-521);emit(g,col);
+      }
+      legPart(g.translate(0,0,-4.5).rotateY(Math.PI/2),iron);
+      const post=(col,r,start,end,z=0)=>{
+        const p=new T.CylinderGeometry(r,r,end-start,hi?12:6);
+        legPart(p.translate(0,-(start+end)*.5,z),col);
+      };
+      post(black,11,0,17);post(iron,8.4,175,239);
+      post(black,12,172,185);post(steel,10,222,231);
+      post(rubber,12,235,246);
+      legPart(new T.BoxGeometry(30,6,43).translate(0,-246,0),iron);
+      if(hi){
+        for(const z of [-11,11])post(steel,1.65,17,172,z);
+        post(black,9.2,208,213);post(iron,12,17,23);
+        pin(steel,10,521,48,s*49,6,12);
+        pin(deep,5.4,521,48,s*52,2,6);
+      }
     }
     zone='magazine';
-    plate(iron,51,[82,42,217,42,211,-79,91,-64],2.4);
+    plate(black,51,[82,42,217,42,211,-79,91,-64],2.4);
     plate(black,56,[84,-64,218,-80,217,-87,82,-72],1);
-    for(let j=0;j<4;j++)block(steel,55,103+29*j,-20,8,77,1.2);
+    for(let j=0;j<4;j++)block(iron,55,103+29*j,-20,8,77,1.2);
     if(hi){
-      plate(steel,56,[86,-60,216,-76,216,-80,86,-65],.48);
+      plate(iron,56,[86,-60,216,-76,216,-80,86,-65],.48);
       block(black,55,149,19,132,3,.76);
       mouth(149.5,44.4,132,49,17.6);
     }
@@ -955,7 +1145,7 @@ function build(id,hi,splitMagazine) {
   else ordnance();
   for(const [name,list] of batches){
     const geo=mergeGeometries(list);
-    const mesh=new T.Mesh(geo,machineFinish(hi));
+    const mesh=new T.Mesh(geo,machineFinish(hi,precision,satin));
     mesh.name=name;mesh.userData.matName=id+'-forge';
     if(name==='magazine'&&hi&&emptyCount)mesh.userData.emptyCount=emptyCount;
     if(hi)mesh.frustumCulled=false;

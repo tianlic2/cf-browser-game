@@ -77,18 +77,42 @@ const descriptions={
 };
 const early={
   ak:['原木枪托与钢制机匣','蓝黑钢与拉丝护木','赤焰流纹与金色镶边','紫色光路与装甲护套'],
-  cfv_m4a1:['原厂机匣与提把','钛金机匣与黑色散热槽','雪峰分色与冰蓝镶边','青色脉冲与分段护轨'],
-  barrett:['原厂重型枪管与瞄准镜','军绿机匣与加固镜箍','荒漠迷彩与黄铜护套','熔岩光路与散热装甲'],
-  cfv_deagle:['原厂钢制套筒与握把','冷铬抛光与短护板','赤铜鳞纹与铜色底座','星火光路与加长护板']
+  cfv_m4a1:['导轨护木、提把与垂直前握把','钛金机匣与黑色散热槽','雪峰分色与冰蓝镶边','青色脉冲与分段护轨'],
+  barrett:['镂空枪托、长枪管与双脚架','军绿机匣与加固镜箍','荒漠迷彩与黄铜护套','熔岩光路与散热装甲'],
+  cfv_deagle:['拉丝不锈钢套筒与防滑握把','冷铬抛光与短护板','赤铜鳞纹与铜色底座','星火光路与加长护板']
 };
 const sizes={ak:.9,cfv_m4a1:.835,barrett:1.39,cfv_deagle:.267};
 const labels=['开火','换弹','出枪','击杀','觉醒'];
+// A small HDR light tent for the rotating model only. Three filters the
+// reflection once, so the view does not need a per-frame environment pass.
+function studioReflection(){
+  const w=256,h=128,data=new Uint16Array(w*h*4);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=(x+.5)/w,v=(y+.5)/h;
+    const softbox=(a,b,c,d)=>Math.exp(-(((u-a)/c)**8+((v-b)/d)**8));
+    const rim=softbox(.27,.64,.045,.29)*3.6+softbox(.73,.66,.044,.29)*3.4;
+    const top=softbox(.5,.78,.49,.064)*2.9;
+    const bounce=softbox(.5,.39,.44,.061)*.81;
+    const sky=.054+.16*v;
+    const i=4*(y*w+x);
+    data[i]=T.DataUtils.toHalfFloat(sky+rim*.89+top+bounce);
+    data[i+1]=T.DataUtils.toHalfFloat(sky+rim*.96+top+bounce*.94);
+    data[i+2]=T.DataUtils.toHalfFloat(sky+rim+top*.96+bounce*.85);
+    data[i+3]=T.DataUtils.toHalfFloat(1);
+  }
+  const tex=new T.DataTexture(data,w,h,T.RGBAFormat,T.HalfFloatType);
+  tex.mapping=T.EquirectangularReflectionMapping;
+  tex.magFilter=tex.minFilter=T.LinearFilter;
+  tex.needsUpdate=true;
+  return tex;
+}
 function studio(canvas,sfx){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setClearColor(0,0);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
   const fxScene=new T.Scene(),fxCamera=new T.PerspectiveCamera(32,1,.01,40);
   const effects=publicEditions(fxScene,sfx),pivot=new T.Group(),views=new Map();
+  const tent=studioReflection();
   scene.add(pivot,new T.HemisphereLight(0xf3f8ff,0xb5a794,1.92));
   for(const [x,y,z,power,color] of [[4,3,-2,3.2,0xfff6de],[-3,1,3,4.8,0x89cfff],[1,-2,2,1.2,0xacc6ff]]){
     const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light);
@@ -130,6 +154,7 @@ function studio(canvas,sfx){
     show(next,path,rank,amount){
       if(id!==next){angle=.17;tilt=.08;zoom=1}
       id=next;skin=path;lv=rank;intensity=amount;
+      scene.environment=id!=='ak'&&lv<5?tent:null;
       action='';wake=false;effects.clear();pivot.clear();
       if(!views.has(id)){
         const item=createOriginalView(id);effects.bind(id,item);views.set(id,item);

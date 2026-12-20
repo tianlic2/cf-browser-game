@@ -78,8 +78,13 @@ function coating(stock,id,lv){
     original(s,r);
     for(const [name,value] of Object.entries({enamel:base,edgeTint:edge,glint:highlight}))
       s.uniforms[name]={value:new T.Color(value)};
-    s.vertexShader='attribute vec3 atelierPos; varying vec3 workshopUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworkshopUV=atelierPos;');
-    s.fragmentShader='uniform vec3 enamel,edgeTint,glint; varying vec3 workshopUV;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    // Service finishes already pass the model coordinates to the fragment
+    // stage. Only the classic finish needs to declare the extra attribute.
+    if(!s.vertexShader.includes('varying vec3 workshopUV;')){
+      s.vertexShader='attribute vec3 atelierPos; varying vec3 workshopUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nworkshopUV=atelierPos;');
+      s.fragmentShader='varying vec3 workshopUV;\n'+s.fragmentShader;
+    }
+    s.fragmentShader='uniform vec3 enamel,edgeTint,glint;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       vec3 q=workshopUV;
       float u=q.x+.065*q.y+.033*abs(q.z);

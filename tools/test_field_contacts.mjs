@@ -190,6 +190,7 @@ for(const id of ids){
   const contacts={};
   for(const [name,clip,side,part,times,required] of [
     ['grip','idle',1,0,[0],2],
+    ...(id==='cfv_m4a1'?[['foregrip','idle',0,0,[0],3]]:[]),
     ['mag','reload',0,2,[cue.out*reload,reload*(cue.out+cue.seat)/2,cue.seat*reload],2],
     ['handle','reload',id.startsWith('cfv')?0:1,1,[0,cue.back/2,cue.back].map(t=>cue.rack*reload+t),1],
     ['draw','select',id.startsWith('cfv')?0:1,1,[0,id==='cfv_deagle'?.066:cue.back].map(t=>cue.select*select+t),1],

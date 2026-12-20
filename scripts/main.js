@@ -1085,7 +1085,9 @@ function loadDedicatedUiModel(id) {
 function weaponUiPreviewSource(id, skinId) {
   if(tracks[id]&&progress.allowed(id,skinId)){
     const lv=appearance(id,skinId);
-    if(lv!==1&&lv!==5)return displayModel(id,skinId,lv);
+    // These three share the detailed workshop outline, including the
+    // original finish. Never substitute an old pre-rendered card for it.
+    if(id!=='ak'||(lv!==1&&lv!==5))return displayModel(id,skinId,lv);
   }
   if (Object.hasOwn(dedicatedUiModels, id)) return dedicatedUiModels[id];
   return worldModel(id, skinId) || classicNades[id]?.projectile() || owned[id]?.gun;

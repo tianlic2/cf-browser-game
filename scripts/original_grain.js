@@ -54,8 +54,110 @@ class BurnishedSteel extends T.MeshStandardMaterial {
   }
 }
 
+// Linear reflectance for bead-blasted steel, satin stainless and rubber.
+// Keep machining coordinates attached to the metal through slide travel.
+class ServiceFinish extends T.MeshStandardMaterial {
+  copy(source){
+    super.copy(source);
+    this.defines={...source.defines};
+    return this;
+  }
+  customProgramCacheKey(){return 'service-finish-'+this.defines.STAINLESS}
+  onBeforeCompile(s){
+    s.vertexShader='attribute vec3 atelierPos; varying vec3 workshopUV;\n'+s.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nworkshopUV=atelierPos;');
+    s.fragmentShader='varying vec3 workshopUV;\n'+s.fragmentShader;
+    const hook=(name,code)=>{
+      const token='#include <'+name+'>';
+      s.fragmentShader=s.fragmentShader.replace(token,token+'\n'+code);
+    };
+    hook('color_fragment',`
+      float coatedGlass=smoothstep(.977,.983,vMapUv.y);
+      float steelPanel=1.-smoothstep(.30,.315,vMapUv.y);
+      float milled=steelPanel*smoothstep(.009,.08,vColor.g);
+      vec2 lapUV=vec2(vMapUv.x*.56,.018+vMapUv.y*.94);
+      vec2 lap=texture2D(roughnessMap,lapUV).rg;
+      float scratch=smoothstep(.576,.71,lap.r);
+      float wear=clamp(1.+.34*(lap.g-.433)+.27*(lap.r-.52),.9,1.09);
+      float along=workshopUV.x;
+      float up=workshopUV.y;
+      float across=abs(workshopUV.z);
+      float cutLine=texture2D(map,vec2(vMapUv.x*.33,.04+vMapUv.y*.80)).r-.905;
+      // Broad occlusion under the rail, the well, the rings and the slide.
+      float seal=1.;
+      #if STAINLESS == 1
+        float seam=1.-smoothstep(.001,.035,abs(up-.255));
+        seal-=.39*seam;
+        seal-=.34*(1.-smoothstep(0.,.03,abs(up-.536)))*step(.65,along);
+        float silver=milled*smoothstep(.08,.38,vColor.g);
+      #else
+        float seam=1.-smoothstep(.0,.035,abs(up-.30));
+        seal-=.24*seam;
+        seal-=.33*(1.-smoothstep(.0,.042,abs(up-.55)))*step(.48,along);
+        float silver=0.;
+      #endif
+      // Limit the atlas' low-frequency mottling. Keep checkering, but
+      // suppress oversized scratches on the satin finish.
+      diffuseColor.rgb=mix(diffuseColor.rgb,vColor.rgb*(.86*wear+.018*scratch),steelPanel*.82);
+      float valley=1.-smoothstep(.01,.20,across);
+      diffuseColor.rgb*=seal*(1.-.25*valley*steelPanel);
+      diffuseColor.rgb*=1.+cutLine*(.46+silver*.69);
+      float polymer=smoothstep(.51,.55,vMapUv.y)*(1.-smoothstep(.78,.81,vMapUv.y));
+      float tooth=texture2D(roughnessMap,vMapUv).r;
+      diffuseColor.rgb*=mix(1.,clamp(.63+4.2*(tooth-.48),.35,1.75),polymer);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.005,.018,.021),coatedGlass);
+    `);
+    hook('roughnessmap_fragment',`
+      float cutFinish=clamp(.372-.136*silver+.32*(lap.g-.433)-.052*scratch+.27*cutLine,.14,.61);
+      roughnessFactor=mix(roughnessFactor,cutFinish,steelPanel);
+      roughnessFactor=mix(roughnessFactor,.135,coatedGlass);
+    `);
+    hook('metalnessmap_fragment',`
+      metalnessFactor=mix(metalnessFactor,.60+.175*milled+.143*silver,steelPanel);
+    `);
+    hook('emissivemap_fragment',`
+      // Sky and floor bounce vary with the reflected view vector. Spread
+      // by the surface finish and attenuate on dark oxide and in recesses.
+      vec3 eye=normalize(vViewPosition);
+      vec3 ray=reflect(-eye,normal);
+      float grazing=pow(1.-abs(clamp(dot(normal,eye),-1.,1.)),3.);
+      float slope=dot(ray,vec3(.21,.87,-.37))+.52*up+.21*along;
+      float soft=1.-smoothstep(.02,.34,abs(slope-.58));
+      float lip=1.-smoothstep(.003,.072,abs(slope+.24));
+      float flank=1.-smoothstep(.0,.21,abs(slope+.77));
+      float strength=.048+.23*silver;
+      float spec=(.14+soft+.56*lip+.36*flank+.55*grazing)*strength;
+      vec3 tint=mix(vec3(.79,.89,1.),vec3(1.,.978,.895),silver);
+      totalEmissiveRadiance+=tint*spec*seal*wear*steelPanel*(.10+.90*milled);
+      float slit=1.-smoothstep(.02,.20,abs(ray.y+.42*ray.x-.32));
+      totalEmissiveRadiance+=coatedGlass*(vec3(.009,.024,.03)+slit*vec3(.022,.10,.137)+grazing*vec3(.13,.042,.13));
+    `);
+    // A broad reflected strip resolves on long, almost planar flats too.
+    // Shade recesses less than the polished faces and preserve the cuts.
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      float sweep=dot(ray,vec3(.29,.81,-.28))+.18*along;
+      float ridge=1.-smoothstep(.015,.14,abs(sweep+up*1.18-.075));
+      float band=1.-smoothstep(.006,.062,abs(sweep+up*1.18-.25));
+      float fade=1.-smoothstep(.0,.12,abs(sweep+up*1.18+.12));
+      float fresnel=mix(.18,.92,silver)*(.47+grazing*.53);
+      float stripLight=.30*ridge+.16*fade;
+      outgoingLight*=1.-.47*band*steelPanel*milled;
+      outgoingLight+=steelPanel*milled*seal*fresnel*tint*(stripLight+.14*cutLine);
+      outgoingLight=max(outgoingLight,vec3(.002));
+      #include <opaque_fragment>`);
+  }
+}
+
 let shared;
-export function machineFinish(hi){
+export function machineFinish(hi,precision=false,satin=false){
+  if(precision){
+    const mat=new ServiceFinish().copy(machineFinish(true));
+    mat.defines={...mat.defines,STAINLESS:satin?1:0};
+    mat.envMapIntensity=satin?.76:.72;
+    mat.bumpScale=.000058;
+    if(!hi)mat.bumpMap=null;
+    return mat;
+  }
   if(!hi){
     const base=machineFinish(true);
     const ordinary=new T.MeshStandardMaterial().copy(base);

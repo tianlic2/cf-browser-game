@@ -8,7 +8,7 @@ import { finishWorld } from './editions/world.js';
 
 const table = {
   ak:         {rest:[.157,-.213,-.217,.034,.082,-.035],left:[-.009,.040,-.293],muzzle:[0,.086,-.615],mag:[0,-.039,-.137],bolt:[.042,.096,-.111],select:.855,reload:2.43,fire:.185},
-  cfv_m4a1:   {rest:[.148,-.214,-.248,.045,.081,-.037],left:[-.008,.039,-.303],muzzle:[0,.085,-.592],mag:[0,-.048,-.108],bolt:[-.023,.115,.044],select:.96666667,reload:3.18518519,fire:.158},
+  cfv_m4a1:   {rest:[.148,-.214,-.248,.045,.081,-.037],left:[0,-.004,-.286],muzzle:[0,.085,-.592],mag:[0,-.048,-.108],bolt:[-.023,.115,.044],select:.96666667,reload:3.18518519,fire:.158},
   barrett:    {rest:[.178,-.274,-.273,.044,.083,-.047],left:[-.008,.033,-.39],muzzle:[0,.092,-1.08],mag:[0,-.063,-.146],bolt:[.059,.094,-.144],select:1.371429,reload:3.85,fire:1.325},
   cfv_deagle: {rest:[.141,-.176,-.326,.026,.075,-.054],left:[-.032,-.017,-.034],muzzle:[0,.072,-.211],mag:[0,-.066,.02],bolt:[0,.089,-.023],select:1.08571429,reload:2,fire:.27},
   knife:      {rest:[.252,-.238,-.358,-.84,.69,-.29],left:[-.215,-.152,-.116],muzzle:[0,.327,-.112],mag:[0,0,0],bolt:[0,0,0],select:.64},
@@ -67,14 +67,17 @@ export function createOriginalView(id) {
   // the return stroke, so the spring cannot tow a wrist through the receiver.
   function charge(t,span,select=false,shot=false){
     const back=short&&select?.066:timing.back,close=short&&select?.131:timing.close;
-    const approach=Math.min(span,heavy?.38:short?.231:ak?.242:.311);
+    const approach=Math.min(span,heavy?.38:short?.231:ak?.242:.33);
     const depart=heavy?.353:short?.283:ak?.26:.322;
     const catchAt=back+.008,release=back+.016;
     if(t<=-approach||t>=release+depart)return;
-    const reach=lift(t,-approach,-.013,catchAt,release+depart);
+    const foregrip=id==='cfv_m4a1';
+    const travel=lift(t,-approach,-.013,catchAt,release+depart);
+    const reach=foregrip?T.MathUtils.lerp(ease(.18,1,travel),travel,ease(.45,.87,travel)):travel;
     const stroke=ease(0,back,t)*(1-ease(release,close,t));
     setAction(stroke);
-    const grab=lift(t,-approach*.85,-.009,catchAt,release+depart*.81);
+    const hook=lift(t,-approach*.85,-.009,catchAt,release+depart*.81);
+    const grab=foregrip?hook*ease(.23,.50,travel):hook;
     const lead=lift(t,-approach,-approach*.59,-approach*.54,-.012);
     const leave=lift(t,catchAt,release+.06,release+.075,release+depart);
     const open=rightAction?.71*lift(t,-approach,-approach*.68,release+depart*.60,release+depart)* (1-grab):
@@ -97,16 +100,19 @@ export function createOriginalView(id) {
       hand.position.y+=.086*sweep+.024*leave-.164*sweep*(1-reach)**6;
       hand.position.z-=.055*sweep*(1-reach);
     }else{
-      // Drop clear of the handguard before moving up to the rear latch.
-      hand.position.x-=.118*sweep*ease(0,.29,reach)+.023*leave;
-      hand.position.y-=.215*sweep*(1-reach)**2;
-      hand.position.z+=.017*lead+.016*leave;
+      // First slide off the grip cap, then arc back onto the charging
+      // handle's original approach. Both offsets vanish at the latch.
+      const hookPath=ease(.58,.86,reach),outside=ease(.38,.75,reach);
+      const dip=.101*ease(0,.18,travel)*(1-reach)**2+.097*sweep*(1-reach);
+      hand.position.x-=.118*sweep+.023*leave*outside+.008*(1-reach)*hookPath+.026*sweep*reach**3;
+      hand.position.y+=T.MathUtils.lerp(-dip,.043*(1-reach)-.215*sweep*(1-reach)**2,hookPath);
+      hand.position.z+=(.017*lead+.016*leave)*outside-.017*(1-reach)*hookPath;
     }
     hand.rotation.set(.23*sweep,(rightAction?-.21:.26)*sweep,(short?-.39:rightAction?.26:-.2)*sweep);
     if(rightAction){
       pose.rightRack=grab;pose.rightOpen=Math.max(pose.rightOpen,open);
     }else{
-      pose.leftRack=grab;pose.leftOpen=open+(1-open)*(1-grab)*pose.leftOpen;
+      pose.leftRack=grab;pose.leftOpen=(foregrip?open*ease(.23,.44,travel):open)+(1-open)*(1-grab)*pose.leftOpen;
     }
     // Rear stop, then a sharper opposite impact at battery.
     const tail=lift(t,0,back,back+.006,close+.045);
@@ -119,7 +125,8 @@ export function createOriginalView(id) {
   function load(p,span,empty){
     const {out,seat,rack}=timing;
     const take=ease(.008,out-.018,p),give=ease(seat+.018,seat+(rightAction?.103:.139),p);
-    const carry=take*(1-give);
+    const path=take*(1-give);
+    const carry=id==='cfv_m4a1'?T.MathUtils.lerp(ease(.20,1,path),path,ease(.46,.85,path)):path;
     const magPhase=T.MathUtils.clamp((p-out)/(seat-out),0,1);
     const incoming=magPhase>=.46;
     const transfer=ease(.28,.66,magPhase);
@@ -173,12 +180,13 @@ export function createOriginalView(id) {
     // For a palm-up catch clear both lips vertically. On the two
     // wrap grips keep the thumb aft and the other fingers forward.
     anchors.left.position.x-=(short?.025:heavy?.003:.067)*arc*ease(0,.45,carry);
+    if(id==='cfv_m4a1')anchors.left.position.y-=.106*ease(0,.23,path)*(1-carry)**2;
     if(short)anchors.left.position.x-=.136*arc*(1-carry)**6;
     anchors.left.position.y-=(short?.107:heavy?.143:.067)*arc;
     anchors.left.position.z+=((short?-.032:0)+(give?.012:-.013))*arc;
     anchors.left.quaternion.slerp(anchors.mag.quaternion,carry);
     anchors.left.rotation.z+=arc*(give?.22:-.21);
-    pose.leftGrip=carry;pose.leftOpen=.68*loose;
+    pose.leftGrip=carry;pose.leftOpen=.68*loose*(id==='cfv_m4a1'?ease(.23,.45,path):1);
     pose.indexSafe=lift(p,0,.063,.898,1);
     // For the rear charging handle, keep the support hand off the fore-end
     // between seating and the next grab. No extra trip to the muzzle.

@@ -244,6 +244,7 @@ scripts/editions/atelier.js
 scripts/editions/aurora.js
 scripts/editions/cards.js
 scripts/editions/catalog.js
+scripts/editions/crest.js
 scripts/editions/eclipse.js
 scripts/editions/engraving.js
 scripts/editions/gold.js
@@ -252,6 +253,7 @@ scripts/editions/insignia.js
 scripts/editions/m4_ultimate.js
 scripts/editions/public.js
 scripts/editions/regalia.js
+scripts/editions/relief.js
 scripts/editions/series.js
 scripts/editions/storm.js
 scripts/editions/sweep.js
@@ -529,6 +531,7 @@ tools/test_weapon_asset_admission.mjs
 tools/test_weapon_evolution_browser.mjs
 tools/test_weapon_finishes_browser.mjs
 tools/test_weapon_progression.mjs
+tools/test_weapon_relief.mjs
 tools/test_weapon_tuner_preview.mjs
 tools/three_test_loader.mjs
 vendor/three/build/three.module.js

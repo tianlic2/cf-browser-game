@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+registerHooks({resolve(s,c,next){
+  if(s==='three'||s.startsWith('three/addons/')){
+    const f=s==='three'?'build/three.module.js':s.replace('three/addons/','examples/jsm/');
+    return {url:new URL('../vendor/three/'+f,import.meta.url).href,shortCircuit:true};
+  }
+  return next(s,c);
+}});
+const T=await import('three');
+const {evolutionRig}=await import('../scripts/evolution.js');
+
+const paths={
+  ak:['eclipse'],barrett:['imperial'],
+  cfv_m4a1:['imperial','aurora','thunder'],
+  cfv_deagle:['imperial','aurora','thunder','eclipse']
+};
+let peak=0,calls=0;
+for(const [id,series] of Object.entries(paths)){
+  const body=new T.Group(),mag=new T.Group();
+  mag.name='magazine';body.add(mag);
+  const view={body,id,parts:[],clip:'idle',seconds:0,duration:()=>1};
+  const apply=evolutionRig(view);
+  for(const skin of series)for(const rank of [6,7]){
+    apply(skin,rank,0,0,0);
+    const enabled=parent=>parent.children.filter(c=>c!==mag&&c.visible);
+    const parts=enabled(body),badges=enabled(mag);
+    assert.equal(parts.length,1);assert.equal(badges.length,1);
+    const active=parts[0],badge=badges[0];
+    let triangles=0,batches=0;
+    body.traverseVisible(m=>{
+      if(!m.isMesh)return;
+      const {position,normal}=m.geometry.attributes;
+      assert.equal(position.count,normal.count);
+      assert.ok(position.array.every(Number.isFinite)&&normal.array.every(Number.isFinite));
+      triangles+=position.count/3;batches++;
+    });
+    assert.ok(triangles>500&&triangles<100000&&batches<=32,id+' '+skin+' '+rank+' '+triangles+' '+batches);
+    peak=Math.max(peak,triangles);calls=Math.max(calls,batches);
+    for(const clip of ['select','fire_0','reload','idle']){
+      view.clip=clip;view.seconds=.34;
+      apply(skin,rank,1.2,4,2);
+      body.updateMatrixWorld(true);
+      body.traverseVisible(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
+    }
+    apply(skin,5,2,0,0);
+    assert.ok(!active.visible&&!badge.visible);
+    apply(skin,rank,3,0,0);
+    assert.equal(enabled(body)[0],active);assert.equal(enabled(mag)[0],badge);
+    apply('stock',1,4,0,0);
+    assert.equal(enabled(body).length+enabled(mag).length,0);
+  }
+}
+console.log('PASS 18 relief variants, peak triangles',peak,'peak batches',calls);

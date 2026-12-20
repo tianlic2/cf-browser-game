@@ -222,6 +222,12 @@ class Inlay extends T.MeshStandardMaterial{
       #ifdef PRISM
         outgoingLight=mix(outgoingLight,glass*.96+inlayLight*.71,pane*.61);
       #endif
+      // Roll off the broad enamel highlights, preserving the brighter
+      // engraved lines and the brief discharge travelling along them.
+      float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+      float excess=max(0.,peak-.44);
+      float shoulder=(.44+excess/(1.+1.48*excess))/max(.44,peak);
+      outgoingLight*=mix(1.,shoulder,.85-.63*clamp(energy+surge,0.,1.));
       #include <opaque_fragment>`);
   }
 }

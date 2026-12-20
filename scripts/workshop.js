@@ -135,8 +135,8 @@ function studio(canvas,sfx,tent){
       if(id!==next){angle=.17;tilt=.08;zoom=1}
       id=next;skin=path;lv=rank;intensity=amount;
       const showing=canvas.closest('[data-page="reveal"]');
-      scene.environment=showing||id!=='ak'&&lv<5?tent:null;
-      scene.environmentIntensity=showing&&lv>=5?.23:1;
+      scene.environment=lv>=5||showing||id!=='ak'?tent:null;
+      scene.environmentIntensity=lv>=5?(showing?.23:.36):1;
       action='';wake=false;effects.clear();pivot.clear();
       if(!views.has(id)){
         const item=createOriginalView(id);effects.bind(id,item);views.set(id,item);

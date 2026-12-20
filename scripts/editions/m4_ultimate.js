@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {rolled,chase,cutStone,lustre} from './relief.js';
 
 // Stations follow the original M4 grip frame in millimetres: forward = -Z,
 // height = Y. Keep the actual barrel exit (592,85) and both hand guides.
@@ -15,15 +16,14 @@ export function m4Ultimate(view,skin,assembly){
   badge.name='m4-'+skin+'-magazine';
   group.scale.setScalar(.001);badge.scale.setScalar(.001);
   const fixed=assembly(group),mag=assembly(badge);
-  const metal=(color,roughness=.27)=>new T.MeshStandardMaterial({color,metalness:.64,roughness});
+  const metal=lustre;
   const light=color=>new T.MeshBasicMaterial({color,toneMapped:false});
-  const gold=metal(0xffba3e,.22),ivory=metal(0xfff3cf),wine=metal(0x710d20);
-  const shell=metal(0x101b39),silver=metal(0xc5ebff,.22),blue=metal(0x2751a0);
+  const gold=metal(0xe7a23b,.24),ivory=metal(0xffe8bc),wine=metal(0x4a0a18);
+  const shell=metal(0x101b39),silver=metal(0xb4d3e7,.25),blue=metal(0x15346b);
   const violet=metal(0x56348e),ice=metal(0x4aded7);
-  const gleam=light(0xffebaf),plasma=light(0x6ffaff),pink=light(0xff83fb);
-  const jewel=(color)=>new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.41,
-    roughness:.14,metalness:.3,flatShading:true});
-  const ruby=jewel(0xe81326),core=jewel(0x1faafc);
+  const gleam=light(0xffd478),plasma=light(0x6ffaff),pink=light(0xff83fb);
+  const jewel=color=>lustre(color,.155,true);
+  const ruby=jewel(0xae0718),core=jewel(0x1472be),opal=jewel(0xbb43ed);
   const both=[-1,1],tau=2*Math.PI;
   function pivot(name,a,y,x=0){
     const node=new T.Group();node.name=name;group.add(node);node.position.set(x,y,-a);
@@ -31,12 +31,7 @@ export function m4Ultimate(view,skin,assembly){
   }
   // Side panels are bevelled extrusions. An offset of zero spans the centre.
   function panel(target,m,xy,x,depth=3,b=.65){
-    const p=new T.Shape();
-    p.moveTo(xy[0],xy[1]);
-    for(let j=2;j<xy.length;j+=2)p.lineTo(xy[j],xy[j+1]);
-    p.closePath();
-    const g=new T.ExtrudeGeometry(p,{depth,bevelSize:b,bevelThickness:b,bevelSegments:1,curveSegments:1});
-    g.rotateY(Math.PI/2);
+    const g=rolled(xy,depth,b,Math.min(9,3+depth));
     if(x===0)target.add(g,m,-depth/2,0,0);
     else for(const sign of both)target.add(g.clone(),m,sign*x-depth/2,0,0);
   }
@@ -44,7 +39,7 @@ export function m4Ultimate(view,skin,assembly){
     for(const sign of both)target.add(new T.CylinderGeometry(r,r,d,sides),m,x*sign,y,-a,0,0,Math.PI/2);
   }
   function stone(target,m,a,y,x,r,h,thick){
-    for(const sign of both)target.add(new T.OctahedronGeometry(1).scale(thick,h,r),m,sign*x,y,-a);
+    cutStone(target,m,x,a,y,r,h,thick);
   }
   function band(m,a,end,r,r2=r,sides=20){
     fixed.add(new T.CylinderGeometry(r2,r,end-a,sides),m,0,85,-(a+end)/2,-Math.PI/2);
@@ -66,79 +61,89 @@ export function m4Ultimate(view,skin,assembly){
   function royal(){
     // A fluted gold crown perched on the carry handle, with a garnet
     // cabochon in a sunburst setting and ivory enamel along the comb.
-    side(wine,[-236,5,-232,100,-213,112,-113,108,-72,79,-98,61,-173,52],28,5);
-    side(gold,[-238,0,-235,102,-215,121,-119,116,-79,91,-131,102,-216,97,-223,14],32);
-    side(ivory,[-219,90,-119,94,-91,78,-154,75,-205,52,-219,32],33);
-    for(let i=0;i<3;i++){
-      const x=-214+i*19;
-      side(gold,[x,74,x+38,83,x+27,74,x+3,63],36,2);
+    side(wine,[-235,8,-232,98,-210,108,-110,101,-78,76,-110,56,-170,48],27,4);
+    const scroll=(m,x,pts,d=3)=>chase(fixed,m,x,pts,d);
+    scroll(gold,30,[[-237,6,.2],[-231,82,6],[-211,107,8],[-152,109,5],[-82,86,.2]]);
+    scroll(ivory,31,[[-226,32,.3],[-208,74,6],[-168,91,8],[-95,79,.3]]);
+    scroll(gold,31,[[-222,18,.1],[-184,55,3],[-143,63,4],[-74,76,.3]]);
+    for(let i=0;i<5;i++){
+      const x=-211+17*i,y=63+5*i;
+      scroll(gold,34,[[x,y,.1],[x+7,y+14,3.6],[x+2,y+31-i*4,.1]],1.5);
     }
-    side(gold,[-19,141,-33,183,3,162,19,183,36,165,62,205,88,165,106,182,121,161,150,178,137,139],13,5);
-    side(wine,[-13,147,-22,168,5,155,19,173,38,156,62,192,87,156,105,172,119,154,140,166,132,144],17,2);
-    side(ivory,[-16,143,14,151,62,144,105,150,136,143,127,138,-11,139],19,3);
-    // Link the two tiara faces across the top of the carry handle.
-    side(gold,[-12,140,133,140,130,147,-10,147],0,30);
-    for(const a of [19,105]){
-      stone(fixed,gold,a,161,20,6,11,3);
-      stone(fixed,gleam,a,161,23,2,6,2);
+    stone(fixed,ruby,-160,81,35,12,9,4);
+    // A freestanding coronet. Separate swept arches leave real openings
+    // between the prongs, with a continuous circlet on the carry handle.
+    side(wine,[-19,138,-14,151,40,154,62,161,80,155,132,151,143,137],0,28);
+    scroll(gold,16,[[-21,143,1],[21,147,4],[62,152,6],[103,147,4],[145,143,1]],3);
+    scroll(ivory,16,[[-20,139,.3],[41,140,1.9],[75,141,2.1],[145,139,.4]],1.5);
+    for(const sign of both){
+      const mirrored=pts=>pts.map(([x,y,w])=>[62+sign*x,y,w]);
+      scroll(gold,15,mirrored([[0,155,3],[16,170,5],[10,190,4],[0,208,.35]]));
+      scroll(ivory,16,mirrored([[8,153,1],[28,165,4.5],[41,186,.4]]));
+      scroll(gold,15,mirrored([[20,150,.3],[44,157,4],[45,174,3],[41,186,.2]]));
+      scroll(gold,14,mirrored([[42,149,.5],[69,157,5],[85,178,.4]]));
+      scroll(gold,14,mirrored([[76,145,2],[75,160,3],[85,178,.4]]));
+      stone(fixed,ruby,62+sign*41,166,16,6,10,4);
+      for(let j=0;j<5;j++)stone(fixed,gleam,62+sign*(13+13*j),148-j,19,1.6,2.4,1.6);
     }
-    stone(fixed,gold,62,171,20,16,25,5);
-    stone(fixed,ruby,62,171,24,11,20,6);
-    stone(fixed,gleam,62,180,28,2,6,1);
-    for(const a of [3,121])stone(fixed,gleam,a,150,22,5,7,3);
-    disk(fixed,wine,66,74,26,34,7,12);
-    disk(fixed,gold,66,74,31,29,5,12);
-    disk(fixed,wine,66,74,35,24,4,12);
-    stone(fixed,ruby,66,74,39,20,25,10);
+    stone(fixed,gold,62,176,16,11,24,7);stone(fixed,ruby,62,176,22,8.4,19,6);
+    disk(fixed,wine,66,74,26,30,7);
+    hoop(fixed,gold,66,74,31,28,3.2);
+    hoop(fixed,ivory,66,74,32,21,1.2);
+    stone(fixed,ruby,66,74,34,17,20,8);
     for(let j=0;j<12;j++){
-      const theta=j*tau/12;
-      stone(fixed,gleam,66+28*Math.cos(theta),74+28*Math.sin(theta),35,1.9,2.7,1.5);
+      const a=j*tau/12;
+      stone(fixed,j%2?gleam:gold,66+24*Math.cos(a),74+24*Math.sin(a),33,1.5,2,1.3);
     }
-    side(wine,[162,89,189,58,313,53,362,78,350,110,194,113],34,6);
-    for(let j=0;j<3;j++){
-      const a=199+j*28;
-      side(gold,[a,66,a+13,78,a+22,78,a+9,66],39,2);
+    for(const sign of both){
+      scroll(gold,27,[[66+sign*18,87,1],[66+sign*37,93,4],[66+sign*60,79,4],[66+sign*87,83,.2]]);
+      scroll(wine,26,[[66+sign*19,54,.2],[66+sign*44,62,4],[66+sign*77,80,.3]]);
     }
-    side(gold,[163,86,193,62,303,58,367,82,308,75,224,81],38);
-    side(ivory,[173,93,204,82,294,80,252,96,209,106],39);
+    side(wine,[165,89,197,61,306,55,360,77,343,107,224,112],33,5);
+    scroll(gold,37,[[161,85,.2],[214,64,5],[288,62,6],[355,85,.2]]);
+    scroll(ivory,38,[[174,97,.1],[204,83,5],[259,76,8],[321,84,.2]]);
+    for(let j=0;j<6;j++){
+      const a=194+j*18;
+      scroll(gold,39,[[a,69,.15],[a+12,79,3.1],[a+23,82,.3]],1.4);
+    }
     const fans=[];
     for(const sign of both){
       const fan=pivot('m4-seraph-fan',345,88,sign*41);
       for(let j=0;j<6;j++){
-        const length=181-13*j,angle=.36+.155*j;
-        const path=points=>points.flatMap(([u,v])=>[
-          -length*u*Math.cos(angle)+v*Math.sin(angle),length*u*Math.sin(angle)+v*Math.cos(angle)]);
-        const leaf=(m,pts,offset,d)=>{
-          const shape=new T.Shape(),xy=path(pts);
-          shape.moveTo(xy[0],xy[1]);
-          for(let k=2;k<xy.length;k+=2)shape.lineTo(xy[k],xy[k+1]);
-          shape.closePath();
-          const g=new T.ExtrudeGeometry(shape,{depth:d,bevelSize:.7,bevelThickness:.7,bevelSegments:1})
-            .rotateY(Math.PI/2);
-          fan.add(g,m,sign*(j*3+offset)-d/2,0,0);
-        };
-        leaf(gold,[[0,-5],[.55,-14],[.86,-8],[1,0],[.51,14],[.13,10]],0,4);
-        leaf(ivory,[[.1,-2],[.55,-10],[.94,0],[.46,10],[.14,7]],3,1.5);
-        leaf(gold,[[.1,-2],[.82,0],[.28,2]],4.4,1);
+        const length=216-14*j,angle=.29+.174*j,offset=j*3;
+        const vein=(mat,x,pts,depth)=>chase(fan,mat,offset+x,
+          pts.map(([u,v,r])=>[-length*u*Math.cos(angle)+v*Math.sin(angle),length*u*Math.sin(angle)+v*Math.cos(angle),r]),depth,[sign]);
+        vein(gold,0,[[0,0,2],[.23,6,12],[.56,5,14],[.81,-1,8],[1,5,.14]],4.2);
+        vein(ivory,3.4,[[.08,2,.3],[.3,7,10],[.55,6,12.4],[.81,.5,5],[.98,4,.15]],3);
+        vein(gold,6.3,[[.05,1,.1],[.37,4,1.6],[.79,0,.9],[.93,2,.1]],1);
+        for(let i=0;i<3;i++){
+          const u=.24+i*.12;
+          vein(gold,6,[[u,4,.1],[u+.08,8,.85],[u+.17,13,.1]],.6);
+        }
       }
       fan.finish();fans.push({fan,sign});
     }
-    disk(fixed,gold,343,88,46,23,17,10);
+    disk(fixed,wine,343,88,46,23,17,32);
+    hoop(fixed,gold,343,88,56,21,2.7);
     stone(fixed,ruby,343,88,56,17,21,8);
-    band(wine,422,550,20,23);band(gold,421,441,30,25,10);
+    band(wine,422,550,20,23);band(gold,421,441,24,21,28);
     for(let i=0;i<5;i++)band(i%2?gold:ivory,447+i*18,459+i*18,25,24,12);
-    band(gold,534,564,25,35,10);band(wine,564,570,31);band(gold,570,574,34);
-    side(ivory,[439,92,516,109,555,100,527,90,463,80],22,5);
-    side(gold,[448,85,523,98,556,89,525,80],26,2);
+    band(gold,534,564,25,32,28);band(wine,564,570,31);band(gold,570,574,34);
+    scroll(gold,24,[[424,84,.2],[462,99,5],[506,94,7],[567,81,.15]]);
+    scroll(wine,25,[[447,77,.2],[485,86,4],[517,83,5],[550,71,.25]]);
     shoe(wine,[79,2,141,2,150,-89,120,-102,91,-99],18,3);
     shoe(gold,[84,-1,94,1,107,-74,120,-90,139,-70,134,0,141,-2,148,-78,120,-100,99,-84],21,3);
-    stone(mag,ruby,116,-44,23,14,29,5);foot(gold,ivory);
+    hoop(mag,gold,116,-44,22,18,2,1.66);
+    stone(mag,ruby,116,-44,23,12,24,5);
+    for(const sign of both)chase(mag,ivory,24,[[116,-92,.2],[116+sign*18,-73,3],[116+sign*21,-46,.1]],1.5);
+    foot(gold,ivory);
     return (t,wake,kick,reload,draw)=>{
       for(const {fan,sign} of fans){
-        fan.node.rotation.x=.17*wake+.075*kick-.18*reload-.31*draw;
-        fan.node.rotation.z=-sign*(.26+.43*wake+.14*kick+.23*reload);
+        fan.node.rotation.x=.085*wake+.047*kick-.12*reload-.19*draw;
+        fan.node.rotation.y=-sign*(.112-.035*wake);
+        fan.node.rotation.z=-sign*(.17+.16*wake+.09*kick+.13*reload);
       }
-      ruby.emissiveIntensity=.36+.65*wake+kick;
+      ruby.emissiveIntensity=.14+.31*wake+.58*kick;
     };
   }
 
@@ -146,10 +151,13 @@ export function m4Ultimate(view,skin,assembly){
     // A miniature armillary sphere. The outer track, eccentric meridian
     // and satellites turn on independent axes around a faceted star.
     side(violet,[-235,18,-229,98,-203,112,-114,102,-77,84,-100,66,-181,53],28,4);
-    side(ice,[-235,6,-230,100,-202,119,-132,104,-197,105,-219,92,-219,24],31,3);
+    chase(fixed,ice,31,[[-237,8,.3],[-228,87,5],[-200,110,6],[-155,107,4],[-84,82,.25]],3);
+    chase(fixed,silver,31,[[-236,16,.25],[-215,45,3],[-183,57,2],[-103,69,.3]],2);
+    chase(fixed,ice,33,[[-206,91,.3],[-190,105,2],[-151,110,2.5],[-110,99,.1]],1.3);
     hoop(fixed,silver,-161,78,33,54,3.3,.33,.24);
     hoop(fixed,plasma,-161,78,34,45,1.6,.24,-.44);
-    stone(fixed,pink,-161,78,37,12,14,6);
+    hoop(fixed,silver,-161,78,36,13,1.25,1.16);
+    stone(fixed,opal,-161,78,37,12,14,6);
     for(const [a,y,r] of [[-200,87,4],[-133,93,3],[-117,70,2],[-183,65,2]])disk(fixed,plasma,a,y,36,r,2);
     side(shell,[-17,82,12,104,131,102,175,85,131,64,21,60],25,5);
     side(silver,[-9,88,32,99,123,96,173,83,115,88,29,90],29,3);
@@ -159,33 +167,38 @@ export function m4Ultimate(view,skin,assembly){
     }
     side(ice,[-16,79,12,59,111,60,155,72,93,66,20,67],29);
     hoop(fixed,plasma,67,79,31,27,2.5);
-    stone(fixed,pink,67,79,33,8,20,5);
-    stone(fixed,plasma,67,79,34,21,5,5);
+    stone(fixed,opal,67,79,33,8,20,5);
+    stone(fixed,silver,67,79,34,21,5,5);
     side(shell,[161,85,191,56,308,50,358,77,352,107,207,116],35,5);
     side(ice,[154,83,201,59,283,54,320,64,226,68],39,4);
     const centre=261,cy=89;
     disk(fixed,violet,centre,cy,39,47,8,32);
     disk(fixed,shell,centre,cy,44,42,4);
     for(const sign of both){
-      const orb=new T.IcosahedronGeometry(1,1).scale(15,33,33);
+      const orb=new T.IcosahedronGeometry(1,2).scale(15,33,33);
       fixed.add(orb,core,sign*49,cy,-centre);
+    }
+    for(let i=0;i<12;i++){
+      const t=i*tau/12;
+      const wind=(u,r,w)=>[centre+Math.cos(t+u)*r,cy+Math.sin(t+u)*r,w];
+      chase(fixed,i%3?ice:silver,46,[wind(0,33,.12),wind(.29,45,3),wind(.34,55,1.9),wind(.25,63,.12)],2.6);
     }
     hoop(fixed,silver,centre,cy,50,40,2);
     hoop(fixed,plasma,centre,cy,58,34,1.6);
-    stone(fixed,plasma,centre,cy,65,4,25,2);
-    stone(fixed,plasma,centre,cy,65,22,4,2);
-    stone(fixed,pink,centre,cy,68,8,8,3);
+    stone(fixed,silver,centre,cy,65,4,25,2);
+    stone(fixed,silver,centre,cy,65,22,4,2);
+    stone(fixed,opal,centre,cy,68,8,8,3);
     const ecliptic=pivot('m4-ecliptic',centre,cy);
-    hoop(ecliptic,silver,0,0,49,77,3.3,1,0,.23,2.6);
-    hoop(ecliptic,ice,0,0,49,77,3.3,1,0,3.37,2.6);
-    hoop(ecliptic,plasma,0,0,49,70,1.25);
+    hoop(ecliptic,silver,0,0,49,87,3.6,1,0,.23,2.6);
+    hoop(ecliptic,ice,0,0,49,87,3.6,1,0,3.37,2.6);
+    hoop(ecliptic,plasma,0,0,49,80,1.35);
     for(let i=0;i<24;i++){
       const a=i*tau/24;
-      stone(ecliptic,i%3?plasma:silver,77*Math.cos(a),77*Math.sin(a),52,i%3?2:4,i%3?2:4,2);
+      stone(ecliptic,i%3?plasma:silver,87*Math.cos(a),87*Math.sin(a),52,i%3?2:4,i%3?2:4,2);
     }
     for(const sign of both){
-      disk(ecliptic,violet,77*sign,0,50,11,7,10);
-      stone(ecliptic,pink,77*sign,0,56,7,9,4);
+      disk(ecliptic,violet,87*sign,0,50,11,7,10);
+      stone(ecliptic,opal,87*sign,0,56,7,9,4);
     }
     ecliptic.finish();
     const orbit=pivot('m4-meridian',centre,cy);
@@ -201,49 +214,60 @@ export function m4Ultimate(view,skin,assembly){
       fixed.add(new T.TorusGeometry(r-4,1.7,6,40),plasma,0,85,-a);
       for(const s of both)fixed.add(new T.OctahedronGeometry(5),pink,0,85+r*s,-a);
     }
+    for(const sign of both)chase(fixed,ice,17,[[418,85,.1],[462,85+sign*20,2.4],[501,85+sign*18,2.1],[566,85,.1]],2);
     band(ice,551,563,19,14);band(silver,573,587,17,20);
     shoe(violet,[82,-3,135,-3,150,-92,116,-103,96,-88],18);
     hoop(mag,silver,116,-53,21,28,2.3);
     hoop(mag,plasma,116,-53,22,36,1.7,.35,.77);
-    stone(mag,pink,116,-53,24,7,15,6);foot(ice,plasma);
+    for(const s of both){
+      chase(mag,silver,22,[[116+s*27,-13,.1],[116+s*11,-24,2],[116+s*9,-34,.2]],1.65);
+      chase(mag,ice,23,[[116+s*27,-92,.1],[116+s*11,-82,2],[116+s*9,-72,.2]],1.65);
+    }
+    stone(mag,opal,116,-53,24,7,15,6);foot(ice,plasma);
     return (t,wake,kick,reload,draw,fx)=>{
       ecliptic.node.rotation.x=fx*t*.44+.68*reload+.41*draw;
       orbit.node.rotation.x=.46+fx*.23*Math.sin(t*.94)+.49*wake+.21*kick;
       orbit.node.scale.setScalar(1+.08*wake+.04*kick-.13*draw);
       ecliptic.node.scale.setScalar(1+.10*wake+.09*reload+.05*kick);
-      core.emissiveIntensity=.65+.28*fx*Math.sin(t*2.4)+.86*wake+kick;
+      core.emissiveIntensity=.32+.14*fx*Math.sin(t*2.4)+.52*wake+.65*kick;
     };
   }
 
   function zeus(){
-    // Squared rear battery, stepped ceramic insulators and long parallel
-    // conductors. Both rails slide along the barrel without crossing its tip.
-    const copper=metal(0xf29337,.21);
-    side(shell,[-244,-6,-247,108,-227,130,-120,130,-76,92,-93,56,-198,35,-218,-8],28,6);
-    side(silver,[-244,7,-244,106,-226,124,-123,124,-106,107,-220,106,-220,7],32,5);
-    side(blue,[-211,51,-210,100,-116,100,-93,83,-110,60],33);
+    const copper=metal(0xe28b44,.22);
+    // Suspended conductors travel through an open split shell. The return
+    // paths follow the comb before folding back at the heel.
+    side(shell,[-239,12,-242,96,-218,117,-134,109,-81,85,-114,59,-190,45],27,5);
+    chase(fixed,silver,31,[[-242,7,.3],[-234,90,6],[-203,117,8],[-135,109,5],[-83,81,.4]],4);
+    chase(fixed,blue,32,[[-235,22,.2],[-205,48,7],[-142,58,6],[-85,78,.3]],4);
     for(let j=0;j<5;j++){
-      const x=-205+j*18;
-      side(copper,[x,59,x+7,98,x+17,98,x+10,59],36,4);
-      side(plasma,[x+5,64,x+10,94,x+13,94,x+8,64],39,1.6);
+      const x=-217+j*20,y=51+j*3;
+      chase(fixed,copper,32,[[x,y,.3],[x+11,y+13,4],[x+10,89,4],[x+18,104-j*1.5,.25]],3);
+      chase(fixed,plasma,35,[[x+4,y+4,.1],[x+12,y+15,1.6],[x+12,87,1.4],[x+15,96,.1]],1);
     }
-    side(shell,[-20,66,-10,105,119,105,156,90,144,49,44,46],26,5);
-    side(silver,[-25,68,-4,110,124,110,148,94,12,94,4,68],30,4);
-    side(copper,[15,57,63,105,110,105,75,83,129,82,49,31,71,63],34,4);
-    for(const a of [-5,127]){
-      disk(fixed,shell,a,102,33,5,4,8);
-      disk(fixed,copper,a,102,35,2.5,3,6);
+    side(shell,[-18,68,8,102,120,99,154,83,129,58,56,44],25,5);
+    chase(fixed,silver,28,[[-25,69,.1],[4,101,5],[97,102,5],[146,90,.3]]);
+    chase(fixed,blue,27,[[-13,68,.2],[44,52,6],[118,57,5],[151,82,.3]]);
+    hoop(fixed,copper,70,76,31,32,2.6,1,0,.18,2.58);
+    hoop(fixed,copper,70,76,31,32,2.6,1,0,3.32,2.58);
+    disk(fixed,blue,70,76,29,25,5);
+    for(let j=0;j<12;j++){
+      const t=j*tau/12;
+      disk(fixed,j%3?copper:plasma,70+27*Math.cos(t),76+27*Math.sin(t),33,1.7,2,8);
     }
-    side(plasma,[31,61,69,99,91,99,61,77,108,77,61,43,79,68],37,1.6);
-    side(blue,[151,100,186,127,309,127,357,105,354,56,325,37,201,37,158,54],35,9);
-    side(shell,[163,84,192,116,322,116,358,91,333,54,191,54],41,6);
-    for(let i=0;i<6;i++){
-      const x=193+i*23;
-      side(copper,[x,55,x+6,113,x+21,113,x+15,55],46,5);
-      side(plasma,[x+5,62,x+10,108,x+15,108,x+10,62],50,2);
+    side(copper,[38,64,76,108,94,108,72,82,104,82,50,35,67,66],35,3);
+    side(plasma,[48,68,78,103,84,103,65,79,94,79,60,47,75,69],37,1.3);
+    side(blue,[156,87,201,117,302,116,354,93,323,54,208,48],35,5);
+    for(let i=0;i<7;i++){
+      const x=184+i*21,rise=12*Math.sin(i*.52);
+      chase(fixed,copper,39,[[x,58-rise,.2],[x+11,74,5],[x+9,96,6],[x+18,115+rise,.3]],4);
+      chase(fixed,plasma,43,[[x+7,65-rise,.1],[x+12,76,1.9],[x+11,98,2],[x+16,110+rise,.2]],1.3);
     }
-    side(silver,[170,104,198,135,322,135,366,107,333,111,312,120,200,120],40,9);
-    side(silver,[177,60,208,31,322,31,367,61,337,55,310,44,209,44],40,9);
+    for(const sign of both){
+      const rail=(m,x,o,w)=>chase(fixed,m,x,[[148,86,.25],[208,85+sign*(33+o),w],
+        [261,85+sign*(42+o),w*.87],[320,85+sign*(32+o),w],[368,86,.2]],3.2);
+      rail(shell,40,0,8.5);rail(silver,43,1,5.5);rail(blue,46,2,2.4);
+    }
     band(shell,409,557,20);band(copper,412,433,29);band(copper,536,559,26);
     for(let j=0;j<7;j++){
       const a=431+j*15;
@@ -254,25 +278,32 @@ export function m4Ultimate(view,skin,assembly){
       const rail=pivot(sign>0?'m4-upper-rail':'m4-lower-rail',0,85);
       // Reflect the enclosure about the bore, leaving the discharge gap open.
       const jaw=(mat,profile,x,d)=>panel(rail,mat,profile.map((v,i)=>i%2?v*sign:v),x,d);
-      jaw(shell,[302,16,356,60,553,60,579,41,578,27,394,25,355,9],25,24);
-      jaw(silver,[305,20,356,62,462,62,476,52,535,52,551,63,580,43,571,36,366,40,349,23],38,5);
-      jaw(blue,[345,32,364,56,453,56,472,45,550,46,565,36,393,35],42,3);
-      jaw(plasma,[362,32,388,39,550,39,561,33,532,29,388,29],44,2);
-      jaw(copper,[537,51,553,64,580,44,580,29,563,29,561,44],42,5);
-      for(let i=0;i<4;i++){
-        const x=373+i*17;
-        jaw(shell,[x,41,x+7,55,x+14,55,x+7,41],45,2);
+      jaw(shell,[309,18,358,54,412,61,493,45,552,59,582,38,564,27,473,26,378,27,343,13],25,20);
+      const spar=(m,x,points,d)=>chase(rail,m,x,points.map(([a,h,w])=>[a,sign*h,w]),d);
+      spar(silver,36,[[312,23,.2],[365,57,7],[411,61,8],[482,49,6],[552,57,7],[578,37,.2]],4);
+      spar(blue,39,[[329,25,.3],[380,49,6],[437,47,7],[496,40,4],[571,36,.2]],4);
+      spar(plasma,41,[[351,25,.25],[387,33,2.7],[491,31,1.8],[540,33,3],[574,41,.1]],1.6);
+      spar(copper,42,[[490,40,.2],[532,49,3],[557,56,5],[581,38,.2]],3);
+      for(let i=0;i<5;i++){
+        const x=371+i*15;
+        jaw(shell,[x,42,x+6,53,x+12,53,x+6,42],43,2);
       }
-      for(const a of [359,461,545,572]){
-        disk(rail,shell,a,(a===572?40:46)*sign,46,4,3,8);
-        disk(rail,silver,a,(a===572?40:46)*sign,48,2,2,6);
+      for(const a of [361,459,550]){
+        const h=(a===459?40:44)*sign;
+        disk(rail,shell,a,h,43,6,3,16);
+        disk(rail,copper,a,h,45,4.5,2,16);
+        disk(rail,blue,a,h,46,2.7,2,6);
       }
       rail.finish();sliders.push({rail,sign});
     }
     shoe(shell,[76,1,144,1,158,-101,92,-113],18,4);
+    for(const s of both){
+      chase(mag,silver,21,[[116+s*35,0,.2],[116+s*31,-30,2],[116+s*30,-86,1.6],[116+s*19,-105,.13]],1.4);
+    }
     for(let i=0;i<3;i++){
       const y=-22-i*25,x=85+i*3;
-      shoe(i===0?copper:silver,[x,y,x+48,y+8,x+48,y-4,x+2,y-11],21,3);
+      chase(mag,i===0?copper:silver,21,[[x-3,y+4,.3],[x+18,y-6,4.5],[x+36,y+1,4],[x+52,y+8,.25]],2.7);
+      chase(mag,blue,22,[[x,y-4,.3],[x+16,y-13,2],[x+47,y,.35]],1.8);
     }
     shoe(plasma,[141,-6,146,-6,155,-94,150,-94],23,2);
     foot(blue,copper);

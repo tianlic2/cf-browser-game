@@ -250,6 +250,20 @@ class Inlay extends T.MeshStandardMaterial{
       #endif
       #ifdef TELESCOPE
         outgoingLight*=mix(1.,.58+.48*key+.53*lip,maskTube);
+        if(forgeRank>6.5&&lens>.001){
+          vec2 uvEye=(vMill.xy-vec2(0.,175.))/24.;
+          float radius=length(uvEye);
+          float crescent=exp(-13.*abs(radius-.87));
+          float facetBlue=pow(abs(sin(atan(uvEye.y,uvEye.x+.0001)*5.+radius*1.7)),5.);
+          vec2 drift=vec2(.14*sin(chronos*.78),.085*cos(chronos*.86));
+          vec2 flare=abs(uvEye-vec2(-.19,.22)-drift);
+          float star=.0013/(.00072+flare.x*flare.y+.037*dot(flare,flare));
+          float grainStar=atan(uvEye.x+.00001,uvEye.y)+.15*sin(chronos*.8);
+          float inner=exp(-21.*abs(radius-.48-.075*sin(grainStar*6.)))*(.14+.45*facetBlue);
+          vec3 glassEye=vec3(.001,.005,.046)+vec3(.018,.098,.68)*(1.35*crescent+.39*facetBlue+.19*(1.-uvEye.y))+inner*vec3(.05,.42,1.)
+            +star*vec3(.17,.67,1.);
+          outgoingLight=mix(outgoingLight,glassEye,lens);
+        }
       #endif
       #ifdef PRISM
         outgoingLight=mix(outgoingLight,glass*.96+inlayLight*.71,pane*.46*(1.-backing));
@@ -272,13 +286,16 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
     m.defines.PRISM=1;
     if(uniforms?.crystalFrame)m.defines.SCENE_GLASS=1;
   }
-  if(skin==='eclipse')m.defines.ORRERY=1;
+  if(skin==='eclipse'&&!(lv===7&&id==='ak'))m.defines.ORRERY=1;
   if(skin==='thunder')m.defines.STORM=1;
   if(id==='barrett')m.defines.TELESCOPE=1;
   if(id==='cfv_m4a1')m.defines.CARBINE=1;
   const series=skin==='imperial'&&id==='barrett'?'solar':skin;
-  const colors=grades[series]?.[lv-6]||palette[skin];
-  const centre=lv<6?null:id==='cfv_deagle'?[42,66,13]:id==='ak'?[81,76,25]:
+  const colors=lv===7&&id==='ak'?[0x536478,0x0c1727,0x8092a4,0xd6efff,0x095092,0x07deff]:
+    lv===7&&id==='barrett'?[0xd5e6f2,0x10244f,0xd18d32,0xffebbc,0x1451cc,0x379cff]:
+    lv===7&&id==='cfv_m4a1'&&skin==='imperial'?[0x27212a,0x38090f,0xb05d20,0xffdf80,0xc5100c,0xff2d08]:
+    grades[series]?.[lv-6]||palette[skin];
+  const centre=lv<6||lv===7&&(id==='ak'||id==='barrett'||id==='cfv_m4a1'&&skin==='imperial')?null:id==='cfv_deagle'?[42,66,13]:id==='ak'?[81,76,25]:
     id==='barrett'?[109,89,32]:id==='cfv_m4a1'?(lv===7?[67,76,29]:[60,78,24]):null;
   const u=m.print={setting:{value:new T.Vector3(...(centre||[0,0,-10]))},forgeRank:{value:lv},brushedAlloy:{value:satinMap()},stamp:{value:engraving(id,skin)},scaleYZ:{value:new T.Vector2(...proportions[id])},
     medallion:{value:new T.Vector3(...(orbit[id]||[0,0,1]))},chronos:{value:1.4},

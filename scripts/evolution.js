@@ -1,3 +1,4 @@
+import {legend} from './editions/legends.js';
 import {m4Ultimate,m4Forms} from './editions/m4_ultimate.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -270,6 +271,8 @@ function bodyKit(id,lv,fixed,shoe,swatches){
 }
 
 function build(view,id,skin,lv){
+  if(lv===7&&(id==='ak'||id==='barrett'||(id==='cfv_m4a1'&&skin==='imperial')))
+    return legend(view,id,skin,assembly);
   if(id==='cfv_m4a1'&&lv===7&&Object.hasOwn(m4Forms,skin))return m4Ultimate(view,skin,assembly);
   if(lv>=6)return crest(view,id,theme(id,skin),lv,assembly,fittings[id]);
   const [width,h,base,,,k]=fit[id];

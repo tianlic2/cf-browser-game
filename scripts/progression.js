@@ -1,10 +1,10 @@
 import {editionPacks} from './editions/catalog.js';
 
 export const weapons={
-  ak:{name:'AK-47',base:'classic',mags:[40,40,45,45,50,55,60],names:['原型','黑钢','赤焰','暗蚀'],paths:{eclipse:['永夜','深渊','永夜君主']}},
+  ak:{name:'AK-47',base:'classic',mags:[40,40,45,45,50,55,60],names:['原型','黑钢','赤焰','暗蚀'],paths:{eclipse:['永夜','深渊','霜牙']}},
   cfv_m4a1:{name:'M4A1',base:'stock',mags:[30,30,35,35,40,45,50],names:['原型','钛金','寒锋','脉冲'],paths:{
-    imperial:['帝冕','圣裁','神皇'],aurora:['极光','星河','创世'],thunder:['雷霆','天罚','宙斯']}},
-  barrett:{name:'巴雷特',base:'stock',mags:[15,15,16,16,18,18,20],names:['原型','重装','荒原','熔核'],paths:{imperial:['帝冕','日蚀','太阳神']}},
+    imperial:['帝冕','圣裁','烬麟'],aurora:['极光','星河','创世'],thunder:['雷霆','天罚','宙斯']}},
+  barrett:{name:'巴雷特',base:'stock',mags:[15,15,16,16,18,18,20],names:['原型','重装','荒原','熔核'],paths:{imperial:['帝冕','日蚀','星穹']}},
   cfv_deagle:{name:'沙漠之鹰',base:'stock',mags:[7,7,9,9,12,15,18],names:['原型','铬钢','赤铜','星火'],paths:{
     imperial:['帝冕','圣裁','神皇'],eclipse:['永夜','深渊','永夜君主'],aurora:['极光','星河','创世'],thunder:['雷霆','天罚','宙斯']}}
 };

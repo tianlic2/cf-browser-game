@@ -1,0 +1,212 @@
+import * as T from 'three';
+import {lustre} from './relief.js';
+
+// Local elevation atlas, in millimetres. Red is the ground of each cut,
+// green its burnished edge and blue its inlaid metal. Never project from
+// screen space: the same design stays on a moving magazine and both flanks.
+const maps=new Map();
+function die(id){
+  if(maps.has(id))return maps.get(id);
+  if(typeof document==='undefined')return null;
+  const c=document.createElement('canvas');c.width=2048;c.height=704;
+  const g=c.getContext('2d');
+  g.fillStyle='#000';g.fillRect(0,0,c.width,c.height);
+  g.setTransform(2,0,0,-2,600,432);g.lineJoin='round';g.lineCap='round';
+  function cut(d,w=.9,inlay=false){
+    const p=new Path2D(d);
+    g.strokeStyle='#402000';g.lineWidth=w+1.4;g.stroke(p);
+    g.save();g.translate(.12,-.33);g.strokeStyle='#00ce18';g.lineWidth=w+.62;g.stroke(p);g.restore();
+    g.strokeStyle=inlay?'#6200ff':'#ff0000';g.lineWidth=w;g.stroke(p);
+  }
+  function at(x,y,angle,scale,fn){
+    g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);fn();g.restore();
+  }
+  function scroll(){
+    cut('M-31 -6 Q-20 5 -6 4 C11 2 11 -10 2 -9 C-6 -8 -2 0 2 -3 M-22 -2 Q-12 9 2 8 Q13 6 24 14',1.25);
+    cut('M-28 -7 Q-13 -3 -7 1 Q-8 -4 -17 -7 Q-25 -9 -28 -7 M6 4 Q14 0 18 6 L30 10 Q22 2 13 1',.92,true);
+    cut('M-12 9 Q-2 15 12 11 M10 -6 Q15 -3 22 -3 Q29 -3 34 3',.74);
+  }
+  function cartouche(x,y,r,n){
+    at(x,y,0,r/12,()=>{
+      for(let i=0;i<n;i++){
+        g.rotate(Math.PI*2/n);
+        cut('M3 0 L8 1.6 L12 0 L8 -1.6 Z',.74,i%2===0);
+      }
+    });
+  }
+  if(id==='cfv_m4a1'){
+    cut('M-235 35 Q-202 65 -172 62 T-93 89 M-234 39 Q-202 69 -172 66 T-93 93',1.3);
+    at(-184,79,.12,1.15,scroll);at(-222,58,.55,.66,scroll);
+    for(const [x,y,a,s] of [[10,94,-.18,.87],[59,93,.06,.8],[124,98,-.06,.84],[107,40,.39,.92],[45,64,.11,.69],[32,147,0,.56],[99,146,0,.48]])at(x,y,a,s,scroll);
+    cut('M-23 87 Q23 65 75 77 Q131 94 162 86 M-22 85 Q24 63 75 75',.78,true);
+    for(let j=0;j<6;j++)at(198+j*27,80,-.54,.9,()=>{
+      cut('M-9 -22 Q6 -9 6 12 L1 19 L-1 5 Q2 -9 -9 -22 M-1 -9 L-1 5',1.15);
+      cut('M6 -9 Q11 1 8 10',.85,true);
+    });
+    for(let i=0;i<4;i++)at(111+i*3,-9-i*23,.29,.68,scroll);
+    for(const [x,y] of [[-14,90],[151,82],[112,44],[-201,61]])cartouche(x,y,11,12);
+  }else if(id==='ak'){
+    for(const [x,y,a] of [[-205,66,.22],[-40,78,.06],[40,84,.1],[129,89,-.11],[180,74,-.19],[246,88,.17],[312,82,-.04]]){
+      at(x,y,a,1,()=>{
+        for(let j=0;j<2;j++)at(-9*j,-10*j,-.03*j,.76,()=>{
+          cut('M-26 10 L-5 3 L6 3 L30 -7 L9 -5 L3 -1 L-6 -1 Z',1.25);
+          cut('M-16 9 L5 6 L30 -4 M-12 -1 L-7 -4 L4 -4',.76,true);
+        });
+      });
+    }
+    for(let i=0;i<3;i++)at(107+i*24,15,0,1,()=>{
+      cut('M0 10 Q0 -46 67 -105 M4 9 Q5 -44 72 -104',1.05);
+      for(let j=0;j<7;j++)at(1.18*j*j,-j*15,.147*j,1,()=>cut('M-6 0 L0 -6 L6 0',.95));
+    });
+    cartouche(246,86,12,8);cartouche(52,65,10,6);
+  }else{
+    for(const [x,y,r] of [[-81,176,16],[269,176,16],[83,88,24],[227,88,24],[152,-16,32],[-206,96,15]]){
+      at(x,y,0,r/24,()=>{
+        for(let i=0;i<16;i++){
+          g.rotate(Math.PI/8);
+          cut(i%4===3?'M1 0 L14 3 L26 0 L14 -3 Z':'M7 0 L17 1.7 L21 0 L17 -1.7 Z',.86,i%4===3);
+        }
+        for(const b of [14,21.5])cut('M'+b+' 0 A'+b+' '+b+' 0 1 1 '+(-b)+' 0 A'+b+' '+b+' 0 1 1 '+b+' 0',.73);
+      });
+    }
+    for(let i=0;i<8;i++)at(325+39*i,92,0,1,()=>cut('M-22 2 L0 22 L22 2 M-22 -2 L0 -22 L22 -2',1,true));
+    for(const a of [-209,-47,123,270])at(a,88,0,1,()=>{
+      cut('M-54 13 L-33 13 L-19 4 L6 4 L21 14 L55 14 M-53 9 L-34 9 L-19 0 L7 0 L22 10 L58 10',.97);
+      cut('M-48 -7 L-21 -9 L-3 -3 L18 -7 L38 -5',1,true);
+    });
+  }
+  const map=new T.CanvasTexture(c);map.name='intaglio-'+id;map.anisotropy=4;
+  maps.set(id,map);return map;
+}
+
+const metalwork=`
+  vec2 engravingUV=vec2(300.-vChase.z,136.+vChase.y)/vec2(1024.,352.);
+  vec3 etch=texture2D(dieMap,engravingUV).rgb;
+  vec3 facing=abs(cross(dFdx(vChase),dFdy(vChase)));
+  float sideCut=smoothstep(.21,.86,facing.x/max(length(facing),.000001));
+  float nearCut=1.-smoothstep(1.25,4.,length(fwidth(vChase)));
+  etch*=sideCut*nearCut;
+  #ifdef FROST_VEIN
+    etch*=.67*smoothstep(19.,24.,abs(vChase.x)+max(0.,40.-vChase.y));
+  #endif
+  #ifdef SKY_DIAL
+    etch*=mix(.76,.57,step(140.,vChase.y));
+  #endif
+  float cavity=etch.r-.35*etch.g;
+  vec2 slopeCut=vec2(dFdx(cavity),dFdy(cavity));
+  normal=normalize(normal+vec3(slopeCut*.38,0.));
+`;
+
+// A short discharge travels along the inlay. A second history slot lets
+// successive shots overlap without resetting the previous wave at the muzzle.
+const finish=`
+  float station=-vChase.z;
+  float h=vChase.y;
+  float clockwork=carveClock.x;
+  float pathMm=station+min(h-47.,0.)*.81;
+  float wrapBand=0.;
+  #ifdef SKY_DIAL
+    float theta=atan(vChase.x,h-175.+.0001);
+    float within=step(141.,h)*step(-115.,station)*step(station,318.);
+    float tick=abs(fract(theta*15.279+.5)-.5);
+    float windowMm=min(abs(station+82.),abs(station-264.));
+    float knurl=1.-smoothstep(.1,.14+min(.31,fwidth(tick)),tick);
+    wrapBand=within*knurl*(1.-smoothstep(9.,10.,windowMm))*smoothstep(18.,21.,abs(h-175.));
+    pathMm=within>.5?(station+116.)*.77:floor((station+7.)/39.)*39.;
+    vec3 spill=vec3(.02,.26,1.);
+    float focus=exp(-abs(h-92.)*.081)*smoothstep(260.,324.,station)+.41*within;
+    float speed=2150.;
+  #elif defined(FROST_VEIN)
+    vec3 spill=vec3(.002,.55,1.);
+    float focus=exp(-length((vec2(station,h)-vec2(300.,94.))*vec2(.033,.105)))+
+      .31*exp(-abs(h-72.-8.*cos(station*.034))*.16);
+    float speed=1630.;
+  #else
+    vec3 spill=vec3(1.,.047,.002);
+    float focus=exp(-length((vec2(station,h)-vec2(112.,83.))*vec2(.029,.11)))+
+      .66*exp(-abs(h-76.)*.116)*smoothstep(146.,190.,station)*step(station,358.);
+    float speed=1420.;
+  #endif
+  vec2 front=carveClock.yz*speed-84.;
+  vec2 widthMm=vec2(64.)+max(front,vec2(0.))*.042;
+  vec2 offset=(vec2(pathMm)-front)/widthMm;
+  vec2 rays=exp(-offset*offset)*step(vec2(0.),carveClock.yz);
+  float wave=max(rays.x,rays.y);
+  float breath=pow(.5+.5*cos(pathMm*.026-clockwork*2.65+h*.015),4.);
+  float amount=carveClock.w;
+  float flow=amount*(.29*breath+wave*1.65);
+  #ifdef INLAY_HALO
+    vec2 chip=2.*vChipUV-1.;
+    float g=dot(chip,chip);
+    float profile=max(0.,exp(-3.8*g)-.024)+.69*exp(-24.*g);
+    outgoingLight=spill;
+    diffuseColor.a=profile*amount*(.23+.19*breath+.65*wave);
+  #elif defined(LIVE_WIRE)
+    float hotEdge=pow(max(0.,dot(eyeDir,normal)),3.);
+    outgoingLight=outgoingLight*.48+diffuse*(.53+flow*1.67)+
+      mix(spill,vec3(1.),.46)*hotEdge*(.12+flow*.78)+spill*wave*amount*.49;
+  #else
+    vec3 cutMetal=mix(diffuse,edgeAlloy,.52);
+    outgoingLight*=1.-.74*etch.r-.34*wrapBand;
+    outgoingLight+=cutMetal*(.49*etch.g+.39*etch.b)*(.56+lip+windowLight);
+    outgoingLight+=spill*focus*(.122+flow*.94)*(.62+fres+.34*windowLight);
+    outgoingLight+=spill*flow*.096*etch.b;
+  #endif
+`;
+// Add the halo only around luminous inserts. A pair of outward-facing
+// planes shares the skin's local axes, depth test and animation clock.
+export function enamelGlow(dst,id){
+  const mat=lustre(0xffffff);
+  mat.transparent=true;mat.depthWrite=false;mat.blending=T.AdditiveBlending;
+  mat.toneMapped=false;mat.defines.INLAY_HALO=1;
+  const place=(x,a,y,w,h,roll=0)=>{
+    for(const s of [-1,1]){
+      const geo=new T.PlaneGeometry(w,h);
+      geo.rotateZ(s*roll);geo.rotateY(s*Math.PI/2);
+      dst.add(geo,mat,s*x,y,-a);
+    }
+  };
+  if(id==='ak'){
+    place(42,299,95,85,34,-.18);place(40,268,67,63,21,.04);
+    place(34,94,74,107,31,.14);place(26,473,61,148,15);
+  }else if(id==='barrett'){
+    for(let i=0;i<8;i++)place(42,325+i*39,92,64,52);
+    place(35,-81,175,48,46);place(43,271,88,85,43);
+  }else{
+    place(35,109,83,109,38,.11);place(39,181,83,51,46);
+    for(let i=0;i<6;i++)place(41,197+i*27,75,47,28,.76);
+  }
+  return mat;
+}
+export function chaseFinish(id,materials,light,hot,view){
+  const clock=new T.Vector4(0,-1,-1,0),map=die(id);
+  const edge=new T.Color(id==='ak'?0x9ee1ff:0xffbf60);
+  for(const mat of materials){
+    const base=mat.onBeforeCompile;
+    if(mat===light||mat===hot)mat.defines.LIVE_WIRE=1;
+    if(id==='ak')mat.defines.FROST_VEIN=1;
+    if(id==='barrett')mat.defines.SKY_DIAL=1;
+    mat.customProgramCacheKey=()=> 'intaglio-3';
+    mat.onBeforeCompile=s=>{
+      base.call(mat,s);
+      if(mat.defines.INLAY_HALO){
+        s.vertexShader='varying vec2 vChipUV;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvChipUV=uv;');
+        s.fragmentShader='varying vec2 vChipUV;\n'+s.fragmentShader;
+      }
+      s.uniforms.carveClock={value:clock};s.uniforms.dieMap={value:map};s.uniforms.edgeAlloy={value:edge};
+      s.fragmentShader='uniform vec4 carveClock; uniform sampler2D dieMap; uniform vec3 edgeAlloy;\n'+s.fragmentShader
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n'+metalwork)
+        .replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>');
+    };
+  }
+  let last=-10,prior=-10,previous=-10,elapsed=Infinity;
+  return (t,stage,fx)=>{
+    const firing=/^(fire|shoot)/.test(view.clip);
+    if(t<previous||t-previous>.55||!fx||view.clip==='select'||view.clip==='reload')last=prior=-10;
+    if(firing&&fx&&view.seconds<elapsed){
+      prior=last;last=t-view.seconds;
+    }
+    previous=t;elapsed=firing?view.seconds:Infinity;
+    clock.set(fx?t:0,t-last<.68?t-last:-1,t-prior<.68?t-prior:-1,fx*(.55+.036*stage));
+  };
+}

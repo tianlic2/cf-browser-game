@@ -71,6 +71,28 @@ for(const [id,series] of Object.entries(paths)){
         });
       }
     }
+    if(rank===7&&(id==='ak'||id==='barrett'||(id==='cfv_m4a1'&&skin==='imperial'))){
+      const wire=active.children.find(mesh=>mesh.material?.defines?.LIVE_WIRE);
+      const glow=active.children.find(mesh=>mesh.material?.defines?.INLAY_HALO);
+      assert.ok(wire&&glow&&glow.material.transparent&&!glow.material.depthWrite);
+      const uniformsOf=mesh=>{
+        const shader={uniforms:{},vertexShader:T.ShaderLib.standard.vertexShader,
+          fragmentShader:T.ShaderLib.standard.fragmentShader};
+        mesh.material.onBeforeCompile(shader);
+        return shader.uniforms;
+      };
+      const clock=uniformsOf(wire).carveClock.value;
+      assert.equal(uniformsOf(glow).carveClock.value,clock);
+      view.clip='fire';view.seconds=.02;apply(skin,rank,1.28,0,2);
+      assert.ok(Math.abs(clock.y-.02)<1e-6&&clock.z<0&&clock.w>0);
+      view.seconds=.10;apply(skin,rank,1.36,0,2);
+      view.seconds=.01;apply(skin,rank,1.39,0,2);
+      assert.ok(Math.abs(clock.y-.01)<1e-6&&Math.abs(clock.z-.13)<1e-6);
+      view.clip='reload';apply(skin,rank,1.42,0,2);
+      assert.ok(clock.y<0&&clock.z<0);
+      view.clip='idle';apply(skin,rank,1.46,0,0);
+      assert.equal(clock.w,0);
+    }
     apply(skin,5,2,0,0);
     assert.ok(!active.visible&&!badge.visible);
     apply(skin,rank,3,0,0);

@@ -113,7 +113,11 @@ try{
  await shot('settlement');
  await p.click('#goLobbyBtn');await p.click('#openForge');
  await p.click('[data-tab-v=book]');await p.click('[data-gun=cfv_m4a1]');
- await p.click('[data-card="cfv_m4a1.thunder.6"]');await p.click('#vaAwake');
+ await p.click('[data-card="cfv_m4a1.thunder.6"]');
+ const stars=p.locator('.va-inspect > p');
+ assert.equal(await stars.textContent(),'☆☆☆☆☆');
+ await p.click('#vaAwake');
+ assert.equal(await stars.textContent(),'★☆☆☆☆');
  assert.equal((await read()).owned['cfv_m4a1.thunder.6'].star,1);
  await shot('awake');
  await p.click('#vaSettings');
@@ -126,7 +130,10 @@ try{
  assert.equal(Object.keys((await read()).owned).length,34);
  assert.equal((await read()).free,300);
  await p.click('[data-tab-v=book]');await p.click('[data-gun=cfv_deagle]');
- await p.click('[data-card="cfv_deagle.thunder.6"]');await p.click('#fwEquip');
+ await p.click('[data-card="cfv_deagle.thunder.6"]');
+ assert.equal(await stars.textContent(),'★★★★★');
+ assert.ok(await p.locator('#vaAwake').isDisabled());
+ await p.click('#fwEquip');
  await p.click('#fwClose');await p.click('#startBtn');
  await p.waitForFunction(()=>__tactical.gameMenuState().state==='playing');
  await pause(1000);

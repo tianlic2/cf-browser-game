@@ -278,7 +278,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo}){
     const e=entry(c),lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
     const ok=e&&lv<=form(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
     main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
-      <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5):'未收录　/　外观预览'}</p>
+      <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5-star):'未收录　/　外观预览'}</p>
       ${max?`<button id="vaForm">${final?'查看初始形态':'预览终极形态'}　↻</button><h4>${info}</h4>`:''}
       <small>拖动旋转　·　滚轮缩放</small></section>
       <section id="fwInfo"><small>AWAKENING　 /　${pad(star)}</small><h2>武器觉醒</h2>

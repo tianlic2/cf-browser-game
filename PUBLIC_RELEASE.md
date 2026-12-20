@@ -4,13 +4,11 @@
 
 根据项目用户提供的城镇文件重建。沿用项目每单位 0.03048 米的比例、通道轮廓、高差、出生位置、碰撞体与九块安放区。建筑细部、材质与环境遮蔽重新制作。公开包包含派生的空间数据和遮蔽场，不包含原始 BSP、原三角形缓存、贴图、旧光照或导入器。不代表已取得原地图的再分发授权。
 
-运行 `node tools/test_demolition_browser.mjs` 检查两张爆破地图的开局、换图、路线与安放操作。重建数据用 `python3 tools/build_old_quarter.py <项目转换目录> <用户提供的地图文件>`，依赖 NumPy、Shapely 2 和 embreex。
+运行 `node tools/test_demolition_browser.mjs` 检查黑色城镇的开局、换图、路线与安放操作。重建数据用 `python3 tools/build_old_quarter.py <项目转换目录> <用户提供的地图文件>`，依赖 NumPy、Shapely 2 和 embreex。
 
-## 赤沙港
+墙面、街道、木箱与门窗采用 Rob Tuytel 在 Poly Haven 发布的 [CC0 材质](https://polyhaven.com/license)，包括 [Rough Wood](https://polyhaven.com/a/rough_wood)、[Wood Planks Dirt](https://polyhaven.com/a/wood_planks_dirt)、[Rough Plaster Brick 04](https://polyhaven.com/a/rough_plaster_brick_04)、[Red Bricks 04](https://polyhaven.com/a/red_bricks_04)、[Cobblestone Floor 08](https://polyhaven.com/a/cobblestone_floor_08)。使用压缩的颜色、法线与粗糙度贴图。海报截自新版 A 区。
 
-原创的 68 × 64 米港城战场，西侧仓院、中央钟楼和东侧廊街连接两处目标。公开版沿用背包装备，爆破模式关闭技能和空投。海报以及灰泥、石砖、木材和地面纹理由图像生成工具绘制，建筑和场景由程序建模。复用运输船的静态射线索引、天空环境和公开版合批工具。
-
-运行 `node tools/test_demolition_browser.mjs` 检查回合状态、目标交互、阵亡观战、电脑拾取安装、换边、结算与两张地图切换。
+调整建筑或货箱细节后，运行 `python3 tools/bake_quarter.py` 重新生成接触遮蔽贴图，需 Node.js 24、NumPy、mapbox-earcut 和 embreex。运行 `node tools/test_squad_minimap_browser.mjs` 检查单人开局、队友阵亡、装置掉落与拾取、换边和两图小地图。
 
 ## 霜林遗宫
 

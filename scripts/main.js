@@ -447,11 +447,10 @@ scene.add(sun);
 let gameReady = false;
 let mapData = null;
 let MAP_ID = 'ruins';
-const bombMode=()=>MAP_ID!=='ruins';
-const quarterMeta={name:'黑色城镇',poster:'./assets/ui/field/quarter-dawn.jpg'};
+const bombMode=()=>MAP_ID==='quarter';
+const quarterMeta={name:'黑色城镇',poster:'./assets/ui/field/quarter-dawn.jpg?v=quarter-2'};
 const maps=new Map();
 const palaceMeta={ name: '霜林遗宫', poster: './assets/map-posters/ruins.jpg?v=palace-1' };
-const portMeta={name:'赤沙港',poster:'./assets/ui/field/port-dawn.webp'};
 let MAP_META=palaceMeta;
 let cachedMap = null;
 let pendingMapStart = false;
@@ -514,9 +513,6 @@ async function ensureMapLoaded(onProgress) {
     if(MAP_ID==='quarter'){
       const {buildQuarter}=await import('./old_quarter.js');
       cachedMap=await buildQuarter(scene,f=>onProgress(.12+f*.83));
-    }else if(bombMode()){
-      const {buildPort}=await import('./port_map.js');
-      cachedMap=await buildPort(scene,f=>onProgress(.12+f*.83));
     }else{
     const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
     onProgress(.12);
@@ -2689,7 +2685,10 @@ function updateMinimap(dt) {
   mmView.time = time;
   mmView.colliders = colliders;
   mmView.smokeBlocks = smokeBlocks;
-  mmFeedEnemies();
+  mmView.dead=dead;
+  mmView.squad=bombMode()?bomb.snapshot():null;
+  if(dead)mmView.enemies.length=0;
+  else mmFeedEnemies();
   minimap.update(dt, mmView);
 }
 
@@ -3418,10 +3417,25 @@ function enemyWeaponName(e) {
 // 只是现在唯一的触发点是 `__tactical.setSkin` 这类程序化改动。删掉它会让那条不变式重新变成
 // 「靠调用方自觉」（见文件上方 skins 一节的说明）。
 let palaceOpponents=8;
+const squadKey='undertow.demolition.allies';
+function syncSquad(){
+  const n=bomb.allies.length;
+  document.getElementById('allyCount').value=String(n);
+  document.getElementById('squadSize').textContent=(n+1)+' 对 '+enemyTarget;
+  document.getElementById('allyMinus').disabled=n===0||state!=='menu';
+  document.getElementById('allyPlus').disabled=n===4||state!=='menu';
+}
+function changeSquad(delta){
+  if(!bombMode()||state!=='menu'||mapLoading)return;
+  bomb.setAllies(bomb.allies.length+delta);
+  try{localStorage.setItem(squadKey,String(bomb.allies.length))}catch{}
+  sfx.ui('click');syncSquad();lobby?.refresh();
+}
 function selectBattle(id){
+  if(id!=='quarter'&&id!=='ruins')return;
   if(state!=='menu'||mapLoading||MAP_ID===id)return;
   if(!bombMode())palaceOpponents=enemyTarget;
-  MAP_ID=id;MAP_META=id==='quarter'?quarterMeta:bombMode()?portMeta:palaceMeta;
+  MAP_ID=id;MAP_META=id==='quarter'?quarterMeta:palaceMeta;
   cachedMap=maps.get(MAP_ID)||null;
   enemyTarget=bombMode()?5:palaceOpponents;
   sfx.ui('switch');updateMatchUi();buildMenuMatch();lobby?.refresh();
@@ -3465,9 +3479,10 @@ function updateMatchUi() {
   const modeLabel = bombMode()?'爆破模式':'团队竞技';
   menu.dataset.battle=MAP_ID;
   document.querySelectorAll('[data-battle]:is(button)').forEach(b=>b.setAttribute('aria-pressed',String(MAP_ID===b.dataset.battle)));
-  document.getElementById('opsCallsign').textContent=MAP_ID==='quarter'?'BLACK TOWN':bombMode()?'EMBER PORT':'FROSTFALL PALACE';
+  document.getElementById('opsCallsign').textContent=MAP_ID==='quarter'?'BLACK TOWN':'FROSTFALL PALACE';
   document.getElementById('battleCode').textContent=bombMode()?'BOMB DEFUSAL':'TEAM DEATHMATCH';
-  document.getElementById('portFormat').hidden=!bombMode();
+  document.getElementById('squadFormat').hidden=!bombMode();
+  if(bombMode())syncSquad();
   document.getElementById('lobbyGoal').innerHTML=bombMode()?'先赢 4 回合':'<b id="lobbyLimit">40</b> 杀';
   document.getElementById('lobbyTime').textContent=bombMode()?'01:45':'10:00';
   document.querySelector('.sb-target').firstChild.textContent=bombMode()?'目标回合 ':'目标击杀 ';
@@ -3475,7 +3490,7 @@ function updateMatchUi() {
   locationArt.src=posterUrl;locationArt.alt=name;
   mapLoadScreen.setAttribute('aria-label',name+'加载中');
   document.querySelector('.ops-tactics p').innerHTML=bombMode()?
-    '进攻方在 A / B 区长按 E 安装，防守方长按 E 拆除。<br>每回合一条命，靠近掉落装置自动拾取。':
+    '长按 E 安装或拆除装置，第 4 回合换边。<br>队友设为 0 可单人挑战 5 名对手。':
     '穿过庭院时，留意两侧的回廊。<br>沿西侧钟楼的石阶下行，可进入地宫。';
   if (chip) chip.textContent = name + ' · ' + modeLabel;
   const poster = document.getElementById('lobbyMapPoster');
@@ -3561,7 +3576,7 @@ function activateMap(selected) {
   enemyManager.navigation = mapData.navigation || null;
   if (minimap) {
     minimap.setSourceOverview(mapData.radarOverview || null);
-    minimap.setLayout(mapData.topdown, bounds);
+    minimap.setLayout(mapData.topdown, bounds, mapData.navigation, mapData.sites, MAP_ID);
   }
   updateMatchUi();
   if (lobby) lobby.refresh();
@@ -3677,7 +3692,7 @@ function lobbyData() {
       }),
       players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" },...(bombMode()?bomb.allies.map(a=>({name:a.name,role:"队友",status:"准备"})):[])],
     },
-    ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · 5 对 5 · 长按 E 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
+    ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · "+(bomb.allies.length+1)+" 对 "+enemyTarget+" · 长按 E 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
     arsenal: lobbyArsenalRows(),
     storage: lobbyStorageRows(),
@@ -4853,6 +4868,7 @@ function squadShot(a,b,actors){
     if(Math.abs(delta.y)<.92&&Math.hypot(delta.x,delta.z)<.39)return;
   }
   if(!a.onShot())return;
+  a.combatAt=time;
   a.recoil();
   const muzzle=a.muzzleWorld(_mz),from=grenadeExposure(origin,muzzle)?muzzle:origin;
   sfx.enemyShoot(from.x,from.y,from.z,a.gunId,a.gunSkin);
@@ -5411,7 +5427,7 @@ function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
   state = "menu";
   if(bombMode())bomb.clear();
-  document.body.classList.remove("port-match");
+  document.body.classList.remove("bomb-match");
   resetSupply();
   mapData?.siteEvents?.reset();
   updateMatchUi();
@@ -5758,7 +5774,7 @@ function gameStart(nextRound=false) {
     clearBackpackInput();cancelGrenade();cancelMelee();
     player.onGround=true;player.jumpBuf=0;
   }
-  document.body.classList.toggle('port-match',bombMode());
+  document.body.classList.toggle('bomb-match',bombMode());
   mapData?.siteEvents?.reset(true);
   cancelAllSkillPreviews();
   if (!mapData) throw new Error('地图尚未加载，无法开始对局');
@@ -5875,7 +5891,7 @@ function gameStart(nextRound=false) {
   enemyManager.wave = 0;
   enemyManager.resetNamePool();
   if(!nextRound)initRoster();
-  if(bombMode()){bomb.deploy(roster);timeLeft=bomb.time;rememberPlayerSpawn(0)}
+  if(bombMode()){bomb.deploy(roster);timeLeft=bomb.time;rememberPlayerSpawn(0);updateMinimap(0)}
   refreshEnemyCountUi();
   showScoreboard(false);
   document.getElementById("gameover").classList.add("hidden");
@@ -6984,12 +7000,6 @@ function update(dt, rawDt) {
   // 切枪时间线。放在 `state !== "playing"` 的 return **之前**：结算/菜单画面上也要能走完
   // （否则中途结束的一局会把枪永远钉在半收起的位置）。暂停（pause 只停 RAF）期间它自然冻住。
   updateSwitch(dt);
-  // 小地图。放在 `state !== "playing"` 的 return **之前**：结算画面上它也照常刷新，
-  // 且 `pause()` 期间自然冻住并保留最后一帧（便于 CDP 截图）。
-  // 全部 DOM/2D-canvas，**零 WebGL 调用** —— 不进 renderer.info，
-  // `renderStats().callsPerFrame` 不应因它变化。
-  updateMinimap(dt);
-
   if (state !== "playing") return;
 
   if(bombMode()){
@@ -6997,12 +7007,14 @@ function update(dt, rawDt) {
       !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.Space&&!fireEnabled&&!knifeHeavyHeld&&
       !WEAPON_STATE.reloading&&!switchBlocking()&&!grenadeAction&&player.onGround;
     const step=bomb.tick(dt,canUse,enemyManager.frozen);
+    updateMinimap(dt);
     timeLeft=bomb.time;updateTimerHud();updateScoreHud();
     if(step==='next'){gameStart(true);return}
     if(step==='win'||step==='lose'){endTDM(step);return}
     if(step==='wait')return;
     discharge.step(dt);
   }else{
+  updateMinimap(dt);
   // 回合计时：时间到按比分判胜负
   timeLeft -= dt;
   if (timeLeft <= 0) {
@@ -7339,6 +7351,9 @@ async function init() {
   // 敌人数量步进器（菜单里没有指针锁定，这是**唯一**能点选的地方）。
   // 直接改 enemyTarget —— 菜单与对局共用一个数据源，所以对局里 +/- 的结果
   // 回到菜单也看得到，反之亦然。
+  try{bomb.setAllies(Number(localStorage.getItem(squadKey)??4))}catch{}
+  document.getElementById('allyMinus').onclick=()=>changeSquad(-1);
+  document.getElementById('allyPlus').onclick=()=>changeSquad(1);
   const minus = document.getElementById("enemyMinus");
   const plus = document.getElementById("enemyPlus");
   if (minus) minus.onclick = () => { sfx.ui("click"); setEnemyTarget(enemyTarget - 1); buildMenuMatch(); };
@@ -7507,7 +7522,7 @@ async function init() {
       demolitionState:()=>bombMode()?bomb.result():null,
       demolitionActors:()=>bombMode()?{blue:friends.enemies,red:enemyManager.enemies,sites:mapData.sites,nav:mapData.navigation}:null,
       mapState: () => ({ id: MAP_ID, name: MAP_META.name, mode: bombMode()?'demolition':'tdm',
-        available: ["ruins","quarter","port"], loaded: [...maps.keys()], bounds: { ...bounds },
+        available: ["ruins","quarter"], loaded: [...maps.keys()], bounds: { ...bounds },
         colliders: colliders.length, obstacles: obstacleFlat.length,
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),

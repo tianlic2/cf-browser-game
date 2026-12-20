@@ -13,13 +13,11 @@ assert.match(main,/const PUBLIC_DEPLOY = true;/);
 assert.match(main,/const PRIMARY_IDS = PUBLIC_DEPLOY\s*\? \["ak", "cfv_m4a1", "barrett"\]/);
 const release=JSON.parse(source('public-release.json'));
 assert.equal(release.edition,'field-studio');
-assert.deepEqual(release.retainedMaps,['ruins','quarter','port']);
+assert.deepEqual(release.retainedMaps,['ruins','quarter']);
 assert.deepEqual(release.modes,['tdm','demolition']);
 assert.match(main,/let MAP_ID\s*=\s*['"]ruins['"]/);
-assert.match(main,/await import\('\.\/port_map\.js'\)/);
 assert.match(main,/await import\('\.\/old_quarter\.js'\)/);
 assert.ok(!source('tools/field_files.txt').split('\n').some(p=>/\.bsp$|assets\/classic\/blacktown\//i.test(p)));
-assert.match(main,/buildPort\(scene/);
 assert.match(main,/buildRuinsMap\(/);
 assert.doesNotMatch(source('index.html'),/\bid\s*=\s*['"](?:modeSelect|mapSelect|opsInvite)['"]/);
 assert.doesNotMatch(main,/['"]\.\/(?:classic_map|blacktown_map|lingyin_map|zone13_map|bio_mode|browse_camera|browse_character|multiplayer)\.js/);
@@ -66,4 +64,4 @@ visit();
 for(const mod of ['field_gloves','field_hands','original_armory','original_grain','original_forging','sentinel_uniform','enemy_model','fox_soldier','npc_gait','original_audio_bank']){
   assert.doesNotMatch(source('scripts/'+mod+'.js'),/\b(?:FBXLoader|GLTFLoader|TextureLoader|AudioLoader|fetch)\s*\(|assets\/(?:local|classic|bio)\//,mod);
 }
-console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Palace team deathmatch, Black Town and Port demolition.');
+console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Palace team deathmatch, Black Town demolition.');

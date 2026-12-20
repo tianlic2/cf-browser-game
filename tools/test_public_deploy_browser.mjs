@@ -70,7 +70,7 @@ try{
    name:document.getElementById('combatName').textContent,
    hp:document.getElementById('hpFill').getAttribute('aria-valuenow'),
    pips:document.querySelectorAll('#magPips i:not(.off)').length,
- })),{mapVisible:false,hints:0,crests:2,name:'试装员',
+ })),{mapVisible:true,hints:0,crests:2,name:'试装员',
       hp:await p.locator('#hpVal').textContent(),pips:Number(await p.locator('#ammoMag').textContent())});
  assert.ok(loaded.has('assets/ui/field/index-digits.woff'));
  assert(!fonts.some(x=>x[1]==='error'));

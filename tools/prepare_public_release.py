@@ -28,7 +28,7 @@ def summary(paths):
     sizes = [((ROOT/p).stat().st_size,p) for p in paths]
     return {'files':len(sizes),'bytes':sum(n for n,_ in sizes),'largest':sorted(sizes,reverse=True)[:12],
             'base':BASE,'edition':'field-studio','excludes':['public-release.json'],
-            'title':'暗潮行动 · UNDERTOW','retainedMaps':['ruins','quarter','port'],'modes':['tdm','demolition']}
+            'title':'暗潮行动 · UNDERTOW','retainedMaps':['ruins','quarter'],'modes':['tdm','demolition']}
 
 if __name__ == '__main__':
     cli=argparse.ArgumentParser(description=__doc__)

@@ -24,6 +24,7 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
     if(!materials[id])throw Error('Unknown mill surface '+id);
     if(!batches.has(id))batches.set(id,bucket());
     const dest=batches.get(id), factor=1/(metres[id]||2.34);
+    const initial=dest.pos.length;
     const src=g.attributes.position, normals=g.attributes.normal,idx=g.index;
     const count=idx?idx.count:src.count;
     blackWhite.set(tint);nm.getNormalMatrix(transform);
@@ -32,7 +33,8 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
       if(normals)n.fromBufferAttribute(normals,index).applyNormalMatrix(nm);
       dest.normal.push(n.x,n.y,n.z);
       dest.color.push(blackWhite.r,blackWhite.g,blackWhite.b);
-      if(face===1)dest.uv.push(point.x*factor,-point.z*factor);
+      if(g.userData.localUV)dest.uv.push(g.attributes.uv.getX(index),g.attributes.uv.getY(index));
+      else if(face===1)dest.uv.push(point.x*factor,-point.z*factor);
       else dest.uv.push((face===2?point.x:-point.z)*factor,point.y*factor);
     }
     for(let i=0;i<count;i+=3){
@@ -46,6 +48,7 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
       const face=Math.abs(n.y)>.68?1:Math.abs(n.z)>Math.abs(n.x)?2:0;
       emit(a,x,face);emit(b,y,face);emit(c,z,face);
     }
+    return dest.pos.length-initial;
   }
   function box(x,y,z,w,h,d,mat,yaw=0) {
     q.setFromAxisAngle(axisY,yaw);
@@ -93,9 +96,11 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
   const tri=new T.BufferGeometry(),coord=new T.BufferAttribute(new Float32Array(9),3);
   tri.setAttribute('position',coord);
   function face(points,mat){
+    let written=0;
     for(let i=1;i<points.length-1;i++){
-      coord.setXYZ(0,...points[0]);coord.setXYZ(1,...points[i]);coord.setXYZ(2,...points[i+1]);add(tri,mat);
+      coord.setXYZ(0,...points[0]);coord.setXYZ(1,...points[i]);coord.setXYZ(2,...points[i+1]);written+=add(tri,mat);
     }
+    return written;
   }
   function sign(x,y,z,w,h,text,yaw=0,fg='#e3d5b6',bg=null){signs.push({x,y,z,w,h,text,yaw,fg,bg});}
   function flush(zone,physical=true,prepareGeometry){
@@ -107,7 +112,7 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
         if(!attr.array.every(Number.isFinite))throw Error(zone+'/'+key+' non-finite '+k);
         geo.setAttribute(k,attr);
       }
-      prepareGeometry?.(geo);
+      prepareGeometry?.(geo,key);
       geo.computeBoundingSphere();
       const mesh=new T.Mesh(geo,materials[key]);
       mesh.name=zone+'-'+key;

@@ -31,7 +31,7 @@
 .h-heading { margin-left:0; color:#f1e8d7; background:#172025df; padding:3px 5px; top:4px; }
 .h-heading::after { content:"°"; color:var(--signal); }
 #hud .h-tape { left:50%; }
-#hud #hudSession,#hud > #hudUtility,#hud #minimap,#hud .streak,#hud .sk-timer { display:none; }
+#hud #hudSession,#hud > #hudUtility,#hud .streak,#hud .sk-timer { display:none; }
 #hud.dead-state :is(.h-ammo,.h-health) { visibility:hidden; }
 #hud .killfeed { right:var(--gr); top:calc(105px + var(--sat)); flex-direction:column-reverse; max-width:46vw; }
 #hud .kf-row { max-width:100%; box-sizing:border-box; gap:8px; border:0; border-right:2px solid #8fcaf2;
@@ -88,3 +88,14 @@ body:has(#scoreboard:not(.hidden)) .fx-layer .hitmark { visibility:hidden; }
   100% {opacity:0;transform:translate(-50%,-9%)}
 }
 @media (prefers-reduced-motion:reduce) {#hud .killicon.show {animation:killIconFade .6s linear forwards}}
+/* North-up map, aligned with the top readouts and clear of the reticle. */
+#hud #minimap{display:block;--mm-w:clamp(140px,min(17vw,24vh),254px);--mm-h:var(--mm-w);
+  top:calc(var(--sat) + 2.4vh);left:var(--gl);width:var(--mm-w);height:var(--mm-h);
+  background:linear-gradient(145deg,#071119d6,#0c1621ab);border:1px solid #c1e5eb59;
+  box-shadow:0 6px 15px #0003,inset 0 0 15px #07142270;pointer-events:none}
+#hud #minimap::after{content:none}
+#mmStatus:not([hidden]){display:block;position:absolute;top:100%;width:100%;text-align:center;
+  font:600 clamp(10px,.82vw,15px)/1.95 system-ui;color:#ffe1a2;letter-spacing:.06em;background:#101920cb;border-top:1px solid #edb56193}
+#mmStatus[data-kind=planted]{color:#ffb3a1;border-color:#ff7966}
+@media(max-width:850px),(max-height:560px){#hud #minimap{--mm-w:clamp(94px,min(18vw,24vh),142px);top:calc(var(--sat) + 55px);left:12px}}
+@media(max-width:520px){#hud #minimap{top:calc(var(--sat) + 99px);--mm-w:94px}}

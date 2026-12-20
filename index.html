@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫团队竞技，黑色城镇与赤沙港 5 对 5 爆破模式。" />
+    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫团队竞技，黑色城镇爆破模式，可选 0 至 4 名队友。" />
     <meta name="application-name" content="暗潮行动" />
     <title>暗潮行动 · UNDERTOW</title>
     <link rel="icon" type="image/svg+xml" href="./assets/ui/field/ops-mark.svg" />
@@ -11,7 +11,7 @@
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
     <link rel="stylesheet" href="./styles/game.css?v=undertow-e9e907971e89" />
-    <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-e3e3959479ef" />
+    <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-9ef758da29e5" />
     <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
     <link rel="stylesheet" href="./styles/room.css?v=undertow-ecb5a052da0f" />
     <link rel="stylesheet" href="./styles/graphics-recovery.css?v=undertow-a57ab67422f7" />
@@ -25,8 +25,8 @@
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-cbc0cb0fad00" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-7a7fa7e626f9" />
-    <link rel="stylesheet" href="./styles/demolition.css?v=undertow-27ba98ec382f" />
-    <script defer src="./scripts/operations.js?v=undertow-37923d8b2b2c"></script>
+    <link rel="stylesheet" href="./styles/demolition.css?v=undertow-d669b3317720" />
+    <script defer src="./scripts/operations.js?v=undertow-406f0f8ead33"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -162,10 +162,10 @@
       <!-- 右上：击杀信息条 -->
       <div class="killfeed" id="killfeed"></div>
 
-      <!-- 左上：CF 式小地图（底图由 map.js 的 topdown 烘一次，每帧只 blit + 画点）。
-           整个模块不 import THREE、零 WebGL 调用；节点缺失时 scripts/minimap.js 转静默禁用。 -->
+      <!-- 以可通行区域绘制底图，实时叠加队员与装置位置。 -->
       <div class="minimap" id="minimap">
-        <canvas id="mmCanvas"></canvas>
+        <canvas id="mmCanvas" aria-label="战术地图"></canvas>
+        <span id="mmStatus" hidden></span>
       </div>
 
       <!-- 准星下方：经典军徽与英文连杀播报。 -->
@@ -420,7 +420,6 @@
                 <div class="ops-mission">
                   <button data-battle="ruins" aria-pressed="true">团队竞技</button>
                   <button data-battle="quarter" aria-pressed="false">爆破模式 · 黑色城镇</button>
-                  <button data-battle="port" aria-pressed="false">爆破模式 · 赤沙港</button>
                   <span id="battleCode">TEAM DEATHMATCH</span>
                 </div>
                 <div class="ops-intel">
@@ -431,7 +430,14 @@
                     <span><i data-symbol="clock"></i><b id="lobbyTime">10:00</b></span>
                   </div>
                   <div class="menu-setup">
-                    <div id="portFormat" hidden>5 对 5　·　第 4 回合换边</div>
+                    <div id="squadFormat" class="ml-row" hidden>
+                      <label class="ml-label" for="allyCount">电脑队友 <span id="squadSize" aria-live="polite"></span></label>
+                      <div class="ml-stepper">
+                        <button class="ml-step-btn" id="allyMinus" aria-label="减少队友数量">−</button>
+                        <output id="allyCount">4</output>
+                        <button class="ml-step-btn" id="allyPlus" aria-label="增加队友数量">+</button>
+                      </div>
+                    </div>
                     <div class="ml-row"><span class="ml-label">电脑人数</span><div class="ml-stepper"><button class="ml-step-btn" id="enemyMinus" aria-label="减少敌人数量">−</button><span class="ml-step-val" id="enemyCountVal">8</span><button class="ml-step-btn" id="enemyPlus" aria-label="增加敌人数量">+</button></div></div>
                     <div class="ml-row"><span class="ml-label">难度</span><div class="ml-seg" id="mlDiff"></div></div>
                   </div>
@@ -618,10 +624,12 @@
           "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-b01f7d1b7e44",
           "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
           "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4",
-          "./scripts/port_map.js": "./scripts/port_map.js?build=undertow-289e469f0e49",
-          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-87eca1260ac7",
+          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-d99d2c17dcca",
           "./scripts/goldsrc_surface.js": "./scripts/goldsrc_surface.js?build=undertow-cab792f2afd5",
-          "./scripts/old_quarter.js": "./scripts/old_quarter.js?build=undertow-ad12767f9aaa"
+          "./scripts/old_quarter.js": "./scripts/old_quarter.js?build=undertow-a087c12040e9",
+          "./scripts/quarter_joinery.js": "./scripts/quarter_joinery.js?build=undertow-01d3cc3c4c42",
+          "./scripts/minimap.js": "./scripts/minimap.js?build=undertow-f3a58e8768da",
+          "./scripts/foundry_kit.js": "./scripts/foundry_kit.js?build=undertow-d94b5483eaf1"
         }
       }
     </script>
@@ -637,6 +645,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-06efaa6fa5a2"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-5cc41f2375cb"></script>
   </body>
 </html>

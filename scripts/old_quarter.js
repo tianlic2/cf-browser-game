@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 import {makeKit} from './foundry_kit.js';
+import {cargoJoinery} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {dawn} from './ruins_dawn.js?v=palace-3';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
@@ -8,7 +9,7 @@ import {buildWalkSurfaces} from './goldsrc_surface.js';
 import {grainMap} from './ruins_finish.js?v=quarter-1';
 import {ivyAtlas} from './ruins_ivy.js?v=quarter-1';
 
-const sun=[-74,47,53],pi=Math.PI;
+const sun=[-73,49,38],pi=Math.PI;
 async function archive(key){
   const r=await fetch(new URL('../assets/ui/field/quarter-'+key+'.u8?v=1',import.meta.url));
   if(!r.ok)throw Error('街区数据加载失败 '+key);
@@ -27,58 +28,89 @@ async function finishes(){
   const materials={},images=new Map(),loader=new T.TextureLoader();
   const load=key=>{
     if(!images.has(key)){
-      const path=key.startsWith('port-')?'ui/field/':'lingyin/temple-textures/';
+      const path=key.startsWith('quarter-')?'ui/field/':'lingyin/temple-textures/';
       images.set(key,loader.loadAsync(new URL('../assets/'+path+key+'.webp',import.meta.url).href).then(t=>{
-        t.wrapS=t.wrapT=key.startsWith('port-')?T.MirroredRepeatWrapping:T.RepeatWrapping;
-        if(/albedo|port-/.test(key))t.colorSpace=T.SRGBColorSpace;
+        t.wrapS=t.wrapT=T.RepeatWrapping;
+        if(/albedo|Diffuse/.test(key))t.colorSpace=T.SRGBColorSpace;
         t.anisotropy=8;return t;
       }));
     }
     return images.get(key);
   };
   const grain=grainMap();
-  const light=new T.Data3DTexture(await archive('sky'),232,232,40);
+  const [field,baked]=await Promise.all([archive('sky'),archive('contact')]);
+  const light=new T.Data3DTexture(field,232,232,40);
+  const header=new DataView(baked.buffer,baked.byteOffset,4).getUint32(0,true)+4;
+  const [width,height,layout]=JSON.parse(new TextDecoder().decode(baked.subarray(4,header)));
+  const contact=new T.DataTexture(baked.subarray(header),width,height,T.RedFormat);
+  contact.minFilter=contact.magFilter=T.LinearFilter;contact.needsUpdate=true;
   light.format=T.RedFormat;light.minFilter=light.magFilter=T.LinearFilter;light.needsUpdate=true;
   // The survey field is stored in X, Z, elevation order. Offset each lookup
   // into the street so a thick masonry wall doesn't shade its own outer face.
   function lightField(s){
+    s.uniforms.shadowChart={value:contact};
     s.uniforms.air={value:light};s.uniforms.wear={value:grain};
-    s.vertexShader='varying vec3 streetP,streetN;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n streetP=position;streetN=normal;');
-    s.fragmentShader='uniform highp sampler3D air;uniform sampler2D wear;varying vec3 streetP,streetN;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    s.vertexShader='attribute vec2 contactUV;varying vec2 shadeUV;varying vec3 streetP,streetN;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n shadeUV=contactUV;streetP=position;streetN=normal;');
+    s.fragmentShader='varying vec2 shadeUV;uniform sampler2D shadowChart;uniform highp sampler3D air;uniform sampler2D wear;varying vec3 streetP,streetN;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
       vec2 planeUV=abs(streetN.y)>.68?streetP.xz:vec2(streetP.x+streetP.z,streetP.y);
       vec4 grit=texture2D(wear,planeUV*.224);
       vec4 seep=texture2D(wear,planeUV*.074);
+      float joint=shadeUV.x>0.?texture2D(shadowChart,shadeUV).r:1.;
       #ifdef WHITEWASH
-        float stain=smoothstep(.45,.81,grit.b*.62+seep.g*.38);
-        float chalk=smoothstep(.32,.81,seep.g+.28*(grit.r-.5));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.52,.42)*(.7+grit.r*.54),.18+chalk*.39);
-        diffuseColor.rgb*=.99-.34*stain;
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.083,.09,.048),.56*smoothstep(.66,.82,grit.g*.42+seep.b*.32+stain*.26));
+        float stain=smoothstep(.38,.8,grit.b*.58+seep.g*.42);
+        float chalk=smoothstep(.31,.81,seep.g+.28*(grit.r-.5));
+        diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.61,.575,.49)*(.61+.68*grit.r),.17+chalk*.35);
+        diffuseColor.rgb*=1.08-.31*stain;
+        float patina=smoothstep(.53,.81,grit.g*.44+seep.b*.28+stain*.28+.32*(1.-joint));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.059,.064,.036),.54*patina);
+      #endif
+      #ifdef MORTAR
+        float dust=smoothstep(.32,.76,grit.r*.33+seep.g*.67);
+        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.1,1.3,1.46),vec3(.28,.226,.17),.12+.34*dust);
+      #endif
+      #ifdef PANES
+        vec3 viewDir=normalize(cameraPosition-streetP);
+        float fade=clamp(.56-1.45*viewDir.y,.0,1.);
+        diffuseColor.rgb=mix(vec3(.014,.024,.03),vec3(.12,.185,.216),fade);
+        diffuseColor.rgb*=.51+.67*grit.b+.3*seep.r;
       #endif
       #ifdef CARGO
-        float fade=smoothstep(.38,.71,grit.r*.32+seep.g*.68);
-        diffuseColor.rgb=diffuseColor.rgb*vec3(1.1,1.53,1.87)+vec3(.069,.058,.037)*(.32+fade);
-        float groove=abs(fract(planeUV.y*5.12)-.5);
-        diffuseColor.rgb*=1.-.43*smoothstep(.477,.499,groove)*(1.-smoothstep(.08,.4,fwidth(planeUV.y*5.12)));
+        float fade=smoothstep(.32,.76,grit.r*.32+seep.g*.68);
+        diffuseColor.rgb=diffuseColor.rgb*vec3(1.52,1.37,1.17)+vec3(.029,.023,.018)*fade;
+      #endif
+      #ifdef METAL_TRIM
+        float flake=smoothstep(.60,.73,.38*grit.r+.42*grit.g+.2*seep.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.206,.071,.026),flake*.74);
       #endif
       #ifdef PAVEMENT
         float patina=smoothstep(.39,.75,grit.g*.46+seep.g*.54);
         diffuseColor.rgb*=mix(vec3(.5,.54,.57),vec3(.98,.96,.9),patina);
+        float silt=smoothstep(.55,.79,seep.g*.59+grit.g*.41+.24*(1.-joint));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.148,.096)*(.6+.72*grit.r),.46*silt);
       #endif
       diffuseColor.rgb*=.66+.45*grit.r+.21*seep.g;`).replace(
+      '#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        #ifdef PAVEMENT
+          roughnessFactor=clamp(.61+.39*roughnessFactor,.76,.98);
+        #endif
+      `).replace(
       '#include <aomap_fragment>',`#include <aomap_fragment>
         vec3 receiver=streetP+streetN*.34;
         float access=texture(air,(receiver.xzy+vec3(68.,68.,5.))/vec3(136.,136.,24.)).r;
         float ao=smoothstep(.18,.91,access);
-        reflectedLight.indirectDiffuse*=mix(vec3(.31,.34,.38),vec3(1.12,1.09,1.03),ao);
-        reflectedLight.indirectSpecular*=.2+.8*ao;
-        reflectedLight.directDiffuse*=.76+.24*ao;`);
+        reflectedLight.indirectDiffuse*=mix(vec3(.39,.44,.52),vec3(1.04,1.06,1.09),ao)*joint;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.071,.041,.019)*joint*ao*(1.-abs(streetN.y));
+        reflectedLight.indirectSpecular*=(.18+.82*ao)*joint;
+        reflectedLight.directDiffuse*=.92+.08*joint;`);
   }
   async function mat(id,color,texture,scale=.45,props={}){
     const opts={color,roughness:.9,vertexColors:true,side:T.DoubleSide,...props};
-    if(texture?.startsWith('port-')){
-      opts.map=opts.bumpMap=await load(texture);opts.bumpScale=scale;
+    if(texture?.startsWith('quarter-')){
+      [opts.map,opts.normalMap,opts.roughnessMap]=await Promise.all(
+        ['Diffuse','nor_gl','arm'].map(channel=>load(texture+'-'+channel)));
+      opts.normalScale=new T.Vector2(scale,scale);
+      opts.roughness=.98;
     }else if(texture){
       const family=texture.split('-')[0];
       [opts.map,opts.normalMap,opts.roughnessMap]=await Promise.all([load(texture+'-albedo'),load(family+'-normal'),
@@ -86,23 +118,26 @@ async function finishes(){
       opts.normalScale=new T.Vector2(scale,scale);
     }
     const m=materials[id]=new T.MeshStandardMaterial(opts);m.onBeforeCompile=lightField;
-    const flag=({wood:'CARGO',lime:'WHITEWASH',asphalt:'PAVEMENT',sand:'PAVEMENT',slab:'PAVEMENT'})[id];
+    m.defaultAttributeValues={contactUV:[0,0]};
+    const flag=({glass:'PANES',strap:'METAL_TRIM',steel:'METAL_TRIM',brick:'MORTAR',timber:'CARGO',lime:'WHITEWASH',asphalt:'PAVEMENT',sand:'PAVEMENT',slab:'PAVEMENT'})[id];
     if(flag)m.defines[flag]=1;
   }
   await Promise.all([
-    mat('lime',0xf6f6ef,'plaster'),mat('slab',0xe1dbcc,'courtyard',.64),mat('concrete',0xd7d2bb,'stone',.52),
-    mat('brick',0xedcabc,'port-brick',.031),mat('asphalt',0xc7cacf,'port-paving',.019),
-    mat('wood',0xf1d1a4,'port-wood',.024),mat('teal',0xf0f9fa,'wood-teal',.33),
-    mat('roof',0xb2bfcb,'roof',.47),mat('sand',0xada293,'port-paving',.019),
+    mat('lime',0xfffcf7,'quarter-lime',.56),mat('slab',0xe1dbcc,'courtyard',.64),mat('concrete',0xd7d2bb,'stone',.52),
+    mat('brick',0xf3dcd0,'quarter-brick',.7),mat('asphalt',0xd2cec3,'quarter-flags',.64),
+    mat('wood',0xbfa588,'quarter-case',.43),mat('packing',0xb19370,'quarter-case',.48),
+    mat('timber',0xfff4de,'quarter-oak',.49),mat('cutstone',0xe6dfcc,'stone',.39),
+    mat('strap',0x5e5f57,null,0,{metalness:.48,roughness:.56}),mat('zinc',0xb7b4a4,null,0,{metalness:.64,roughness:.41}),mat('teal',0xf0f9fa,'wood-teal',.33),
+    mat('roof',0xb2bfcb,'roof',.47),mat('sand',0xb8b2a2,'quarter-flags',.61),
     mat('steel',0x778588,'plaster',.15,{metalness:.48,roughness:.63}),
     mat('rust',0xbc7251,'plaster',.24,{metalness:.38,roughness:.73}),
-    mat('glass',0x45616b,null,0,{roughness:.29,metalness:.62,envMapIntensity:.54}),
+    mat('glass',0x45616b,null,0,{roughness:.4,metalness:.35,envMapIntensity:.38}),
     mat('grate',0x535453,null,0,{map:meshWire(),alphaTest:.28}),
     mat('cream',0xdcc9a2),mat('red',0xa83e21),mat('ochre',0xe3a438),
     mat('lamp',0xffefb6,null,0,{emissive:0xff9b49,emissiveIntensity:1.5}),
     mat('water',0x396166,null,0,{roughness:.37,transparent:true,opacity:.72,depthWrite:false})
   ]);
-  return materials;
+  return {materials,layout,width,height};
 }
 
 function section([kind,axis,ix,iy,iz,d,rings]){
@@ -122,7 +157,7 @@ function section([kind,axis,ix,iy,iz,d,rings]){
   return {kind,N,plane:d/1000,vertices,triangles,paths,axis};
 }
 
-const finish={lime:'lime',brick:'brick',base:'concrete',yard:'asphalt',case:'wood',wood:'wood',plant:'teal',
+const finish={lime:'lime',brick:'brick',base:'concrete',yard:'asphalt',case:'packing',wood:'wood',plant:'teal',
   entry:'teal',steel:'steel',tank:'rust',roof:'roof',sand:'sand',grid:'grate',glass:'glass',sash:'glass',water:'water'};
 function surface(s){
   const {N:[nx,ny,nz],kind,plane}=s;
@@ -182,17 +217,30 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
     }
   }
   if(kind==='case'){
-    const cols=Math.max(1,Math.round(span/1.95)),rows=Math.max(1,Math.round(H/1.95)),w=span/cols,h=H/rows;
-    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
-      const x=l+w*(i+.5),y=lo+h*(j+.5);
-      if(!fits(x,y,w,h))continue;
-      frame(x,y,w,h,.104,.046,['wood',0xc5ab8b]);
-      for(const f of [-1,1]){
-        band(x+f*w*.33,y,.042,h,.053,'steel');
-        for(const g of [-1,1])panel(x+f*(w/2-.085),y+g*(h/2-.08),.05,.148,.115,.015,'steel');
+    // Faces of stacked crates may form a single stepped polygon.
+    // Slice at each ledge first so an offset upper crate also gets a frame.
+    const levels=[...new Set(ys)].sort((a,b)=>a-b);
+    for(let j=1;j<levels.length;j++){
+      const low=levels[j-1],high=levels[j],rows=Math.max(1,Math.round((high-low)/1.95)),h=(high-low)/rows;
+      if(h<.52)continue;
+      const cuts=[];
+      for(const loop of loops){
+        let [a,b]=loop.at(-1);
+        const y=(low+high)/2;
+        for(const [u,v] of loop){
+          if((v>y)!==(b>y))cuts.push(u+(a-u)*(y-v)/(b-v));
+          a=u;b=v;
+        }
       }
-      kit.beam(at(x-w*.43,y-h*.4,.023),at(x+w*.43,y+h*.4,.023),.042,.10,['wood',0xe6c18a]);
-      if(random()<.27)kit.sign(...at(x-w*.14,y+h*.24,.065),.44,.14,'↑  ↑',yaw);
+      cuts.sort((a,b)=>a-b);
+      for(let i=1;i<cuts.length;i+=2){
+        const width=cuts[i]-cuts[i-1],cols=Math.max(1,Math.round(width/1.95)),w=width/cols;
+        if(w<.54)continue;
+        for(let col=0;col<cols;col++)for(let row=0;row<rows;row++){
+          const x=cuts[i-1]+w*(col+.5),y=low+h*(row+.5);
+          if(fits(x,y,w,h))cargoJoinery(kit,at,yaw,x,y,w,h,1+Math.abs(Math.round(x*23564+plane*1951+y*387581)));
+        }
+      }
     }
     return;
   }
@@ -205,17 +253,26 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
   }
   function windowBay(u,y,w,h,shutters){
     const tint=shutters?'teal':'steel';
+    // Limestone reveals, stepped drip ledge, galvanized returns and sill brackets.
+    for(const k of [-1,1]){
+      band(u+k*(w*.5+.036),y,.082,h+.15,.129,'cutstone');
+      panel(u+k*w*.328,y-h*.5-.119,.082,.115,.17,.137,'cutstone');
+    }
+    band(u,y+h*.5+.092,w+.25,.118,.172,'cutstone');
+    band(u,y+h*.5+.166,w+.31,.047,.22,'cutstone');
     band(u,y,w,h,.045,'glass');
     frame(u,y,w,h,.087,.116,tint);
     const count=Math.max(2,Math.round(w/.52));
     for(let i=1;i<count;i++)band(u+w*(i/count-.5),y,.036,h-.12,.085,tint);
     band(u,y+h*.16,w-.13,.048,.091,tint);
-    band(u,y-h/2-.02,w+.14,.105,.21,'concrete');
+    band(u,y-h/2-.02,w+.28,.105,.245,'cutstone');
+    band(u,y-h/2-.079,w+.22,.032,.183,'steel');
     band(u,y+h/2+.035,w+.09,.094,.15,tint);
     if(shutters)for(const k of [-1,1]){
       const x=u+k*(w*.5+.2);
       band(x,y,.33,h,.075,'teal');
-      for(let i=-2;i<=2;i++)panel(x,y+h*i*.15,.08,.305,.032,.027,'steel');
+      for(let i=-5;i<=5;i++)panel(x,y+h*i*.077,.081,.302,.069,.054,'teal');
+      for(const k of [-1,1])panel(x,y+h*k*.36,.113,.32,.054,.017,'strap');
     }
   }
   if(kind==='sash'||kind==='entry'){
@@ -237,6 +294,12 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
     if(fits(u,hi-.1,w,.19)){
       band(u,hi-.068,w,.124,.135,masonry?'concrete':'steel');
       band(u,hi-.157,w,.042,.088,'steel');
+      if(masonry&&H>3.55&&hi>4.5&&fits(u,hi-.26,w,.5)){
+        band(u,hi-.041,w,.078,.257,'cutstone');
+        band(u,hi-.261,w,.114,.117,'cutstone');
+        const n=Math.ceil(w/.42);
+        for(let j=0;j<n;j++)band(u-w*.5+(j+.5)*w/n,hi-.199,.128,.198,.193,'cutstone');
+      }
     }
     if(fits(u,lo+.16,w,.32)){
       band(u,lo+.116,w,.23,.052,masonry?'concrete':'steel');
@@ -246,12 +309,16 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
       kit.sheet(...at(u,Y,.014),w-.023,H-.025,'steel',yaw,Math.ceil(w/.24),.024);
     }
     if(!masonry)continue;
+    if(H>3.2&&fits(u,lo+.51,w,1.02)&&kind!=='base'){
+      band(u,lo+.487,w,.95,.033,'brick');
+      band(u,lo+.995,w,.091,.068,'cutstone');
+    }
     if(w>1.95&&H>2.3&&hi>3&&fits(u,hi-1.08,w-.1,2.14)&&random()<.32)
       vines.push({at,u:u-w*.21,y:hi-.04,length:1.1+random()*.92,yaw});
     if(H>3.25&&w>2.1&&fits(u,lo+1.45,w-.23,2.87)&&kind!=='base'&&i===0&&H>5.36){
       // Shallow delivery doors with galvanized canopies and a warm transom.
       const dw=Math.min(w-.33,2.31);
-      band(u,lo+1.34,dw,2.65,.045,'teal');
+      band(u,lo+1.34,dw,2.65,.058,'teal');
       frame(u,lo+1.34,dw,2.65,.093,.105,'steel');
       for(let j=-2;j<=2;j++)band(u+j*dw/6,lo+1.35,.026,2.48,.066,'steel');
       for(const y of [.25,1.2,2.31])band(u,lo+y,dw,.07,.086,'steel');
@@ -355,7 +422,7 @@ function zonePaint(root,sites){
 }
 
 export async function buildQuarter(scene,report=()=>{}){
-  const [bytes,mats,sky]=await Promise.all([archive('survey'),finishes(),new T.CubeTextureLoader().loadAsync(
+  const [bytes,{materials:mats,layout,width,height},sky]=await Promise.all([archive('survey'),finishes(),new T.CubeTextureLoader().loadAsync(
     ['px','nx','py','ny','pz','nz'].map(s=>new URL('../assets/transport-materials/sky/'+s+'.webp',import.meta.url).href))]);
   const data=JSON.parse(new TextDecoder().decode(bytes)),bounds=data.bounds;
   const zones=data.zones.map(([x0,y0,z0,x1,y1,z1])=>({x0,y0,z0,x1,y1,z1}));
@@ -369,24 +436,37 @@ export async function buildQuarter(scene,report=()=>{}){
   const root=new T.Group(),obstacles=[],walk=[],kit=makeKit(root,mats,[],obstacles,[]);
   root.name='old-quarter';dawn(root,sun,sky);report(.29);
   const vines=[],shell=data.profiles.map(section);
-  for(const s of shell){
+  const charts=new Map();
+  for(const [id,s] of shell.entries()){
     if(['grid','water'].includes(s.kind))continue;
-    const material=surface(s);
+    const material=surface(s),key=Array.isArray(material)?material[0]:material;
+    if(!charts.has(key))charts.set(key,[]);
+    const uv=charts.get(key),[ox,oy,turn,rate,lowU,lowV]=layout[id];
     for(const f of s.triangles){
       const tri=f.map(i=>s.vertices[i]);
-      kit.face(tri,material);walk.push(...tri[0],...tri[1],...tri[2]);
+      if(!kit.face(tri,material))continue;
+      for(const p of tri){
+        const u=(p[s.axis===0?1:0]-lowU)*rate,v=(p[s.axis===2?1:2]-lowV)*rate;
+        uv.push((ox+2.5+(turn?v:u))/width,(oy+2.5+(turn?u:v))/height);
+      }
+      walk.push(...tri[0],...tri[1],...tri[2]);
     }
   }
   const {surfaceAt,surfacesAt,blockerAt}=buildWalkSurfaces(walk);
-  kit.flush('district',true,indexMasonry);report(.57);
-  let seed=6929;const random=()=>((seed=seed*16807%2147483647)/2147483647);
-  for(const s of shell){
-    if(['grid','water'].includes(s.kind))
-      for(const f of s.triangles)kit.face(f.map(i=>s.vertices[i]),surface(s));
-    dress(kit,s,random,vines);
+  const district=kit.flush('district',true,(geo,key)=>{
+    const uv=charts.get(key);
+    if(uv.length!==geo.attributes.position.count*2)throw Error('Invalid light chart '+key);
+    geo.setAttribute('contactUV',new T.Float32BufferAttribute(uv,2));
+    const scale={asphalt:1.55,brick:1.22,lime:1.24}[key]||1;
+    const tex=geo.attributes.uv;
+    for(let i=0;i<tex.count;i++)tex.setXY(i,tex.getX(i)*scale,tex.getY(i)*scale);
+  });
+  for(const mesh of district.children){
+    if(mesh.material===mats.packing)mesh.userData.impactSurface='wood';
+    mesh.castShadow=true;
   }
-  landmarks(kit);
-  skyline(kit,random);
+  report(.57);
+  const random=buildDetails(data,kit,vines,shell);
   creepers(root,vines,random);
   const detail=kit.flush('streets',false,indexMasonry);
   for(const mesh of detail.children)mesh.castShadow=!['glass','water','lamp'].includes(mesh.name.slice(8));
@@ -410,9 +490,9 @@ export async function buildQuarter(scene,report=()=>{}){
     surfaceAt,surfacesAt,blockerAt,floorY:-6.44,voidY:-8,
     stepHeight:.56,navigationMaxHeight:20,navigationStep:.85,groundSnap:.56,
     jumpHeightScale:1.2,smoothGroundTransitions:true,downhillViewRecovery:5.2,
-    background:sky,environment:sky,fog:new T.FogExp2(0xa9b9c4,.013),
-    renderLook:{sunPosition:sun,sunIntensity:3.65,sunColor:0xffe5c6,exposure:1,
-      hemiSky:0xc2d8fa,hemiGround:0xacaaab,hemiIntensity:2.03}};
+    background:sky,environment:sky,fog:new T.FogExp2(0xb4c5d2,.015),
+    renderLook:{sunPosition:sun,sunIntensity:4.45,sunColor:0xffdfb5,exposure:1.06,
+      hemiSky:0xc2dbff,hemiGround:0xb7a999,hemiIntensity:1.82}};
 }
 
 // Use the palace's folded-leaf atlas, with the root of every trail placed
@@ -446,7 +526,18 @@ function creepers(root,vines,random){
 function skyline({pipe,box,beam},random){
   for(let i=0;i<48;i++){
     const theta=2*pi*i/48,x=Math.sin(theta)*97,z=Math.cos(theta)*97,h=8+random()*17;
-    box(x,h/2,z,13+random()*7,h,11+random()*6,i%3?'concrete':'brick',theta);
+    const w=13+random()*7,d=11+random()*6;
+    box(x,h/2,z,w,h,d,i%3?'concrete':'brick',theta);
+    box(x,h,z,w+.48,.47,d+.48,'steel',theta);
+    // Rows of recessed factory windows face the streets across the skyline.
+    const a=Math.sin(theta),b=Math.cos(theta);
+    for(let y=h-2.55;y>6;y-=4.3){
+      for(let u=-2;u<=2;u++){
+        const dx=b*w*u*.18,dz=-a*w*u*.18;
+        box(x+dx-a*d*.5,y,z+dz-b*d*.5,w*.124,1.97,.13,'glass',theta);
+      }
+      box(x-a*d*.5,y-1.28,z-b*d*.5,w,.23,.44,'steel',theta);
+    }
     box(x,h+.69,z,5,1.38,4,'steel',theta);
     if(i%4===0){
       pipe([x,h,z],[x,h+10,z],1.38,'brick',12,.96);
@@ -468,4 +559,16 @@ function skyline({pipe,box,beam},random){
   };
   span([30.05,11.43,-50.77],[50.18,12.74,-35.2],1.7);
   span([-37.79,11.43,-49.3],[-29.6266,9.47,-49.042],.92);
+}
+
+export function buildDetails(data,kit,vines=[],shell=data.profiles.map(section)){
+  let seed=6929;const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  for(const s of shell){
+    if(['grid','water'].includes(s.kind))
+      for(const f of s.triangles)kit.face(f.map(i=>s.vertices[i]),surface(s));
+    dress(kit,s,random,vines);
+  }
+  landmarks(kit);
+  skyline(kit,random);
+  return random;
 }

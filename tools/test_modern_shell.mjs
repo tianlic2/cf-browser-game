@@ -29,8 +29,7 @@ assert.match(html, /id="mapLoadScreen"[\s\S]*id="mapLoadName"[\s\S]*id="mapLoadP
   'selected map gets its own loading screen');
 assert.match(html, /data-battle="quarter"[^>]*>爆破模式 · 黑色城镇/);
 assert.doesNotMatch(html, /id="fieldFile"/);
-assert.match(html, /data-battle="port"[^>]*>爆破模式/);
-assert.match(main, /await import\('\.\/port_map\.js/);
+assert.deepEqual([...html.matchAll(/<button data-battle="([^"]+)"/g)].map(m=>m[1]).sort(),['quarter','ruins']);
 assert.match(main, /let MAP_ID = 'ruins'/);
 assert.match(main, /name: '霜林遗宫', poster: '\.\/assets\/map-posters\/ruins\.jpg\?v=palace-1'/);
 assert.match(main, /await import\('\.\/ruins_map\.js/);

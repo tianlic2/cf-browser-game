@@ -39,28 +39,20 @@ try{
  assert.match(await p.locator('#menu').evaluate(el=>getComputedStyle(el,'::before').backgroundImage),/palace-lobby\.webp/);
  const fonts=await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].map(x=>[x.family,x.status])});
  const shot=async label=>{await p.waitForTimeout(360);await p.screenshot({path:resolve(out,label+'.jpg'),quality:94})};
- await p.click('button[data-battle=port]',{timeout:5000});
+ await p.click('button[data-battle=quarter]',{timeout:5000});
  await shot('lobby');
  await p.click('#startBtn');
  await p.waitForFunction(()=>window.__tactical?.gameMenuState().state==='playing',null,{timeout:90000});
  console.log(await p.evaluate(()=>{const t=window.__tactical;t.freezeEnemies(true);return t.demolitionState()}));
  await shot('home');
- const pose=async(label,x,z,yaw,pitch=0)=>{
-   await p.evaluate(([x,z,yaw,pitch])=>{const t=window.__tactical;t.player.pos.set(x,0,z);t.player.yaw=yaw;t.player.pitch=pitch},[x,z,yaw,pitch]);
-   await shot(label);
- };
+ const initial=await p.evaluate(()=>window.__tactical.player.pos.toArray());
  await p.keyboard.down('w');await p.waitForTimeout(540);await p.keyboard.up('w');
- assert.ok(await p.evaluate(()=>window.__tactical.player.pos.z<27.85));
+ assert.ok(await p.evaluate(([x,y,z])=>{const pos=window.__tactical.player.pos;return Math.hypot(pos.x-x,pos.z-z)>.15},initial));
  await p.mouse.click(635,403);
  assert.ok(await p.evaluate(()=>{const w=window.__tactical.WEAPON_STATE;return w.mag<w.magSize}));
  await p.keyboard.press('r');
  await p.evaluate(()=>{const t=window.__tactical;t.pause();for(let i=0;i<95;i++)t.simulationStep(.05);t.resume()});
  assert.ok(await p.evaluate(()=>{const w=window.__tactical.WEAPON_STATE;return w.mag===w.magSize}));
- await pose('gate',-5.7,15.64,0,.33);
- await pose('tower',-.54,4,-.64,.58);
- await pose('A',-23,-4,0);
- await pose('B',26,-2,.44);
- await pose('mid',-5,15,0);
  const step=async(frames,action='')=>p.evaluate(([frames,action])=>{
    const t=window.__tactical;t.pause();
    const {blue,red,sites,nav}=t.demolitionActors(),player=t.player;
@@ -73,14 +65,15 @@ try{
        }
      }
    }
-   if(action==='A')player.pos.set(-23,0,-14);
+   const atSite=(p,i)=>{const s=sites[i];p.set(s.x,s.y,s.z)};
+   if(action==='A')atSite(player.pos,0);
    if(action==='drop')t.killSelf();
    if(action==='pickup')blue[0].group.position.fromArray(t.demolitionState().loose);
    if(action==='wipe'){for(const a of blue)a.takeDamage(2000);if(player.hp>0)t.killSelf()}
-   if(action==='defuse')red[0].group.position.set(-23,0,-14);
+   if(action==='defuse')atSite(red[0].group.position,0);
    if(action==='win')for(const a of red)a.takeDamage(2000);
-   if(action==='botPlant')red[0].group.position.set(23,0,-8);
-   if(action==='B')player.pos.set(23,0,-8);
+   if(action==='botPlant')atSite(red[0].group.position,1);
+   if(action==='B')atSite(player.pos,1);
    if(action==='auto')t.freezeEnemies(false);
    if(action==='stop')t.freezeEnemies(true);
    for(let i=0;i<frames;i++)t.simulationStep(.05);
@@ -128,15 +121,17 @@ try{
    const {blue,red}=t.demolitionActors();
    red.forEach((a,i)=>{if(i)a.takeDamage(1000);else{a.blindT=100;a.fireRange=0}});
    t.killSelf();
-   for(let i=0;i<920&&!t.demolitionState().planted;i++)t.simulationStep(.05);
+   for(let i=0;i<1680&&!t.demolitionState().planted;i++)t.simulationStep(.05);
    const result=t.demolitionState();
    return {result,positions:blue.map(a=>[a.name,...a.group.position.toArray()])};
  });
  console.log('Rescue',JSON.stringify(autonomous));assert.ok(autonomous.result.planted);
  await p.evaluate(()=>window.__tactical.resume());await shot('armed');
  const retake=await p.evaluate(()=>{
-   const t=window.__tactical;t.pause();const {blue,red}=t.demolitionActors();
+   const t=window.__tactical;t.pause();const {blue,red,sites}=t.demolitionActors();
+   const s=sites.find(s=>s.id===t.demolitionState().site);
    blue.forEach(a=>a.takeDamage(2000));red[0].blindT=0;
+   red[0].group.position.set(s.x,s.y,s.z);
    for(let i=0;i<820&&t.demolitionState().phase==='armed';i++)t.simulationStep(.05);
    return {reason:t.demolitionState().reason,position:red[0].group.position.toArray()};
  });
@@ -150,7 +145,7 @@ try{
  };
  await switchTo('ruins');assert.equal(await p.locator('#bombHud').isVisible(),false);
  await p.evaluate(()=>window.__tactical.quitMatchToLobby());
- await switchTo('port');assert.equal(await p.locator('#bombHud').isVisible(),true);
+ await switchTo('quarter');assert.equal(await p.locator('#bombHud').isVisible(),true);
  assert.equal((await check(1,'stop')).round,1);
  await check(1960);
  assert.equal((await check(154,'auto')).reason,'守住两处目标');

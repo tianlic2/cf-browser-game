@@ -6,11 +6,6 @@ const pi=Math.PI;
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const at=a=>a.group?.position||a.pos;
 const alive=a=>a.group?!a.dead:a.hp>0;
-const point=(x,z)=>({x,y:0,z});
-const middle=[point(-3.2,15),point(-1.5,5),point(1,-4),point(1,-12)];
-const staging=[[point(-23.5,15),point(-23,0),point(-18.5,-6)],[point(23,15),point(23,4),point(26,-2)]];
-const hold=[[point(-26,-16),point(-19,-13),point(-23,-9),point(-22,-20),point(-15,-19)],
- [point(26,-9),point(21,-12),point(24,-5),point(21,-4),point(17,-14)]];
 const id=s=>document.getElementById(s);
 
 function chargeModel(){
@@ -43,9 +38,33 @@ function cue(sfx,freq,dur=.11,pos){
 export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,notify}){
   const device=chargeModel();scene.add(device.root);
   const hud=id('bombHud'),tip=id('bombAction'),markers=id('bombMarkers');
-  const allies=['隼','青禾','海风','零七'].map(name=>({name,kills:0,deaths:0}));
+  const reserves=['隼','青禾','海风','零七'].map(name=>({name,kills:0,deaths:0}));
+  const allies=reserves.slice();
+  function setAllies(n){
+    if(!Number.isInteger(n)||n<0||n>reserves.length)return;
+    allies.splice(0,allies.length,...reserves.slice(0,n));
+  }
+  const fallen=new Set();
+  const radar={round:0,friends:[],fallen:[],objective:null};
+  function snapshot(){
+    radar.round=round;
+    radar.friends.length=0;
+    for(const a of blue.enemies){
+      if(a.dead)continue;
+      const p=at(a);radar.friends.push({x:p.x,z:p.z,name:a.name});
+    }
+    const p=planted||loose||(attacking&&carrier&&alive(carrier)?at(carrier):null);
+    radar.objective=phase==='end'||!p?null:{x:p.x,z:p.z,kind:planted?'planted':loose?'dropped':'carried',
+      owner:planted||loose?null:carrier===player?'你':carrier.name,site:site?.id};
+    return radar;
+  }
+  function rememberDeaths(){
+    for(const a of blue.enemies)if(a.dead&&!fallen.has(a)){
+      const {x,z}=at(a);fallen.add(a);radar.fallen.push({x,z,name:a.name});
+    }
+  }
   const pin=Array.from({length:7},()=>markers.appendChild(document.createElement('span')));
-  let defense=hold,paths=staging,mid=middle;
+  let defense,paths,mid;
   let map,score=[0,0],round,attacking,phase,clock,elapsed,planted,carrier,loose,site,task,work,operator,
       route,reason,beep,watch,clockStep,all,team,attack,defend,blueLive,redLive;
   const eye=new T.Vector3(),aim=new T.Vector3(),proj=new T.Vector3();
@@ -53,6 +72,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     planted:planted?.toArray(),loose:loose?.toArray(),carrier:carrier===player?'player':carrier?.name,work,task,
     allies:allies.map(({name,kills,deaths})=>({name,kills,deaths})),blueLive,redLive});
   function clearSquads(){
+    fallen.clear();radar.fallen.length=0;radar.friends.length=0;radar.objective=null;
     for(const manager of [red,blue]){
       for(const e of [...manager.enemies,...manager.corpses]){
         e.roster=null;e.objective=null;manager.release(e);
@@ -63,23 +83,20 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
   }
   function begin(level){
     map=level;score=[0,0];round=0;elapsed=0;
-    defense=hold;paths=staging;mid=middle;
-    if(map.inside){
-      const nav=map.navigation;
-      nav.update(map.sites[0]);
-      // Project patrol anchors onto the connected walking layer, not roofs.
-      const anchor=(x,z,y=0)=>{
-        let nearest=Infinity,result;
-        for(let i=0;i<nav.points.length;i++)if(nav.distance[i]>=0){
-          const p=nav.points[i],d=(p.x-x)**2+(p.z-z)**2+2*(p.y-y)**2;
-          if(d<nearest){nearest=d;result=p}
-        }
-        return result;
-      };
-      defense=map.sites.map(s=>[[-5,3],[6,-4],[1,6],[-6,-2],[6,4]].map(([dx,dz])=>anchor(s.x+dx,s.z+dz,s.y)));
-      paths=map.sites.map(s=>[anchor(s.x*.7,22,5),anchor(s.x,3,4),anchor(s.x,-22,s.y)]);
-      mid=[anchor(0,15,3),anchor(0,4),anchor(5,-13),anchor(6,-25)];
-    }
+    const nav=map.navigation;
+    nav.update(map.sites[0]);
+    // Project patrol anchors onto the connected walking layer, not roofs.
+    const anchor=(x,z,y=0)=>{
+      let nearest=Infinity,result;
+      for(let i=0;i<nav.points.length;i++)if(nav.distance[i]>=0){
+        const p=nav.points[i],d=(p.x-x)**2+(p.z-z)**2+2*(p.y-y)**2;
+        if(d<nearest){nearest=d;result=p}
+      }
+      return result;
+    };
+    defense=map.sites.map(s=>[[-5,3],[6,-4],[1,6],[-6,-2],[6,4]].map(([dx,dz])=>anchor(s.x+dx,s.z+dz,s.y)));
+    paths=map.sites.map(s=>[anchor(s.x*.7,22,5),anchor(s.x,3,4),anchor(s.x,-22,s.y)]);
+    mid=[anchor(0,15,3),anchor(0,4),anchor(5,-13),anchor(6,-25)];
     for(const a of allies){a.kills=0;a.deaths=0}
   }
   function deploy(roster){
@@ -109,7 +126,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     team=[player,...blue.enemies];all=[...red.enemies,...blue.enemies];
     attack=attacking?team:[...red.enemies];defend=attacking?[...red.enemies]:team;
     carrier=attack[0];route=Math.random()<.5?0:1;
-    blueLive=redLive=5;
+    blueLive=team.length;redLive=red.enemies.length;
     markers.hidden=hud.hidden=false;
     notify((round===4?'攻守互换　':'')+(attacking?'进攻方':'防守方'),attacking?'前往 A 或 B 区，按住 E 安装':'守住 A、B 两区，按住 E 拆除',2350);
     draw();
@@ -152,8 +169,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       const pickup=attack.find(a=>alive(a)&&reachable(a,loose,1.25));
       if(pickup){carrier=pickup;loose=null;cue(sfx,570)}
     }
-    const inside=carrier&&!carrier.airborne&&map.sites.find(s=>map.inside?map.inside(at(carrier),s):
-      distance(s,at(carrier))<=3&&Math.abs(at(carrier).y)<.2);
+    const inside=carrier&&!carrier.airborne&&map.sites.find(s=>map.inside(at(carrier),s));
     let actor=null;
     if(planted){
       const canDisarm=a=>alive(a)&&(a!==player||use)&&reachable(a,planted,1.68)&&
@@ -270,6 +286,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       }
       if(foe&&a.wantShoot&&alive(foe))fire(a,foe,actors);
     }
+    rememberDeaths();
     for(const manager of [red,blue]){
       for(const a of manager.enemies)if(a.dead)manager.corpses.push(a);
       manager.enemies=manager.enemies.filter(alive);
@@ -280,7 +297,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     }
   }
   function tick(dt,use,frozen){
-    elapsed+=dt;
+    elapsed+=dt;rememberDeaths();
     if(phase==='end'){
       clock-=dt;
       if(clock<=0)return score[0]===rules.win?'win':score[1]===rules.win?'lose':'next';
@@ -330,15 +347,18 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     while(n<pin.length)pin[n++].hidden=true;
   }
   function spectate(camera){
-    const list=blue.enemies.filter(alive),a=list[watch%list.length];
-    if(!a){id('spectator').textContent='等待回合结束';return}
+    const list=blue.enemies.filter(alive),a=list.length?list[watch%list.length]:null;
+    if(!a){
+      id('spectator').textContent=phase==='end'?reason:planted?'装置已启动　·　等待拆除或引爆':'等待回合结束';
+      return;
+    }
     const p=at(a),dir=a.group.rotation.y;
     camera.position.set(p.x,p.y+1.96,p.z);
     camera.rotation.set(-.12,dir+pi,0,'YXZ');
-    id('spectator').textContent='正在观战　'+a.name+'　·　空格切换';
+    id('spectator').textContent='正在观战　'+a.name+(list.length>1?'　·　空格切换':'');
     return a.group;
   }
-  return {begin,deploy,tick,project,spectate,clear:clearSquads,result,allies,cycle(){watch++},
+  return {begin,deploy,tick,project,spectate,snapshot,setAllies,clear:clearSquads,result,allies,cycle(){watch++},
     get using(){return operator===player},get ended(){return phase==='end'},
     get time(){return clock},get attacking(){return attacking},get score(){return score}};
 }

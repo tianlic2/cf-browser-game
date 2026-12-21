@@ -149,6 +149,33 @@ const base=`
     finish=mix(finish,gold,clamp(gilding+collar,0.,1.));
     inlayLight=mix(inlayLight,plasma*(trace+stripe)*(.5+2.6*railPulse+2.*tide.y),max(onRail,barrel));
   #endif
+  #ifdef GENESIS_RAIL
+    // Work in rest-pose millimetres. Keep all eight vents open and the
+    // original cross section, including the port of the flash suppressor.
+    float axial=-vMill.z;
+    float guard=step(174.,axial)*step(axial,345.);
+    float barrel=step(406.,axial)*step(axial,587.);
+    float panel=guard*step(68.,vMill.y)*step(vMill.y,89.)*side;
+    float along=clamp((axial-175.)/170.,0.,1.);
+    float lane=vMill.y-80.;
+    float ledge=guard*side*(fillet(vMill.y-102.,1.)+fillet(vMill.y-69.,.9));
+    float sweep=sin(along*6.2831853)*5.;
+    float flute=abs(lane-sweep);
+    float cutLine=panel*fillet(flute-3.7,.68);
+    float hair=barrel*fillet(vMill.y-85.,.91)*side;
+    float mount=barrel*(fillet(axial-536.,1.65)+fillet(axial-553.,1.2));
+    float shineBand=.5+.5*cos(axial*.043-chronos*3.1);
+    vec3 fireOpal=mix(vec3(.025,.66,.99),vec3(.51,.12,.93),shineBand);
+    float seam=panel*fillet(flute,1.25)+hair;
+    float facet=smoothstep(.28,.65,abs(fract((axial-176.)/28.)-.5)*2.);
+    finish=mix(finish,mix(lacquer,gem,.25+.37*facet),panel);
+    finish=mix(finish,mix(lacquer,body,.41),barrel);
+    finish=mix(finish,cut,clamp(cutLine+ledge,0.,1.));
+    finish=mix(finish,gold,mount);
+    energy=mix(energy,seam,max(panel,barrel));
+    inlayLight=mix(inlayLight,fireOpal*(seam*(.66+1.54*pow(shineBand,6.)+2.*surge)
+      +.20*cutLine),max(panel,barrel));
+  #endif
   float polished=clamp(.58+.4*gleam-.47*jewel*applied-.24*applied*(1.-plate),.06,1.);
   float relief=(plate+.34*channels.b-.45*jewel)*applied+rib*(lineB+spine)+patina*.24;
   float tooling=grain*.21+hairline*.29+brushed.b*.065;
@@ -178,6 +205,14 @@ const base=`
     diffuseColor.rgb=mix(diffuseColor.rgb,padding,max(forwardGrip,handle)*.89);
     diffuseColor.rgb=mix(diffuseColor.rgb,gold,rubberBand*forwardGrip);
     inlayLight+=forwardGrip*plasma*fillet(vMill.y-21.,1.2)*(.41+.18*wave);
+  #elif defined(GENESIS_RAIL)
+    // Dye the existing fluted front grip, leaving the clamp hardware clear.
+    float pad=step(266.,axial)*step(axial,306.)*step(-55.,vMill.y)*step(vMill.y,45.);
+    float ridges=.5+.5*cos(1.232*(vMill.y+13.));
+    vec3 flutes=mix(vec3(.046,.035,.12),vec3(.13,.19,.34),.48*patina+.52*ridges);
+    float cap=fillet(vMill.y-32.,2.8)+fillet(vMill.y+46.,2.1);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(flutes,cut,cap),pad*.91);
+    inlayLight+=pad*fireOpal*fillet(vMill.y-26.,1.15)*(.23+.24*wave);
   #endif
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.016,.023),lens);
 `;
@@ -244,6 +279,9 @@ const light=`
       glass=mix(glass,nebula,.86)+star*vec3(2.1,1.77,2.7)+gem*pow(skyBand,8.)*.28;
     }
     float pane=clamp((1.-applied)+jewel*.58+plate*.32,.0,.83);
+    #ifdef GENESIS_RAIL
+      pane*=1.-.72*max(panel,barrel);
+    #endif
     inlayLight=inlayLight*(1.-.67*pane)+pane*(glass*.57+vec3(.26,.7,1.)*edge);
     inlayLight+=vec3(.64,.95,1.)*pow(wave,12.)*(.21*gleam+energy);
   #endif
@@ -321,6 +359,7 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   if(skin==='thunder'&&lv===7&&id==='cfv_m4a1')m.defines.ZEUS_RAIL=1;
   if(id==='barrett')m.defines.TELESCOPE=1;
   if(id==='cfv_m4a1')m.defines.CARBINE=1;
+  if(lv===7&&skin==='aurora'&&id==='cfv_m4a1')m.defines.GENESIS_RAIL=1;
   const series=skin==='imperial'&&id==='barrett'?'solar':skin;
   const colors=lv===7&&id==='ak'?[0x536478,0x0c1727,0x8092a4,0xd6efff,0x095092,0x07deff]:
     lv===7&&id==='barrett'?[0xd5e6f2,0x10244f,0xd18d32,0xffebbc,0x1451cc,0x379cff]:

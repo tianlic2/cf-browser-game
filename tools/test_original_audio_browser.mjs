@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,102);
+assert.equal(entries.length,113);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Array.from({length:6},(_,i)=>'steps/stone_'+(i+1)+'.wav'));
 for (const [file,info] of entries) {
@@ -75,10 +75,15 @@ try {
         peaks.push(peak);
       }
       if(files.length>1){
-        let prev=s._pick(id);
-        for(let i=0;i<22;i++){
-          const next=s._pick(id);
-          test(prev!==next,id+' repeated');prev=next;
+        let prev;
+        for(let round=0;round<8;round++){
+          const seen=new Set();
+          for(const file of files){
+            const next=s._pick(id);
+            test(prev!==next && !seen.has(next),id+' repeated');
+            seen.add(next);
+            prev=next;
+          }
         }
       }
     }
@@ -120,14 +125,18 @@ try {
     const result={profiles:{}};
     s.setMusic(true);
     result.music={duration:s._music.src.buffer.duration,loop:s._music.src.loop};
+    check(result.music.loop && Math.abs(result.music.duration-152.96)<.025 &&
+      s._music.src.buffer.numberOfChannels===2,'Heist Menu stereo loop');
     s.setMusic(false);
     check(!s._music,'music stop');
     s.updateListener({x:0,y:0,z:0},0);
     for(const [id,type,n] of [['ak','rifle',3],['cfv_m4a1','rifle',3],['cfv_deagle','pistol',4],['barrett','sniper',3]]){
       const shot=event(()=>s.shoot(type,id));
       event(()=>s.enemyShoot(0,0,-28,id),shot.sample);
-      const e=[...s._scheduled].filter(h=>h.method==='enemyReport').at(-1);
-      check(Math.abs(e.delay-28/343)<1e-6,'enemy delay');
+      const [echo,e]=[...s._scheduled].filter(h=>h.method==='enemyReport'&&!h.stopped);
+      check(s._buffers.get('distant_report').includes(echo.src.buffer),'distant field recording');
+      check(e.at===echo.at && Math.abs(e.delay-28/343)<1e-6,'shared arrival');
+      check(echo.panner.positionZ.value===e.panner.positionZ.value,'shared direction');
       event(()=>s.deploy(type,{weaponId:id}));
       const count=[...s._scheduled].length;
       event(()=>s.reload({id,dur:2.53}));
@@ -137,6 +146,9 @@ try {
       s.cancelReload();s.cancelPendingDeploy();s.cancelFlybys();
       check(events.every(h=>h.stopped),'cancel reload');
     }
+    event(()=>s.enemyShoot(0,0,-8,'ak'),'cf_ak_fire');
+    check([...s._scheduled].filter(h=>h.method==='enemyReport'&&!h.stopped).length===1,'dry close shot');
+    s.cancelFlybys();
     event(()=>s.bolt('barrett'),'barrett_bolt');
     s.cancelBolt();
     event(()=>s.deploy('melee',{weaponId:'knife'}),'axe_festa_put_up');

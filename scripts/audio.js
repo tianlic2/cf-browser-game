@@ -51,7 +51,7 @@ export class SFX {
     this.maxVoices = MAX_VOICES;
     this._voices = 0;
     this._buffers = new Map();   // 槽位 id → AudioBuffer[]
-    this._variantIdx = {};       // 槽位 id → 上一个用过的下标（绝不连着重复同一个变体）
+    this._variantIdx = {};       // 槽位 id → 变体抽取顺序和剩余数量
     this._loaded = [];           // 成功解码的 "stem.ext"
     this._failed = [];           // { id, url, err }
     this._done = 0;
@@ -162,7 +162,8 @@ export class SFX {
 
   async _loadOne(dec, id, file) {
     const revised = /^(?:radio\/|arms\/frag\.wav$)/.test(file);
-    const url = './audio/original/' + file + (revised ? '?v=field-voice-1' : '');
+    const field = /^(?:arms\/(?:ak_|m4_shot_|side_shot_)|impacts\/wake_|interface\/dry\.)/.test(file);
+    const url = './audio/original/' + file + (field ? '?v=field-takes-1' : revised ? '?v=field-voice-1' : '');
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -189,15 +190,26 @@ export class SFX {
   }
 
   // ---- 素材播放原语 ----
-  // 绝不连着重复同一个变体（洗牌袋的轻量版：只记上一个下标）
+  // Draw each recording once per bag. The last pick sits at the end of
+  // the array, so exclude it on the first draw of the following bag.
   _pick(id) {
-    const a = id ? this._buffers.get(id) : null;
-    if (!a || !a.length) return null;
-    if (a.length === 1) return a[0];
-    let i = Math.floor(Math.random() * a.length);
-    if (i === this._variantIdx[id]) i = (i + 1) % a.length;
-    this._variantIdx[id] = i;
-    return a[i];
+    const clips = id && this._buffers.get(id);
+    if (!clips?.length) return null;
+    if (clips.length === 1) return clips[0];
+    let bag = this._variantIdx[id];
+    if (bag?.order.length !== clips.length) {
+      bag = this._variantIdx[id] = {order:clips.map((_,i)=>i), left:clips.length};
+    }
+    const choices = bag.left || clips.length-1;
+    // Consumed picks occupy the front. At wraparound, skip the final slot.
+    if (!bag.left) bag.left = clips.length;
+    const start = clips.length-bag.left;
+    const j = start + Math.floor(Math.random()*choices);
+    const chosen = bag.order[j];
+    bag.order[j] = bag.order[start];
+    bag.order[start] = chosen;
+    bag.left--;
+    return clips[chosen];
   }
 
   _dist3(x, y, z) {
@@ -541,7 +553,7 @@ export class SFX {
     if (profile.dedicated) return;
     // 空弹壳：0.42s 后落地。**quiet** —— 这是子层，不该覆盖 lastAttempt
     this._playMapped("brass", {
-      id: "brass", delay: 0.42, vol: 0.35, wet: 0.3, rateJitter: 0.06, quiet: true,
+      id: "brass", delay: 0.42, vol: profile.key==="ak" ? .16 : .35, wet: 0.3, rateJitter: 0.06, quiet: true,
     }, () => this.shellPing(this.ctx.currentTime + 0.055));
   }
 
@@ -566,7 +578,7 @@ export class SFX {
       : ['cf_ak_out','cf_ak_in','cf_ak_bolt'];
     const emittedAt = this.ctx.currentTime;
     const hits = ids.map((sample,i) => this._sample(sample,{
-      emittedAt, delay:delays[i], vol:id==='ak' ? .9 : 1, wet:id==='ak' ? .5 : 0,
+      emittedAt, delay:delays[i], vol:id==='ak' ? .86 : 1, wet:id==='ak' ? .12 : 0,
       rate:1, rateJitter:0, volJitter:0, schedule:'reload',
     }));
     this._note('reload',{id,kind:id,events:delays},hits.every(Boolean)?'sample':'missing',delays.at(-1));
@@ -575,7 +587,7 @@ export class SFX {
   empty() {
     if (!this.ready()) return;
     this._playMapped('empty', {
-      id:'sw_dryfire', vol:.5, rateJitter:.07, wet:.12,
+      id:'sw_dryfire', vol:.57, rateJitter:.018, volJitter:.055, wet:.06,
     }, () => this._emptySynth());
   }
 
@@ -622,14 +634,23 @@ export class SFX {
     const profile = weaponShotProfile(null,gunId,gunSkin);
     const dist = this._dist3(x, y, z);
     const far = dist > 25;
-    // Keep the weapon's original clip, rate and window. Let the muzzle
-    // report travel to the listener separately from the airborne round.
-    const delay=profile.crack>0?0:dist/343;
+    // Crossfade into a single distant discharge at the same position and
+    // arrival time. Reserve capacity for direct shots, cues and nearby passes.
+    const emittedAt = this.ctx.currentTime;
+    const delay = profile.crack > 0 ? 0 : dist/343;
+    const u = Math.max(0, Math.min(1, (dist-20)/26));
+    const mix = u*u*(3-2*u);
+    const vol = profile.options.vol;
+    const lowpass = this._absorb(dist);
+    const report = {emittedAt,delay,schedule:'enemyReport',x,y,z,lowpass};
+    const layer = mix > .01 && this._voices < this.maxVoices-12 &&
+      this._playMapped('distantReport', {
+        ...report, id:'distant_report', quiet:true, report:true, wet:0,
+        rate:1, rateJitter:0, volJitter:0, vol:vol*.88*mix,
+      });
     this._playMapped("enemyShoot", {
-      ...profile.options, delay, schedule:'enemyReport',
-      kind: far ? "far" : "near",
-      x, y, z, vol: profile.options.vol * (far ? 0.72 : 1),
-      lowpass: this._absorb(dist),
+      ...profile.options, ...report, kind:far ? 'far' : 'near',
+      vol:vol*(1-(layer ? .66 : .28)*mix),
     }, profile.syntheticFallback
       ? () => this._enemyShootSynth(x, y, z, profile.key) : undefined);
     if (profile.crack > 0)
@@ -727,7 +748,7 @@ export class SFX {
     const snap=pass.supersonic&&(pass.shock===undefined?pass:pass.shock);
     const airCutoff=pass.supersonic?2000+9700*near:1500+4400*near;
     play('whiz',pass,(.055+.62*near)*edge,.008,airCutoff,pass);
-    if(snap)play('bullet_crack',snap,(.014+.115*near)*edge,.0015,3900+5100*near);
+    if(snap)play('bullet_crack',snap,(.012+.086*near)*edge,.0015,3900+5100*near);
     if(played)this._lastFlybyAt=now;
     this._lastFlyby={...pass,played};
     this._note('flyby',{id:'whiz'},played?'sample':'missing',0);

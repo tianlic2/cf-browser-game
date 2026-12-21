@@ -36,7 +36,7 @@ for(const [path,hash] of Object.entries(media)){
   if(path.startsWith('assets/edition-cards/'))cards++;
 }
 const cues=new Set(Object.values(SAMPLES).flat());
-assert.equal(cues.size,102);
+assert.equal(cues.size,113);
 for (const n of [2,3,4,5,6,7,8]) {
   const clip=bank['radio/'+n+'.wav'];
   assert.equal(clip.recipe,'spoken');

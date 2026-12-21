@@ -47,8 +47,13 @@ function die(id){
     for(let i=0;i<5;i++)at(196+i*31,84,0,1,()=>{
       cut('M-8 16 L7 11 L3 9 L15 0 L3 -9 L7 -11 L-8 -17 M1 5 L7 0 L1 -5',1);
     });
-  }else if(id==='genesis'){
-    for(const [x,y,r] of [[-161,78,44],[67,79,29],[261,89,40],[116,-53,29]]){
+  }else if(id==='genesis'||id==='genesis-m4'){
+    // The pistol retains its original die and star centre. Cache the
+    // carbine's smaller receiver setting independently of inventory order.
+    const settings=id==='genesis-m4'
+      ? [[-161,78,44],[67,80,16],[116,-53,29]]
+      : [[-161,78,44],[67,79,29],[261,89,40],[116,-53,29]];
+    for(const [x,y,r] of settings){
       at(x,y,0,r/36,()=>{
         for(let i=0;i<48;i++){
           g.rotate(Math.PI/24);
@@ -149,7 +154,11 @@ const finish=`
     float focus=exp(-abs(h-83.-7.*sin(station*.07))*.135)*smoothstep(110.,185.,station)+.25*etch.b;
     float speed=2480.;
   #elif defined(STAR_FIELD)
-    vec2 orbitXY=vec2(station-261.,h-89.);
+    #ifdef RECEIVER_INSET
+      vec2 orbitXY=vec2(station-67.,h-80.);
+    #else
+      vec2 orbitXY=vec2(station-261.,h-89.);
+    #endif
     float orbitR=length(orbitXY);
     float angle=atan(orbitXY.y,orbitXY.x+.00001);
     float spiral=.5+.5*sin(3.*angle-.25*orbitR-clockwork*.62);
@@ -239,7 +248,8 @@ export function chaseFinish(id,materials,light,hot,view){
     const base=mat.onBeforeCompile;
     if(mat===light||mat===hot)mat.defines.LIVE_WIRE=1;
     if(id==='zeus')mat.defines.ION_STORM=1;
-    if(id==='genesis')mat.defines.STAR_FIELD=1;
+    if(id==='genesis'||id==='genesis-m4')mat.defines.STAR_FIELD=1;
+    if(id==='genesis-m4')mat.defines.RECEIVER_INSET=1;
     if(id==='ak')mat.defines.FROST_VEIN=1;
     if(id==='barrett')mat.defines.SKY_DIAL=1;
     mat.customProgramCacheKey=()=> 'intaglio-3';

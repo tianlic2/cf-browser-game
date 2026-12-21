@@ -16,7 +16,7 @@ const report=[];
 const deadline=setTimeout(()=>{console.error('game audio test timeout');process.exit(1);},240000);
 
 try{
- for(const map of (process.argv.slice(2).find(v=>!v.startsWith('--'))?.split(',') || ['transport'])){
+ for(const map of (process.argv.slice(2).find(v=>!v.startsWith('--'))?.split(',') || ['ruins'])){
   const context=await browser.newContext({viewport:{width:1280,height:720},deviceScaleFactor:1});
   const page=await context.newPage();const errors=[],requests=[];let bytes=0;
   page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE',e.message)});
@@ -43,14 +43,13 @@ try{
   if(await page.locator('#nicknameGate').isVisible()){await page.locator('#nicknameInput').fill('发布验收');await page.locator('#nicknameEnter').click();}
   const bootMs=Date.now()-start,bootBytes=bytes;
   const lobby=await page.evaluate(()=>({packs:__tactical.lobbyData().inventory?.packs?.length,
-   maps:[...document.querySelectorAll('[data-map]')].filter(n=>!n.hidden).map(n=>n.dataset.map)}));
+   maps:[...document.querySelectorAll('button[data-battle]')].filter(n=>!n.hidden).map(n=>n.dataset.battle)}));
   if(!local){
-  assert.deepEqual(lobby.maps,['transport','blacktown','ruins']);
-  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['transport','blacktown','lingyin','ruins']);
+  assert.deepEqual(lobby.maps,['ruins','quarter']);
+  assert.deepEqual(await page.evaluate(()=>__tactical.mapState().available),['ruins','quarter']);
   assert(!requests.some(p=>/harbor_|\/hbr7\/|\/m4_ironbeast\/|\/kukri_dragon\/|\/assets\/local\/(?!fox_npc)/.test(p)), 'no complex weapon downloads');
   }else assert(lobby.maps.includes(map));
-  if(map==='lingyin')await page.locator('[data-mode="browse"]').click();
-  if(map!=='transport')await page.locator(`[data-map="${map}"]`).click();
+  await page.locator(`button[data-battle="${map}"]`).click();
   console.log(map,'starting map');
   await page.locator('#startBtn').click();
   await page.waitForFunction(()=>document.querySelector('#mapLoadScreen.is-error') || (__tactical.mapState().colliders>0 && __tactical.gameMenuState().state==='playing'),null,{timeout:180000});
@@ -76,8 +75,8 @@ try{
    clips:(t.sfx._buffers.get(id)||[]).map(b=>{const x=b.getChannelData(0);return {duration:b.duration,peak:Math.max(...x),samples:x.length}})}));});
   for(const b of bank){
     const seconds=b.id==='whiz'?.235:.0425;
-    assert(b.clips.length===3&&b.clips.every(c=>c.peak>.3&&Math.abs(c.duration-seconds)<.001),
-      'both banks decode the synthesized near-miss cues');
+    assert(b.clips.length===(b.id==='whiz'?7:3)&&b.clips.every(c=>c.peak>.3&&Math.abs(c.duration-seconds)<.001),
+      'decode the recorded passes and pressure cues');
   }
   // The screenshot shot may still be fading. Wait for onended to remove
   // its two handles before counting the next round's scheduled voices.
@@ -170,12 +169,12 @@ try{
     s.cancelFlybys();
     return pending.map(h=>({method:h.method,delay:h.delay,stopped:h.stopped}));
   });
-  assert.equal(pending.length,3);assert(pending.every(h=>h.stopped));
+  assert.equal(pending.length,4);assert(pending.every(h=>h.stopped));
   assert(pending.find(h=>h.method==='enemyReport').delay>.18);
   assert.deepEqual(errors,[]);
   console.log(JSON.stringify({map,bank,round,scheduled:synthetic.scheduled,occluded,stereo,actual:{played:actual.after-actual.before,delay:actual.audio.last.delay},budget,errors}));
   report.push({map,bank,round,stereo,occluded,wide,budget,visual,actual,synthetic,pending,errors});await context.close();
  }
  await writeFile(resolve(evidence,'report.json'),JSON.stringify(report,null,2));
- console.log('PASS: NPC tracer speed/lifetime, decoded synthesized cues, arrival scheduling, stereo direction, real-wall occlusion, real NPC miss and burst cleanup.');
+ console.log('PASS: NPC tracer speed/lifetime, decoded field cues, arrival scheduling, stereo direction, real-wall occlusion, real NPC miss and burst cleanup.');
 }finally{await browser.close();clearTimeout(deadline)}

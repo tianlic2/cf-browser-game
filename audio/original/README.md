@@ -1,8 +1,16 @@
 # 公开版音库
 
-102 条音频中有 100 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
+113 条音频中有 111 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
 
 ## 录音署名与改编
+
+项目方提供了以下六份 MP3。未独立核实这六份原录音及大厅音乐的再分发许可。见 manifest.json 中 field_take 的原文件名、摘要和解码后毫秒切点。提取工具将枪声处理成单声道，方位由游戏根据开火位置计算。
+
+- AK系列、手枪、远处的枪声分别截取 3、5、5 个独立单发，排除成串枪声。AK 尾部拆出卸匣、入匣与枪机动作。
+- M4系列只有一发，保留直达声，按左右声道的反射比例与衰减长度制成三个混音版本。
+- 子弹划破空气提取 7 段，使用各自的低通延迟声做短尾。没子弹了保留首个扣击声。
+
+- **大厅音乐**《Heist Menu》由用户提供，原文件署名 microharmony4。保留完整 152.96 秒立体声 MP3 音轨，移除内嵌封面，MP3 全局增益降低一档（约 1.5 dB）以保留峰值余量，未重新编码。
 
 - **宙斯雷击**采用 Infinita08 的 [Lightning Thunder Crack](https://freesound.org/people/Infinita08/sounds/729539/)，[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。将[高质量 MP3](https://cdn.freesound.org/previews/729/729539_7818039-hq.mp3) 保存为 `thunder.mp3`。取 7.292 秒开始的立体声片段，均衡并混入放电、回击和低频冲击，输出 `impacts/zeus.wav`。单发放电声 `arms/zeus_arc.wav` 由本项目程序合成，叠加在宙斯 M4 和沙鹰的原枪声上。
 
@@ -14,7 +22,7 @@
 
 ## 重建
 
-将以上 12 个录音源放入同一个目录，WARLORD 的 WAV 保留下载时的文件名。其余音效和大厅循环曲《Sounding Line》由工具从噪声、振荡器及滤波器生成。使用 Python 3.9+、NumPy 2.0.2、SciPy 1.13.1、含 libmp3lame 的 FFmpeg 7.1。不同编码器版本可能改变摘要。
+将这六个 MP3 按原名与上述 12 个战斗和语音录音源放入同一个目录，WARLORD 的 WAV 保留下载时的文件名。大厅音乐从本目录的 `interface/heist_menu.mp3` 原样复制，其余音效由工具从噪声、振荡器及滤波器生成。使用 Python 3.9+、NumPy 2.0.2、SciPy 1.13.1、含 libmp3lame 的 FFmpeg 7.1。不同编码器版本可能改变摘要。
 
 ```sh
 python3 tools/build_original_audio.py --recordings ../takes --out ../audio-rebuilt
@@ -22,4 +30,4 @@ diff -rq -x README.md audio/original ../audio-rebuilt
 node tools/test_original_audio_browser.mjs ../audio-browser.json
 ```
 
-可指定 `--ffmpeg`，或用 `--combat-only` 在已有音库内仅重建战斗反馈。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。
+仅更新六份 MP3 时在已有音库上使用 `--field-only`。可指定 `--ffmpeg`，或用 `--combat-only` 在已有音库内仅重建战斗反馈。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。

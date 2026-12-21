@@ -41,7 +41,8 @@ export const SAMPLES = {
   bodyfall:variants('impacts/body',2),
   zeus_arc:wav('arms/zeus_arc'),
   zeus_strike:wav('impacts/zeus'),
-  whiz:variants('impacts/wake'),
+  whiz:variants('impacts/wake',7),
+  distant_report:variants('arms/distant_shot',5),
   bullet_crack:variants('impacts/snap'),
   headshot:wav('interface/hit'),
   kill_confirm:wav('interface/confirm'),
@@ -53,7 +54,7 @@ export const SAMPLES = {
   ui_switch:wav('interface/switch'),
   ui_open:wav('interface/open'),
   ui_close:wav('interface/close'),
-  music:['interface/sounding_line.mp3'],
+  music:['interface/heist_menu.mp3'],
 };
 for (let n=2;n<=8;n++) SAMPLES['cf_streak_'+n]=wav('radio/'+n);
 for (const [id, family, actions] of [
@@ -61,7 +62,7 @@ for (const [id, family, actions] of [
   ['cfv_deagle','side',['release','seat','open','close']],
 ]) {
   const spec = weaponSpec(id);
-  SAMPLES[eventKey(spec,spec.fireSound)] = variants('arms/'+family+'_shot');
+  SAMPLES[eventKey(spec,spec.fireSound)] = variants('arms/'+family+'_shot',family==='side' ? 5 : 3);
   for (const event of spec.selectEvents)
     SAMPLES[eventKey(spec,event.audio)] = wav('arms/'+family+'_rack');
   for (const [i, event] of spec.reloadEvents.entries())

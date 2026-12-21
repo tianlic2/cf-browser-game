@@ -4,10 +4,10 @@ import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
 // Stations follow the original M4 grip frame in millimetres: forward = -Z,
 // height = Y. Keep the actual barrel exit (592,85) and both hand guides.
-// Static details share one draw per finish. Each moving carrier has a pivot.
+// Keep the receiver and the moving magazine in separate finish batches.
 export const m4Forms={
   imperial:'红宝石镶座与贴身金丝嵌纹',
-  aurora:'星核与双层行星轨道',
+  aurora:'嵌入式星核与流晶导轨',
   thunder:'鎏金雷纹与内嵌电弧'
 };
 
@@ -26,10 +26,6 @@ export function m4Ultimate(view,skin,assembly){
   const jewel=color=>lustre(color,.155,true);
   const ruby=jewel(0xae0718),core=jewel(0x283f90),opal=jewel(0x9351df);
   const both=[-1,1],tau=2*Math.PI;
-  function pivot(name,a,y,x=0){
-    const node=new T.Group();node.name=name;group.add(node);node.position.set(x,y,-a);
-    return {node,...assembly(node)};
-  }
   // Side panels are bevelled extrusions. An offset of zero spans the centre.
   function panel(target,m,xy,x,depth=3,b=.65){
     const g=rolled(xy,depth,b,Math.min(9,3+depth));
@@ -115,9 +111,8 @@ export function m4Ultimate(view,skin,assembly){
   }
 
   function genesis(){
-    // A miniature armillary sphere. The outer track, eccentric meridian
-    // and satellites turn on independent axes around a faceted star.
-    // Slender crescent butt cap follows the same elliptical sweep as the dial.
+    // Stock and receiver share the same constellation. No orbital
+    // geometry crosses the support hand, vents, sight or barrel.
     side(shell,[-261,-12,-267,17,-267,93,-249,117,-170,121,-99,98,-90,85,-205,85,-231,58,-244,3],0,51);
     chase(fixed,silver,28,[[-259,-7,.24],[-263,72,4],[-249,111,5],[-186,120,3.3],[-109,100,.16]],3);
     chase(fixed,gold,28,[[-252,3,.2],[-254,69,2],[-243,103,1.9],[-161,112,.2]],2);
@@ -138,64 +133,20 @@ export function m4Ultimate(view,skin,assembly){
     }
     side(ice,[-16,79,12,59,111,60,155,72,93,66,20,67],29);
     chase(fixed,gold,17,[[5,151,.1],[38,149,1.6],[99,146,1.1],[130,146,.15]],1.65);
-    hoop(fixed,gold,67,79,31,24,1.85);
-    hoop(fixed,plasma,67,79,31,19,.86,.6,-.54);
+    // A low-profile star sapphire seated in the existing receiver plate.
+    disk(fixed,violet,67,80,28,16.4,3.6,32);
+    hoop(fixed,gold,67,80,30,15.2,1.24);
+    hoop(fixed,silver,67,80,30,13.1,.86);
+    stone(fixed,core,67,80,30,12,12,3.2);
+    for(const a of [52,82])stone(fixed,plasma,a,80,30,2.5,1.65,1.3);
     for(const sign of both){
       const curl=(m,x,w)=>chase(fixed,m,x,[[8,78+sign*5,.1],[42,78+sign*13,w],[81,78+sign*18,w*.64],[152,78-sign*3,.16]],1.64);
       curl(silver,30,2.2);curl(gold,31,.86);
     }
-    stone(fixed,opal,67,79,33,8,20,5);
-    stone(fixed,silver,67,79,34,21,5,5);
-    side(shell,[161,85,191,56,308,50,358,77,352,107,207,116],35,5);
-    side(ice,[154,83,201,59,283,54,320,64,226,68],39,4);
-    const centre=261,cy=89;
-    disk(fixed,violet,centre,cy,39,46,8,48);
-    disk(fixed,shell,centre,cy,44,42,4);
-    for(const sign of both){
-      const orb=new T.IcosahedronGeometry(1,2).scale(15,33,33);
-      fixed.add(orb,core,sign*49,cy,-centre);
-    }
-    for(let i=0;i<12;i++){
-      const t=i*tau/12;
-      const wind=(u,r,w)=>[centre+Math.cos(t+u)*r,cy+Math.sin(t+u)*r,w];
-      chase(fixed,i%3?ice:gold,46,[wind(0,32,.12),wind(.29,41,2.7),wind(.58,44,1.5),wind(.78,46,.12)],2.6);
-    }
-    hoop(fixed,gold,centre,cy,48,40,1.5);
-    hoop(fixed,plasma,centre,cy,58,34,1.6);
-    stone(fixed,silver,centre,cy,65,4,25,2);
-    stone(fixed,silver,centre,cy,65,22,4,2);
-    stone(fixed,opal,centre,cy,68,8,8,3);
-    const ecliptic=pivot('m4-ecliptic',centre,cy);
-    hoop(ecliptic,gold,0,0,49,87,2.6,1,0,.23,2.6);
-    hoop(ecliptic,ice,0,0,49,87,2.6,1,0,3.37,2.6);
-    hoop(ecliptic,plasma,0,0,49,80,1.35);
-    for(let i=0;i<24;i++){
-      const a=i*tau/24;
-      stone(ecliptic,i%3?plasma:silver,87*Math.cos(a),87*Math.sin(a),52,i%3?2:4,i%3?2:4,2);
-    }
-    for(const sign of both){
-      disk(ecliptic,violet,87*sign,0,50,11,7,10);
-      stone(ecliptic,opal,87*sign,0,56,7,9,4);
-    }
-    hoop(ecliptic,silver,0,0,50,74,1.15);
-    hoop(ecliptic,violet,0,0,48,85,5);
-    hoop(ecliptic,silver,0,0,50,90,1.45);
-    ecliptic.finish();
-    const orbit=pivot('m4-meridian',centre,cy);
-    hoop(orbit,ice,0,0,68,108,3.5,.36);
-    hoop(orbit,plasma,0,0,69,103,1.9,.32);
-    disk(orbit,silver,102,1,70,9,5);
-    disk(orbit,pink,-103,0,70,6,5);
-    orbit.finish();
-    // Separate, suspended transverse rings frame the exposed barrel.
-    band(violet,423,553,16,12);
-    for(const [a,r] of [[425,27],[459,35],[497,31],[533,24],[555,18]]){
-      fixed.add(new T.TorusGeometry(r,3,6,40),silver,0,85,-a);
-      fixed.add(new T.TorusGeometry(r-4,1.7,6,40),plasma,0,85,-a);
-      for(const s of both)fixed.add(new T.OctahedronGeometry(5),pink,0,85+r*s,-a);
-    }
-    for(const sign of both)chase(fixed,ice,17,[[418,85,.1],[462,85+sign*20,2.4],[501,85+sign*18,2.1],[566,85,.1]],2);
-    band(ice,551,563,19,14);band(silver,573,587,17,20);
+    // Fine etched paths travel over the original M4 mesh (atelier.js).
+    // The inset glint is local to the gem, with no independent orbit.
+    stone(fixed,plasma,67,80,33,1.14,8.8,.58);
+    stone(fixed,pink,67,80,33,7.6,1.18,.61);
     shoe(violet,[82,-3,135,-3,150,-92,116,-103,96,-88],18);
     hoop(mag,silver,116,-53,21,28,2.3);
     hoop(mag,plasma,116,-53,22,36,1.7,.35,.77);
@@ -205,10 +156,7 @@ export function m4Ultimate(view,skin,assembly){
     }
     stone(mag,opal,116,-53,24,7,15,6);foot(violet,gold);
     return (t,wake,kick,reload,draw,fx)=>{
-      ecliptic.node.rotation.x=fx*t*.44+.68*reload+.41*draw;
-      orbit.node.rotation.x=.46+fx*.23*Math.sin(t*.94)+.49*wake+.21*kick;
-      orbit.node.scale.setScalar(.87+.04*wake+.03*kick-.08*draw);
-      ecliptic.node.scale.setScalar(.92+.045*wake+.035*reload+.02*kick);
+      plasma.emissiveIntensity=.31+fx*(.11*Math.sin(5*t)+.39*wake+.77*kick+.17*draw);
       core.emissiveIntensity=.32+.14*fx*Math.sin(t*2.4)+.52*wake+.65*kick;
     };
   }
@@ -274,7 +222,7 @@ export function m4Ultimate(view,skin,assembly){
   fixed.finish();mag.finish();
   const materials=new Set();
   for(const part of [group,badge])part.traverse(o=>{if(o.isMesh)materials.add(o.material)});
-  const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus':'genesis',materials,plasma,pink,view);
+  const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus':'genesis-m4',materials,plasma,pink,view);
   view.body.add(group);view.body.getObjectByName('magazine').add(badge);
   let charge=0,lastTime;
   return {group,badge,step(time,stage,fx){

@@ -56,14 +56,15 @@ for(const [id,series] of Object.entries(paths)){
       apply(skin,rank,1.2,4,2);
       body.updateMatrixWorld(true);
       body.traverseVisible(o=>assert.ok(o.matrixWorld.elements.every(Number.isFinite)));
-      if(id==='cfv_m4a1'&&skin==='thunder'&&rank===7){
+      if(id==='cfv_m4a1'&&(skin==='thunder'||skin==='aurora')&&rank===7){
+        const end=skin==='thunder'?.16:.177;
         const v=new T.Vector3();
         active.traverseVisible(mesh=>{
           if(!mesh.isMesh)return;
           const pos=mesh.geometry.attributes.position;
           for(let i=0;i<pos.count;i++){
             v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
-            assert.ok(-v.z<.16,'Zeus must leave the original fore-end and muzzle unobstructed');
+            assert.ok(-v.z<end,skin+' must leave the original fore-end and muzzle unobstructed');
           }
         });
       }

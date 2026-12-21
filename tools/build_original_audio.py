@@ -570,15 +570,18 @@ def render(name, factory, *args, loop=False):
 
 def build():
     for model in MECH:
-        for i in range(1,4):
-            render(f'arms/{model}_shot_{i}',report,model)
+        if model == 'ak':
+            continue
+        if model == 'heavy':
+            for i in range(1,4):
+                render(f'arms/{model}_shot_{i}',report,model)
         for action_name in ['release','seat','rack']+(['open','close'] if model=='side' else []):
             render(f'arms/{model}_{action_name}',action,model,action_name)
     for kind in ('flash','smoke','pin'):
         render(f'arms/{kind}',detonator,kind)
     for kind in ('cut','thrust','heavy','draw'):
         render(f'arms/axe_{kind}',blade_motion,kind)
-    for kind in ('click','switch','open','close','dry','zoom','unzoom'):
+    for kind in ('click','switch','open','close','zoom','unzoom'):
         render(f'interface/{kind}',switch,kind)
     for kind in ('hit','confirm','precision'):
         render(f'interface/{kind}',reward,kind)
@@ -588,9 +591,17 @@ def build():
         for i in range(1,count+1):
             render(f'impacts/{kind}_{i}',impact,kind)
     for i in range(1,4):
-        render(f'impacts/wake_{i}',flyby,True)
         render(f'impacts/snap_{i}',flyby,False)
-    render('interface/sounding_line',score,loop=True)
+    # The user-supplied track is already mastered. Keep its gapless MP3 frames intact.
+    music = 'interface/heist_menu.mp3'
+    source = ROOT / 'audio' / 'original'
+    info = json.loads((source/'manifest.json').read_text())[music]
+    track = (source/music).read_bytes()
+    if sha256(track).hexdigest() != info['sha256']:
+        raise ValueError('Unexpected lobby track')
+    if BANK.resolve() != source:
+        (BANK/music).write_bytes(track)
+    manifest[music] = info
 
 
 def save_manifest():
@@ -604,14 +615,20 @@ if __name__ == '__main__':
     parser.add_argument('--ffmpeg',default='ffmpeg',help='FFmpeg executable with libmp3lame')
     parser.add_argument('--out', type=Path, default=BANK, help='output directory for an isolated rebuild')
     parser.add_argument('--recordings',type=Path,required=True)
-    parser.add_argument('--combat-only',action='store_true',help='update a previously built bank')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--combat-only',action='store_true',help='update a previously built bank')
+    mode.add_argument('--field-only',action='store_true',help='update only the six supplied MP3 takes')
     args = parser.parse_args()
     RECORDINGS = args.recordings
     FFMPEG = args.ffmpeg
     BANK = args.out
-    if args.combat_only:
+    if args.combat_only or args.field_only:
         manifest.update(json.loads((BANK/'manifest.json').read_text()))
     else:
         build()
-    combat_bank()
+    if not args.combat_only:
+        from build_field_takes import extract
+        extract(RECORDINGS, FFMPEG, BANK, manifest)
+    if not args.field_only:
+        combat_bank()
     save_manifest()

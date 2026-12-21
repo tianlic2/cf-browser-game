@@ -127,6 +127,11 @@ audio/original/arms/axe_cut.wav
 audio/original/arms/axe_draw.wav
 audio/original/arms/axe_heavy.wav
 audio/original/arms/axe_thrust.wav
+audio/original/arms/distant_shot_1.wav
+audio/original/arms/distant_shot_2.wav
+audio/original/arms/distant_shot_3.wav
+audio/original/arms/distant_shot_4.wav
+audio/original/arms/distant_shot_5.wav
 audio/original/arms/flash.wav
 audio/original/arms/frag.wav
 audio/original/arms/heavy_rack.wav
@@ -151,6 +156,8 @@ audio/original/arms/side_seat.wav
 audio/original/arms/side_shot_1.wav
 audio/original/arms/side_shot_2.wav
 audio/original/arms/side_shot_3.wav
+audio/original/arms/side_shot_4.wav
+audio/original/arms/side_shot_5.wav
 audio/original/arms/smoke.wav
 audio/original/arms/zeus_arc.wav
 audio/original/impacts/blade_1.wav
@@ -183,6 +190,10 @@ audio/original/impacts/strike_3.wav
 audio/original/impacts/wake_1.wav
 audio/original/impacts/wake_2.wav
 audio/original/impacts/wake_3.wav
+audio/original/impacts/wake_4.wav
+audio/original/impacts/wake_5.wav
+audio/original/impacts/wake_6.wav
+audio/original/impacts/wake_7.wav
 audio/original/impacts/zeus.wav
 audio/original/impacts/wall_1.wav
 audio/original/impacts/wall_2.wav
@@ -194,11 +205,11 @@ audio/original/interface/click.wav
 audio/original/interface/close.wav
 audio/original/interface/confirm.wav
 audio/original/interface/dry.wav
+audio/original/interface/heist_menu.mp3
 audio/original/interface/hit.wav
 audio/original/interface/marker.wav
 audio/original/interface/open.wav
 audio/original/interface/precision.wav
-audio/original/interface/sounding_line.mp3
 audio/original/interface/switch.wav
 audio/original/interface/unzoom.wav
 audio/original/interface/zoom.wav
@@ -396,6 +407,7 @@ tools/bake_quarter.py
 tools/build_bullet_flyby_audio.py
 tools/build_field_digits.py
 tools/build_field_insignia.py
+tools/build_field_takes.py
 tools/build_field_type.py
 tools/build_gamebanana_weapons.py
 tools/build_hud_font.py

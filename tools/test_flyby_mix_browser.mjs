@@ -36,7 +36,7 @@ try{
     const {SFX}=await import('./scripts/audio.js');
     const {closestBulletPass}=await import('./scripts/enemy_ballistics.js');
     const dec=new OfflineAudioContext(2,1,rate),bank=new SFX();
-    for(const id of ['bullet_crack','whiz'])for(let i=1;i<=3;i++)
+    for(const id of ['bullet_crack','whiz'])for(let i=1;i<=(id==='whiz'?7:3);i++)
       await bank._loadOne(dec,id,'impacts/'+(id==='whiz'?'wake':'snap')+'_'+i+'.wav');
     await bank._loadOne(dec,'cf_ak_fire','arms/ak_shot_1.wav');
     if(bank._failed.length)throw Error(JSON.stringify(bank._failed));
@@ -99,6 +99,7 @@ try{
     await render('left',-.43);
     await render('right',.43,880,1);
     await render('near',-.8,715,2);
+    for(let i=3;i<7;i++)await render('pass'+i, i%2 ? -.46 : .46,880,i,false,false);
     await render('far',2.02,880,0);
     await render('sub',.54,330,1);
     await render('mixedL',-.37,715,0,true);
@@ -118,14 +119,14 @@ try{
     console.log(key,'peak',s.peak.toFixed(3),'L/R dB',(10*Math.log10(s.left/s.right)).toFixed(1),'peak ms',Math.round(1000*s.at),'early %',Math.round(100*s.early));
   {
     const manifest=JSON.parse(await readFile(resolve(root,'audio/original/manifest.json'),'utf8'));
-    const cues=Object.entries(manifest).filter(([,cue])=>cue.recipe==='flyby');
+    const cues=Object.entries(manifest).filter(([key])=>/^impacts\/(wake|snap)_/.test(key));
     for(const [name,cue] of cues){
       assert.equal(source['audio/original/'+name],cue.sha256,'decoded file must match the generated manifest');
     }
-    assert.equal(new Set(cues.map(([,cue])=>cue.sha256)).size,6);
+    assert.equal(new Set(cues.map(([,cue])=>cue.sha256)).size,10);
     for(const a of Object.values(shots))assert(a.peak>0&&a.peak<.98&&a.scheduled.every(h=>h.rate===1));
     assert(shots.left.left>shots.left.right*1.5&&shots.right.right>shots.right.left*1.5);
-    for(const s of [shots.left,shots.right,shots.near,shots.far,shots.sub,shots.tight]){
+    for(const s of [shots.left,shots.right,shots.near,shots.far,shots.sub,shots.tight,shots.pass3,shots.pass4,shots.pass5,shots.pass6]){
       const [air,pressure]=s.scheduled;
       assert(Math.abs(air.delay+.008-s.pass.delay)<1e-5,'air onset aligned with the pass');
       if(s.pass.shock)assert(Math.abs(pressure.delay+.0015-s.pass.shock.delay)<1e-5);

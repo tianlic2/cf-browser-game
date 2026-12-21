@@ -249,6 +249,8 @@ scripts/editions/catalog.js
 scripts/editions/crest.js
 scripts/editions/eclipse.js
 scripts/editions/engraving.js
+scripts/editions/finish_geometry.js
+scripts/editions/finishers.js
 scripts/editions/gold.js
 scripts/editions/horizon.js
 scripts/editions/insignia.js
@@ -464,6 +466,7 @@ tools/test_field_audio_timing.mjs
 tools/test_field_contacts.mjs
 tools/test_field_hands.mjs
 tools/test_field_motion_browser.mjs
+tools/test_finishers.mjs
 tools/test_flyby_mix_browser.mjs
 tools/test_fox_death_direction.mjs
 tools/test_fox_head_hit.mjs

@@ -11,7 +11,9 @@ import {sceneGlass,createCurtain} from './aurora.js';
 import {createThunderArcs} from './thunder_arcs.js';
 import {createThunderStrike} from './thunder_strike.js';
 import {axeSweep} from './sweep.js';
-import {editionSkins,isZeus} from './catalog.js';
+import {signature} from '../ultimate.js';
+import {finishers} from './finishers.js';
+import {editionSkins} from './catalog.js';
 
 // Arc profiles in metres from the player's hand. Each silhouette has its
 // own support points independent of weapon sway, the magazine and forearms.
@@ -83,7 +85,7 @@ function bind(id,view,glass){
 export function publicEditions(scene,sound,contact){
   installEditionCards();
   const glass=sceneGlass(),rigs=new Map(),rotation=new T.Matrix4();
-  const burst=bursts(scene);
+  const burst=bursts(scene),ultimate=finishers(scene,contact);
   const fx={
     imperial:createRegaliaFX(scene),solar:createRegaliaFX(scene,'solar'),
     star:createRegaliaFX(scene,'star'),moon:createRegaliaFX(scene,'moon'),
@@ -109,15 +111,17 @@ export function publicEditions(scene,sound,contact){
     },
     capture(renderer){if(current==='aurora')glass.capture(renderer)},
     award(id,skin,pos,time,head,lv=5,stage=0,intensity=2){
-      if(isZeus(id,skin,lv)){
-        fx.thunder.award(pos,time,head,true,intensity);
+      const form=signature(id,skin,lv);
+      if(form){
+        if(form.id===4)fx.thunder.award(pos,time,head,true,intensity);
+        ultimate.play(form.id,pos,time,head,stage,intensity);
         return;
       }
       if(!intensity)return;
       effect(id,skin)?.award(pos,time,head);
       burst.play(id,skin,pos,time,lv,stage,intensity,head);
     },
-    update(time,camera){burst.update(time);for(const e of pool)e.update(time,camera)},
-    clear(){current=null;burst.clear();for(const e of pool)e.clear()},
+    update(time,camera){ultimate.update(time,camera);burst.update(time);for(const e of pool)e.update(time,camera)},
+    clear(){current=null;ultimate.clear();burst.clear();for(const e of pool)e.clear()},
   };
 }

@@ -4610,9 +4610,8 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
     }
     const stars=trialActive(id,skin)?0:progress.entry(cardFor(id,skin,lv))?.star||0;
     if(position){
-      const zeus=isZeus(id,skin,lv);
       editions?.award(id,skin,position,time,headshot,lv,stage,progress.fx);
-      if(!zeus&&stars>=3&&progress.fx)for(let i=0;i<9;i++){
+      if(!form&&stars>=3&&progress.fx)for(let i=0;i<9;i++){
         const a=i*Math.PI*2/9;
         emit(position.clone().add(new THREE.Vector3(0,.94,0)),hue(id,skin,lv)||0xdafaff,false,
           new THREE.Vector3(Math.cos(a)*2,1.5+Math.sin(a*3),Math.sin(a)*2),4,.4);

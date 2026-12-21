@@ -63,7 +63,7 @@ for(const [id,series] of Object.entries(paths)){
           const pos=mesh.geometry.attributes.position;
           for(let i=0;i<pos.count;i++){
             v.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);
-            if(-v.z>.408)assert.ok(Math.hypot(v.x,v.y-.085)<.016,'Zeus shroud beyond barrel');
+            assert.ok(-v.z<.16,'Zeus must leave the original fore-end and muzzle unobstructed');
           }
         });
       }

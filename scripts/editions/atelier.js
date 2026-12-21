@@ -131,6 +131,24 @@ const base=`
   #ifdef STORM
     inlayLight+=vec3(.52,.72,1.)*energy*pow(.5+.5*sin(62.*x-22.*chronos),8.)*3.;
   #endif
+  #ifdef ZEUS_RAIL
+    // Engrave the twelve existing Picatinny teeth below the cooling slots.
+    // Work in forging coordinates so the cut remains fixed during recoil.
+    float station=-vMill.z;
+    float tooth=fract((station-176.)/14.)-.5;
+    float railSide=step(175.,station)*step(station,345.)*side;
+    float onRail=railSide*step(69.,vMill.y)*step(vMill.y,89.);
+    float trace=onRail*fillet(vMill.y-80.+tooth*5.2,1.12);
+    float gilding=onRail*fillet(abs(vMill.y-80.+tooth*5.2)-4.7,.72);
+    gilding+=railSide*fillet(vMill.y-102.,.85);
+    float barrel=step(406.,station)*step(station,587.);
+    float collar=barrel*(fillet(station-535.,2.)+fillet(station-553.,1.3));
+    float stripe=barrel*fillet(vMill.y-85.,.79)*side;
+    float railPulse=pow(.5+.5*cos((station-181.)*.042-chronos*5.4),7.);
+    finish=mix(finish,mix(lacquer,gem,.27+.31*abs(tooth)),onRail);
+    finish=mix(finish,gold,clamp(gilding+collar,0.,1.));
+    inlayLight=mix(inlayLight,plasma*(trace+stripe)*(.5+2.6*railPulse+2.*tide.y),max(onRail,barrel));
+  #endif
   float polished=clamp(.58+.4*gleam-.47*jewel*applied-.24*applied*(1.-plate),.06,1.);
   float relief=(plate+.34*channels.b-.45*jewel)*applied+rib*(lineB+spine)+patina*.24;
   float tooling=grain*.21+hairline*.29+brushed.b*.065;
@@ -149,6 +167,18 @@ const base=`
   float check=clamp(1.+2.2*(sampledDiffuseColor.r-.875),.38,1.18);
   vec3 rubber=(bare*.74+lacquer*.23+.012*gold)*check;
   diffuseColor.rgb=mix(plated,mix(bare,rubber,grip),backing);
+  #ifdef ZEUS_RAIL
+    // Satin collars above and below ribbed blue rubber. Do not fill the
+    // valleys of the moulding or cover the clamp pin.
+    float forwardGrip=step(266.,station)*step(station,306.)*step(-56.,vMill.y)*step(vMill.y,46.);
+    float handle=step(-75.,station)*step(station,42.)*step(vMill.y,0.)*step(-118.,vMill.y);
+    float rubberBand=fillet(vMill.y-27.,2.4)+fillet(vMill.y+42.,1.65);
+    float ribs=.5+.5*cos((vMill.y+13.)*1.232);
+    vec3 padding=mix(vec3(.019,.066,.19),vec3(.051,.171,.37),.48*patina+.52*ribs);
+    diffuseColor.rgb=mix(diffuseColor.rgb,padding,max(forwardGrip,handle)*.89);
+    diffuseColor.rgb=mix(diffuseColor.rgb,gold,rubberBand*forwardGrip);
+    inlayLight+=forwardGrip*plasma*fillet(vMill.y-21.,1.2)*(.41+.18*wave);
+  #endif
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.016,.023),lens);
 `;
 const emboss=`
@@ -288,6 +318,7 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   }
   if(skin==='eclipse'&&!(lv===7&&id==='ak'))m.defines.ORRERY=1;
   if(skin==='thunder')m.defines.STORM=1;
+  if(skin==='thunder'&&lv===7&&id==='cfv_m4a1')m.defines.ZEUS_RAIL=1;
   if(id==='barrett')m.defines.TELESCOPE=1;
   if(id==='cfv_m4a1')m.defines.CARBINE=1;
   const series=skin==='imperial'&&id==='barrett'?'solar':skin;

@@ -242,26 +242,13 @@ export function m4Ultimate(view,skin,assembly){
     stone(fixed,core,70,76,34,18,19,4);
     side(copper,[55,73,76,97,83,97,71,80,86,80,59,52,69,73],39,2);
     side(plasma,[61,75,78,94,68,78,81,78,64,60,73,75],40,1);
-    side(shell,[154,83,195,116,290,118,359,93,336,53,277,33,223,35,175,55],34,6);
-    for(const sign of both){
-      const ridge=(m,x,o,w)=>line(m,x,[[154,84,.16],[201,81+sign*(29+o),w],
-        [266,80+sign*(39+o),w*.74],[321,81+sign*(28+o),w],[362,87,.2]],3);
-      ridge(blue,37,0,7);ridge(silver,39,1,3.7);ridge(copper,41,-3,1.27);
-    }
-    for(let i=0;i<5;i++){
-      const a=169+i*31,h=25-2.5*Math.abs(i-2);
-      side(i%2?blue:shell,[a,84+h,a+39,84+h-3,a+59,83,a+25,81-h,a-2,80-h,a+30,83],38,4);
-      for(const sign of both){
-        line(copper,41,[[a+1,83+sign*h,.14],[a+23,83+sign*(h-6),2.6],[a+39,84+sign*5,1.6],[a+46,84,.18]]);
-        line(plasma,41,[[a+9,83+sign*(h-7),.1],[a+25,84+sign*8,1.3],[a+33,84,.1]],1);
-      }
-    }
-    stone(fixed,core,318,84,41,18,10,4);
-    stone(fixed,plasma,318,84,45,10,3,1.4);
-    // Retain the original muzzle and front sight. No moving barrel shrouds.
-    band(blue,411,429,15,12,32);band(copper,411,414,15,15,32);
-    band(silver,520,534,12,14,32);band(copper,534,537,14,14,32);
-    shoe(shell,[76,1,144,1,158,-101,92,-113],18,4);
+    // Keep the original ventilated rail, front grip, sight and muzzle
+    // fully exposed. Zeus' forward inlay lives on those meshes in atelier.
+    // The magazine and shoe share a satin blue substrate. The low
+    // enamel floor preserves its hue when the studio softbox is behind it.
+    const cobalt=metal(0x367dd1,.31);
+    cobalt.defines.COBALT_MAG=1;cobalt.metalness=.72;cobalt.emissive.setHex(0x113b81);cobalt.emissiveIntensity=.44;
+    shoe(cobalt,[76,1,144,1,158,-101,92,-113],18,4);
     for(const s of both){
       chase(mag,silver,21,[[116+s*35,0,.2],[116+s*31,-30,2],[116+s*30,-86,1.6],[116+s*19,-105,.13]],1.4);
     }
@@ -270,11 +257,11 @@ export function m4Ultimate(view,skin,assembly){
       chase(mag,i===0?copper:silver,21,[[x-3,y+4,.3],[x+18,y-6,4.5],[x+36,y+1,4],[x+52,y+8,.25]],2.7);
       chase(mag,blue,22,[[x,y-4,.3],[x+16,y-13,2],[x+47,y,.35]],1.8);
     }
+    shoe(silver,[76,0,81,0,95,-97,90,-98],21,2);
+    shoe(copper,[84,-2,86,-2,99,-96,97,-96],21,1.4);
     shoe(plasma,[141,-6,146,-6,155,-94,150,-94],23,2);
-    side(blue,[160,81,185,57,239,35,304,36,349,64,333,45,300,25,251,20,192,34],0,49);
-    line(copper,26,[[165,75,.1],[197,37,2],[258,24,3],[303,29,2],[337,48,.1]]);
     shoe(shell,[84,-96,160,-84,173,-99,176,-133,163,-145,103,-154,87,-142],0,45);
-    shoe(blue,[87,-110,164,-96,174,-124,162,-139,106,-148,91,-140],24,3);
+    shoe(cobalt,[87,-110,164,-96,174,-124,162,-139,106,-148,91,-140],24,3);
     chase(mag,copper,26,[[88,-113,.3],[107,-120,3],[153,-111,3],[169,-101,.1]],2);
     chase(mag,silver,26,[[90,-132,.3],[109,-146,3],[161,-137,3],[175,-126,.2]],2);
     chase(mag,plasma,26,[[96,-127,.1],[119,-134,1.5],[160,-126,.1]],1.2);

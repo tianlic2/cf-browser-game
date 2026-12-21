@@ -193,6 +193,13 @@ const finish=`
     outgoingLight=outgoingLight*.48+diffuse*(.53+flow*1.67)+
       mix(spill,vec3(1.),.46)*hotEdge*(.12+flow*.78)+spill*wave*amount*.49;
   #else
+    #ifdef COBALT_MAG
+      float bandMm=station+.23*h-104.+36.*dot(ray,vec3(.48,.7,.23));
+      float bevel=1.-smoothstep(1.1,5.5,abs(bandMm-20.));
+      float highlight=exp(-bandMm*bandMm*.0028);
+      outgoingLight*=.56+.39*highlight+.28*windowLight;
+      outgoingLight+=vec3(.044,.11,.21)*highlight+vec3(.11,.145,.18)*bevel;
+    #endif
     vec3 cutMetal=mix(diffuse,edgeAlloy,.52);
     outgoingLight*=1.-.74*etch.r-.34*wrapBand;
     outgoingLight+=cutMetal*(.49*etch.g+.39*etch.b)*(.56+lip+windowLight);

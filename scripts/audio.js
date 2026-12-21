@@ -162,8 +162,8 @@ export class SFX {
 
   async _loadOne(dec, id, file) {
     const revised = /^(?:radio\/|arms\/frag\.wav$)/.test(file);
-    const field = /^(?:arms\/(?:ak_|m4_shot_|side_shot_)|impacts\/wake_|interface\/dry\.)/.test(file);
-    const url = './audio/original/' + file + (field ? '?v=field-takes-1' : revised ? '?v=field-voice-1' : '');
+    const field = /^(?:arms\/(?:ak_|m4_shot_|side_shot_)|interface\/dry\.)/.test(file);
+    const url = './audio/original/' + file + (file.startsWith('impacts/wake_') ? '?v=rush-2' : field ? '?v=field-takes-1' : revised ? '?v=field-voice-1' : '');
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -279,28 +279,23 @@ export class SFX {
       if(o.hrtf)pn.panningModel='HRTF';
       if(o.nearField){pn.refDistance=1;pn.rolloffFactor=o.motion ? .10 : .35;}
       if(o.motion && pn.positionX){
-        // The pressure front has its own precise arrival. Let the audible wake
-        // build up beside the ear and drift back along the clipped trajectory.
-        const p=o.motion,after=p.after??8,speed=p.speed||715;
-        const before=Math.min(p.before??4,p.distance*1.8,speed*o.attack);
-        const crest=t+o.attack+.011;
-        const wakeTime=s=>crest+s/speed+(Math.hypot(s,p.distance)-p.distance)/343
-          +.044*s/(s+1.7*p.distance);
+        // The shock is timed by ballistics. Move the longer air recording
+        // through the ear during its swell, then along the remaining path.
+        const p=o.motion, after=p.after??8;
+        const before=Math.min(p.before??4,p.distance*2.5);
+        const side=t+Math.min(.166,dur*.54);
+        const rear=side+Math.min(.067,dur*.22);
         for(const [param,v,dir] of [[pn.positionX,p.x,p.dx],[pn.positionY,p.y,p.dy],[pn.positionZ,p.z,p.dz]]){
           param.setValueAtTime(v-dir*before,t);
-          param.linearRampToValueAtTime(v,crest);
-          for(const s of [p.distance,3*p.distance,after]){
-            if(s>after)continue;
-            param.linearRampToValueAtTime(v+dir*s,wakeTime(s));
-            if(s===after)break;
-          }
+          param.linearRampToValueAtTime(v,side);
+          param.linearRampToValueAtTime(v+dir*Math.min(after,1.55*p.distance),rear);
+          param.linearRampToValueAtTime(v+dir*after,t+dur);
         }
-        // A nearby wall cuts the wake short. Keep the release continuous as
-        // the impact recedes beyond the end of the rendered tail.
+        // An impact just past the listener must still cut off the rush.
         if(after<8){
-          const end=wakeTime(after);
+          const end=t+o.attack+after/(p.speed||715)+(Math.hypot(after,p.distance)-p.distance)/343;
           gain.gain.setValueAtTime(vol,end);
-          gain.gain.linearRampToValueAtTime(.0001,end+.028+.026*after);
+          gain.gain.linearRampToValueAtTime(.0001,end+.041+.05*after);
         }
       }
       gain.connect(pn);
@@ -746,9 +741,9 @@ export class SFX {
       const ended=h.src.onended;h.src.onended=()=>{this._flybyVoices--;ended();};played++;
     };
     const snap=pass.supersonic&&(pass.shock===undefined?pass:pass.shock);
-    const airCutoff=pass.supersonic?2000+9700*near:1500+4400*near;
-    play('whiz',pass,(.055+.62*near)*edge,.008,airCutoff,pass);
-    if(snap)play('bullet_crack',snap,(.012+.086*near)*edge,.0015,3900+5100*near);
+    const airCutoff=pass.supersonic?3400+13400*near:2300+8300*near;
+    play('whiz',pass,(.058+.58*near)*edge,.008,airCutoff,pass);
+    if(snap)play('bullet_crack',snap,(.008+.045*near)*edge,.0015,3900+5100*near);
     if(played)this._lastFlybyAt=now;
     this._lastFlyby={...pass,played};
     this._note('flyby',{id:'whiz'},played?'sample':'missing',0);

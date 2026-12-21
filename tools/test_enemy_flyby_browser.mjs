@@ -74,8 +74,9 @@ try{
   const bank=await page.evaluate(()=>{const t=__tactical;return ['whiz','bullet_crack'].map(id=>({id,
    clips:(t.sfx._buffers.get(id)||[]).map(b=>{const x=b.getChannelData(0);return {duration:b.duration,peak:Math.max(...x),samples:x.length}})}));});
   for(const b of bank){
-    const seconds=b.id==='whiz'?.235:.0425;
-    assert(b.clips.length===(b.id==='whiz'?7:3)&&b.clips.every(c=>c.peak>.3&&Math.abs(c.duration-seconds)<.001),
+    const seconds=b.id==='whiz'?[.265,.282,.293,.301,.311,.339,.363]:[.0425,.0425,.0425];
+    b.clips.sort((a,b)=>a.duration-b.duration);
+    assert(b.clips.length===(b.id==='whiz'?7:3)&&b.clips.every((c,i)=>c.peak>.3&&Math.abs(c.duration-seconds[i])<.001),
       'decode the recorded passes and pressure cues');
   }
   // The screenshot shot may still be fading. Wait for onended to remove
@@ -96,7 +97,7 @@ try{
   assert(synthetic.scheduled.length===2&&synthetic.scheduled.every(s=>s.delay>.015&&s.delay<.04),'audio reaches the near-pass point with the projectile');
   assert(synthetic.audio.last.shock.z<0&&synthetic.audio.last.shock.delay<synthetic.audio.last.delay);
   assert(synthetic.moved.tracers[0].head>20,'fast, moving streak rather than a slow laser');
-  await page.waitForTimeout(350);
+  await page.waitForFunction(()=>__tactical.audioState().flyby.active===0,null,{timeout:2000});
   const expired=await page.evaluate(()=>{__tactical.stepImpactFx(.5);return {fx:__tactical.enemyBulletState(),audio:__tactical.audioState().flyby}});
   assert.equal(expired.fx.tracers.length,0);assert.equal(expired.audio.active,0,'short-lived audio nodes drain');
   console.log('test direction');
@@ -158,7 +159,7 @@ try{
     for(let i=0;i<50;i++)t.enemyRoundFx([.5,y,-20],[.5,y,20],'ak');
     const active=t.audioState().flyby.active;t.sfx.cancelFlybys();t.clearImpactFx();return {active,pool:t.enemyBulletState().tracers.length};});
   assert(budget.active<=6&&budget.pool===0,'bounded voices and clean reset under bursts');
-  await page.waitForTimeout(400);assert.equal(await page.evaluate(()=>__tactical.audioState().flyby.active),0);
+  await page.waitForFunction(()=>__tactical.audioState().flyby.active===0,null,{timeout:2000});assert.equal(await page.evaluate(()=>__tactical.audioState().flyby.active),0);
   console.log('test cancellation');
   const pending=await page.evaluate(()=>{
     const t=__tactical,s=t.sfx,y=40+t.EYE;

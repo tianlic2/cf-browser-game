@@ -808,107 +808,107 @@
     "sha256": "400aac808745c8b99d70c03e8ef3ceca636915205e86299cb919a0dbbc24529a"
   },
   "impacts/wake_1.wav": {
-    "bytes": 22604,
+    "bytes": 25484,
     "channels": 1,
     "cuts_ms": [
       [
-        112,
-        308
+        51,
+        316
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.265,
     "recipe": "field_take",
-    "sha256": "144463bb5b135a598e7fc670eefde697365649b103992350ec0fd33dfdcccfe9",
+    "sha256": "079cb5701f38ce0e3f919b5683db980d0da148b369f9641effa37007fed3ecf5",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_2.wav": {
-    "bytes": 22604,
+    "bytes": 29900,
     "channels": 1,
     "cuts_ms": [
       [
-        461,
-        662
+        361,
+        672
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.311,
     "recipe": "field_take",
-    "sha256": "995e32ff7d309247b42910fda59b1c55ff7bc1d9cc8f41fce1d7e8f64f2fa565",
+    "sha256": "886745a916d76460eed468acf3bce9018093698c9778ad5b0ed48ff1f86a1feb",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_3.wav": {
-    "bytes": 22604,
+    "bytes": 32588,
     "channels": 1,
     "cuts_ms": [
       [
-        855,
-        1039
+        708,
+        1047
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.339,
     "recipe": "field_take",
-    "sha256": "5901cb0f6ffed6bc0d96eadaf880257d6f8924fb91b88a8323c2b69995f365e6",
+    "sha256": "95bf3dcb0e5ca20f81a3cceb404e460bc52f9c91465e879b07ef2bfc4c8f2e32",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_4.wav": {
-    "bytes": 22604,
+    "bytes": 28940,
     "channels": 1,
     "cuts_ms": [
       [
-        1138,
-        1371
+        1077,
+        1378
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.301,
     "recipe": "field_take",
-    "sha256": "1f50ce42e6f10e70b0ec02ae5250609ebc4f18673de27e333b1ff7e442333651",
+    "sha256": "4f0f6f4b255a56f99a27189a441601e9f2c4e2b4f60413ee3e7fb9aba55f7b74",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_5.wav": {
-    "bytes": 22604,
+    "bytes": 28172,
     "channels": 1,
     "cuts_ms": [
       [
-        1518,
-        1718
+        1442,
+        1735
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.293,
     "recipe": "field_take",
-    "sha256": "2450bb1043972bc4b84badd1ae89ad75a58e8ad37ea4e5e9ee4ef2628ad723c6",
+    "sha256": "cdabe85c0c466fce251537c4af25980c60c368acd7f638ea666cb5bad4c85cad",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_6.wav": {
-    "bytes": 22604,
+    "bytes": 27116,
     "channels": 1,
     "cuts_ms": [
       [
-        1844,
-        2070
+        1794,
+        2076
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.282,
     "recipe": "field_take",
-    "sha256": "2013f2dc3006187b9227463fc3e504f3d4dd6b65a583cd099787d26fa2ffd98e",
+    "sha256": "478c108e84ec4d13ff6b28bb16bb464135a5fd1dc96abf3914e9748d5bc98eaf",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },
   "impacts/wake_7.wav": {
-    "bytes": 22604,
+    "bytes": 34892,
     "channels": 1,
     "cuts_ms": [
       [
-        2214,
-        2449
+        2153,
+        2516
       ]
     ],
-    "duration": 0.235,
+    "duration": 0.363,
     "recipe": "field_take",
-    "sha256": "1a7d1b01f946b2abb77c9ff12cb32ca8bb24b3448dfae1a8ce8847832d4dcdd1",
+    "sha256": "0311b54b571667b0abc0057e903fb7165f911857af5a8e7bc0a50d2f209939ab",
     "source": "\u5b50\u5f39\u5212\u7834\u7a7a\u6c14.mp3",
     "source_sha256": "3b1db8eda6b368e92574153165189ceac224ca86329d005513727e8b09610410"
   },

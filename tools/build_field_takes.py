@@ -100,22 +100,16 @@ def extract(folder, ffmpeg, bank, manifest):
     rack = .78*fit(9350,9520,89,319) + fit(9610,9880,181,319)
     write('arms/ak_rack',AK,[[9350,9520],[9610,9880]],taper(rack,.10,70))
 
-    # Isolate the moving crest. Diffuse only the receding part, with taps
-    # made from that same pass so adjacent takes never bleed into one another.
+    # Silence-to-silence cuts, including the quiet leading air and the
+    # double crest of take 3. Preserve the recorded pitch and spectral sweep.
     air = decode(PASS)
-    for i,(peak,end) in enumerate([(239,308),(588,662),(982,1039),(1265,1371),
-                                   (1645,1718),(1971,2070),(2341,2494)],1):
-        start = peak-127
-        end = min(end,start+235)
-        rush = taper(filt(air[ms(start):ms(end)],245),15,19)
-        y = np.zeros(ms(235))
-        # Let the approach breathe. Roll off the edge as the pass recedes.
-        t = np.arange(len(rush))/48
-        dark = filt(rush,2850,'lowpass')
-        fall = np.interp(t,[69,133],[0,.92])
-        body = (1-fall)*rush + fall*dark
-        y[:len(rush)] = np.tanh(1.85*body*np.interp(t,[20,75,130],[1.52,1.25,1.03]))
-        for delay,level in [(34,.32),(55,-.24),(76,.15)]:
-            n = min(len(dark),len(y)-ms(delay))
-            y[ms(delay):ms(delay)+n] += level*dark[:n]
-        write(f'impacts/wake_{i}',PASS,[[start,end]],taper(y,2,37))
+    spans = [(51,316),(361,672),(708,1047),(1077,1378),
+             (1442,1735),(1794,2076),(2153,2516)]
+    for i,(start,end) in enumerate(spans,1):
+        rush = filt(air[ms(start):ms(end)],110)
+        # Use a gentle, look-ahead RMS envelope instead of delayed copies.
+        # Keep the lower-level wind audible under the sharp pressure transient.
+        power = signal.fftconvolve(rush*rush, np.ones(ms(32))/ms(32), mode='same')
+        gain = np.clip((.12/np.sqrt(np.maximum(power,1e-6)))**.55,.46,2.7)
+        y = np.tanh(2.75*rush*gain)
+        write(f'impacts/wake_{i}',PASS,[[start,end]],taper(y,6,12))

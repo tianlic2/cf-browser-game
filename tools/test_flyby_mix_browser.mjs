@@ -89,7 +89,8 @@ try{
           balance:10*Math.log10((a+1e-10)/(b+1e-10))};
       }
       shots[key]={left,right,peak,at,early:early/(left+right||1),pass,scheduled,events,
-        head:windowStats(.022,.055),tail:windowStats(.078,.138)};
+        head:windowStats(.022,.055),tail:windowStats(.078,.138),
+        crest:windowStats(.114,.176),recede:windowStats(.222,.285)};
       if(save){
         let data='';const bytes=new Uint8Array(buffer.buffer);
         for(let i=0;i<bytes.length;i+=8192)data+=String.fromCharCode(...bytes.subarray(i,i+8192));
@@ -131,8 +132,8 @@ try{
       assert(Math.abs(air.delay+.008-s.pass.delay)<1e-5,'air onset aligned with the pass');
       if(s.pass.shock)assert(Math.abs(pressure.delay+.0015-s.pass.shock.delay)<1e-5);
       assert(s.early<.25&&s.tail.fraction>.035,'sustained rush after the pressure front');
-      assert(s.head.brightness>s.tail.brightness*1.25,'high-frequency edge softens as the wake recedes');
-      assert(Math.abs(s.head.balance)>Math.abs(s.tail.balance)+1,'wake recedes from the near ear');
+      assert(s.crest.fraction>.085&&s.crest.fraction>s.head.fraction*2,'air builds to a sustained, delayed crest');
+      assert(Math.abs(s.crest.balance)>Math.abs(s.recede.balance)+1,'wake recedes from the near ear');
     }
     assert(shots.short.tail.fraction<.005,'nearby impact shortens the wake');
     assert(shots.burst.events.length===4&&shots.burst.events.every(e=>e.played&&e.voices<=6));

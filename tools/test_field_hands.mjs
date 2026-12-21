@@ -59,3 +59,78 @@ for(const id of originalWeaponIds){
  console.log(id,f,'mag/rack',locks,grab, 'ms',+(ts/f).toFixed(3),'maxStep',+maxStep.toFixed(3),'maxRoll',+maxRoll.toFixed(3),'len',+minLen.toFixed(3),+maxLen.toFixed(3));
  assert(minLen>.060&&maxLen<.13);
 }
+
+// Static poses and interrupted sampling must not depend on the previous
+// weapon. The wrist must still drive the cuff if its centre did not move.
+const sleeve=hands.armL.sleeve;
+const wrist=new T.Vector3(-.12,-.16,-.47);
+const atlas=sleeve.mesh.material.map;
+assert.equal(atlas,hands.armR.sleeve.mesh.material.map);
+const vertex=sleeve.mesh.geometry.attributes.position;
+const rot=new T.Quaternion();
+sleeve.update(wrist,rot);
+const neutral=vertex.array.slice(),version=vertex.version;
+sleeve.update(wrist,rot);
+assert.equal(vertex.version,version);
+sleeve.update(wrist,rot.setFromAxisAngle(new T.Vector3(0,0,1),1));
+assert(vertex.array.some((x,i)=>Math.abs(x-neutral[i])>.005),'no cuff twist');
+sleeve.update(wrist,rot.identity());
+assert.deepEqual(vertex.array,neutral,'sleeve depends on history');
+for(const id of ['ak','cfv_m4a1','barrett','cfv_deagle']){
+  const view=createOriginalView(id);
+  const rest=view.body.position.clone();
+  for(const clip of ['select','reload']){
+    const duration=view.duration(clip);
+    for(const span of [duration,(duration-(clip==='select'?.157:0))*.84]){
+      view.sample(clip,duration,{span});hands.sample(view);
+      assert(view.body.position.distanceTo(rest)<.00001,id+' stock not settled');
+      for(const side of ['left','right'])assert.equal(view.pose[side+'Rack'],0,id+' late release');
+    }
+  }
+  // Check for a frozen weapon during the one-handed magazine exchange.
+  const duration=view.duration('reload'),n=Math.round(duration*60),prev=rest.clone();
+  let hold=0,longest=0;
+  for(let j=0;j<=n;j++){
+    view.sample('reload',j/n*duration);
+    hold=view.body.position.distanceTo(prev)<.00005?hold+1:0;
+    longest=Math.max(longest,hold);prev.copy(view.body.position);
+  }
+  assert(longest<6,id+' extended reload hold');
+}
+console.log('PASS sleeve twist and repeatability, stock recovery and reload motion');
+
+// The wrist is already in the magazine frame when the distal pads finish
+// closing. Test individual pad centres and the shadow proxies in part space.
+const {FIELD_TIMING}=await import('../scripts/field_timing.js');
+for(const [id,cue] of Object.entries(FIELD_TIMING)){
+  const view=createOriginalView(id),mag=view.body.getObjectByName('magazine');
+  const arm=hands.armL.grp.children[0], g=arm.geometry;
+  const rings=g.userData.handContactRings.slice(-135);
+  const pad=(f,j)=>{
+    const p=g.attributes.position,i=rings[27*f+j].start;
+    return new T.Vector3().fromBufferAttribute(p,i)
+      .lerp(new T.Vector3().fromBufferAttribute(p,i+8),.5).applyMatrix4(arm.matrixWorld);
+  };
+  function at(phase){
+    view.sample('reload',phase*view.duration('reload'));hands.sample(view);
+    for(const part of view.parts){
+      const probes=part.material.padCenters.value;
+      for(let f=0;f<5;f++){
+        const actual=probes[f].clone().applyMatrix4(part.matrixWorld);
+        assert(actual.distanceTo(pad(f,f===4?18:15))<1e-6,id+' stale pad shadow');
+      }
+    }
+    const inv=mag.matrixWorld.clone().invert();
+    return Array.from({length:5},(_,f)=>pad(f,24).applyMatrix4(inv));
+  }
+  const ready=at(cue.out), approaching=at(cue.out-.023), rising=at(cue.seat-.089);
+  const gap=approaching.map((p,i)=>p.distanceTo(ready[i])*1000);
+  assert(gap.every(x=>x>1.5)&&Math.max(...gap)-Math.min(...gap)>1,id+' rigid grasp');
+  assert(rising.every((p,i)=>p.distanceTo(ready[i])<1e-6),id+' pad slipped');
+  assert(at(cue.out).every((p,i)=>p.distanceTo(ready[i])<1e-6),id+' dependent on previous pose');
+  assert.notEqual(view.gun.material.padCenters,mag.material.padCenters);
+  const attribute=view.gun.geometry.attributes.forgeProfile;
+  assert(attribute.normalized&&attribute.count===view.gun.geometry.attributes.position.count);
+  console.log('contact approach mm',id,gap.map(x=>+x.toFixed(2)));
+}
+console.log('PASS independent grasp, moving pad shadows and rigid carry');

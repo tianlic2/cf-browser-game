@@ -25,8 +25,7 @@ function lathe(k,x,z,n,profile){
   }
 }
 
-// Pointed leaves, relieved on both flanks of the midrib. The heel and
-// tip sink into the profile of the shoe or the timber under its collar.
+// Timber post on a carved drum with a cast bronze socket.
 function pillar(k,x,z){
   // A rounded shoe is wider than the shaft. Two footprints preserve
   // clearance above it and follow the facets of the actual drum.
@@ -45,11 +44,30 @@ function pillar(k,x,z){
   lathe(k,x,z,24,[
     [floor,.768],[-16.15,shoe,ash],[-16.03,shoe,marble],[-15.99,.754,marble],
     [-15.957,.748,ash],[-15.927,.721,marble],[-15.877,.746,marble],
-    [-15.81,.757,ash],[-15.695,.712,ash],[-15.621,.646,marble],
-    [-15.593,.66,recess],[-15.54,.712,'bronze'],[-15.488,.716,leaf],
-    [-15.459,.661,'bronze'],[-15.403,.626,recess],[-15.378,.589,'bronze'],
-    [-15.318,.589,leaf],[-15.273,shaft,'bronze'],[-15.196,shaft,recess],
-    [-15.152,.585,gilt],[-15.118,.585,leaf],[-15.096,shaft,'bronze']
+  ]);
+  // A continuous lobed drum. Match the 24-sided rings exactly at
+  // both seams. Offsets vanish into the shoe and upper collar.
+  let prev;
+  for(const [h,r,bulge,tint] of [[-15.877,.746,0],[-15.823,.738,.022,marble],
+    [-15.769,.727,.036,marble],[-15.698,.69,.026,marble],[-15.622,.648,0,marble]]){
+    const loop=Array.from({length:48},(_,i)=>{
+      const a=tau*i/48;
+      const lobe=.5+.5*Math.cos(12*a);
+      const radius=r*(i%2?Math.cos(pi/24):1)+bulge*lobe;
+      return [x+radius*Math.cos(a),h,z+radius*Math.sin(a)];
+    });
+    if(prev)for(let i=0;i<48;i++){
+      const j=(i+1)%48;
+      k.face([prev[i],loop[i],loop[j],prev[j]],tint);
+    }
+    prev=loop;
+  }
+  lathe(k,x,z,24,[
+    [-15.622,.648],
+    [-15.596,.666,recess],[-15.553,.713,'bronze'],[-15.522,.716,leaf],
+    [-15.492,.665,'bronze'],[-15.403,.617,recess],[-15.378,.589,'bronze'],
+    [-15.356,.589,leaf],[-15.335,.575,recess],[-15.151,.575,'bronze'],
+    [-15.134,.585,gilt],[-15.112,.585,leaf],[-15.096,shaft,'bronze']
   ]);
   k.pipe([x,-15.097,z],[x,-6.77,z],shaft,'red',24,.516);
   // The stepped collar at the head of the post opens onto the first dou.

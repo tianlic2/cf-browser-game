@@ -101,6 +101,11 @@ export function hallOptics(group,uniforms){
     if(!group.visible||!group.parent?.visible||!camera.isPerspectiveCamera||y>= -3.1)return suspend();
     camera.updateWorldMatrix(true,false);
     cull(camera);
+    const quality=uniforms.estateQuality.value;
+    if(quality===0){
+      if(floor.width>1){floorMap.value=null;floor.setSize(1,1);}
+      return suspend();
+    }
     if(y> -3.45||!renderer.extensions.has('EXT_color_buffer_float'))return suspend();
     // The driver can discard the render target on a lost context.
     // Rebuild once the renderer has restored its internal state.
@@ -124,7 +129,9 @@ export function hallOptics(group,uniforms){
       *T.MathUtils.smoothstep(1/Math.hypot(1,zoom)+.04-dir.y,0,.08);
     const visible=feather>0&&y>stoneY+.11;
     if(!visible)return suspend();
-    const width=Math.min(state.limited?448:768,Math.max(256,Math.round(targetWidth/96)*48));
+    const cinema=quality>1&&!state.limited;
+    const width=Math.min(state.limited?416:cinema?1024:704,
+      Math.max(256,Math.round(targetWidth/(cinema?64:96))*48));
     const height=Math.min(768,Math.max(128,Math.round(width*targetHeight/Math.max(1,targetWidth))));
     const shift=prev.distanceToSquared(camera.position),turn=lastDir.dot(dir);
     const dirty=force||last===-Infinity||width!==floor.width||height!==floor.height||
@@ -133,7 +140,7 @@ export function hallOptics(group,uniforms){
     // during pure rotation. Stay well inside the overscan, even when scoped.
     const angle=.045/Math.max(1,zoom,Math.abs(camera.projectionMatrix.elements[0]));
     const moved=shift>.00008||turn<1-.5*angle*angle;
-    const renderFloor=dirty||(moved&&now-last>1/(state.limited?12:24));
+    const renderFloor=dirty||(moved&&now-last>1/(state.limited?12:cinema?30:20));
     if(!renderFloor){gain.value=feather;return;}
     const target=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel();
     const clear=renderer.autoClear,scissor=renderer.getScissorTest(),xr=renderer.xr.enabled;
@@ -162,6 +169,6 @@ export function hallOptics(group,uniforms){
     }
   }
   group.userData.polish=capture;
-  group.userData.surfaceStats=()=>({...state,width:floor.width,height:floor.height,active:!!gain.value});
+  group.userData.surfaceStats=()=>({...state,quality:uniforms.estateQuality.value,width:floor.width,height:floor.height,active:!!gain.value});
   return capture;
 }

@@ -1,6 +1,7 @@
 // Shallow casts share a texture sheet, one geometry per material and room.
 // Depth is sampled once at build time. Fine tooling uses per-pixel bump.
 import * as T from 'three';
+import {processionBays} from './ruins_palace_treasury.js?v=palace-2';
 import {indexTransportMesh} from './transport_geometry_index.js';
 
 export async function reliefMaps(){
@@ -22,7 +23,7 @@ export async function reliefMaps(){
 }
 
 const mask=[.005,.488,.995,.994],scroll=[.002,.113,.998,.38],key=[.002,.016,.998,.099];
-function relief(sheet,kind,indoors){
+function relief(sheet,kind,indoors,lighting){
   const pos=[],uv=[],idx=[];
   function plate(x,y,z,yaw,w,h,rect,depth,cols,rows){
     const [l,b,r,t]=rect,dx=Math.cos(yaw),dz=Math.sin(yaw);
@@ -41,7 +42,7 @@ function relief(sheet,kind,indoors){
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const carved=kind==='intaglio',dragon=kind==='dragon';
     const m=new T.MeshStandardMaterial({name:kind,map:sheet.map,bumpMap:sheet.map,
-      bumpScale:carved?.031:dragon?.019:.005,metalness:carved?.14:.39,roughness:carved?.72:.49,
+      bumpScale:carved?.031:dragon?.009:.005,metalness:carved?.14:.39,roughness:carved?.72:.49,
       color:carved?0xbeb9b7:dragon?0xc7ac94:0xfff7e7,fog:!indoors});
     if(!indoors){
       m.emissiveMap=sheet.map;
@@ -50,20 +51,54 @@ function relief(sheet,kind,indoors){
     if(indoors){
       // Local raking light from the overhead lanterns. No sky specular
       // or exterior sun below grade, even while standing in the doorway.
-      m.customProgramCacheKey=()=>kind+'-gallery';
+      m.customProgramCacheKey=()=>kind+'-gallery-return';
       m.onBeforeCompile=s=>{
-        s.fragmentShader=s.fragmentShader.replace('#include <aomap_fragment>',`
+        s.uniforms.litVault=lighting.litVault;
+        s.uniforms.occluded=lighting.occluded;
+        s.fragmentShader='uniform highp sampler3D litVault,occluded;\n'+s.fragmentShader.replace('#include <aomap_fragment>',`
           #include <aomap_fragment>
           vec3 N=inverseTransformDirection(normal,viewMatrix);
           vec3 V=inverseTransformDirection(normalize(vViewPosition),viewMatrix);
-          vec3 L=normalize(vec3(.55*sign(N.x),.79,-.63));
-          float glow=.52+.84*max(dot(N,L),0.)+.26*max(N.y,0.);
+          // Rake from the left, low bounce from the opposite windows.
+          // Do not flip the source at the normal map's zero crossing.
+          vec3 L=normalize(vec3(.47,.84,-.59));
+          float glow=.45+.77*max(dot(N,L),0.)+.32*max(dot(N,vec3(-.72,.57,.39)),0.);
+          vec3 base=diffuseColor.rgb;
+          float reliefMetal=base.r;
+          ${dragon?`
+            // Separate the gilt peaks from the red lacquer recesses using
+            // the green channel of the cast, in linear light.
+            float gilt=smoothstep(.018,.128,base.g);
+            float lip=min(min(vMapUv.x,1.-vMapUv.x)*6.73,min(vMapUv.y,1.-vMapUv.y)*3.64);
+            glow*=mix(.48,1.,smoothstep(.0,.134,lip));
+            base=mix(base*vec3(.44,.82,.92)+vec3(.047,.012,.007),
+              vec3(.129,.068,.021)+base*vec3(.67,1.12,1.17),gilt);
+            reliefMetal=.04+.61*gilt;
+          `:''}
           float edge=pow(1.-clamp(dot(N,V),0.,1.),3.);
           vec3 foil=vec3(1.,.74,.4)*pow(max(0.,dot(N,normalize(L+V))),34.);
           reflectedLight.directDiffuse=vec3(0.);
           reflectedLight.directSpecular=vec3(0.);
-          reflectedLight.indirectDiffuse=diffuseColor.rgb*vec3(1.31,.99,.74)*glow;
-          reflectedLight.indirectSpecular=(foil*.34+vec3(.36,.49,.54)*edge)*(.04+diffuseColor.r);
+          float path=length(vViewPosition);
+          float clearAir=exp(-.00031*path*path);
+          vec3 world=cameraPosition-V*path;
+          vec3 cell=(world.xzy+vec3(31.,25.,18.)+.28*N.xzy)/vec3(55.,66.,18.);
+          vec4 fixture=texture(litVault,cell);
+          vec4 indirect=texture(occluded,cell);
+          vec3 lightDir=fixture.xyz*2.-1.;
+          float facing=max(0.,dot(N,lightDir));
+          float lampPower=min(2.,fixture.w*fixture.w*6.5);
+          glow*=.71+.24*lampPower*(.61+facing);
+          vec3 localGold=vec3(1.18,.74,.29)*lampPower;
+          float lobe=pow(max(.0,dot(reflect(-V,N),normalize(lightDir+vec3(.011)))),32.);
+          foil+=localGold*lobe;
+          vec3 bounce=vec3(.075,.091,.117)*(.6+.4*N.y);
+          bounce+=.33*localGold*indirect.rgb*indirect.rgb*7.2;
+          vec3 reflected=reflect(-V,N);
+          float windowLight=smoothstep(.27,.91,reflected.y);
+          vec3 sheen=foil*.79+vec3(.166,.194,.217)*edge+vec3(.21,.168,.094)*windowLight;
+          reflectedLight.indirectDiffuse=mix(vec3(.095,.083,.077),base*(vec3(1.08,.938,.78)*glow+bounce)*(.62+.38*indirect.a),clearAir);
+          reflectedLight.indirectSpecular=sheen*reliefMetal*clearAir;
         `);
       };
     }
@@ -92,17 +127,21 @@ export function courtRelief(root,[bronze],obstacles){
   trim.finish(root.getObjectByName('ruins-sanctum'),obstacles);
 }
 
-export function palaceRelief([bronze,parade,dragons],walls,vault,seat,obstacles){
-  const cast=relief(bronze,'casting',true);
+export function palaceRelief([bronze,parade,dragons],walls,vault,seat,obstacles,lighting){
+  const cast=relief(bronze,'casting',true,lighting);
   vessel(cast,-21.8,-16.2,13.19,1.32);
-  for(const [x,z,w,a] of [[-28.84,7.238,5.111,Math.PI/2],[-28.84,12.762,5.111,Math.PI/2],
-      [-25.921,15.84,4.799,Math.PI],[-18.503,15.84,3.074,Math.PI],[-21.776,15.84,2.929,Math.PI],
-      [-21.657,4.16,3.019,0],[-18.405,4.16,2.846,0],
-      [-16.5,5.984,2.726,-Math.PI/2],[-16.5,14.016,2.726,-Math.PI/2]]){
-    cast.plate(x,-13.45,z,a,w-.91,1.57,w>4?scroll:mask,.043,38,16);
-  }
   cast.finish(vault,obstacles);
-  const panel=relief(parade,'intaglio',true);
+  const history=relief(parade,'intaglio',true,lighting);
+  // The viewer faces +Z. Sample one world-space span right to left,
+  // leaving the hidden strips of the scene behind the intervening piers.
+  const u=x=>(-17.1-x)/11.104;
+  for(const {center,opening:w} of processionBays){
+    const l=u(center+w*.5),r=u(center-w*.5);
+    history.plate(center,-16.2+2.744,15.892,Math.PI,w,3.354,
+      [l,.152,r,.757],.053,Math.ceil(w*10),30);
+  }
+  history.finish(vault,obstacles);
+  const panel=relief(parade,'intaglio',true,lighting);
   // Alternate narrative scenes with the original mountain panoramas.
   // Detail crops isolate the vanguard, imperial standard and outriders.
   const crops=[[0,.01,1,.995],[0,.07,.61,.86],[.346,.08,.991,.86],[.126,.034,.897,.974]];
@@ -112,14 +151,24 @@ export function palaceRelief([bronze,parade,dragons],walls,vault,seat,obstacles)
     panel.plate(2+s*17.784,-11.52+3.108,-8.6+(i+.5)*41.2/7,-s*Math.PI/2,5.29,3.48,[l,b,r,t],.067,64,40);
   }
   panel.finish(walls,obstacles);
-  const carving=relief(dragons,'dragon',true);
+  const carving=relief(dragons,'dragon',true,lighting);
   carving.plate(2,-15.12+3.592,25.045,Math.PI,6.73,3.64,[0,0,1,1],.088,112,64);
   carving.finish(seat,obstacles);
-  const mount=relief(bronze,'casting',true);
+  const mount=relief(bronze,'casting',true,lighting);
   for(const s of [-1,1]){
+    const x=2+s*4.173;
+    for(const y of [.89,2.4,3.91]){
+      mount.plate(x,-15.12+y,25.188,Math.PI,.801,.462,y===2.4?mask:scroll,.023,14,9);
+      for(const sign of [-1,1])mount.plate(x,-15.12+y+sign*.396,25.188,Math.PI,.763,.137,scroll,.012,10,3);
+    }
+    for(const a of [-1,1])for(let j=0;j<3;j++)
+      mount.plate(2+s*2.917+a*.267,-15.12+2.01,22.4+1.13*j,a*Math.PI/2,.864,.494,j===1?mask:scroll,.017,12,7);
+    mount.plate(2+s*1.391,-15.12+5.872,25.279,Math.PI,1.06,.281,scroll,.018,16,5);
     mount.plate(2+s*2.917,-15.12+2.06,21.718,Math.PI,.423,.791,scroll,.019,12,20);
     mount.plate(2+s*3.61,-15.12+.729,20.337,Math.PI,.39,.957,scroll,.021,12,20);
   }
   mount.plate(2,-15.12+1.278,21.467,Math.PI,7.27,.178,key,.012,86,4);
+  mount.plate(2,-15.12+6.183,25.275,Math.PI,1.042,.626,mask,.039,20,13);
+  for(let i=-3;i<=3;i++)mount.plate(2+i*.968,-15.12+.83,21.526,Math.PI,.745,.394,i%2?scroll:mask,.019,12,6);
   mount.finish(seat,obstacles);
 }

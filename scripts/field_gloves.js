@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const v = (x,y,z) => new THREE.Vector3(x,y,z);
 const color = hex => new THREE.Color(hex);
-const twill = 0x596774, web = 0x323b46, leather = 0x565754, edge = 0x9a9988, rubber = 0x1b2028;
+const twill = 0x595f5e, web = 0x343737, leather = 0x64594d, edge = 0xb99f77, rubber = 0x232728;
 // Four physical surfaces share textures between both hands. Fibre, suede,
 // rubber and thread are kept separate through all morph target poses.
 let materials;
@@ -56,8 +56,8 @@ function handMaterials() {
       roughnessMap:texture(rough,'roughness')};
   }
   const fabric=new THREE.MeshPhysicalMaterial({...surface('fabric'),vertexColors:true,
-    roughness:.94,metalness:0,normalScale:new THREE.Vector2(.46,.46),sheen:.21,
-    sheenRoughness:.8,sheenColor:new THREE.Color(0x95a9c1),envMapIntensity:.45});
+    roughness:.94,metalness:0,normalScale:new THREE.Vector2(.61,.61),sheen:.12,
+    sheenRoughness:.8,sheenColor:new THREE.Color(0x959da0),envMapIntensity:.45});
   const suede=new THREE.MeshPhysicalMaterial({...surface('suede'),vertexColors:true,
     roughness:.96,metalness:0,normalScale:new THREE.Vector2(.42,.42),sheen:.14,
     sheenRoughness:.85,sheenColor:new THREE.Color(0x8092aa),envMapIntensity:.3});
@@ -70,7 +70,49 @@ function handMaterials() {
 }
 const TWO_PI=Math.PI*2;
 function materialRole(tint){return tint===leather?1:tint===rubber?2:tint===edge?3:0;}
-function gloveMaterial(){return handMaterials()[0];}
+// The sleeve has a separate UV chart. Reserve the first quarter of the
+// height for the ribbed gusset, herringbone tape and bar tacks. Both arms
+// share a single atlas, independent of skeleton pose and weapon loadout.
+let jacket;
+function sleeveMaterial(){
+  if(jacket)return jacket;
+  const cloth=handMaterials()[0], n=512, data=new Uint8Array(n*n*4);
+  let seed=341;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const rand=((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>16)/65535-.5;
+    const u=x%256,strap=y>=52&&y<114;
+    const binding=Math.min(Math.abs(y-57),Math.abs(y-108));
+    const selvedge=Math.min(Math.abs(u-6),Math.abs(u-23));
+    const tow=Math.cos(TWO_PI*(x+.32*Math.sin(y*.07))/5);
+    const pick=Math.cos(TWO_PI*y/5);
+    let l=217+18*rand+7*(tow+pick)+5*Math.sin(.049*x+.065*y);
+    if(y<52)l=192+33*Math.cos(TWO_PI*x/8)+14*rand;
+    else if(strap){
+      l=184+18*rand+17*Math.cos((x+Math.abs(y-82))*.91);
+      if(binding<4)l=binding<1.8&&x%11<7?255:117;
+      // Turned-over end and boxed cross-stitch on the adjustable strap.
+      if(u>67&&u<181){
+        const h=Math.abs(y-82);
+        const join=Math.min(Math.abs(u-75),Math.abs(u-172),Math.abs(h-18),Math.abs(h-.37*Math.abs(u-123)));
+        l=u<72||u>176?97:h<20&&join<1.7&&(x+y)%9<6?248:155+16*tow+16*rand;
+      }
+    }else{
+      if(x%32<2||y%32<2)l-=14;
+      if(selvedge<5)l=selvedge<2&&y%14<9?249:141+15*rand;
+      else if(u>6&&u<23)l-=22;
+    }
+    l=THREE.MathUtils.clamp(l,0,255);
+    data.set([l,l,l,255],4*(x+n*y));
+  }
+  const tex=new THREE.DataTexture(data,n,n);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
+  tex.generateMipmaps=true;tex.anisotropy=4;tex.name='Field stitched gauntlet';tex.needsUpdate=true;
+  jacket=cloth.clone();jacket.name='Field cuff and fatigue';jacket.color=cloth.color;
+  jacket.map=tex;jacket.normalScale.set(.52,.52);
+  return jacket;
+}
 
 // The grip is broader at the heel. Keep the finger roots outside its
 // scales, and let the middle finger sit under the trigger guard.
@@ -128,7 +170,7 @@ function boxMagazine(ak){
       return [[-33,y,f+21],[-27,y-1,f+3],[-13,y-2,f-9],
         [6-5*u,y-3,f-10],[22-6*u,y-4,f-5*u]];
     }),
-    [[-36,-7,20],[-27,11,34],[-11,22,ak?46:44],[8,24,ak?47:45],[ak?26:24,20,36]]);
+    [[-38,-6,14],[-32,10,28],[-22,25,ak?41:39],[-6,28,ak?51:45],[12,23,ak?44:42]]);
 }
 const curvedMag=boxMagazine(true),leftMag=boxMagazine(false);
 
@@ -301,31 +343,41 @@ function handShape(pose, squeeze=false) {
   g.tube(webPoints,webRadius,webRadius.map(r=>r*.9),side,twill,18,1,palmSurface);
   g.digit(5);
 
-  // Four flexing rubber ridges sit on the knuckles under the woven binding.
+  // Fit each protective rib to the elliptical back of the glove rather
+  // than using a fixed plane that sinks below the dorsal fabric.
+  function shell(u,across,lift){
+    const q=palmProfile.getPoint(u),w=q.y*1.19;
+    const height=q.z*1.27*Math.sqrt(Math.max(0,1-(across/w)**2));
+    return point(q.x,height+lift,across);
+  }
   for(let n=0;n<4;n++){
-    const track=[],profile=[];
-    for(let j=0;j<=8;j++){
-      const f=j/8,offset=(n-1.5)*.0142,outer=Math.abs(offset)/.036;
-      track.push(point(.49+.30*f,(.017+.004*Math.sin(Math.PI*f))*(1-.42*outer*outer),offset));
-      profile.push(.0061*Math.pow(.001+Math.sin(Math.PI*f),.33));
+    const path=[],widths=[],depths=[];
+    for(let j=0;j<=12;j++){
+      const f=j/12, offset=(n-1.5)*.015,outer=Math.abs(offset)/.024;
+      const u=.38+.40*f+.034*(n%2)-.044*outer;
+      const crest=Math.sin(Math.PI*f)**.45;
+      path.push(shell(u,offset*(.89+.11*f),-.0012+.0026*crest));
+      widths.push(.001+.0063*crest);depths.push(.0005+.0026*crest);
     }
-    g.tube(track,profile,profile.map(x=>x*.42),side,rubber,10);
+    g.tube(path,widths,depths,side,rubber,10,.75,(u,a)=>
+      u<.13||u>.88||Math.sin(a)<.24?web:rubber);
   }
-
-  // Narrow rolled binding and double stitching follow the actual glove shell.
-  const cuffPoints=[],cuffW=[],cuffD=[];
+  const binding=[],w=[],h=[];
   for(let j=0;j<=8;j++){
-    const t=-.025+j*.010;
-    cuffPoints.push(point(t));cuffW.push(.0175+.0035*j/8);
-    cuffD.push(.0105+.0022*j/8);
+    const f=j/8;
+    binding.push(point(-.037+.13*f));
+    w.push(.018+.009*f);h.push(.012+.005*f);
   }
-  g.tube(cuffPoints,cuffW,cuffD,side,web,32);
+  g.tube(binding,w,h,side,web,32);
+  // Saddle stitching follows the perimeter of the panels, including the
+  // tapered outside knuckles. All stitches stay in the same material group.
   for(const sign of [-1,1])for(let stitch=0;stitch<11;stitch++){
-    const t=.13+stitch*.066;
-    const a=point(t,.010,sign*(.022+.010*Math.sin(Math.PI*t)));
-    const b=point(t+.026,.0105,sign*(.022+.010*Math.sin(Math.PI*(t+.026))));
-    g.tube([a,a.clone().lerp(b,.45),b],[.00012,.00032,.00012],
-      [.00012,.00032,.00012],dorsal,edge,6);
+    const line=[];
+    for(let j=0;j<3;j++){
+      const u=.21+stitch*.05+j*.015;
+      line.push(shell(u,sign*palmProfile.getPoint(u).y*.98,j===1?.00058:.00015));
+    }
+    g.tube(line,[.00029,.00054,.00029],[.00026,.00051,.00026],dorsal,edge,6);
   }
   for(let digit=0;digit<5;digit++){
     g.digit(digit);
@@ -462,7 +514,17 @@ export function createGlove(left) {
   // The proximal web stays planted while the opposed thumb clears the
   // grip tang. Give each successively distal ring a longer arc.
   const pads=shape.userData.handContactRings.slice(-rows*5),padStart=pads[0].start;
+  // Stretch the back of the glove over the metacarpals under pressure.
+  // Cache weights in wrist space; the contact side of the palm stays fixed.
+  const tension=new Float32Array(padStart);
+  const localPalm=bake(left?leftSupport:rightGrip).p;
+  for(let i=0;i<padStart;i++){
+    const h=localPalm[i*3+1],u=localPalm[i*3+2];
+    tension[i]=THREE.MathUtils.smoothstep(h,.006,.018)*THREE.MathUtils.smoothstep(u,.015,.049)
+      *(1-THREE.MathUtils.smoothstep(u,.058,.075));
+  }
   const centres=new Float32Array(pads.length*3),angles=new Float32Array(pads.length);
+  const fan=Array.from({length:5},()=>v(0,0,0));
   const x=v(),y=v(),z=v(),prior=v(),temp=v(),turn=new THREE.Quaternion();
   const cos=new Float32Array(17),sin=cos.slice();
   for(let i=0;i<=16;i++){
@@ -475,12 +537,25 @@ export function createGlove(left) {
       const hold=closure[f],bend=guides[f];
       const e=f?0:hold*index,u=f?0:hold*press;
       const a=onGrip*hold-e-u,b=onMag*hold,c=rack*hold,d=1-hold;
+      // Unfurl the proximal joint first. The distal pad trails the
+      // knuckle, with progressively more curl toward the little finger.
+      // Both endpoint poses and the width of every ring stay fixed.
+      const slack=4*hold*(1-hold)*(1-rack);
       for(let j=0;j<rows;j++){
         const r=f*rows+j,w=THREE.MathUtils.smoothstep(j,2,21);
         angles[r]=g.twist[r]*a+m.twist[r]*b+h.twist[r]*c+o.twist[r]*d+s.twist[r]*e+t.twist[r]*u;
         for(let k=r*3;k<r*3+3;k++){
           centres[k]=g.centre[k]*a+m.centre[k]*b+h.centre[k]*c+o.centre[k]*d+s.centre[k]*e+t.centre[k]*u+w*bend.getComponent(k%3);
         }
+        // Drive knuckle, middle and tip on different arcs, preserving
+        // the cross section of every phalanx through the curl.
+        const curl=THREE.MathUtils.smoothstep(j,5,16)*.32+THREE.MathUtils.smoothstep(j,12,26)*.68;
+        centres[3*r]+=curl*fan[f].x;
+        centres[3*r+1]+=curl*fan[f].y;
+        centres[3*r+2]+=curl*fan[f].z;
+        const flex=slack*THREE.MathUtils.smoothstep(j,11,26);
+        centres[r*3+1]-=(f===4?.002:.0012+f*.0011)*flex;
+        centres[r*3+2]-=(f===4?.0015:.0012+f*.0007)*flex;
       }
       for(let j=0;j<rows;j++){
         const r=f*rows+j,k=r*3,before=j?r-1:r,after=j<rows-1?r+1:r;
@@ -559,7 +634,12 @@ export function createGlove(left) {
             if(ak&&f===3)d.x-=.003*onMag*(1-onMag**18);
             if(pistol)d.x+=.0015*onMag*(1-onMag**14);
             if(pistol)d.x+=.002*rack*(1-rack**30);
-            if(id==='cfv_m4a1'&&f===0)d.z-=.003*rack*(1-rack**40);
+            if(id==='cfv_m4a1'){
+              // Peel the index around the charging ear and the middle
+              // finger off the corner of the magazine before pivoting.
+              if(f===0)d.z-=.0049*rack*(1-rack**66);
+              if(f===1)d.z-=.002*onMag**3*(1-onMag**68);
+            }
           }
         }else{
           if(f===4){
@@ -577,7 +657,7 @@ export function createGlove(left) {
             if(ak||heavy){
               // Curl the hook while passing the receiver. Let the index
               // straighten only as the web returns to the firing grip.
-              d.z+=.013*swing-.0068*rack*(1-rack**50);
+              d.z+=.013*swing-(heavy?.0078:.0068)*rack*(1-rack**50);
               d.y-=.01*swing;
             }
           }else if(ak||heavy){
@@ -586,6 +666,21 @@ export function createGlove(left) {
             if(f>1)d.x-=.018*peel*(1-peel**3);
             d.y-=(f===1?.029:.007)*uncurl*(1-rack)*(1-.85*swing);
           }
+        }
+        // Outside the wrap, oppose the thumb in depth. At a floor plate
+        // (sidearm/long rifle) open to either side instead. Complete these
+        // offsets before carrying the magazine, including on interruption.
+        const amount=(articulation.spread?.[f]||0)*THREE.MathUtils.smoothstep(onMag,.62,.91);
+        const palm=fan[f].set(0,0,0);
+        if(amount){
+          if(wrap){
+            if(f===4)palm.set(-.016,.004,.017);
+            else palm.set(-.004,(1.45-f)*.004,-.021-.001*f);
+          }else{
+            if(f===4)palm.set(-.013,-.008,.008);
+            else palm.set(.016+.002*f,-.007,(f-1.5)*.004);
+          }
+          palm.multiplyScalar(amount).applyQuaternion(inverse);
         }
         d.applyQuaternion(inverse);
       }
@@ -596,6 +691,7 @@ export function createGlove(left) {
           output[j]=grip.p[j]*a+alternate.p[j]*b+hook.p[j]*c+open.p[j]*d;
           outNormal[j]=grip.n[j]*a+alternate.n[j]*b+hook.n[j]*c+open.n[j]*d;
         }
+        output[k+1]+=.00165*tension[i]*(articulation.load||0);
         const inv=1/(Math.sqrt(outNormal[k]**2+outNormal[k+1]**2+outNormal[k+2]**2)||1);
         outNormal[k]*=inv;outNormal[k+1]*=inv;outNormal[k+2]*=inv;
       }
@@ -607,20 +703,24 @@ export function createGlove(left) {
 }
 
 export function createSleeve(left) {
-  const side=left?-1:1, numSides=28;
+  const side=left?-1:1, numSides=36;
   // t goes from the wrist toward the shoulder. Narrow ledges build the
   // cuff binding and tension folds into the silhouette.
   const stations=[
-    [0,.025,.019,web],[.015,.029,.022,rubber],[.033,.031,.024,web],
-    [.040,.034,.026,rubber],[.045,.035,.0265,edge],[.051,.035,.027,web],[.069,.035,.027,web],[.071,.035,.027,edge],[.075,.035,.027,rubber],[.083,.035,.027,web],
-    [.10,.039,.030,twill],[.13,.042,.032,twill],[.173,.037,.031,twill],
-    [.196,.042,.034,twill],[.27,.045,.036,twill],[.31,.043,.036,twill],
-    [.365,.048,.038,twill],[.425,.049,.038,twill],[.465,.046,.039,twill],
-    [.51,.051,.043,twill],[.57,.052,.044,twill],[.63,.049,.045,twill],
-    [.72,.055,.050,twill],[.85,.057,.051,twill],[1,.060,.053,twill]];
+    [0,.024,.018,web],[.012,.026,.020,web],[.017,.028,.021,web],
+    [.024,.028,.022,web],[.029,.027,.021,rubber],[.032,.030,.024,rubber],
+    [.036,.031,.0245,web],[.04,.031,.0245,0x565550],[.061,.032,.025,0x53524e],
+    [.065,.032,.025,web],[.068,.032,.025,rubber],[.071,.029,.022,rubber],
+    [.075,.030,.024,web],[.081,.033,.025,0x454848],[.092,.036,.028,twill],
+    [.11,.038,.029,twill],[.143,.041,.032,twill],[.205,.042,.034,twill],
+    [.29,.046,.037,twill],[.36,.049,.039,twill],[.48,.05,.041,twill],
+    [.55,.052,.044,twill],[.65,.049,.045,twill],[.77,.055,.05,twill],[1,.06,.053,twill]];
   for(let i=stations.length-2;i>=0;i--){
-    const a=stations[i],b=stations[i+1];
-    stations.splice(i+1,0,[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,a[3]]);
+    const a=stations[i],b=stations[i+1],count=Math.ceil((b[0]-a[0])/(a[0]<.36?.009:.032));
+    for(let j=count-1;j>0;j--){
+      const f=j/count;
+      stations.splice(i+1,0,[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]]);
+    }
   }
   // A turned-in rib-knit cuff overlaps the glove opening. The underside
   // rolls around the wrist joint so the palm can twist against the sleeve
@@ -633,18 +733,30 @@ export function createSleeve(left) {
     [-.0034,.0213,.0187,web],[-.0017,.0237,.0194,web]);
   const count=stations.length*(numSides+1),xyz=new Float32Array(3*count);
   const normals=new Float32Array(3*count),uv=new Float32Array(2*count),colors=new Float32Array(3*count);
-  const index=[];
+  // Precompute a tailored cross-section, including a raised strap end and
+  // bias-cut folds under the cuff. Per-frame work only moves the rings.
+  const index=[],section=new Float32Array(count*3),flex=new Float32Array(count);
   for(let j=0;j<stations.length;j++)for(let k=0;k<=numSides;k++){
-    const i=j*(numSides+1)+k,shade=color(stations[j][3]);
-    // The recessed sides of the bunched cloth darken towards the cuff.
-    // Bake at construction time so the shading follows the rotating forearm.
-    const [t,r]=stations[j],a=k*TWO_PI/numSides+t*side*.75;
-    const seam=k===6||k===20?.64:k===5||k===19?1.16:1;
-    const crease=Math.max(0,((stations[j-1]?.[1]||r)+(stations[j+1]?.[1]||r)-2*r)*125);
-    const gathered=1+.179*Math.sin(3*a+13*t)+.081*Math.sin(7*a-23*t);
-    const seamShade=t<0?.77+.22*Math.cos(a*12)**2:t<.085?1:seam*gathered*(1-.39*crease)*(.71+.29*Math.min(1,(t-.085)*11));
-    colors.set([shade.r*seamShade,shade.g*seamShade,shade.b*seamShade],3*i);
-    uv.set([k/numSides*2.45,stations[j][0]*7.2],2*i);
+    const i=j*(numSides+1)+k,[t,rx,ry,tint]=stations[j],shade=color(tint);
+    const u=k/numSides,a=TWO_PI*u+t*side*.72,c=Math.cos(a),s=Math.sin(a);
+    const fabric=THREE.MathUtils.smoothstep(t,.073,.106);
+    const bunched=fabric*(1-THREE.MathUtils.smoothstep(t,.22,.58));
+    const seam=Math.cos(2*a-.34)**48*fabric;
+    const overlap=t>=.032&&t<=.068&&Math.cos(2*a)<-.12;
+    // Skew the two sides of a crease in opposite directions, making a soft
+    // ridge on one edge and a narrow shadow valley on the other.
+    const phase=65*t+2.7*Math.sin(a*2+8*t)+.9*Math.cos(a*3-17*t);
+    const bias=1.8*Math.sin(4*a-18*t)+3*a*side+85*t;
+    const fold=bunched*((.42+.24*Math.cos(3*a+4*t))*(Math.sin(phase)+.38*Math.sin(2*phase+.8))
+      +.46*Math.sin(bias)-.19*Math.cos(2*bias));
+    const bulge=1+fabric*(.041*Math.sin(3*a+13*t)+.018*Math.sin(7*a-23*t))
+      +.074*fold+.025*seam+(overlap?.065:0);
+    const ao=t<.03?.82:t<.073?1:.76+.24*fabric+.126*fold-.21*seam;
+    colors.set([shade.r*ao,shade.g*ao,shade.b*ao],3*i);
+    const y=t<.032?Math.max(.001,.1*t/.032):t<.068?.102+.12*(t-.032)/.036:.224+.77*(t-.068)/.932;
+    uv.set([u,y],2*i);
+    section.set([c*rx*bulge*(1.12-.045*fabric),s*ry*bulge*(1.15-.047*fabric),.005*bunched*Math.sin(2*a+5*t)],3*i);
+    flex[i]=.03*fold;
     if(j&&k){const low=i-numSides-1;index.push(low-1,low,i-1,i-1,low,i);}
   }
   // Close the small terminal ring as well. Its outward side faces away
@@ -654,13 +766,19 @@ export function createSleeve(left) {
   geo.setAttribute('position',new THREE.BufferAttribute(xyz,3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('normal',new THREE.BufferAttribute(normals,3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setIndex(index);
-  const mesh=new THREE.Mesh(geo,gloveMaterial()); mesh.frustumCulled=false;
+  const mesh=new THREE.Mesh(geo,sleeveMaterial()); mesh.frustumCulled=false;
   mesh.name=left?'Field left field sleeve':'Field right field sleeve';
-  const shoulder=v(side*.211,-.225,.153),w=v(0,0,0),elbow=v(0,0,0),axis=v(0,0,0),up=v(0,1,0);
+  const shoulder=v(side*.211,-.225,.153),w=v(0,0,0),elbow=v(0,0,0),axis=v(0,0,0);
   const cross=v(0,0,0),dir=v(0,0,0),basis=v(0,0,0),centre=v(0,0,0),p=v(0,0,0),n=v(0,0,0);
-  let positioned=false;
-  return {mesh,update(wrist){
-    if(positioned&&w.distanceToSquared(wrist)<1e-12)return;
+  const dorsal=v(),fore=v(),local=v(1,0,0),forward=v(0,0,1),orient=new THREE.Quaternion();
+  let lastTwist=0,positioned=false;
+  return {mesh,update(wrist,pose){
+    dorsal.set(0,1,0);
+    if(pose)dorsal.applyQuaternion(pose);
+    // Propagate pronation out of the wrist, fading to zero at the elbow.
+    const twist=.60*dorsal.x-.26*side*dorsal.y+.24*dorsal.z;
+    if(positioned&&w.distanceToSquared(wrist)<1e-12&&Math.abs(lastTwist-twist)<1e-6)return;
+    lastTwist=twist;
     positioned=true;
     w.copy(wrist);
     axis.subVectors(shoulder,w);const reach=axis.length();axis.normalize();
@@ -669,27 +787,28 @@ export function createSleeve(left) {
     basis.set(side*.72,-1,.03).addScaledVector(axis,-basis.dot(axis)).normalize();
     elbow.copy(w).addScaledVector(axis,u).addScaledVector(basis,bend);
     for(let j=0;j<stations.length;j++){
-      const [t,rx,ry]=stations[j];
+      const t=stations[j][0];
       // Quadratic control pushes the material toward the estimated elbow
       // while leaving the upper arm attached to the shooter during reloads.
       const u=Math.max(0,t),omt=1-u;
       centre.copy(w).multiplyScalar(omt*omt).addScaledVector(elbow,2*u*omt).addScaledVector(shoulder,u*u);
       dir.subVectors(elbow,w).multiplyScalar(omt).addScaledVector(p.subVectors(shoulder,elbow),u).normalize();
       if(t<0)centre.addScaledVector(dir,t);
-      cross.crossVectors(up,dir);
-      if(cross.lengthSq()<.001)cross.set(1,0,0);else cross.normalize();
-      basis.crossVectors(dir,cross).normalize();
+      // Shortest swing from the camera axis avoids the vertical arm's
+      // sudden roll when the wrist passes over the pistol slide.
+      orient.setFromUnitVectors(forward,dir);
+      cross.copy(local).applyQuaternion(orient);
+      basis.crossVectors(dir,cross);
+      const roll=twist*(1-THREE.MathUtils.smoothstep(u,.02,.5));
+      const co=Math.cos(roll),si=Math.sin(roll);
+      fore.copy(cross).multiplyScalar(co).addScaledVector(basis,si);
+      basis.multiplyScalar(co).addScaledVector(cross,-si);
+      const compression=THREE.MathUtils.clamp((.49-reach)*4,-.65,1);
       for(let k=0;k<=numSides;k++){
-        const i=j*(numSides+1)+k,a=k*Math.PI*2/numSides+t*side*.75;
-        const c=Math.cos(a),s=Math.sin(a),fabric=t>.085;
-        const fold=1+(fabric?.070:.009)*Math.sin(3*a+13*t)+
-          (fabric?.034:0)*Math.sin(7*a-23*t);
-        // Slant the gathered folds toward the inner elbow. Their crests
-        // are offset around the sleeve rather than concentric rings.
-        const slant=fabric?.012*Math.sin(1.5*Math.PI*Math.min(1,(t-.083)*3.1)):0;
-        p.copy(centre).addScaledVector(cross,c*rx*fold*1.19).addScaledVector(basis,s*ry*fold*1.22);
-        p.addScaledVector(dir,slant*Math.sin(2*a+4.8*t));
-        p.toArray(xyz,i*3);
+        const i=j*(numSides+1)+k,h=i*3,f=1+compression*flex[i];
+        p.copy(centre).addScaledVector(fore,section[h]*f).addScaledVector(basis,section[h+1]*f)
+          .addScaledVector(dir,section[h+2]);
+        p.toArray(xyz,h);
       }
     }
     const stride=numSides+1;

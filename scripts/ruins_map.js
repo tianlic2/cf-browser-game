@@ -22,7 +22,7 @@ import { buildHeights } from './ruins_heights.js?v=palace-5';
 import { buildPalace } from './ruins_palace.js?v=palace-5';
 
 import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-5';
-import {bakeHallOcclusion,shadeHall} from './ruins_hall_occlusion.js?v=palace-3';
+import {bakeHallOcclusion,shadeHall,rasterField} from './ruins_hall_occlusion.js?v=palace-3';
 import {joinery} from './ruins_joinery.js?v=palace-3';
 import {dawn} from './ruins_dawn.js?v=palace-3';
 
@@ -34,7 +34,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const root=new T.Group();root.name='ruins-grounds';world.add(root);
   const colliders=[],obstacles=[],topdown=[];
   const skyURL=new URL('../assets/transport-materials/sky/',import.meta.url);
-  const [{materials,bake},sheets,sky]=await Promise.all([estateFinish(),
+  const [{materials,bake,field,quality},sheets,sky]=await Promise.all([estateFinish(),
     reliefMaps(),
     new T.CubeTextureLoader()
     .loadAsync(['px','nx','py','ny','pz','nz'].map(face=>new URL(face+'.webp',skyURL).href))]);
@@ -92,9 +92,15 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   }
   const forest=await plantForest(root,colliders);
   obstacles.push(forest.trunks);overgrowth(root);onProgress(.83);
+  // Exclude foliage, cloth, water, the swinging bell and movable props.
+  // Only the kit batches are already expressed in world coordinates.
+  const masonry=['gate','sanctum','joinery','cloister','belfry','library','walls','grotto']
+    .flatMap(id=>root.getObjectByName('ruins-'+id).children.filter(o=>o.name.startsWith(id+'-')))
+    .filter(o=>o.isMesh && !o.material.transparent);
+  field.value=rasterField(masonry,[180,60,240],3,[90,12,120],'ruins-estate-coverage');
   bake(colliders);
   // Keep underground masonry out of the outdoor contact/vegetation bake.
-  const updatePalace=buildPalace(world,materials,colliders,obstacles,sheets);
+  const updatePalace=buildPalace(world,materials,colliders,obstacles,sheets,quality);
   courtRelief(root,sheets,obstacles);
   dawn(root,sunPosition,sky);
   indexStaticBrushes(colliders,bounds);
@@ -108,6 +114,11 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,
     footSupportRadius:.1,smoothGroundTransitions:true,groundSnap:.19,
     uphillViewRecovery:3.6,downhillViewRecovery:3.6,
+    setQuality(level){
+      quality.value=level;
+      root.getObjectByName('ruins-lit-air').visible=level>0;
+      root.getObjectByName('ruins-sunlit-dust').visible=level>0;
+    },
     beforeRender:updatePalace.beforeRender,
     update(t,dt,camera){
       // Both arms turn before this depth. Neither has line of sight
@@ -122,7 +133,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       updatePool(t,dt,camera);
       updatePalace(t,camera);
     },
-    environment:sky,background:sky,fog:new T.FogExp2(0xa6b7cb,.0187),
-    renderLook:{sunPosition,sunIntensity:4.03,sunColor:0xffdeb5,exposure:1.025,
-      hemiIntensity:1.88,hemiSky:0xc4d7f3,hemiGround:0x948b85}};
+    environment:sky,background:sky,fog:new T.FogExp2(0x9bafc6,.0164),
+    renderLook:{sunPosition,sunIntensity:5.17,sunColor:0xffdab1,exposure:1.065,
+      hemiIntensity:1.94,hemiSky:0xc3dafb,hemiGround:0xa28d7b}};
 }

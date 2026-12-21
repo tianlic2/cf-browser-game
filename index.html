@@ -23,7 +23,7 @@
     <link rel="preload" as="image" href="./assets/ui/field/palace-load.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-e2974ba8bbb2" />
-    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-21d3e43e84c0" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-ebbc45077fdd" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-40de3dbc6daf" />
     <link rel="stylesheet" href="./styles/demolition.css?v=undertow-d669b3317720" />
     <script defer src="./scripts/operations.js?v=undertow-406f0f8ead33"></script>
@@ -339,6 +339,15 @@
             <div class="mouse-sensitivity-row"><label for="mouseSensitivitySniper">狙击开镜</label><output id="mouseSensitivitySniperValue" for="mouseSensitivitySniper">1.00×</output><input id="mouseSensitivitySniper" type="range" min="0.10" max="3" step="0.01" value="1" aria-describedby="mouseSensitivityHint"></div>
             <p id="mouseSensitivityHint">独立调节，自动保存。1.00× 为原有手感；狙击一级、二级镜保留各自倍率差异。</p>
           </section>
+          <section id="estateQuality" aria-labelledby="estateQualityTitle" hidden>
+            <h3 id="estateQualityTitle">霜林遗宫 · 光影画质</h3>
+            <div role="group" aria-labelledby="estateQualityTitle">
+              <button type="button" data-estate-quality="0" aria-pressed="false">性能</button>
+              <button type="button" data-estate-quality="1" aria-pressed="true">极致</button>
+              <button type="button" data-estate-quality="2" aria-pressed="false">电影级</button>
+            </div>
+            <p id="estateHint" aria-live="polite"></p>
+          </section>
           <h3>技能功能</h3>
           <button id="skillSettingToggle" class="skill-setting-toggle" type="button" aria-pressed="false">
             <span><b>玩家技能</b><small>飞行、折叠掩体与天降禁闭笼</small></span><strong>关闭</strong>
@@ -604,6 +613,20 @@
           "./scripts/impact_vfx.js?v=approach-1": "./scripts/impact_vfx.js?v=approach-1&build=undertow-f2728f7e2f13",
           "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-d400a8e8cd7b",
           "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
+          "./scripts/ruins_daylight.js?v=palace-3": "./scripts/ruins_daylight.js?v=palace-3&build=undertow-98a5793f6d27",
+          "./scripts/ruins_finish.js?v=palace-3": "./scripts/ruins_finish.js?v=palace-3&build=undertow-465ec1d8a20e",
+          "./scripts/ruins_forest.js?v=palace-3": "./scripts/ruins_forest.js?v=palace-3&build=undertow-8f46a8f7d314",
+          "./scripts/ruins_hall_occlusion.js?v=palace-3": "./scripts/ruins_hall_occlusion.js?v=palace-3&build=undertow-99249826be75",
+          "./scripts/ruins_map.js?v=palace-5": "./scripts/ruins_map.js?v=palace-5&build=undertow-4d8510359e54",
+          "./scripts/ruins_palace_optics.js?v=palace-3": "./scripts/ruins_palace_optics.js?v=palace-3&build=undertow-bf6f63072a8b",
+          "./scripts/ruins_sanctum.js?v=palace-3": "./scripts/ruins_sanctum.js?v=palace-3&build=undertow-af9fd6531b11",
+          "./scripts/ruins_palace.js?v=palace-5": "./scripts/ruins_palace.js?v=palace-5&build=undertow-ee5136397084",
+          "./scripts/ruins_palace_canopy.js?v=palace-2": "./scripts/ruins_palace_canopy.js?v=palace-2&build=undertow-fd369f94c74a",
+          "./scripts/ruins_palace_gallery.js?v=palace-2": "./scripts/ruins_palace_gallery.js?v=palace-2&build=undertow-38827c29be3b",
+          "./scripts/ruins_palace_light.js?v=palace-3": "./scripts/ruins_palace_light.js?v=palace-3&build=undertow-4305341795a9",
+          "./scripts/ruins_palace_treasury.js?v=palace-2": "./scripts/ruins_palace_treasury.js?v=palace-2&build=undertow-3743e8c4b1ca",
+          "./scripts/ruins_regalia.js?v=palace-2": "./scripts/ruins_regalia.js?v=palace-2&build=undertow-8d5f1bc4cde4",
+          "./scripts/ruins_relief.js?v=palace-5": "./scripts/ruins_relief.js?v=palace-5&build=undertow-b314e33eb7fe",
           "./scripts/navigation.js?v=ruins-1": "./scripts/navigation.js?v=ruins-1&build=undertow-233e29202c3c",
           "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-cb90619b80c6",
           "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
@@ -620,11 +643,11 @@
           "./scripts/editions/intaglio.js": "./scripts/editions/intaglio.js?build=undertow-70b6a4d11f9e",
           "./scripts/editions/legends.js": "./scripts/editions/legends.js?build=undertow-a5c35ade0a07",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-e7f1734a094a",
-          "./scripts/original_armory.js": "./scripts/original_armory.js?build=undertow-76496610cbd2",
-          "./scripts/original_grain.js": "./scripts/original_grain.js?build=undertow-649bf0966e7a",
-          "./scripts/original_forging.js": "./scripts/original_forging.js?build=undertow-0e1690d14e31",
-          "./scripts/field_gloves.js": "./scripts/field_gloves.js?build=undertow-1608ca38ac7f",
-          "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-44c5d880aec1",
+          "./scripts/original_armory.js": "./scripts/original_armory.js?build=undertow-81abf5c20c72",
+          "./scripts/original_grain.js": "./scripts/original_grain.js?build=undertow-f7fb162ba5ed",
+          "./scripts/original_forging.js": "./scripts/original_forging.js?build=undertow-d540ff22aadb",
+          "./scripts/field_gloves.js": "./scripts/field_gloves.js?build=undertow-0714ee5095e4",
+          "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-d2481ddb8241",
           "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-b01f7d1b7e44",
           "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
           "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4",
@@ -652,6 +675,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-f72c63968462"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-c03bc510cb1f"></script>
   </body>
 </html>

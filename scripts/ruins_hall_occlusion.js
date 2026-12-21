@@ -4,12 +4,20 @@ import * as T from 'three';
 // once during construction so the torn roof, timber joints and rail gaps
 // all influence the diffuse light. The player and direct sun stay dynamic.
 export function bakeHallOcclusion(meshes){
-  const nx=172,ny=88,nz=132,scale=6,layer=nx*ny;
+  return rasterField(meshes,[172,88,132],6,[86,0,150],'ruins-hall-occupancy');
+}
+
+// All callers pass static batches with positions already in estate metres.
+// The top few byte values encode the finish without another colour volume.
+// Each nonzero value still represents at least 98% surface coverage.
+export function rasterField(meshes,[nx,ny,nz],scale,[ox,oy,oz],name){
+  const layer=nx*ny;
+  let finish=255;
   const cells=new Uint8Array(layer*nz);
   const a=new T.Vector3(),b=a.clone(),c=a.clone();
   function vertex(p,i,q){
     q.fromBufferAttribute(p,i);
-    q.set(q.x*scale+nx/2,q.y*scale,(q.z+25)*scale);
+    q.set(q.x*scale+ox,q.y*scale+oy,q.z*scale+oz);
   }
   // Sweep each triangle along its dominant normal. This avoids interior
   // holes even in oblique faces and samples thin, edge-on roof ceramics.
@@ -26,11 +34,13 @@ export function bakeHallOcclusion(meshes){
       const s=(dx*by-dy*bx)/det,t=(dy*ax-dx*ay)/det;
       if(s<0||t<0||s+t>1)continue;
       const z=Math.floor(p[w]+s*(q[w]-p[w])+t*(r[w]-p[w]));
-      if(z>=0&&z<sw)cells[x*du+y*dv+z*dw]=255;
+      if(z>=0&&z<sw)cells[x*du+y*dv+z*dw]=finish;
     }
   }
   const edge=new T.Vector3(),normal=new T.Vector3();
+  const pigments={red:251,wood:252,teal:253,bronze:254,gold:254,dragon:254,casting:254};
   for(const o of meshes){
+    finish=pigments[o.material.name]||255;
     const {index,attributes:{position}}=o.geometry;
     for(let i=0;i<(index||position).count;i+=3){
       vertex(position,index?index.getX(i):i,a);
@@ -47,7 +57,7 @@ export function bakeHallOcclusion(meshes){
   const field=new T.Data3DTexture(cells,nx,ny,nz);
   field.format=T.RedFormat;field.generateMipmaps=true;
   field.minFilter=T.LinearMipmapLinearFilter;field.magFilter=T.LinearFilter;
-  field.needsUpdate=true;field.name='ruins-hall-occupancy';
+  field.needsUpdate=true;field.name=name;
   return field;
 }
 

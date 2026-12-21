@@ -2,6 +2,7 @@
 // Three units are metres. Profiles in original_forging use millimetres,
 // +X to the right, +Y up, -Z toward the muzzle. No imported rig or clips.
 import * as T from 'three';
+import {KNIFE} from './melee.js?v=weapon-tuning-1';
 import {FIELD_TIMING} from './field_timing.js';
 import { forge } from './original_forging.js';
 import { finishWorld } from './editions/world.js';
@@ -30,7 +31,34 @@ export function createOriginalWorld(id,skin='',splitMagazine=false) {
 }
 const common={idle_0:4,idle:4,combo_1:.4,combo_2:.4,bigshot:1};
 const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
+// Acceleration into contact, followed by a small damped recoil. Express
+// this in seconds so the same latch feels light even on a long reload.
+function impulse(t,period){
+  if(t<=0||t>=period*2)return 0;
+  const u=t/period;
+  return Math.sin(u*Math.PI*2)*Math.exp(-2.45*u)*ease(0,.11,u)*(1-ease(1.2,2,u));
+}
 const lift=(p,a,b,c,d)=>ease(a,b,p)*(1-ease(c,d,p));
+// +Y runs up the haft. The honed side is -Z. Construct a contact frame
+// once, then pivot the head in that plane about the gripping hand.
+function cutFrame(mode,shaft,leading,depth,halfSpan,swing,travel){
+  const h=new T.Vector3(...shaft).normalize();
+  const edge=new T.Vector3(...leading).projectOnPlane(h).normalize();
+  const axis=new T.Vector3().crossVectors(h,edge);
+  const q=new T.Quaternion().setFromRotationMatrix(
+    new T.Matrix4().makeBasis(axis.clone().negate(),h,edge.clone().negate()));
+  const fist=new T.Vector3().fromArray(table.knife.muzzle).applyQuaternion(q).negate();
+  fist.z-=depth;
+  return {axis,edge,q,fist,mid:(mode.hitStart+mode.hitEnd)*.5/mode.interval,halfSpan,swing,travel};
+}
+// Intermediate low guard. The grip stays on the left while the edge
+// rolls through the bottom of the arc, ready to travel back to the right.
+const lowGuard=new T.Quaternion(-.44,.045,.466,.77).normalize();
+const cuts={
+  combo_1:cutFrame(KNIFE.light,[-.29,.52,-.807],[-.85,-.5,-.13],.775,.278,.80,.136),
+  combo_2:cutFrame(KNIFE.thrust,[-.47,.55,-.69],[.84,.18,-.52],.756,.254,.68,.13),
+  bigshot:cutFrame(KNIFE.heavy,[-.25,.54,-.805],[-.22,-.89,-.53],.836,.172,1.03,.16)
+};
 export function createOriginalView(id) {
   const spec=table[id], rest=spec.rest, places=weaponAnchors(id);
   const root=new T.Group(), body=forge(id,true);
@@ -45,7 +73,7 @@ export function createOriginalView(id) {
   const gun=body.getObjectByName('receiver');
   const parts=body.children.filter(c=>c.isMesh);
   const magazine=body.getObjectByName('magazine'), bolt=body.getObjectByName('action');
-  const pose={leftOpen:0,rightOpen:0,trigger:0,leftGrip:0,indexSafe:0,leftRack:0,rightRack:0};
+  const pose={cup:0,peel:0,load:0,leftOpen:0,rightOpen:0,trigger:0,leftGrip:0,indexSafe:0,leftRack:0,rightRack:0};
   const duration=clip=>spec[clip]||common[clip]||(clip.startsWith('fire')?spec.fire:1)||1;
   const heavy=id==='barrett',ak=id==='ak',short=id==='cfv_deagle',blade=id==='knife';
   const timing=FIELD_TIMING[id], rightAction=ak||heavy;
@@ -65,22 +93,29 @@ export function createOriginalView(id) {
   };
   // The hand guides the handle to the rear stop. Fingers let go *before*
   // the return stroke, so the spring cannot tow a wrist through the receiver.
-  function charge(t,span,select=false,shot=false){
+  function charge(t,span,select=false,shot=false,available=Infinity){
     const back=short&&select?.066:timing.back,close=short&&select?.131:timing.close;
-    const approach=Math.min(span,heavy?.38:short?.231:ak?.242:.33);
-    const depart=heavy?.353:short?.283:ak?.26:.322;
+    const approach=Math.min(span,heavy?.405:short?.246:ak?.258:.406);
     const catchAt=back+.008,release=back+.016;
+    const depart=Math.min(heavy?.393:short?.31:ak?.286:.391,Math.max(.09,available-release));
     if(t<=-approach||t>=release+depart)return;
     const foregrip=id==='cfv_m4a1';
-    const travel=lift(t,-approach,-.013,catchAt,release+depart);
+    // Ease the long foregrip sweep through its fastest section without
+    // shifting either mechanical stop or sliding the locked fingertips.
+    const adjust=u=>u+(foregrip?.038:short?.021:.007)*Math.sin(u*Math.PI*2)
+      -(foregrip?.017:short?.009:0)*Math.sin(u*Math.PI*4);
+    const wristTime=t<-.013?-approach+adjust((t+approach)/(approach-.013))*(approach-.013):
+      t>catchAt?T.MathUtils.lerp(t,catchAt+adjust((t-catchAt)/(release+depart-catchAt))*(release+depart-catchAt),
+        ease(release+.035,release+.117,t)):t;
+    const travel=lift(wristTime,-approach,-.013,catchAt,release+depart);
     const reach=foregrip?T.MathUtils.lerp(ease(.18,1,travel),travel,ease(.45,.87,travel)):travel;
     const stroke=ease(0,back,t)*(1-ease(release,close,t));
     setAction(stroke);
-    const hook=lift(t,-approach*.85,-.009,catchAt,release+depart*.81);
+    const hook=lift(wristTime,-approach*.85,-.009,catchAt,release+depart*.81);
     const grab=foregrip?hook*ease(.23,.50,travel):hook;
-    const lead=lift(t,-approach,-approach*.59,-approach*.54,-.012);
-    const leave=lift(t,catchAt,release+.06,release+.075,release+depart);
-    const open=rightAction?.71*lift(t,-approach,-approach*.68,release+depart*.60,release+depart)* (1-grab):
+    const lead=lift(wristTime,-approach,-approach*.59,-approach*.54,-.012);
+    const leave=lift(wristTime,catchAt,release+.06,release+.075,release+depart);
+    const open=rightAction?.71*lift(wristTime,-approach,-approach*.68,release+depart*.60,release+depart)* (1-grab):
       short?(.29*lead+.31*leave)*(1-grab):.51*lead+.48*leave;
     const hand=rightAction?anchors.right:anchors.left;
     tool.fromArray(places.bolt);
@@ -103,12 +138,20 @@ export function createOriginalView(id) {
       // First slide off the grip cap, then arc back onto the charging
       // handle's original approach. Both offsets vanish at the latch.
       const hookPath=ease(.58,.86,reach),outside=ease(.38,.75,reach);
-      const dip=.101*ease(0,.18,travel)*(1-reach)**2+.097*sweep*(1-reach);
+      const dip=.101*ease(0,.286,travel)*(1-reach)**2+.097*sweep*(1-reach);
       hand.position.x-=.118*sweep+.023*leave*outside+.008*(1-reach)*hookPath+.026*sweep*reach**3;
       hand.position.y+=T.MathUtils.lerp(-dip,.043*(1-reach)-.215*sweep*(1-reach)**2,hookPath);
       hand.position.z+=(.017*lead+.016*leave)*outside-.017*(1-reach)*hookPath;
     }
     hand.rotation.set(.23*sweep,(rightAction?-.21:.26)*sweep,(short?-.39:rightAction?.26:-.2)*sweep);
+    hand.rotation.z+=(rightAction?-.162:.147)*sweep*sweep*leave;
+    hand.rotation.x+=.147*sweep*sweep*lead;
+    // Add roll only during free travel. Rotate back onto the handle
+    // before any of the pads move with the action.
+    const orbit=sweep**3*(lead-.8*leave)*(short?.24:rightAction?1:.72);
+    hand.rotation.y+=(rightAction?.28:-.27)*orbit;
+    hand.rotation.z+=(short?-.21:rightAction?.24:-.19)*orbit;
+    hand.position.x+=(rightAction?.012:-.012)*sweep*sweep*lead;
     if(rightAction){
       pose.rightRack=grab;pose.rightOpen=Math.max(pose.rightOpen,open);
     }else{
@@ -119,12 +162,22 @@ export function createOriginalView(id) {
     const stop=lift(t,close-.026,close+.006,close+.009,close+.095);
     body.position.z+=(heavy?.014:short?.008:.010)*tail-.006*stop;
     body.rotation.x+=(heavy?.024:.017)*tail-.014*stop;
+    const jolt=impulse(t-back,.119)-.74*impulse(t-close,.114);
+    body.position.y+=(heavy?.009:.004)*jolt;
+    body.rotation.z+=(rightAction?-.036:.029)*jolt;
+    body.rotation.y+=(short?.017:-.012)*jolt;
     if(shot)pose.indexSafe=reach;
     if(rightAction)pose.indexSafe*=1-.9*leave;
   }
   function load(p,span,empty){
     const {out,seat,rack}=timing;
-    const take=ease(.008,out-.018,p),give=ease(seat+.018,seat+(rightAction?.103:.139),p);
+    const take=ease(.004,out-.026,p),give=ease(seat+.018,seat+(rightAction?.116:short?.139:.146),p);
+    // Finger opposition continues after the wrist reaches the magazine.
+    // Unwind from the heel after insertion; preserve a positive hold over
+    // the entire extraction, offscreen handoff and alignment interval.
+    pose.cup=lift(p,out*.26,out*.62,out-.046,out-.001);
+    pose.peel=lift(p,seat+.007,seat+.046,seat+.055,seat+.112);
+    pose.load=lift(p,out-.038,out-.002,seat+.007,seat+.055);
     const path=take*(1-give);
     const carry=id==='cfv_m4a1'?T.MathUtils.lerp(ease(.20,1,path),path,ease(.46,.85,path)):path;
     const magPhase=T.MathUtils.clamp((p-out)/(seat-out),0,1);
@@ -132,12 +185,15 @@ export function createOriginalView(id) {
     const transfer=ease(.28,.66,magPhase);
     const pull=incoming?(1-magPhase)/.54:magPhase/.46;
     const rock=ak?ease(0,.285,pull):0;
-    const exit=ease(ak?.131:0,1,pull);
+    // The old magazine leaves sharply. Slow the last few centimetres of
+    // insertion so the lip can align before the final positive pressure.
+    const feed=pull+(incoming?-.32:.22)*pull*(1-pull);
+    const exit=ease(ak?.131:0,1,feed);
     // Withdraw along the actual well first. The AK magazine pivots at its
     // forward lug, the pistol tracks its angled channel. Only then turn.
     const depth=(short?.297:heavy?.406:ak?.362:.348)*exit;
-    const clear=ease(short?.119:heavy?.092:ak?.091:.071,short?.23:.24,depth);
-    const curl=ease(.03,.982,clear)*.34+.66*clear;
+    const clear=ease(short?.119:heavy?.092:ak?.091:.071,short?.278:heavy?.327:.3,depth);
+    const curl=clear*(.92+.08*clear);
     const tilt=lift(p,.006,out+.035,seat-.02,seat+.167);
     const present=lift(p,.045,out+.126,seat-.056,seat+.16);
     const drop=lift(p,out-.018,out+.048,out+.052,out+.111);
@@ -159,21 +215,71 @@ export function createOriginalView(id) {
     body.rotation.y+=(rightAction?-.165:.105)*leverPhase;
     body.rotation.z+=(rightAction?.77:short?.23:.298)*leverPhase;
     body.rotation.x+=(short?.056:heavy?-.046:.031)*leverPhase;
+    // The firing hand takes the lost weight, rolls the well towards the
+    // incoming magazine, then yields at contact. On the long rifle the
+    // shoulder supports the rear while the muzzle sags.
+    const unload=lift(p,out-.016,out+.103,seat-.145,seat-.018);
+    const guide=lift(p,out+.098,seat-.104,seat-.073,seat+.032);
+    const elbow=lift(p,out-.082,out+.058,out+.068,seat-.055);
+    const mass=heavy?1.34:short?.68:1;
+    const seatKick=impulse((p-seat)*span,.148);
+    body.position.x+=mass*(.018*elbow-.021*guide+.004*seatKick);
+    body.position.y+=mass*(.013*unload-.012*guide+.011*seatKick);
+    body.position.z+=.019*unload+.012*guide-.006*seatKick;
+    body.rotation.y+=.047*elbow-.052*guide;
+    body.rotation.x+=mass*((heavy?-.052:.043)*unload-.029*guide+.022*seatKick);
+    body.rotation.z+=(short?.092:ak?-.105:-.071)*elbow+.062*guide+.019*seatKick;
+    // Shoulder recovery overlaps the support hand returning to the rail.
+    const recover=lift(p,rack-.031,rack+.067,rack+.081,.991);
+    const set=lift(p,rack+.086,.916,.927,1);
+    body.position.x+=mass*(.012*recover-.006*set);
+    body.position.y+=mass*(-.014*recover+.004*set);
+    body.position.z+=mass*(.025*recover-.009*set);
+    body.rotation.x+=.039*recover-.017*set;
+    body.rotation.z+=(rightAction?-.058:.047)*recover;
+    // The elbow drives the load towards the chest before the wrist
+    // uncocks at the lip. Recover from the latch along the bore, not
+    // straight back down the withdrawal path.
+    const brace=lift(p,out-.07,out-.013,out+.002,out+.069);
+    const presentMag=lift(p,out+.008,out+.086,seat-.072,seat+.019);
+    const push=lift(p,seat-.074,seat-.027,seat-.021,seat+.003);
+    const returnKick=impulse((p-seat)*span,.176);
+    body.position.x-=.024*presentMag+.011*brace-.008*push;
+    body.position.y+=(short?.034:heavy?.032:.022)*presentMag-.009*brace-.012*push+.005*returnKick;
+    body.position.z+=.032*presentMag-.021*push;
+    body.rotation.z+=(short?-.10:heavy?.065:-.087)*presentMag+.038*brace-.041*push;
+    body.rotation.y+=.042*brace-.052*presentMag+.021*returnKick;
+    body.rotation.x+=.015*brace-.034*push;
     const px=ak?-.161:places.mag[2],py=ak?.031:places.mag[1];
     // Same mesh, hidden hand-off below the bottom frame boundary. The new
     // magazine approaches from the pouch at a different angle to the old one.
     magazine.rotation.set((ak?.29*rock:0)+curl*(.17-.44*transfer),
-      (.42-.78*transfer)*curl,(.24-.43*transfer)*curl);
+      (.51-.97*transfer)*curl,(.32-.64*transfer)*curl);
+    // Supination starts only after the lip clears the well. Offset the
+    // plane of the returning hand without breaking its rigid attachment.
+    const wind=clear*(1-clear)*4;
+    magazine.rotation.z+=(short?.19:heavy?.085:.154)*wind*(1-2*transfer);
+    magazine.rotation.x-=(ak?.079:.106)*wind;
     tool.set(0,py,px);other.copy(tool).applyQuaternion(magazine.quaternion);
     magazine.position.subVectors(tool,other);
     magazine.position.y-=depth;
-    magazine.position.x-=(.064+.086*transfer)*clear;
+    magazine.position.x-=(.068+.088*transfer)*clear;
+    // Translate at the pouch even when the hand is outside the frame.
+    magazine.position.x-=.019*clear*(1-clear)*4;
+    magazine.position.z-=.028*clear*transfer;
     magazine.position.z+=short?.30*Math.min(depth,.137):ak?-.020*exit:-.004*exit;
     magazine.position.z+=(.119-.059*transfer)*curl;
+    // With the receiver canted, the curved lip would otherwise skim the
+    // bottom of the view at the handoff. Follow the pouch vertically once
+    // clear, rather than pulling farther along the tilted magazine well.
+    if(ak||id==='cfv_m4a1'){
+      const pocket=(ak?.059:.024)*ease(.31,.96,exit);
+      magazine.position.add(tool.set(0,-pocket,0).applyQuaternion(inv.copy(body.quaternion).invert()));
+    }
     if(magazine.userData.emptyCount)magazine.geometry.setDrawRange(0,empty&&!incoming?magazine.userData.emptyCount:Infinity);
     anchors.mag.position.fromArray(places.mag).applyQuaternion(magazine.quaternion).add(magazine.position);
     anchors.mag.quaternion.copy(magazine.quaternion);
-    const loose=lift(p,.005,out*.405,out*.482,out-.011)+lift(p,seat+.01,seat+.063,seat+.069,seat+.148);
+    const loose=lift(p,.005,out*.38,out*.461,out-.022)+lift(p,seat+.023,seat+.071,seat+.079,seat+.155);
     const arc=4*carry*(1-carry);
     const shoe=short||heavy;
     anchors.left.position.lerp(anchors.mag.position,carry);
@@ -186,7 +292,23 @@ export function createOriginalView(id) {
     anchors.left.position.z+=((short?-.032:0)+(give?.012:-.013))*arc;
     anchors.left.quaternion.slerp(anchors.mag.quaternion,carry);
     anchors.left.rotation.z+=arc*(give?.22:-.21);
+    const bank=arc*arc*loose*(give&&!rightAction?.29:1);
+    // Rotate around the line of the metacarpals, leading on the approach
+    // and trailing on release. The two loops meet at the same wrist pose.
+    const roll=bank*(give?1:-1);
+    anchors.left.rotation.z+=(shoe?.108:.13)*roll;
+    anchors.left.rotation.y+=(shoe?.073:.111)*roll;
+    anchors.left.position.x-=(shoe?.013:.019)*bank;
+    anchors.left.position.z+=(shoe?.01:-.011)*roll;
+    anchors.left.rotation.y+=bank*(give?.13:-.109);
+    anchors.left.rotation.x-=bank*(short?.057:.077);
     pose.leftGrip=carry;pose.leftOpen=.68*loose*(id==='cfv_m4a1'?ease(.23,.45,path):1);
+    // Seat the thenar web last. The palm clears the rib before the
+    // four fingers peel open, avoiding simultaneous rigid-hand rotation.
+    const rim=carry**4*(pose.cup+pose.peel);
+    anchors.left.position.x-=(shoe?0:.002)*rim;
+    anchors.left.position.y-=(shoe?.007:.002)*rim;
+    pose.leftOpen+=.023*rim;
     pose.indexSafe=lift(p,0,.063,.898,1);
     // For the rear charging handle, keep the support hand off the fore-end
     // between seating and the next grab. No extra trip to the muzzle.
@@ -196,13 +318,13 @@ export function createOriginalView(id) {
       anchors.left.position.lerp(tool.set(-.116,.009,short?.027:-.036),route);
       pose.leftOpen+=.36*route*(1-pose.leftOpen);
     }
-    charge(t,(rack-seat-.04)*span);
+    charge(t,(rack-seat-.04)*span,false,false,(1-rack)*span);
   }
   function draw(p,span){
     // Shoulder and wrist do not arrive simultaneously. Start low, catch
     // the inertia on the support hand, then rotate the sights into line.
-    const pickup=heavy?.38:short?.288:blade?.42:spec.throwable?.56:.327;
-    const dip=1-ease(-.091,pickup,p), turn=1-ease(-.061,pickup+.089,p);
+    const pickup=heavy?.438:short?.344:blade?.42:spec.throwable?.56:.365;
+    const dip=1-ease(-.042,pickup,p), turn=1-ease(-.005,pickup+.109,p);
     const skim=lift(p,.066,pickup-.028,pickup,pickup+.176);
     const settle=lift(p,.42,.655,.67,.96), seat=lift(p,.64,.793,.805,.976);
     // The butt meets the shoulder after the support hand has taken the
@@ -215,8 +337,37 @@ export function createOriginalView(id) {
     body.rotation.x-=(blade?.64:short?.312:heavy?.478:.386)*turn-.037*skim+.036*settle-.014*seat;
     body.rotation.z+=(blade?-.93:short?-.48:.42)*turn+(blade?.123:-.035)*settle+(short?-.022:.024)*brace;
     body.rotation.y+=(blade?-.21:short?.24:.13)*dip-(heavy?.066:.023)*skim;
-    if(blade||spec.throwable)return;
-    const ready=lift(p,0,timing.select-.061,timing.select+timing.close/span+.024,.985);
+    if(blade||spec.throwable){
+      // Travel tangentially from the belt and arrest the axe head at
+      // the wrist. The free hand rises later, independently of the blade.
+      const unclip=lift(p,.04,.244,.253,.563);
+      const catchHead=lift(p,.336,.525,.536,.86);
+      body.position.x+=(blade?-.103:-.05)*unclip+.018*catchHead;
+      body.position.y+=(blade?.047:.025)*catchHead;
+      body.position.z-=.055*unclip;
+      body.rotation.z+=(blade?.48:-.21)*unclip-.15*catchHead;
+      body.rotation.y+=(blade?-.23:.119)*catchHead;
+      return;
+    }
+    // Draw from distinct carry positions. Bring the elbow in before
+    // aligning the barrel; let the stock absorb the last bit of travel.
+    const scoop=lift(p,.013,heavy?.245:.177,heavy?.254:.192,heavy?.522:.428);
+    const drift=lift(p,.065,.378,.393,.77);
+    const sink=lift(p,.51,.735,.756,.934);
+    const land=impulse((p-(heavy?.845:.803))*span,Math.min(.121,span*(heavy?.077:.097)));
+    body.position.x+=(short?-.066:heavy?.041:ak?-.039:.036)*scoop+.018*drift-.012*sink;
+    body.position.y+=(short?.019:heavy?-.027:.009)*scoop-.013*drift+.008*land;
+    body.position.z+=.029*scoop-.017*drift+.024*sink-.008*land;
+    body.rotation.y+=(short?.164:heavy?-.093:ak?-.083:.105)*scoop+(rightAction?.049:-.047)*drift;
+    body.rotation.x+=(short?.14:heavy?-.096:.062)*scoop-.042*drift+.031*sink+.015*land;
+    body.rotation.z+=(short?-.31:ak?.18:heavy?.115:-.151)*scoop+.034*land;
+    const catchWeight=lift(p,.28,.453,.471,.754);
+    const check=lift(p,.594,.766,.785,.976);
+    body.rotation.z+=(rightAction?.106:-.14)*catchWeight+(rightAction?-.074:.062)*check;
+    body.rotation.y+=(short?-.093:.039)*catchWeight;
+    body.position.y+=(heavy?-.011:.013)*catchWeight-.006*check;
+    body.position.x+=(rightAction?-.014:.012)*check;
+    const ready=lift(p,.024,timing.select-.039,timing.select+timing.close/span+.008,.985);
     body.position.z-=(heavy?.119:short?.053:ak?.035:.118)*ready;
     body.position.x-=(rightAction?.081:.006)*ready;
     body.position.y+=(heavy?.072:.035)*ready;
@@ -229,7 +380,7 @@ export function createOriginalView(id) {
       anchors.left.position.addScaledVector(tool.set(-.133,-.078,.045),1-ease(.03,.339,p));
       pose.leftOpen=.56*loosen;
     }
-    charge((p-timing.select)*span,timing.select*span,true);
+    charge((p-timing.select)*span,timing.select*span,true,false,(1-timing.select)*span);
   }
   // Snapshot once when interrupted (even half-way through seating a mag).
   // The outgoing hand, bolt and magazine retain the pose that was visible.
@@ -241,9 +392,11 @@ export function createOriginalView(id) {
     const roll=ease(0,1.08,p),fall=ease(.05,1.04,p);
     const tuck=lift(p,0,.38,.42,1);
     // Elbow folds first. Start dropping as soon as the player switches.
-    body.position.z+=.022*tuck;
-    body.rotation.z+=(short?-.09:.07)*tuck;
     body.position.copy(lowerStart);body.rotation.copy(lowerEuler);
+    body.position.x-=(short?.017:heavy?.038:.027)*tuck;
+    body.position.z+=(short?.016:.027)*tuck;
+    body.rotation.z+=(short?-.122:heavy?.057:.094)*tuck;
+    body.rotation.y+=(short?.067:-.041)*tuck;
     body.position.x+=(short?.085:blade?.11:.058)*fall;
     body.position.y-=(heavy?.403:blade?.535:.372)*fall;
     body.position.z+=.088*roll;
@@ -251,29 +404,37 @@ export function createOriginalView(id) {
     body.rotation.y+=(short?-.145:.093)*roll;
     body.rotation.z+=(short?-.41:blade?-.56:.287)*roll;
   }
-  function strike(clip,p){
-    const reverse=clip==='combo_2',chop=clip==='bigshot';
-    // Retiming does not change hit detection. Centre the forward cutting edge
-    // on the middle of the game's light, reverse and overhead hit windows.
-    p-=p*(1-p)*(chop?.212:reverse?.705:.258);
-    const wind=lift(p,0,chop?.266:.164,chop?.294:.18,chop?.405:.379);
-    const follow=lift(p,chop?.344:.226,chop?.531:reverse?.656:.557,chop?.6:.662,1);
-    const arc=lift(p,chop?.265:.171,chop?.426:reverse?.465:.361,chop?.446:reverse?.486:.401,chop?.65:.702);
-    if(chop){
-      body.position.x+=.051*wind-.217*arc-.175*follow;
-      body.position.y+=.249*wind+.071*arc-.101*follow;
-      body.position.z-=.188*arc+.12*follow;
-      body.rotation.x+=.93*wind-.98*follow;
-      body.rotation.y+=.18*wind-.54*arc-.36*follow;
-      body.rotation.z+=.37*arc;
-    }else{
-      body.position.x+=(reverse?-.302:.109)*wind-.161*arc+(reverse?.155:-.407)*follow;
-      body.position.y+=.087*wind+(reverse?.138:.124)*arc-.036*follow;
-      body.position.z+=.04*wind-.196*arc-.073*follow;
-      body.rotation.x+=.24*wind-.35*follow;
-      body.rotation.z+=(reverse?-1:1)*(-.71*wind+.86*follow);
-      body.rotation.y+=(reverse?-.17:-.46)*wind+(reverse?-.94:.36)*follow-.35*arc;
+  let brace=0;
+  function strike(clip,p,rollTime){
+    // Keep the wrist low through a held swing. Start a linked backhand
+    // in the turn, skipping the reach from idle. Match both position and
+    // velocity at the first trail sample, including a late re-press.
+    if(rollTime!==undefined){
+      if(clip==='combo_1'&&p>.61)p=.61+.085*(1-Math.exp(-((p-.61)/.085)));
+      if(clip==='combo_2'&&p<.24){
+        const start=1-ease(0,.095,rollTime-p*duration(clip));
+        p+=(.21+.03*(p/.24)**8-p)*start;
+      }
     }
+    const {axis,edge,q,fist,mid,halfSpan,swing,travel}=cuts[clip];
+    const back=clip==='combo_2',chop=clip==='bigshot';
+    // The elbow sets the arc first. The blade catches up at the centre
+    // of contact, then travels on after the fist has started braking.
+    const reach=lift(p,0,mid-.045,mid+.04,chop?.88:.95);
+    const turn=lift(p,.018,mid-.072,mid+.076,.997);
+    const through=2*ease(mid-halfSpan,mid+halfSpan,p)-1;
+    const arm=2*ease(mid-halfSpan*1.21,mid+halfSpan*1.21,p)-1;
+    const coil=lift(p,0,mid-halfSpan*.76,mid-halfSpan*.72,mid);
+    const roll=lift(p,mid,mid+halfSpan,mid+halfSpan+.013,1);
+    const settle=lift(p,mid+.09,mid+(chop?.26:.29),mid+(chop?.27:.30),1);
+    body.position.lerp(fist,reach).addScaledVector(edge,travel*arm*reach);
+    body.position.x+=(back?-.119:chop?.084:.041)*coil+(back?.063:chop?-.04:-.107)*roll;
+    body.position.y+=(back?.05:chop?.054:.081)*coil-(back?.034:chop?.094:.079)*settle;
+    body.position.z+=(chop?.069:back?.043:.035)*coil+.044*settle;
+    body.quaternion.slerp(q,turn).premultiply(inv.setFromAxisAngle(axis,swing*through*turn));
+    // Relax on a lower return path so the edge doesn't retrace the blow.
+    body.quaternion.premultiply(inv.setFromAxisAngle(tool.set(1,0,0),-.27*settle));
+    brace=lift(p,.018,mid-.036,mid+.075,.962);
   }
   function throwRound(clip,t,p,remaining){
     const gone=clip==='fire', cock=gone?0:ease(.32,.64,t);
@@ -311,8 +472,9 @@ export function createOriginalView(id) {
       }
       const p=T.MathUtils.clamp(seconds/duration(clip),0,1);
       body.position.fromArray(rest);body.rotation.set(rest[3],rest[4],rest[5],'YXZ');
+      brace=0;
       pose.leftOpen=blade||spec.throwable?.54:0;
-      pose.rightOpen=pose.trigger=pose.leftGrip=pose.indexSafe=pose.leftRack=pose.rightRack=0;
+      pose.cup=pose.peel=pose.load=pose.rightOpen=pose.trigger=pose.leftGrip=pose.indexSafe=pose.leftRack=pose.rightRack=0;
       for(const name in anchors){
         anchors[name].position.fromArray(places[name]);
         anchors[name].quaternion.identity();
@@ -321,7 +483,7 @@ export function createOriginalView(id) {
       if(bolt){bolt.position.set(0,0,0);bolt.visible=true;}
       if(clip==='select')draw(p,extra?.span||spec.select);
       else if(clip==='reload'&&magazine)load(p,extra?.span||spec.reload,extra?.empty);
-      else if(blade&&['combo_1','combo_2','bigshot'].includes(clip))strike(clip,p);
+      else if(blade&&['combo_1','combo_2','bigshot'].includes(clip))strike(clip,p,extra?.rollTime);
       else if(spec.throwable&&(clip==='prefire'||clip==='fire'))throwRound(clip,seconds,p,extra?.releaseIn??Infinity);
       else if(clip.startsWith('fire')||clip.startsWith('shoot')){
         const t=seconds;
@@ -340,9 +502,28 @@ export function createOriginalView(id) {
         }else if(ak||short)setAction(lift(t,0,.023,.038,.093));
       }
       if(blade||spec.throwable){
+        if(blade){
+          if(extra?.rollTime!==undefined){
+            // Blend out even if released between the two attacks.
+            const carry=clip==='combo_2'
+              ?(1-ease(0,.095,extra.rollTime-seconds))*(1-ease(0,.24,p))
+              :lift(extra.rollTime,-.151,0,0,.095);
+            body.position.lerp(tool.set(-.008,-.158,-.419),carry);
+            body.quaternion.slerp(lowGuard,carry);
+            brace+=carry*(.86-brace);
+          }
+          pose.leftOpen-=.21*brace;
+        }
         // Free hand follows the player, not the rotated head of the axe.
-        free.set(-.168,-.212,-.338).sub(body.position);
+        free.set(-.168-.041*brace,-.212-.044*brace,-.338+.057*brace).sub(body.position);
         free.applyQuaternion(inv.copy(body.quaternion).invert());
+        if(clip==='select'){
+          const delay=1-ease(.12,.61,p), counter=lift(p,.17,.438,.467,.885);
+          free.y+=.025*counter-.174*delay;
+          free.x+=.066*delay-.021*counter;
+          free.z+=.06*delay-.029*counter;
+          pose.leftOpen+=.22*counter-.18*delay;
+        }
         anchors.left.position.lerp(free,1-pose.leftGrip);
         anchors.left.quaternion.slerp(inv,1-pose.leftGrip);
       }

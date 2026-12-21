@@ -685,3 +685,10 @@
   #hud .death-review, #hud .kf-row { animation: none; }
   #hud .hud-toast, #gameMenu .game-menu-actions button, #gameover .go-btn { transition: none; }
 }
+
+#estateQuality {padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:15px}
+#estateQuality [role=group] {display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#estateQuality button {min-height:36px;border:1px solid var(--line);background:#0a1719;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#estateQuality button:is(:hover,:focus-visible) {color:white;border-color:#b8c7bf}
+#estateQuality button[aria-pressed=true] {border-color:#d4ae69;background:linear-gradient(116deg,#463822,#2b271d);color:#ffe7af;box-shadow:inset 0 -2px #e2b862}
+#estateHint {margin:7px 0 0}

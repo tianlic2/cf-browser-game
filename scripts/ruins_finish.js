@@ -12,6 +12,8 @@ export async function estateFinish(){
     }));
     return cache.get(file);
   }
+  const field={value:null},quality={value:1};
+  const wear=grainMap(),metal=castFinish(wear);
   const types={
     court:['courtyard',0xb9b9b2,.99,.72],
     paving:['courtyard',0xb9b8b0,.92,.61],
@@ -19,20 +21,20 @@ export async function estateFinish(){
     plaster:['plaster',0xfbf2da,.98,.69],brick:['courtyard',0x8d7867,1,.86],
     wood:['wood',0xc7b49f,.89,.55],red:['wood-red',0xe9beb9,.74,.6],teal:['wood-teal',0x9fc3bd,.75,.58],
     ridge:['stone',0x777973,.88,.6],roof:['roof',0x7990a4,.65,.79],
-    bronze:['stone',0x948869,.48,.38,.56],gold:['stone',0xffc865,.51,.36,.53],
+    bronze:['metal',0xb39068,.67,.29,.72],gold:['metal',0xffc56d,.52,.22,.84],
     dark:['wood',0x63594e,.87,.42],moss:['forest-ground',0x728345,1,.6],soil:['forest-ground',0xab9574,1,.64]
   };
   await Promise.all(Object.entries(types).map(async([id,[src,color,roughness,strength,metalness=0]])=>{
     const grain=src.startsWith('wood')?'wood':src,ext=src==='forest-ground'?'.jpg':'.webp';
-    const [map,normalMap,roughnessMap]=await Promise.all([texture(src+'-albedo'+ext,true),
+    const [map,normalMap,roughnessMap]=src==='metal'?metal:await Promise.all([texture(src+'-albedo'+ext,true),
       texture(grain+'-normal'+ext),['roof','forest-ground'].includes(grain)?null:texture(grain+'-roughness.webp')]);
     const m=new T.MeshStandardMaterial({color,map,normalMap,roughnessMap,metalness,roughness,vertexColors:true,side:T.DoubleSide,
       normalScale:new T.Vector2(strength,strength)});
     materials[id]=m;m.name=id;
   }));
-  const maps={wear:{value:grainMap()},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
+  const maps={field,quality,wear:{value:wear},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
   for(const [id,mat] of Object.entries(materials))ageMaterial(mat,id,maps);
-  return {materials,bake(brushes){maps.contact.value=groundMap(brushes);}};
+  return {materials,field,quality,bake(brushes){maps.contact.value=groundMap(brushes);}};
 }
 
 // The walls, posts and floors share an octave texture. Channels contain
@@ -59,6 +61,41 @@ function grainMap(){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
   t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
   return t;
+}
+
+// Cast surfaces have correlated dark pits and scattering. Fine polishing
+// runs along the local U axis, with a wrapped derivative at the tile seam.
+// Reuse the estate's deterministic wear field; no external material files.
+function castFinish(wear){
+  const {data,width:n}=wear.image,mask=n-1;
+  const tone=new Uint8Array(data.length),slope=new Uint8Array(data.length);
+  const height=new Float32Array(n*n);
+  for(let i=0;i<n*n;i++){
+    const j=i*4,x=i&mask,y=i/n|0;
+    const u=x/16,j0=Math.floor(u),t=u-j0;
+    const row=(data[4*(j0+y*n)+3]*(1-t)+data[4*((j0+1)%32+y*n)+3]*t)/255;
+    const grit=data[j+3]/255,cloud=data[j+1]/255;
+    const pit=T.MathUtils.smoothstep(.37*cloud+.43*grit+.2*data[j]/255,.665,.91);
+    const scratch=Math.max(0,row-.68)*(.4+.6*grit);
+    height[i]=.054*grit+.09*cloud-.49*pit-.9*scratch;
+    const value=Math.round(174+57*(cloud-.5)+23*grit-86*pit-28*scratch);
+    tone[j]=tone[j+1]=tone[j+2]=value;tone[j+3]=255;
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=x+y*n,j=i*4;
+    const dx=height[((x-1)&mask)+y*n]-height[((x+1)&mask)+y*n];
+    const dy=height[x+((y-1)&mask)*n]-height[x+((y+1)&mask)*n];
+    const inv=127/Math.sqrt(1+dx*dx+dy*dy);
+    slope[j]=128+dx*inv;slope[j+1]=128+dy*inv;slope[j+2]=128+inv;slope[j+3]=255;
+  }
+  function tile(bytes,color){
+    const t=new T.DataTexture(bytes,n,n);
+    t.wrapS=t.wrapT=T.RepeatWrapping;t.generateMipmaps=true;
+    if(color)t.colorSpace=T.SRGBColorSpace;
+    t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.needsUpdate=true;
+    return t;
+  }
+  return [tile(tone,true),tile(slope,false),wear];
 }
 
 // R and G are contact terms for the lower court and raised stone floor.
@@ -102,15 +139,17 @@ function ageMaterial(m,id,maps){
   const timber=['wood','red','teal'].includes(id);
   const ground=id==='court',floor=id==='paving',alloy=id==='bronze'||id==='gold';
   const lime=id==='plaster'||id==='brick';
-  const kind=alloy?'alloy':id==='ridge'||id==='stone'?id:timber||floor||ground||lime||id==='roof'?id:'mineral';
-  m.customProgramCacheKey=()=> 'ruins-'+kind;
+  const kind=alloy?'alloy':id==='ridge'||id==='stone'?id:timber||floor||ground||lime||id==='roof'||id==='rock'?id:'mineral';
+  m.customProgramCacheKey=()=> 'ruins-autumn-'+kind;
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:maps.contact,
+    Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:maps.contact,estateShell:maps.field,estateQuality:maps.quality,
       earthColor:maps.earth,earthDetail:maps.earthNormal});
     shader.vertexShader='varying vec3 vGarden;\n'+shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nvGarden=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader=`varying vec3 vGarden;
       uniform sampler2D grainPattern,courtMask,earthColor,earthDetail;
+      uniform highp sampler3D estateShell;
+      uniform float estateQuality;
       `+shader.fragmentShader
     .replace('#include <color_fragment>',`#include <color_fragment>
       vec3 loc=vGarden;
@@ -142,7 +181,7 @@ function ageMaterial(m,id,maps){
         diffuseColor.rgb*=mix(.62,1.04,smoothstep(.08,.98,grit.b*.68+seep.r*.32));
         diffuseColor.rgb*=.70+.43*grit.b+.29*seep.g-.26*foot;
         `:alloy?`
-        diffuseColor.rgb=mix(diffuseColor.rgb*1.45,vec3(.054,.125,.092),smoothstep(.55,.75,roughPatch));
+        diffuseColor.rgb=mix(diffuseColor.rgb*.96,vec3(.047,.119,.094),smoothstep(.59,.78,roughPatch+.086*foot));
         `:`
         diffuseColor.rgb*=.54+grit.r*.42+.52*seep.g;
         diffuseColor.rgb*=1.-.19*foot;
@@ -204,7 +243,10 @@ function ageMaterial(m,id,maps){
       roughnessFactor=clamp(roughnessFactor+(grit.g-.45)*.15,.36,.98);
       ${ground||floor?`
       float polished=smoothstep(.42,.74,grit.r*.71+grit.g*.29);
-      roughnessFactor=mix(max(roughnessFactor,.78),.69-.18*polished,damp);
+      roughnessFactor=mix(max(roughnessFactor,.79),.59-.21*polished,damp);
+      float grout=1.-smoothstep(.023,.145,texture2D(map,vMapUv).g);
+      roughnessFactor=mix(roughnessFactor,.93,grout);
+      damp*=1.-grout;
       `:''}`)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       ${ground?`
@@ -216,8 +258,8 @@ function ageMaterial(m,id,maps){
       ${ground||floor?`
       // Porous stone darkens with moisture. Limit glints to broken
       // microfacets, keeping mortar and soil matte at grazing angles.
-      reflectedLight.indirectSpecular*=.19+.16*damp;
-      reflectedLight.directSpecular*=.21+.27*damp;
+      reflectedLight.indirectSpecular*=.16+.54*damp;
+      reflectedLight.directSpecular*=.14+.41*damp;
       `:''}
       ${timber||floor||alloy||id==='stone'?`
       // Warm light returned by the pierced west wall, the silk screen and
@@ -243,7 +285,7 @@ function ageMaterial(m,id,maps){
         float riser=smoothstep(.012,.139,mod(loc.y+.002,.16));
         float bevel=smoothstep(.31,.72,N.y)*(1.-smoothstep(.86,1.,N.y));
         reflectedLight.indirectDiffuse+=diffuseColor.rgb*steps*(bevel*vec3(.53,.45,.37)
-          +vec3(.26,.245,.224)*(.27+.73*riser)*max(0.,N.z));
+          +vec3(.68,.621,.53)*(.36+.78*riser)*max(0.,N.z));
         `:''}
       }
       `:''}
@@ -265,6 +307,58 @@ function ageMaterial(m,id,maps){
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.284,.237,.192)*(1.-smoothstep(1.,11.,loc.y));
       float lanternWell=1.-smoothstep(1.7,5.,length(loc-vec3(0.,8.,-15.86)));
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.79,.512,.296)*lanternWell;
+      `:''}
+
+      // The sun already uses a depth map. Scale only diffuse sky and
+      // environment reflections by structural cover, never direct sun.
+      vec3 worldN=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
+      float skyAccess=1.;
+      if(estateQuality>.5 && abs(loc.x)<29. && abs(loc.z)<39. && loc.y<14.){
+        vec3 cell=loc*3.+vec3(90.,12.,120.);
+        vec3 unitCell=1./vec3(textureSize(estateShell,0));
+        float wall=textureLod(estateShell,(cell+worldN*2.15)*unitCell,1.59).r;
+        float roof=textureLod(estateShell,(cell+worldN*2.4+vec3(0.,6.,0.))*unitCell,3.2).r;
+        skyAccess=.45+.55*exp(-wall*2.38-roof*3.86);
+        if(estateQuality>1.5){
+          float joint=textureLod(estateShell,(cell+worldN*1.57)*unitCell,1.04).r;
+          skyAccess*=1.-.26*joint;
+        }
+      }
+      reflectedLight.indirectDiffuse*=skyAccess*vec3(.93,.975,1.046);
+      reflectedLight.indirectSpecular*=skyAccess;
+      ${alloy?`
+      float verdigris=smoothstep(.505,.718,.6*seep.g+.4*roughPatch);
+      reflectedLight.indirectSpecular*=mix(vec3(.91,.94,1.),vec3(.38,.72,.68),verdigris);
+      reflectedLight.indirectDiffuse+=vec3(.018,.061,.045)*verdigris;
+      `:''}
+      ${id==='stone'?`
+      // The light-grey return of the courtyard reaches below the tread lip.
+      if(abs(loc.x)<3.8 && abs(loc.z+14.)>6.99 && abs(loc.z+14.)<10.21
+        && loc.y<1.29 && loc.y>0. && abs(worldN.z)>.8){
+        float lip=smoothstep(.0,.053,.16-mod(loc.y,.16));
+        reflectedLight.indirectDiffuse+=vec3(.032,.038,.045)*(.4+.6*lip)*(.41+roughPatch);
+      }
+      `:''}
+      ${id==='stone'||id==='rock'?`
+      // Blue-green return from the shallow grotto pool; continuous
+      // waterline darkening follows the submerged lower wall.
+      vec2 well=abs(loc.xz-vec2(-18.,-11.5));
+      float pool=(1.-smoothstep(4.25,5.6,well.x))*(1.-smoothstep(7.,8.6,well.y))
+        *(1.-smoothstep(-2.8,.09,loc.y));
+      float stain=1.-smoothstep(-3.12,-2.43,loc.y-.37*(grit.g-.5));
+      reflectedLight.indirectDiffuse+=pool*vec3(.009,.04,.053)*(.68-.43*worldN.y)*(.59+grit.r);
+      reflectedLight.indirectDiffuse*=1.-.37*pool*stain;
+      `:''}
+      ${timber? `
+        float seal=(1.-stripped)*(1.-foot);
+        vec3 eyeRay=normalize(cameraPosition-loc);
+        float glancing=pow(1.-clamp(dot(eyeRay,worldN),0.,1.),3.);
+        reflectedLight.indirectSpecular+=vec3(.075,.068,.055)*glancing*seal*skyAccess;
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.34,.212,.102)*(1.-max(0.,worldN.y))*skyAccess;
+      `:''}
+      ${ground||floor?`
+        float openPath=clamp(.59+worldN.y*.41,.0,1.);
+        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.072,.125,.181)*shade*skyAccess*openPath;
       `:''}
     `);
   };

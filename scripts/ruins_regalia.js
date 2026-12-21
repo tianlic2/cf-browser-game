@@ -47,50 +47,108 @@ export function squareDing(k,x,y,z,s){
   }
 }
 
-// The throne faces north. Stepped lacquer panels frame the carved backrest.
+// The throne faces north. Preserve the structural cores used for movement
+// and grenades. The joiner's profiles below are the visible shot surfaces.
 export function throne(k,{lamp}){
-  const Y=-15.12;
-  const box=(x,h,z,w,b,d,m,hard=false)=>{
-    const args=[2+x,Y+h,z,w,b,d,m];
-    if(hard)solid(k,...args);else k.box(...args);
-  };
-  for(const [y,h,w,d,m] of [[.16,.32,7.6,4.52,stone],[.397,.154,7.29,4.26,'gold'],
-    [.83,.714,6.97,3.98,'dark'],[1.282,.19,7.35,4.23,edge],[1.45,.16,6.18,3.28,'red']])
-    box(0,y,23.59,w,h,d,m,true);
-  for(let j=-7;j<=7;j++){
-    box(j*.45,.83,21.579,.363,.513,.046,'red');
-    box(j*.45,.83,21.543,.228,.323,.031,'bronze');
-    box(j*.45,.83,21.521,.131,.196,.019,'gold');
+  const Y=-15.12,oxblood=['red',0xcac0b7],gilt=['gold',0xf3d59b];
+  const core=(x,y,z,w,h,d)=>{k.hit(2+x,Y+y,z,w,h,d).walkable=false;};
+  const box=(x,y,z,w,h,d,m)=>k.box(2+x,Y+y,z,w,h,d,m);
+  // Eight-sided rails. Each station gives the elevation, width, depth,
+  // and finish of the face rising up to it. Cut the corners before turning
+  // the lip so the mitres and the sloping returns catch light separately.
+  function profile(x,z,cut,rows){
+    let last;
+    for(const [h,w,d,m] of rows){
+      const a=w/2,b=d/2,c=Math.min(cut,a*.8,b*.8);
+      const loop=[[-a+c,-b],[a-c,-b],[a,-b+c],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c],[-a,-b+c]]
+        .map(([u,v])=>[x+2+u,Y+h,z+v]);
+      if(!last)k.face(loop,m);
+      else for(let i=0;i<8;i++){
+        const j=(i+1)%8;
+        k.face([last[i],loop[i],loop[j],last[j]],m);
+      }
+      last=loop;
+    }
+    k.face(last.reverse(),rows.at(-1)[3]);
   }
+  core(0,.16,23.59,7.6,.32,4.52);
+  core(0,.397,23.59,7.29,.154,4.26);
+  core(0,.83,23.59,6.97,.714,3.98);
+  core(0,1.282,23.59,7.35,.19,4.23);
+  core(0,1.45,23.59,6.18,.16,3.28);
+  profile(0,23.59,.104,[
+    [0,7.5,4.44,stone],[.049,7.6,4.52,stone],[.219,7.6,4.52,'stone'],
+    [.282,7.49,4.41,stone],[.313,7.48,4.4,black],[.342,7.3,4.26,'bronze'],
+    [.381,7.31,4.27,edge],[.43,7.17,4.13,'bronze'],[.467,7.14,4.1,black],
+    [.508,7.21,4.17,edge],[.536,6.97,3.98,oxblood],[1.121,6.97,3.98,oxblood],
+    [1.151,7.08,4.1,black],[1.187,7.35,4.23,gilt],[1.371,7.35,4.23,'bronze'],
+    [1.389,7.31,4.19,edge],[1.391,6.18,3.28,oxblood],[1.49,6.18,3.28,'red'],
+    [1.53,6.084,3.184,oxblood]]);
   for(let i=-3;i<=3;i++){
-    const h=6.98-Math.abs(i)*.758;
-    box(i*1.391,h*.5,25.52,1.39,h,.39,'red',true);
-    box(i*1.391,h*.5,25.306,1.216,h-.37,.055,i%2?ink:'dark');
-    for(const s of sides)box(i*1.391+s*.633,h*.5,25.26,.059,h-.152,.091,'gold');
-    box(i*1.391,h,25.5,1.476,.154,.52,'bronze');
-    box(i*1.391,h+.096,25.5,1.424,.062,.502,'gold');
+    box(i*.968,.83,21.58,.892,.524,.071,'wood');
+    box(i*.968,.83,21.543,.794,.434,.023,black);
+  }
+  // The side leaves flank the dragon panel. Raised stiles carry
+  // overlapping cornices, with a recessed field for the bronze casts.
+  for(let i=-3;i<=3;i++){
+    const x=i*1.391,h=6.98-Math.abs(i)*.758;
+    core(x,h*.5,25.52,1.39,h,.39);
+    box(x,h*.5,25.53,1.39,h,.37,oxblood);
+    box(x,h*.5,25.319,1.216,h-.37,.065,'red');
+    for(const s of sides){
+      box(x+s*.626,h*.5,25.262,.117,h-.094,.155,'wood');
+      box(x+s*.564,h*.5,25.232,.032,h-.19,.082,gilt);
+    }
+    profile(x,25.5,.045,[[h-.17,1.34,.508,black],[h-.123,1.37,.576,'bronze'],
+      [h-.07,1.366,.546,oxblood],[h+.021,1.38,.694,'red'],
+      [h+.054,1.382,.714,gilt],[h+.124,1.36,.518,'bronze']]);
+    if(Math.abs(i)===3){
+      for(const y of [.89,2.4,3.91]){
+        box(x,y,25.27,.981,1.238,.078,'wood');
+        box(x,y,25.222,.854,1.109,.056,'teal');
+        for(const s of sides)box(x,y+s*.602,25.211,1.083,.062,.11,'bronze');
+      }
+    }
   }
   for(const s of sides){
-    box(s*2.917,1.958,23.55,.45,1.18,3.64,'red',true);
-    for(const h of [1.57,2.55])box(s*2.917,h,23.55,.674,.151,3.87,'gold');
-    for(let i=0;i<8;i++)box(s*2.917,2.069,21.958+i*.434,.497,.859,.113,'bronze');
-    for(const z of [21.94,24.69]){
-      const a=2+s*2.917;
-      for(const [lo,hi,r,t,m] of [[2.614,2.685,.215,.144,'bronze'],[2.685,2.81,.128,.182,ink],
-        [2.81,2.918,.182,.097,ink],[2.918,2.959,.102,.023,edge]])
-        k.pipe([a,Y+lo,z],[a,Y+hi,z],r,m,12,t);
-      k.ring(a,Y+2.789,z,.175,.014,edge);
+    const u=s*2.917;
+    core(u,1.958,23.55,.45,1.18,3.64);
+    profile(u,23.55,.062,[[1.368,.563,3.76,black],[1.429,.633,3.83,'bronze'],
+      [1.467,.608,3.81,gilt],[1.54,.533,3.72,'red'],[1.605,.45,3.64,oxblood],
+      [2.405,.45,3.64,'red'],[2.456,.51,3.74,'bronze'],[2.506,.604,3.82,oxblood],
+      [2.531,.626,3.846,gilt],[2.582,.626,3.846,'red'],[2.637,.564,3.784,'red'],
+      [2.662,.473,3.653,oxblood]]);
+    for(const a of sides)for(let j=0;j<3;j++){
+      const z=22.4+1.13*j;
+      box(u+a*.224,2.01,z,.054,.722,1.027,'wood');
+      box(u+a*.251,2.01,z,.02,.596,.908,black);
     }
-    const x=2+s*3.61;
-    solid(k,x,Y+.74,20.565,.442,1.48,.442,'bronze');
-    for(const h of [.16,1.31,1.484])k.box(x,Y+h,20.565,.65,.11,.65,edge);
-    lamp(x,Y+1.93,20.565,.55);
+    for(const z of [21.94,24.69]){
+      const x=2+u;
+      for(const [lo,hi,r,t,m] of [[2.65,2.69,.199,.144,'bronze'],[2.69,2.722,.144,.105,gilt],
+        [2.722,2.783,.105,.171,'bronze'],[2.783,2.858,.171,.153,'bronze'],
+        [2.858,2.926,.153,.081,gilt],[2.926,2.959,.081,.023,edge]])
+        k.pipe([x,Y+lo,z],[x,Y+hi,z],r,m,12,t);
+    }
+    const x=s*3.61;
+    core(x,.74,20.565,.442,1.48,.442);
+    profile(x,20.565,.041,[[0,.585,.585,stone],[.136,.585,.585,'stone'],
+      [.193,.532,.532,stone],[.218,.522,.522,'bronze'],[.245,.442,.442,gilt],
+      [1.223,.442,.442,'wood'],[1.26,.49,.49,edge],[1.288,.506,.506,'bronze'],
+      [1.385,.476,.476,'red'],[1.44,.608,.608,'bronze'],[1.48,.612,.612,gilt]]);
+    lamp(2+x,Y+1.93,20.565,.55);
   }
-  // A carved red lacquer insert tenoned into the seven-panel back.
-  box(0,3.592,25.136,6.73,3.64,.174,'dragon',true);
-  for(const side of sides){
-    box(side*3.417,3.592,25.118,.109,3.858,.231,'gold');
-    box(0,3.592+side*1.874,25.118,6.725,.111,.231,'gold');
-    box(0,3.592+side*1.963,25.235,7.052,.074,.31,'bronze');
+  solid(k,2,Y+3.592,25.136,6.73,3.64,.174,'dragon');
+  // Mitred moulding in section, with a narrow gilt sight edge.
+  const rim=(u,z)=>sides.flatMap(a=>[a,-a].map(b=>[2+a*(3.355+u),Y+3.592+b*(1.81+u),z]));
+  let prev=rim(0,25.061);
+  for(const [d,z,m] of [[.027,24.992,gilt],[.057,24.989,'bronze'],[.079,25.021,black],
+    [.146,24.961,'red'],[.171,24.956,edge],[.206,25.004,'wood'],[.206,25.311,oxblood]]){
+    const next=rim(d,z);
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4;
+      k.face([prev[i],prev[j],next[j],next[i]],m);
+    }
+    prev=next;
   }
 }

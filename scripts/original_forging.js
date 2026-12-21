@@ -1,7 +1,7 @@
 // A workshop of profile extrusions, turned sections, fasteners and milled ribs.
 // Coordinates (forward,height,offset) in mm from the grasping hand.
 import * as T from 'three';
-import {machineFinish} from './original_grain.js';
+import {machineFinish,viewFinish} from './original_grain.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 const steel=0x64707e, iron=0x44505b, black=0x252d33, edge=0x92a2ac,
   bright=0xc9d0cf, deep=0x0c1115, brass=0xcd9847, wood=0xc57642, rubber=0x393937, lacquer=0x384148;
@@ -12,6 +12,7 @@ const layouts={ // front station, length, upper datum, total elevation, width
 const cache=new Map();
 function build(id,hi,splitMagazine) {
   const root=new T.Group(), batches=new Map();
+  const firearm=hi&&['ak','cfv_m4a1','barrett','cfv_deagle'].includes(id);
   const satin=id==='cfv_deagle',precision=satin||id==='cfv_m4a1'||id==='barrett';
   const metals=satin?
     new Map([[steel,0xaaa9a4],[edge,0xe2e0d6],[iron,0x656561],[black,0x222326],
@@ -24,6 +25,11 @@ function build(id,hi,splitMagazine) {
     if(!batches.has(key))batches.set(key,[]);
     const c=new T.Color(precision?(metals.get(col)??col):col),p=g.attributes.position,n=g.attributes.normal;
     const rgb=new Float32Array(p.count*3),uv=new Float32Array(p.count*2),v=new Float32Array(p.count*3);
+    // Separate actual shoulder facets from the rolled parts. A brushed
+    // cylinder should not acquire a pair of white stripes at 45 degrees.
+    const finish=firearm?new Uint8Array(p.count*3):null;
+    const dielectric=col===rubber||col===lacquer||col===wood||col===0x723c2a||col===0x783819||col===0x4e7e8c;
+    const grade=dielectric?0:col===deep?22:col===black?64:col===iron?116:col===steel?176:col===brass?225:232;
     const [front,len,top,height,width]=layouts[id]||[35,70,90,180,70];
     for(let i=0;i<p.count;i++){
       const a=-p.getZ(i),h=p.getY(i),x=p.getX(i);
@@ -37,7 +43,14 @@ function build(id,hi,splitMagazine) {
       const age=1+(hi?.034:.053)*Math.sin(a*1.31+h*.965+x*.613);
       const light=(.90+.10*n.getY(i))*(1+bevel*burnish)*age;
       const tangent=a+x*.52+2.3*h, plane=h+.51*x;
-      const gain=precision?(.84+.16*n.getY(i))*(1+bevel*.62)*(.65+.35*age):light;
+      if(finish){
+        const side=Math.abs(n.getX(i));
+        const shoulder=g.type==='ExtrudeGeometry'?4*side*(1-side):0;
+        finish[3*i]=grade;
+        finish[3*i+1]=Math.round(255*shoulder);
+        finish[3*i+2]=zone==='magazine'?255:zone==='action'?128:0;
+      }
+      const gain=firearm&&grade?(.91+.09*n.getY(i))*(.72+.28*age):precision?(.84+.16*n.getY(i))*(1+bevel*.62)*(.65+.35*age):light;
       rgb.set([c.r*gain,c.g*gain,c.b*gain],3*i);
       const tex=col===wood?[a/292+x/128,(432+plane*.93-50)/1024]:
         col===rubber?[tangent/390,(680+(plane-55)*.8)/1024]:
@@ -58,6 +71,7 @@ function build(id,hi,splitMagazine) {
       uv.set(tex,2*i);v.set([u,t,x/width],3*i);
     }
     g.scale(.001,.001,.001);
+    if(finish)g.setAttribute('forgeProfile',new T.BufferAttribute(finish,3,true));
     g.setAttribute('color',new T.BufferAttribute(rgb,3));
     g.setAttribute('uv',new T.BufferAttribute(uv,2));
     g.setAttribute('atelierPos',new T.BufferAttribute(v,3));
@@ -82,19 +96,20 @@ function build(id,hi,splitMagazine) {
       bevelThickness:k,bevelSegments:1,curveSegments:hi?3:1});
     g.rotateY(Math.PI/2);g.translate(x-w*.5+k,0,0);emit(g,col);
   }
-  function plate(col,w,xy,b=1.4,x=0){
+  function plate(col,w,xy,b=1.4,x=0,round=false){
     const shape=new T.Shape();
     shape.moveTo(xy[0],xy[1]);
     for(let i=2;i<xy.length;i+=2)shape.lineTo(xy[i],xy[i+1]);
     b=hi?Math.min(w*.39,b):0;
     const g=new T.ExtrudeGeometry(shape,{depth:w-2*b,bevelEnabled:b>0,
-      bevelSize:b,bevelThickness:b,bevelSegments:1,curveSegments:1});
+      bevelSize:b,bevelThickness:b,
+      bevelSegments:firearm&&round?3:1,curveSegments:1});
     g.rotateY(Math.PI/2);g.translate(x-w*.5+b,0,0);emit(g,col);
   }
-  function block(col,w,a,h,l,d,b=1,x=0) {
+  function block(col,w,a,h,l,d,b=1,x=0,round=false) {
     const r=Math.min(hi?b:0,d*.24,l*.24,w*.24);
     const i=l/2-r,j=d/2-r;
-    plate(col,w,[a-i,h+j,a+i,h+j,a+i,h-j,a-i,h-j],r,x);
+    plate(col,w,[a-i,h+j,a+i,h+j,a+i,h-j,a-i,h-j],r,x,round);
   }
   function tube(col,r,a,h,a2,h2,x=0,r2=r,n=hi?24:10){
     const g=new T.CylinderGeometry(r2,r,Math.hypot(a2-a,h2-h),n);
@@ -255,8 +270,8 @@ function build(id,hi,splitMagazine) {
     }
     handle(0x723c2a,black);fingerBow(11,75,45,6);
     // Receiver folds, centred cover, stepped rails and recoil spring catch.
-    plate(iron,43,[-73,80,-70,96,217,96,225,72,213,42,10,41,-20,32,-55,40],2.2);
-    block(steel,46,68,76,282,7,1.2);
+    plate(iron,43,[-73,80,-70,96,217,96,225,72,213,42,10,41,-20,32,-55,40],2.2,0,true);
+    block(steel,46,68,76,282,7,1.2,0,true);
     block(black,45,68,73.3,281,2.6,.6);
     ring(iron,20.5,-62,175,92);
     block(black,42,52,86,232,10,1.5);
@@ -403,12 +418,12 @@ function build(id,hi,splitMagazine) {
     }
     collar(-57,14,20);collar(-43,12,23);
     // Forged lower, flared mag well and stepped upper.
-    plate(iron,43,[-34,96,159,96,166,74,154,58,149,12,72,12,65,43,28,42,-14,28,-35,49],2);
+    plate(iron,43,[-34,96,159,96,166,74,154,58,149,12,72,12,65,43,28,42,-14,28,-35,49],2,0,true);
     block(black,45,58,76,194,9,1);
     block(steel,45,57,79.6,192,2.5,.55);
     ring(iron,21,-33,164,91);
-    block(iron,43,61,91,188,24,2);
-    plate(steel,49,[64,53,68,18,74,8,151,8,151,50,158,61,148,65,76,61],1.8);
+    block(iron,43,61,91,188,24,2,0,true);
+    plate(steel,49,[64,53,68,18,74,8,151,8,151,50,158,61,148,65,76,61],1.8,0,true);
     block(black,53,111,10,85,8,1.1);
     for(const x of [-1,1]){
       plate(iron,2.5,[77,19,78,57,132,57,144,48,143,18],.8,25*x);
@@ -623,7 +638,7 @@ function build(id,hi,splitMagazine) {
     // Exposed frame, recurved guard, backstrap and individually fastened
     // composite side scales. The magazine travels inside this frame.
     plate(steel,30,[-36,-56,-15,16,-14,34,-36,42,-45,52,-44,57,153,57,
-      158,47,142,35,55,35,37,31,24,20,2,-62],1.6);
+      158,47,142,35,55,35,37,31,24,20,2,-62],1.6,0,true);
     plate(black,33,[-41,-58,-21,14,-20,29,19,28,15,8,-3,-61],1.6);
     plate(rubber,37,[-35,-54,-17,13,-15,21,18,19,14,7,-2,-55],2);
     // Black moulded grip with a fine stippled field and flush medallion.
@@ -725,7 +740,7 @@ function build(id,hi,splitMagazine) {
     }
     // Separate slide, extractor and rear notch.
     zone='action';
-    plate(steel,37,[-39,56,-42,80,-30,88,44,88,47,84,47,68,54,64,65,64,65,59,54,54],2);
+    plate(steel,37,[-39,56,-42,80,-30,88,44,88,47,84,47,68,54,64,65,64,65,59,54,54],2,0,true);
     ring(black,13,46,65,74);
     ring(iron,12.5,47,64,75);
     if(hi)for(const x of [-1,1]){
@@ -804,14 +819,14 @@ function build(id,hi,splitMagazine) {
     handle();fingerBow(6,72,41,4);
     // Folded sheet receiver with an open heel and a separate return strap.
     plate(iron,65,[-297,116,-279,122,-29,121,137,126,299,119,311,110,
-      311,55,277,47,215,34,29,37,-11,47,-62,69,-272,69,-292,54],2.4);
+      311,55,277,47,215,34,29,37,-11,47,-62,69,-272,69,-292,54],2.4,0,true);
     plate(rubber,69,[-310,5,-308,113,-301,118,-290,118,-284,17,-293,5],2);
     plate(iron,50,[-297,9,-161,9,-153,16,-142,71,-153,71,-164,29,-282,29,-288,52],1.8);
     block(black,67,-154,71,275,6,1);
     block(lacquer,68,-172,120,190,9,2);
     block(black,67,130,66,339,11,1.5);
     block(steel,68,14,74,548,3.5,.9);
-    block(iron,70,2,96,451,33,2);
+    block(iron,70,2,96,451,33,2,0,true);
     // The shroud is a pair of pierced walls with a barrel between them.
     // Its lower lip retains the original support-hand contact surface.
     const vents=Array.from({length:8},(_,i)=>[325+39*i,92,29,15,6]);
@@ -1145,7 +1160,7 @@ function build(id,hi,splitMagazine) {
   else ordnance();
   for(const [name,list] of batches){
     const geo=mergeGeometries(list);
-    const mesh=new T.Mesh(geo,machineFinish(hi,precision,satin));
+    const mesh=new T.Mesh(geo,firearm?viewFinish(id):machineFinish(hi,precision,satin));
     mesh.name=name;mesh.userData.matName=id+'-forge';
     if(name==='magazine'&&hi&&emptyCount)mesh.userData.emptyCount=emptyCount;
     if(hi)mesh.frustumCulled=false;

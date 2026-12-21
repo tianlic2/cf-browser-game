@@ -12,6 +12,7 @@ register(new URL('tools/three_test_loader.mjs',source),import.meta.url);
 const T=await import('three');
 const {FieldHands}=await import(new URL('scripts/field_hands.js',source));
 const {createOriginalView}=await import(new URL('scripts/original_armory.js',source));
+const hz=process.argv.includes('--fine')?300:120;
 const ids=['ak','cfv_m4a1','barrett','cfv_deagle'];
 
 const names=['index','middle','ring','little','thumb','palm'];
@@ -182,7 +183,7 @@ for(const id of ids){
   }
   const reload=view.duration('reload'),select=view.duration('select');
   for(const [clip,offset] of [['select',0],['select',.103],['select',.105],['select',.127],['select',.157],['reload',0],['fire',0]]){
-    const seconds=view.duration(clip),span=seconds-offset,n=Math.ceil(span*120);
+    const seconds=view.duration(clip),span=seconds-offset,n=Math.ceil(span*hz);
     for(let i=0;i<=n;i++)pose(clip,seconds*i/n,{span});
   }
   // The empty magazine has its own draw range. Include a stowed

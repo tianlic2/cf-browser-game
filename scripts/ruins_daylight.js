@@ -98,7 +98,7 @@ function dustyAir(root,uniforms){
         float sun=max(0.,dot(direction,normalize(vec3(hallSlope.x,1.,hallSlope.y))));
         float angle=max(.5,abs((viewMatrix*vec4(direction,0.)).z));
         float light=throughBay(point);
-        float opacity=density*smoothstep(.35,1.8,d)*light*(.008+.025*sun*sun)/angle;
+        float opacity=density*smoothstep(.35,1.8,d)*light*(.013+.034*sun*sun)/angle;
         gl_FragColor=vec4(1.,.843,.641,opacity);
       }`});
   const air=new T.Mesh(g,m);

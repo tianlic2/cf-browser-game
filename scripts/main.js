@@ -1417,6 +1417,8 @@ let matchPaused = false;
 let lockRequestCancelled = false;
 let time = 0;
 let fireEnabled = false;
+// Absolute simulation time when the held forehand rolls into the return cut.
+let axeLinkAt = -Infinity;
 let knifeHeavyHeld = false, knifeChain = 0, knifeLastSwingAt = -Infinity, meleeState = null, meleeHold = null;
 let classicView = null, classicFireT = Infinity;
 let m4cView = null, m4cFireT = Infinity, m4cShotN = -1;
@@ -3544,6 +3546,7 @@ function activateMap(selected) {
     for(const visual of selected.visuals)if(!visual.parent)scene.add(visual);
   }
   mapData = selected;
+  applyEstateQuality(true);
 
   mapData.setActive?.(true);
   for (const visual of mapData.visuals || []) visual.visible = true;
@@ -4139,7 +4142,7 @@ function axeAttackSoundAt(kind, mode) {
 function meleeMode(kind){return activeSkinId("knife")==="dragon"?scaledKukriMode(kind):KNIFE[kind];}
 function cancelMelee() {
   meleeState=null;meleeHold=null;ironbeastMeleeState=null;
-  knifeHeavyHeld=false;knifeChain=0;knifeLastSwingAt=-Infinity;
+  axeLinkAt=-Infinity;knifeHeavyHeld=false;knifeChain=0;knifeLastSwingAt=-Infinity;
 }
 function meleeAttack(heavy=false) {
   if (currentId!=="knife" || state!=="playing" || dead || switchBlocking() || meleeState || cur().state.cooldown>0) return;
@@ -4158,6 +4161,10 @@ function updateMelee(dt) {
   if(currentId!=="knife"||dead||state!=="playing"||switchBlocking()){cancelMelee();cancelGrenade();return;}
   const a=meleeState,mode=meleeMode(a.kind),before=a.t;a.t+=dt;
   const meleeSkin=activeSkinId("knife"),dragonHeavy=meleeSkin==="dragon"&&a.kind==="heavy";
+  // Latch only the visual recovery. Releasing late must not queue an attack.
+  const carryAt=mode.interval*.61;
+  if(a.kind==='light'&&before<carryAt&&a.t>=carryAt&&fireEnabled&&!knifeHeavyHeld&&meleeSkin!=='dragon')
+    axeLinkAt=time+mode.interval-a.t;
   if(!a.sounded&&a.t>=axeAttackSoundAt(a.kind,mode)){
     sfx.melee(a.kind,meleeSkin,dragonHeavy?"windup":"swing");a.sounded=true;
   }
@@ -5384,6 +5391,42 @@ function updateGameMenu() {
   document.getElementById("gameMenuReset").disabled = dead;
 }
 bindMouseSensitivity(document.getElementById('gameMenuSettings'),mouseSensitivity);
+// The preference is an upper bound. Keep the existing slow-frame
+// hysteresis and context-loss recovery as the final budget authority.
+const estateQualityKey='undertow.ruins.quality';
+const estateMenu=document.getElementById('estateQuality');
+const qualityOptions=[...estateMenu.querySelectorAll('[data-estate-quality]')];
+let estatePreference=1;
+try{
+  const saved=graphicsStorage?.getItem(estateQualityKey);
+  if(['0','1','2'].includes(saved))estatePreference=Number(saved);
+}catch{}
+function applyEstateQuality(resize){
+  const here=mapData?.source==='ruins';
+  estateMenu.hidden=!here;
+  if(resize){
+    const fast=here&&(estatePreference===0||graphicsRecoveryBoot);
+    const limit=fast?1440000:graphicsRecoveryBoot?1800000:3000000;
+    if(renderBudget.maxPixels!==limit){
+      renderBudget.maxPixels=limit;
+      renderBudget.maxDpr=graphicsRecoveryBoot?1:fast?1.1:1.75;
+      renderer.setPixelRatio(renderBudget.setViewport(innerWidth,innerHeight,devicePixelRatio));
+    }
+  }
+  if(!here)return;
+  const scale=renderBudget.scale;
+  const level=Math.min(estatePreference,graphicsRecoveryBoot||scale<.78?0:scale<.93?1:2);
+  mapData.setQuality(level);
+  qualityOptions.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===estatePreference)));
+  const hint=['保留烘焙光照，关闭地宫实时倒影','精细接触阴影与自适应地面反射','细化近景阴影，提高倒影清晰度与刷新率'];
+  document.getElementById('estateHint').textContent=level<estatePreference?
+    '当前自动降至'+qualityOptions[level].textContent+'，优先保证流畅度':hint[level];
+}
+for(const b of qualityOptions)b.addEventListener('click',()=>{
+  estatePreference=Number(b.dataset.estateQuality);
+  try{graphicsStorage?.setItem(estateQualityKey,String(estatePreference));}catch{}
+  applyEstateQuality(true);
+});
 function showGameMenuSettings() {
   document.getElementById("gameMenuHome").classList.add("hidden");
   document.getElementById("gameMenuSettings").classList.remove("hidden");
@@ -6968,7 +7011,8 @@ function animateWeapon(dt) {
     const elapsed=vid==='ak'?classicFireT:vid==='barrett'?barrettFireSourceAt(barrettFireT):admittedFireT[vid];
     if(elapsed<v.duration(shot)){clip=shot;clock=elapsed;}
   }
-  v.sample(clip,clock,toss?{releaseIn:toss.releaseAt-toss.t}:
+  const link=vid==='knife'&&!meleeHold&&time-axeLinkAt<.20;
+  v.sample(clip,clock,link?{rollTime:time-axeLinkAt}:toss?{releaseIn:toss.releaseAt-toss.t}:
     reloading?{span:st.reloadDur,empty:st.mag===0}:
     deploy?{span:switchState.dur-switchState.holster}:undefined);
   if(classicNades[vid])v.gun.visible=!toss?.thrown&&(st.count>0);
@@ -7324,7 +7368,10 @@ function loop(now) {
     }
     const nextRatio=renderBudget.sample(rawDt*1000,now,
       state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused);
-    if(nextRatio!==null)renderer.setPixelRatio(nextRatio);
+    if(nextRatio!==null){
+      renderer.setPixelRatio(nextRatio);
+      applyEstateQuality(false);
+    }
   } catch (err) {
     renderer.setRenderTarget(null);
     noteLoopError(err, "渲染");

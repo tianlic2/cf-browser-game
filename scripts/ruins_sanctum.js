@@ -38,7 +38,8 @@ function terrace(k) {
     for(let i=0;i<8;i++){
       const y=(i+1)*.16,z=stepZ(i);
       k.hit(0,y/2,z,7.6,y,.4);
-      k.box(0,y/2-.009,z,7.6,y-.018,.40,wet);
+      // Keep the core behind the nosing, avoiding coplanar risers.
+      k.box(0,y/2-.009,z-sign*.004,7.6,y-.018,.392,wet);
       const count=i%2?4:5,w=7.6/count;
       for(let j=0;j<count;j++){
         const x=(j+.5-count*.5)*w;

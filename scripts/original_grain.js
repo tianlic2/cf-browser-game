@@ -230,3 +230,139 @@ export function machineFinish(hi,precision=false,satin=false){
     metalnessMap:finish,roughnessMap:finish,bumpMap:finish,bumpScale:.000105});
   return shared.clone();
 }
+
+// Only the close weapon meshes carry the grade, bevel and moving-part
+// attributes. Leave the shared world mesh, cards and edition shaders alone.
+class MilledReceiver extends T.MeshStandardMaterial {
+  // A clone belongs to exactly one moving part. The hand rig writes its
+  // current pad centres in that part's local frame after posing both arms.
+  padCenters={value:Array.from({length:8},()=>new T.Vector3(0,-4,0))};
+  copy(source){
+    super.copy(source);
+    this.defines={...source.defines};
+    return this;
+  }
+  customProgramCacheKey(){return 'receiver-lap-v1-'+this.defines.FINISH}
+  onBeforeCompile(shader){
+    shader.uniforms.handPad=this.padCenters;
+    shader.vertexShader='attribute vec3 forgeProfile; varying vec3 stock; varying vec3 alloy;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nstock=position; alloy=forgeProfile;');
+    shader.fragmentShader=`
+      varying vec3 stock;
+      varying vec3 alloy;
+      uniform vec3 handPad[8];
+      float padFalloff(vec3 v,float reach){
+        return 1.-smoothstep(.15,1.,dot(v,v)*reach);
+      }
+    `+shader.fragmentShader;
+    function append(chunk,source){
+      const token='#include <'+chunk+'>';
+      shader.fragmentShader=shader.fragmentShader.replace(token,token+'\n'+source);
+    }
+    append('color_fragment',`
+      float glass=smoothstep(.977,.983,vMapUv.y);
+      float metal=step(.04,alloy.r);
+      float exposed=alloy.g*metal;
+      float grade=smoothstep(.17,.85,alloy.r);
+      float mag=step(.9,alloy.b);
+      float slide=step(.35,alloy.b)-mag;
+      // Local cylindrical and flat cuts use the same physical pitch.
+      // Orthogonal samples keep the end caps and the grip clear of streaks.
+      vec2 mill=vec2(-stock.z+.39*stock.x,stock.y+.61*stock.x);
+      vec2 lines=texture2D(roughnessMap,vec2(mill.x*6.3,.15+.126*sin(mill.y*28.))).rg;
+      vec2 rub=texture2D(roughnessMap,vec2(mill.x*2.2+mill.y*1.2,.155+.123*sin(mill.y*11.-mill.x*4.))).rg;
+      float grain=clamp((lines.r-.52)*1.4+(lines.g-.433)*.86,-.3,.3);
+      float wear=clamp(.66+3.2*(rub.g-.433)+.82*grain,.08,1.);
+      float scuff=smoothstep(.56,.707,lines.r)*(1.-smoothstep(.24,.38,lines.g));
+      float lip=exposed*wear;
+      float Y=stock.y;
+      float occlusion=1.;
+      // A short-range approximation of the occlusion under the real
+      // fingertips. Compare squared distances, no depth pass or raycast.
+      float shade=0.;
+      for(int i=0;i<8;i++){
+        float radius=i==5||i==7?510.:1760.;
+        shade=max(shade,padFalloff(stock-handPad[i],radius));
+      }
+      #if FINISH == 1
+        // The underside of the moving slide shades the frame.
+        occlusion-=.42*exp(-abs(Y-.053)*380.)*(1.-mag);
+        float satin=smoothstep(.34,.65,alloy.r)*(1.-mag);
+        vec3 base=mix(vColor.rgb,vColor.rgb*vec3(.94,.97,1.03),satin);
+        base*=1.-.31*satin;
+      #else
+        float satin=0.;
+        vec3 base=vColor.rgb*vec3(.88,.873,.848);
+        #if FINISH == 2
+          occlusion-=.35*exp(-abs(Y-.073)*260.)*(1.-mag);
+          base*=mix(vec3(.82,.89,.94),vec3(1.),grade);
+        #elif FINISH == 3
+          occlusion-=.34*exp(-abs(Y-.077)*265.)*(1.-mag);
+        #else
+          occlusion-=.36*exp(-abs(Y-.074)*300.)*(1.-mag);
+        #endif
+      #endif
+      // Dark oxide and anodised flats retain highlights only at glancing
+      // angles. The rubbed shoulder shows a small amount of bare steel.
+      float bright=clamp(.37*lip+.12*scuff*wear,0.,.48);
+      base*=.93+.39*grain+.44*(rub.g-.433);
+      base*=1.-.16*mag;
+      // A pressed, parkerised magazine has a coarser, darker finish
+      // than the milled receiver. Keep the brass cartridge heads bright.
+      if(alloy.r>.87&&vColor.r>vColor.b*1.3)base=vColor.rgb;
+      base=mix(base,vec3(.51,.535,.55),bright*(.31+.69*grade));
+      diffuseColor.rgb=mix(diffuseColor.rgb,base,metal);
+      float timber=(1.-metal)*step(.318,vMapUv.y)*(1.-step(.53,vMapUv.y));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.55,.49),timber);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.018,.028),glass);
+    `);
+    append('roughnessmap_fragment',`
+      float oxide=.48-.143*grade+.074*mag-.036*slide;
+      float fine=mix(oxide,.315,satin)+.21*grain+.48*(rub.g-.433)-.134*lip-.075*scuff;
+      roughnessFactor=mix(roughnessFactor,clamp(fine,.19,.58),metal);
+      roughnessFactor=mix(roughnessFactor,.134,glass);
+    `);
+    append('metalnessmap_fragment',`
+      metalnessFactor=mix(metalnessFactor,clamp(.69+.207*grade+.11*lip+.07*satin,0.,.97),metal);
+    `);
+    // The view scene has sky radiance but no nearby floor or wall reflectors.
+    // Shape the reflected hemisphere in the physical specular term. Neither
+    // the black oxide nor a shadowed channel should act as a light source.
+    append('lights_fragment_end',`
+      vec3 look=normalize(vViewPosition);
+      vec3 ray=reflect(-look,normal);
+      float edge=pow(1.-clamp(dot(look,normal),0.,1.),4.);
+      float horizon=dot(ray,vec3(.21,.946,-.246))+.42*stock.y;
+      float blur=roughnessFactor*roughnessFactor;
+      float sky=smoothstep(-.06-blur,.06+blur,horizon);
+      float wall=1.-smoothstep(.018,.07+blur*1.5,abs(horizon-.37));
+      float opening=1.-smoothstep(.008,.029+blur*.77,abs(horizon+.19));
+      vec3 bounce=mix(vec3(.32,.248,.192),vec3(.94,1.,1.074),sky);
+      bounce+=wall*vec3(.64,.68,.76)+opening*vec3(.99,.83,.63);
+      vec3 spec=reflectedLight.indirectSpecular;
+      float returnLevel=(.57+.59*grade+.19*lip+.11*edge)*occlusion;
+      reflectedLight.indirectSpecular=mix(spec,spec*bounce*returnLevel,metal);
+      reflectedLight.directSpecular*=mix(1.,occlusion*(.69+.31*grade),metal);
+      reflectedLight.indirectDiffuse*=mix(1.,occlusion,metal);
+      // Limit the broad sun return on a flat face before exposure.
+      // Retain a narrow glint on the rolled edge, and keep the hue.
+      vec3 energy=reflectedLight.directSpecular+reflectedLight.indirectSpecular;
+      float hot=max(0.,dot(energy,vec3(.213,.715,.072))-.38);
+      float shoulder=1./(1.+hot*(1.04-.78*exposed)*metal);
+      float contact=(1.-.54*shade)*shoulder;
+      reflectedLight.directDiffuse*=1.-.54*shade;
+      reflectedLight.indirectDiffuse*=1.-.54*shade;
+      reflectedLight.directSpecular*=contact;
+      reflectedLight.indirectSpecular*=contact;
+      totalEmissiveRadiance+=glass*(vec3(.005,.018,.026)+wall*vec3(.025,.094,.12)+edge*vec3(.13,.041,.116));
+    `);
+  }
+}
+export function viewFinish(id){
+  const mat=new MilledReceiver().copy(machineFinish(true));
+  const key={cfv_deagle:1,ak:2,barrett:3,cfv_m4a1:4}[id];
+  mat.defines={...mat.defines,FINISH:key};
+  mat.envMapIntensity=key===1?.96:1.35;
+  mat.bumpScale=.000066;
+  return mat;
+}

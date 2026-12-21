@@ -718,17 +718,26 @@ export async function plantForest(root,colliders){
   const wind={value:0};
   leaf.onBeforeCompile=shader=>{
     shader.uniforms.gardenClock=wind;
-    shader.vertexShader='uniform float gardenClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='varying vec3 autumnPos; uniform float gardenClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
+      autumnPos=(modelMatrix*vec4(position,1.)).xyz;
       float t=gardenClock,phase=dot(position.xz,vec2(.58,.51));
       float pulse=.64+.36*sin(t*.94);
       float size=smoothstep(.065,.85,position.y)*(.025+.066*smoothstep(1.5,8.,position.y));
       transformed.x+=size*pulse*(sin(t*2.17+phase)+.33*sin(4.17*t+1.67*phase));
       transformed.z+=size*pulse*.57*cos(t*1.6+phase);
     `);
-    shader.fragmentShader=shader.fragmentShader
+    shader.fragmentShader='varying vec3 autumnPos;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
-      .replace('#include <opaque_fragment>', 'outgoingLight+=vec3(.21,.143,.09)*diffuseColor.rgb;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', `
+        vec3 sunward=normalize(vec3(-53.,32.,-58.));
+        vec3 ray=normalize(autumnPos-cameraPosition);
+        float aureole=pow(max(0.,dot(ray,sunward)),9.);
+        float thin=smoothstep(.27,3.4,autumnPos.y)*(.21+.77*aureole);
+        float leafShade=clamp(dot(reflectedLight.directDiffuse,vec3(.6,1.8,.6)),0.,1.);
+        outgoingLight+=diffuseColor.rgb*vec3(1.,.63,.22)*(.134+thin*(.37+.7*leafShade));
+        outgoingLight+=vec3(.038,.023,.008)*thin;
+        #include <opaque_fragment>`);
   };
   leaf.customProgramCacheKey=()=> 'ruins-foliage';
   crown.attach(woodland,leaf,'canopy',true);

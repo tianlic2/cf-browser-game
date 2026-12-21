@@ -10,6 +10,8 @@ const T=await import('three');
 const {indexMasonry}=await import('../scripts/ruins_geometry.js');
 const {palaceVisibility}=await import('../scripts/ruins_palace_visibility.js');
 const {makeKit}=await import('../scripts/foundry_kit.js');
+const {rasterField}=await import("../scripts/ruins_hall_occlusion.js");
+const {firstBounce}=await import("../scripts/ruins_palace_light.js");
 hooks.deregister();
 
 function batches(prepare){
@@ -65,3 +67,27 @@ eye.position.set(-16.7,-17.82,9);eye.lookAt(nave.position);eye.updateMatrixWorld
 cull(eye,new Map([[nave,reflected]]));
 assert(reflected.visible&&!nave.visible);
 console.log('PASS ruins static batches, 48 rays, portal and reflected views');
+
+// A lamp faces +X away from a red screen. A second partition must
+// prevent the return from reaching the other room or changing the AO.
+{
+  const panel=new T.Mesh(new T.BoxGeometry(.1,1.9,1.9).translate(.12,1,1));
+  panel.material.name='red';
+  const field=rasterField([panel],[16,4,4],2,[0,0,0],'test-screen');
+  assert.equal(field.image.data[0],251);
+  const nx=8,nz=2,ny=2,n=nx*nz*ny,ao=new Uint8Array(n).fill(177);
+  const lamps=new Float32Array(n*4);
+  lamps[4]=1;lamps[7]=1;
+  const sample=()=>firstBounce(field,lamps,ao,nx,nz,ny);
+  const open=sample();
+  assert(open[4]>open[5]&&open[5]>open[6]&&open[6]>0);
+  assert(open[24]>0);
+  field.image.data[8]=255;
+  const blocked=sample();
+  assert.equal(blocked[24],0);
+  assert(blocked.every((v,i)=>i%4!==3||v===177));
+  lamps[4]=-1;
+  assert.equal(sample()[4],0);
+  field.dispose();panel.geometry.dispose();panel.material.dispose();
+}
+console.log('PASS static light field, coloured return, back face and occlusion');

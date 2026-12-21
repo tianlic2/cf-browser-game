@@ -197,6 +197,41 @@ for(const id of originalWeaponIds){
       assert(track[0][axis]*track[2][axis]<0,action+' reaches centre');
       assert(Math.hypot(track[1].x,track[1].y)<.02,action+' centred in contact window');
       report.crossings[action]=track.map(point=>[+point.x.toFixed(4),+point.y.toFixed(4)]);
+      // A centred poll or a sideways shove can also cross the reticle.
+      // Check travel against the actual honed side over the whole window.
+      const at=t=>view.sample(clip,t/interval*view.duration(clip)).muzzle(new T.Vector3());
+      for(let i=0;i<=32;i++){
+        const t=T.MathUtils.lerp(hitStart,hitEnd,i/32);
+        const velocity=at(t+.0005).sub(at(t-.0005)).multiplyScalar(1000);
+        at(t);
+        const edge=new T.Vector3(0,0,-1).applyQuaternion(view.body.quaternion);
+        assert(velocity.length()>2&&velocity.normalize().dot(edge)>.88,action+' edge leads '+i);
+      }
+      if(action!=='heavy')assert(Math.sign(track[2].x)===(action==='light'?-1:1));
+    }
+    // Holding and releasing have the same first contact. Blend into the
+    // second stroke only in the gap outside both visible trail intervals.
+    const span=view.duration('combo_1');
+    for(const next of ['combo_2','idle_0']){
+      let prior;
+      for(let i=-96;i<=96;i++){
+        const dt=i*span/96;
+        const clip=i<0?'combo_1':next,t=i<0?span+dt:dt;
+        view.sample(clip,t,{rollTime:dt});
+        const q=view.body.quaternion.clone(),pos=view.body.position.clone();
+        assert.equal(view.pose.rightOpen,0);
+        if(prior){
+          assert(prior.q.angleTo(q)<.12,'abrupt turn '+next+' '+i);
+          assert(prior.pos.distanceTo(pos)<.025,'abrupt reach '+next+' '+i);
+        }
+        if(i===0)assert(pos.x<.025,'low guard between cuts');
+        if(i<=-38||i>=24){
+          view.sample(clip,t);
+          near(view.body.position,pos,'carry leaked into strike');
+          assert(view.body.quaternion.angleTo(q)<1e-5);
+        }
+        prior={q,pos};
+      }
     }
   }else{
     const a=view.projectile(),b=view.projectile();

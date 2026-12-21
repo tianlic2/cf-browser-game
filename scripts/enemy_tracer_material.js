@@ -10,11 +10,11 @@ export function createTracerMaterial(player=false) {
     toneMapped:false, side:THREE.DoubleSide, forceSinglePass:true,
     uniforms:{
       viewport:{value:new THREE.Vector4()}, nearPlane:{value:.1},
-      electric:{value:0},intensity:{value:1},phase:{value:new THREE.Vector2(0,1)},
+      style:{value:0},electric:{value:0},intensity:{value:1},phase:{value:new THREE.Vector2(0,1)},
     },
     vertexShader:`
       uniform vec4 viewport;
-      uniform float nearPlane;
+      uniform float nearPlane,style;
       uniform vec2 phase;
       varying vec4 pixelEnds;
       varying vec4 profile; // world radius in pixels, reciprocal clip W
@@ -45,14 +45,15 @@ export function createTracerMaterial(player=false) {
         float radius=length(modelViewMatrix[0].xyz)*projectionMatrix[1][1]*viewport.w*.5;
         profile=vec4(min(radius/vec2(a.w,b.w),vec2(2.45)),1./a.w,1./b.w);
         span=vec4(mix(phase.xx,phase.yy,interval),-tail.z,-head.z);
-        float pad=7.+2.*mix(profile.x,profile.y,uv.x);
+        float pad=style>0.?19.:7.+2.*mix(profile.x,profile.y,uv.x);
         vec4 pos=mix(a,b,uv.x);
         pos.xy+=pos.w*2.*pad*(along*(2.*uv.x-1.)+across*(2.*uv.y-1.))/viewport.zw;
         gl_Position=pos;
       }`,
     fragmentShader:`
-      uniform float intensity,electric;
+      uniform float intensity,electric,style;
       #ifdef PLAYER_TRACER
+      float band(float x,float width){return exp(-.5*x*x/(width*width));}
       float fork(float x){
         vec2 n=floor(x)+vec2(0.,1.);
         vec2 h=fract(sin(n*12.61+electric*7.14)*4375.15);
@@ -98,23 +99,76 @@ export function createTracerMaterial(player=false) {
           float halo=.40;
         #endif
         #ifdef PLAYER_TRACER
-          if(electric>0.){
-            // The swept mesh is still the real, depth-tested shot segment.
-            // Pin both ends and keep the straight white filament under the arc.
-            float len=sqrt(len2);
-            float lateral=dot(pixel,vec2(-axis.y,axis.x))/max(len,.001);
-            float u=s*len/footprint;
-            float window=smoothstep(0.,8.,min(s,1.-s)*len);
-            float arc=window*(3.15*fork(u/13.)+1.38*fork(u/4.7)) * min(1.22,footprint);
-            float d=abs(lateral-arc);
-            float gate=smoothstep(0.,.18,s)*smoothstep(0.,.035,1.001-s);
-            float twig=abs(lateral-arc-4.3*window*fract(u/32.));
-            float bolt=exp(-d*d/(.64*footprint))+.37*exp(-twig*twig/.43)*gate;
-            float sheath=exp(-.15*d*d)+.29*exp(-.26*d2);
-            float filament=exp(-.9*d2);
-            float alpha=(bolt+.54*sheath+.37*filament)*(.64+.45*t)*coverage*intensity;
-            if(len2<.0001||dot(pixel,axis)<0.||dot(pixel,axis)>len2||alpha<.006)discard;
-            gl_FragColor=vec4(mix(vec3(.002,.064,1.),vec3(.29,.77,1.),min(1.,bolt*.91+filament*.28)),min(alpha,.995));
+          if(style>0.){
+            // Profile coordinates are in screen pixels along the projected
+            // shot. The luminous core never leaves the resolved centreline.
+            float len=sqrt(len2),ax=dot(pixel,axis);
+            if(len<.5||ax<0.||ax>len2)discard;
+            float x=dot(pixel,vec2(-axis.y,axis.x))/(len*footprint);
+            float y=abs(x),u=s*len/footprint;
+            float w=smoothstep(0.,9.,min(s,1.-s)*len/footprint);
+            float v=u+electric*17.1;
+            float core=exp(-1.38*x*x),glow=exp(-.122*x*x);
+            float line=0.,spark=0.;
+            vec3 tint,edge;
+            if(style<1.5){
+              // Frost fang: serrated ice slivers staggered along two flanks.
+              float tooth=fract(v/25.+step(0.,x)*.52);
+              line=band(y-w*(.74+5.25*tooth),.63)*(1.-tooth*.44);
+              spark=band(y-2.*w,.64)*pow(tooth,4.);
+              tint=vec3(.018,.23,1.);edge=vec3(.27,1.,1.);
+            }else if(style<2.5){
+              // Ember scales: overlapping gold scallops with red tips.
+              float cell=fract(v/23.);
+              line=band(y-w*(1.+4.36*sqrt(cell)),.72)*(1.-.53*cell);
+              spark=band(y-5.3*w,.7)*smoothstep(.67,.94,cell);
+              tint=vec3(1.,.034,.003);edge=vec3(1.,.57,.033);
+            }else if(style<3.5){
+              // Genesis: bright and dark crossings of two orbital paths.
+              float wave=3.84*sin(v*.134)*w;
+              line=band(x-wave,.76);spark=band(x+wave,.55);
+              tint=vec3(.006,.72,.96);edge=vec3(.89,.22,1.);
+            }else if(style<4.5){
+              // Zeus rifle: long forked discharge.
+              float arc=w*(5.6*fork(u/14.)+2.2*fork(u/5.));
+              line=band(x-arc,.77);
+              spark=band(x-arc+5.9*w*fract(u/36.),.64);
+              tint=vec3(.006,.09,1.);edge=vec3(.31,.98,1.);
+            }else if(style<5.5){
+              // Star vault: a heavy spine with a train of bow shocks.
+              float cell=fract(v/43.);
+              line=band(y-w*(1.2+6.4*cell),.77)*(1.-.6*cell);
+              spark=band(y-w*2.1,.46)+band(y,.96)*.6;
+              tint=vec3(.04,.35,1.);edge=vec3(1.,.56,.09);
+            }else if(style<6.5){
+              // Crown: pointed gold chevrons over a ruby core.
+              float facet=abs(fract(v/31.)-.5)*2.;
+              line=band(y-w*(1.+4.68*facet),.54);
+              spark=band(y-1.41*w,.52)*step(.45,facet);
+              tint=vec3(.87,.037,.016);edge=vec3(1.,.79,.18);
+            }else if(style<7.5){
+              // Eclipse: broken violet lenses around a dark axial gap.
+              float lens=sin(v*.101);
+              line=band(y-w*(1.5+3.1*lens*lens),.68);
+              spark=band(y-1.2*w,.54)*(.5+.5*cos(v*.202));
+              glow*=.46;core*=.68;
+              tint=vec3(.25,.007,.74);edge=vec3(.87,.41,1.);
+            }else if(style<8.5){
+              // Prism: separated spectral ribbons with cut crystal glints.
+              line=band(x-2.2*w,.73);spark=band(x+2.2*w,.73);
+              float shard=abs(fract(v/24.)-.5)*2.;
+              spark+=band(y-4.8*w*shard,.56)*(.32+.68*shard);
+              tint=vec3(.02,.94,1.);edge=vec3(1.,.21,.62);
+            }else{
+              // Zeus pistol: out-of-phase paired contacts.
+              float arc=3.18*w+2.22*fork(u/6.)*w;
+              line=band(x-arc,.64);spark=band(x+arc+.72*fork(u/3.)*w,.72);
+              tint=vec3(.055,.21,1.);edge=vec3(.7,.89,1.);
+            }
+            vec3 colour=tint*(.45*glow+1.2*line)+edge*(1.08*spark+.24*line)+vec3(1.,.97,.91)*core;
+            float a=(core+.37*glow+1.16*line+1.04*spark)*(.58+.51*s)*intensity*coverage;
+            if(a<.006)discard;
+            gl_FragColor=vec4(colour,min(a,.987));
             #include <colorspace_fragment>
             return;
           }
@@ -137,7 +191,8 @@ export function bindTracer(renderer,camera,tracer,material) {
   const uniforms=material.uniforms;
   renderer.getCurrentViewport(uniforms.viewport.value);
   uniforms.nearPlane.value=camera.near;
-  uniforms.electric.value=tracer.electric||0;
+  uniforms.style.value=tracer.style||0;
+  uniforms.electric.value=tracer.seed||0;
   uniforms.intensity.value=tracer.opacity;
   uniforms.phase.value.set(tracer.tailPhase,tracer.headPhase);
   material.uniformsNeedUpdate=true;

@@ -293,6 +293,7 @@ scripts/guncatalog.js
 scripts/head_hit.js
 scripts/headshot_damage.js
 scripts/icons.js
+scripts/impact_dust.js
 scripts/impact_geometry.js
 scripts/impact_marks.js
 scripts/impact_vfx.js
@@ -366,6 +367,7 @@ scripts/skins.js
 scripts/texturekit.js
 scripts/tracer_muzzle.js
 scripts/transport_geometry_index.js
+scripts/ultimate.js
 scripts/vault_audio.js
 scripts/vault_combat.js
 scripts/vault_stage.js
@@ -529,6 +531,7 @@ tools/test_switch_deploy_only.mjs
 tools/test_team_tactics_browser.mjs
 tools/test_tracer_muzzle_preview.mjs
 tools/test_tracer_muzzle_runtime.mjs
+tools/test_ultimate.mjs
 tools/test_unity_skin_motion_preview.mjs
 tools/test_unity_skin_preview.mjs
 tools/test_viewmodel_bob.mjs

@@ -1,3 +1,4 @@
+import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
 import {isZeus} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
@@ -2625,6 +2626,7 @@ function commitWeaponVisual(id) {
   // 上漆。挂在这里而不是各个调用点：切枪/换背包/复活/开局全都经这一处，全覆盖。
   applySkinTo(id, activeSkinId(id));
   switchVisible = id;
+  if(tracks[id])prepareSignature(sfx,signature(id,activeSkinId(id),appearance(id,activeSkinId(id))));
   const ironbeastSkin=id==='m4'&&activeSkinId(id)==='ironbeastgold';
   const m4cSkin=id==='m4'&&activeSkinId(id)==='classic';
   const meleeSkin=id==='knife'?activeSkinId(id):undefined;
@@ -3903,6 +3905,7 @@ const traceMuzzle = new THREE.Vector3(), traceTarget = new THREE.Vector3();
 
 function clearShotEffects() {
   pendingPlayerTraces.length = 0;
+  clearSignatures(sfx);
   impactVfx.clear();
 }
 
@@ -3913,7 +3916,7 @@ function flushPlayerTracers() {
   camera.updateMatrixWorld(true);
   vmCamera.updateMatrixWorld(true);
   const vm = vmCamera.projectionMatrix.elements, world = camera.projectionMatrix.elements;
-  for (const {weaponId, end, electric} of pendingPlayerTraces) {
+  for (const {weaponId, end, style} of pendingPlayerTraces) {
     const view = fieldViews[weaponId];
     if (!view || weaponId !== vizId()) continue;
     view.muzzle(traceMuzzle).applyMatrix4(vmCamera.matrixWorldInverse);
@@ -3925,7 +3928,7 @@ function flushPlayerTracers() {
     traceMuzzle.y *= vm[5] / world[5];
     const startDepth = Math.min(-traceMuzzle.z, Math.max(camera.near * 1.01, endDepth * .6));
     traceMuzzle.multiplyScalar(startDepth / -traceMuzzle.z).applyMatrix4(camera.matrixWorld);
-    impactVfx.tracer(traceMuzzle, end, "player", {weaponId, startDepth, endDepth, electric});
+    impactVfx.tracer(traceMuzzle, end, "player", {weaponId, startDepth, endDepth, style});
   }
   pendingPlayerTraces.length = 0;
 }
@@ -4496,7 +4499,7 @@ function fire() {
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
   if (playerTracerEnabled(def))
-    pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),electric:zeus&&progress.fx>0});
+    pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),style:progress.fx?signature(def.id,shotSkin,shotRank)?.id:0});
   for (const h of impacts) {
     if(state!=='playing')break;
     if (h.object.userData.enemy) {
@@ -4591,6 +4594,8 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   if(state==='playing'&&!tracks[id])progress.kill(id,headshot,false,streakCount);
   if(state==='playing'&&tracks[id]){
     const lv=appearance(id,skin);
+    const form=signature(id,skin,lv);
+    if(form)awardSignature(sfx,form,headshot,streakCount>=2);
     const event=progress.kill(id,headshot,penetratedWood,streakCount,skin,trialActive(id,skin),lv);
     const stage=lv===7?progress.stage():0;
     if(mythic(id,skin)){
@@ -4613,7 +4618,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
           new THREE.Vector3(Math.cos(a)*2,1.5+Math.sin(a*3),Math.sin(a)*2),4,.4);
       }
       if(stars===5){
-        if(!zeus)cue(sfx,theme(id,skin),'wake');
+        if(!form)cue(sfx,theme(id,skin),'wake');
         if(progress.fx)matchNotice('巅峰击杀',gunDisplayName(id,skin));
       }
     }
@@ -7621,7 +7626,7 @@ async function init() {
           exposedHead:t.exposedHead,exposedTail:t.exposedTail,segment:t.segment,radius:t.radius,visible:t.mesh.visible,position:t.mesh.position.toArray()}))}),
       playerBulletState: () => impactVfx.tracers.filter(t=>t.kind==='player'&&t.mesh.visible).map(t=>({
         start:t.start.toArray(),end:t.end.toArray(),speed:t.speed,head:t.exposedHead,tail:t.exposedTail,
-        position:t.mesh.position.toArray(),arrival:t.arrivalTime,life:t.life,age:t.t,opacity:t.opacity})),
+        style:t.style,position:t.mesh.position.toArray(),arrival:t.arrivalTime,life:t.life,age:t.t,opacity:t.opacity})),
       clearImpactFx: clearShotEffects, flushPlayerTracers,
       stepImpactFx: dt => impactVfx.update(dt),
       playerTracerEnabled: () => playerTracerEnabled(activeWeaponDef()),

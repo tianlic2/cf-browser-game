@@ -7,7 +7,7 @@ const vfx = fs.readFileSync(new URL('../scripts/impact_vfx.js', import.meta.url)
 
 assert.match(main, /const terminalImpact = impacts\[impacts\.length - 1\]/,
   'player tracer must derive its endpoint from the resolved hit sequence');
-assert.match(main,/pendingPlayerTraces\.push\(\{weaponId:currentId, end:_playerTraceEnd\.clone\(\)\}\)/,
+assert.match(main,/pendingPlayerTraces\.push\(\{weaponId:currentId, end:_playerTraceEnd\.clone\(\),style:progress\.fx\?signature\(def\.id,shotSkin,shotRank\)\?\.id:0\}\)/,
   'each shot must retain its own resolved end until the muzzle pose is ready');
 assert.match(main,/vmCamera\.updateProjectionMatrix\(\);\s*flushPlayerTracers\(\);/,
   'resolve the muzzle after updating both camera projections');

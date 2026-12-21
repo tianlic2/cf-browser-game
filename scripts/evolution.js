@@ -1,3 +1,4 @@
+import {signature,present} from './ultimate.js';
 import {legend} from './editions/legends.js';
 import {m4Ultimate,m4Forms} from './editions/m4_ultimate.js';
 import * as T from 'three';
@@ -337,6 +338,12 @@ export function evolutionRig(view,frame){
 export function evolutionMotion(view,skin,lv){
   if(lv<6||!(view.clip==='select'||view.clip==='reload'))return;
   const t=T.MathUtils.clamp(view.seconds/view.duration(view.clip),0,1);
+  const form=signature(view.id,skin,lv);
+  if(form&&view.clip==='select'){
+    present(view.body,form,t);
+    view.root.updateMatrixWorld(true);
+    return;
+  }
   const draw=view.clip==='select',blend=Math.sin(Math.PI*t)**2*(lv===7?1:.54);
   const style=theme(view.id,skin),swing=style==='thunder'?-.18:style==='aurora'?.24:style==='solar'?.09:.15;
   view.body.rotation.z+=swing*blend*(draw?1.25:Math.cos(Math.PI*t));

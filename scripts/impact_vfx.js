@@ -1,3 +1,4 @@
+import {impactDust} from './impact_dust.js';
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
 import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=muzzle-ray-3';
 import { createImpactMarks } from './impact_marks.js?v=surface-scars-2';
@@ -152,6 +153,7 @@ export class ImpactVfx {
     const dust = dustTexture();
     this.sparkMap = sparkTexture();
     this.dustMap = dust;
+    this.powder=impactDust(scene,camera);
     this.fleckMap = fleckTexture();
     this.particles = [];
     for (let i = 0; i < 96; i++) {
@@ -225,10 +227,10 @@ export class ImpactVfx {
     let head, tail, travel;
     if (tracer.kind === 'player') {
       // The leading point advances in metres, independent of perspective.
-      // Let the muzzle afterimage catch up over 32 ms, then keep only
+      // Let the muzzle afterimage catch up over 32 ms (61 ms for signature trails), then keep only
       // the last few milliseconds of travel on longer shots.
       head = Math.min(tracer.distance, tracer.initial + tracer.speed * tracer.t);
-      tail = Math.min(playerTraceDistance(tracer, tracer.t / .032),
+      tail = Math.min(playerTraceDistance(tracer, tracer.t / (tracer.style?.061:.032)),
         Math.max(0, head - tracer.segment));
     } else {
       travel = enemyExposure(tracer, this.camera, previousTime*tracer.speed+TRACER_HEAD_START,
@@ -275,7 +277,8 @@ export class ImpactVfx {
     item.distance = distance;
     item.dir.multiplyScalar(1 / item.distance);
     item.kind=kind;
-    item.electric=kind==="player"&&options.electric?(this.dischargeSeed=this.dischargeSeed%4093+1):0;
+    item.style=kind==='player'?(options.style||0):0;
+    item.seed=item.style?(this.dischargeSeed=this.dischargeSeed%4093+1):0;
     const profile=enemyRoundProfile(options.weaponId);
     item.speed=options.speed||profile.speed;
     item.radius=profile.radius;
@@ -294,7 +297,7 @@ export class ImpactVfx {
       item.initial=Math.min(playerTraceDistance(item,.56), item.speed*.0015);
       item.segment=Math.min(distance*.25, profile.segment);
       item.arrivalTime=(distance-item.initial)/item.speed;
-      item.life=Math.max(.027, item.arrivalTime+.012);
+      item.life=item.style?Math.max(.056,item.arrivalTime+.037):Math.max(.027, item.arrivalTime+.012);
     }
     item.t=0;
     this._placeTracer(item);
@@ -418,7 +421,8 @@ export class ImpactVfx {
       const life = metal ? .06+speed*.04+Math.random()*.07 : .24+size*3+Math.random()*.17;
       this.emit("dust",pos,v,size,life,metal?5.0:wood?7.2:9.1,surface);
     }
-    if (!metal || (!distant && energy>.79)) this.puff(pos,n,surface,distant);
+    if (!metal) this.powder.spray(pos,n,incoming,wood);
+    else if (!distant && energy>.79) this.puff(pos,n,surface,false);
   }
 
   muzzleSmoke(pos,dir) {
@@ -555,6 +559,7 @@ export class ImpactVfx {
       if (tracer.t >= tracer.life && !contact) tracer.mesh.visible=false;
       else this._placeTracer(tracer,previous);
     }
+    this.powder.update(dt);
     if (this.camera) this.viewRotation.setFromMatrix4(this.camera.matrixWorldInverse);
     for (const p of this.particles) {
       if (p.t >= p.life) continue;
@@ -594,6 +599,7 @@ export class ImpactVfx {
   }
 
   clear() {
+    this.powder.clear();
     this.markCursor = 0;
     for (const mark of this.marks) { mark.t = Infinity; mark.life = 0; }
     this._syncMarks();
@@ -605,6 +611,7 @@ export class ImpactVfx {
   stats() {
     return {
       marks: this.markCount,
+      powder: this.powder.count(),
       active: this.particles.filter((p) => p.t < p.life).length,
       splinters:0,paintChips:0,
       tracers: this.tracers.filter((p) => p.mesh.visible).length,

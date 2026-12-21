@@ -35,7 +35,11 @@ assert.ok(burst.pitch <= SHOT_SHAKE_PROFILES.ak.pitch * 1.42 + 1e-12,
 resetShotShake(burst);
 assert.equal(burst.active, false);
 
-const fire = main.slice(main.indexOf("function fire()"), main.indexOf("// 栓动狙", main.indexOf("function fire()")));
+const start = main.indexOf("function fire() {");
+const end = main.indexOf("\n}", start);
+assert.ok(start >= 0 && end > start, "find the fire function boundaries");
+const fire = main.slice(start,end);
+assert.ok(fire.includes("const impacts = bulletImpactSequence"));
 assert.ok(fire.indexOf("const impacts = bulletImpactSequence") < fire.indexOf("triggerShotShake(shotShake"),
   "the current bullet must resolve before visual shake is triggered");
 assert.doesNotMatch(fire.slice(fire.indexOf("triggerShotShake(shotShake")), /dir\.applyEuler|raycaster\.set/,
@@ -43,10 +47,13 @@ assert.doesNotMatch(fire.slice(fire.indexOf("triggerShotShake(shotShake")), /dir
 assert.match(main, /camera\.rotation\.x = player\.pitch \+ recoilPitch \+ deathCam\.pitchOff \+ shotView\.pitch/);
 assert.match(main, /camera\.rotation\.y = player\.yaw \+ recoilYaw \+ deathCam\.yawOff \+ shotView\.yaw/);
 
-assert.match(css, /\.killicon \{[\s\S]*?width: 138px; height: 138px;/,
+assert.match(css, /\.killicon \{[\s\S]*?width: 162px; height: 162px;/,
   "kill and streak medals must use the larger desktop footprint");
 assert.match(css, /scale\(1\.42\)/, "kill medal must enter with a stronger impact scale");
-assert.match(css, /translateX\(calc\(-50% \+ 8px\)\)/,
+assert.match(css, /translateX\(calc\(-50% \+ 12px\)\)/,
   "kill medal must use a clearly visible shake amplitude");
 
-console.log("shot impact feedback: visual-only weapon shake, capped full-auto impulse, larger and stronger kill medals");
+const hud = readFileSync(new URL("../styles/match-hud.css", import.meta.url), "utf8");
+assert.match(hud, /#hud \.killicon \{ width:clamp\(80px,13vh,124px\)/);
+assert.match(hud, /#hud \.killicon\.show \{ animation:field-award/);
+console.log("PASS visual-only shake, capped full-auto impulse, base and responsive medals");

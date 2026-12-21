@@ -2,8 +2,8 @@
 // project. +Z is forward. 'Bip01_*' names keep the ship's animated light
 // blockers working without a second set of invisible targets.
 import * as T from '../vendor/three/build/three.module.js';
-import {offsets, patrolUniform} from './sentinel_uniform.js';
-import {stepClock,footstep} from './npc_gait.js';
+import {offsets, patrolUniform, dressPatrol} from './sentinel_uniform.js';
+import {stepClock,footstep,resetGait} from './npc_gait.js';
 import {breathing} from './fox_idle.js';
 
 const {smoothstep,clamp}=T.MathUtils;
@@ -65,10 +65,27 @@ function contacts(){
   mesh.name='patrol-contact';mesh.frustumCulled=false;mesh.raycast=()=>{};
   return mesh;
 }
-function patch(mesh,i,x,z,yaw,w,d){
-  contactMatrix.makeRotationY(yaw).scale(c.set(w,1,d)).setPosition(x,.012,z);
+function patch(mesh,i,x,z,yaw,w,d,floor=0){
+  contactMatrix.makeRotationY(yaw).scale(c.set(w,1,d)).setPosition(x,.012+floor,z);
   mesh.setMatrixAt(i,contactMatrix);
   mesh.instanceMatrix.needsUpdate=true;
+}
+
+// One shared index per skin island, no proxy hit meshes. Only the draw
+// uses a reduced range. Restore it before collision and helmet extraction.
+// At scope FOV the detail threshold moves out with magnification.
+function drawPatrol(renderer,scene,camera,g){
+  const scale=camera.projectionMatrix.elements[5];
+  const distance=a.setFromMatrixPosition(this.matrixWorld)
+    .distanceTo(b.setFromMatrixPosition(camera.matrixWorld))/scale;
+  const close=this.detail===0 ? 2.43 : 2.07;
+  const far=this.detail===2 ? 4.85 : 5.55;
+  this.detail=distance<close ? 0 : distance<far ? 1 : 2;
+  this.range=g.drawRange.count;
+  g.drawRange.count=g.userData.ranges[this.detail];
+}
+function restorePatrol(renderer,scene,camera,g){
+  g.drawRange.count=this.range;
 }
 
 const stepCycle=Object.freeze({duration:1});
@@ -112,19 +129,23 @@ export class SoldierRig{
     this.helmetAnchor=new T.Group();
     this.fox.add(this.helmetAnchor);
     this.seed=(count++*.61803398875)%1;
-    const tint=[0xffffff,0xdfe8f3,0xffebd2,0xd5ded3][Math.floor(4*this.seed)];
+    this.band={value:new T.Color()};
+    const tint=[0xfffdfa,0xc3d8f2,0xffe1bd,0xc4d6b4][Math.floor(4*this.seed)];
     for(const [i,g] of parts.entries()){
       const mat=new T.MeshStandardMaterial({
         color:i?0xffffff:tint,vertexColors:true,...maps,
         roughness:1,metalness:1,envMapIntensity:i?.79:.44,
         normalScale:new T.Vector2().setScalar(i?.17:.63),
       });
+      dressPatrol(mat,this.band);
       const mesh=new T.SkinnedMesh(g,mat);
+      mesh.receiveShadow=true;
       mesh.name=mat.name=['sentinel-patrol-coat','sentinel-respirator','sentinel-helmet'][i];
       mesh.userData={part:i?'head':'body',patrol:true,
         headRegion:{bone:this.headBone,axisRoot:this.fox,headBoneIndex:15}};
-      mesh.frustumCulled=false;
-      mesh.boundingSphere=new T.Sphere(V(0,.83,0),1.52);
+      mesh.detail=0;
+      mesh.onBeforeRender=drawPatrol;mesh.onAfterRender=restorePatrol;
+      mesh.boundingSphere=new T.Sphere(V(0,.83,0),1.8);
       (i===2?this.helmetAnchor:this.fox).add(mesh);
       mesh.bind(this.skeleton,new T.Matrix4());
       this.meshes.push(mesh);this.mats.push(mat);
@@ -173,10 +194,16 @@ export class SoldierRig{
     }
   }
 
+  setFriendly(friendly){
+    this.band.value.setHex(friendly?0x37c1ff:0xcb4922);
+  }
+
   reset(){
+    this.setFriendly(false);
     this.helmetAnchor.visible=true;this.mount.visible=true;
     this.helmetMeshes[0].visible=true;
     this.clock=this.seed*4.2;
+    resetGait(this);
     this.phase=this.move=this.sprint=this.motionSide=this.air=this.crouchBlend=0;
     this.motionForward=1;this.kick=this.flashLife=0;
     this.blind=0;
@@ -223,7 +250,7 @@ export class SoldierRig{
     const radius=g.boundingBox.getSize(V()).y*.5;
     g.translate(-vertex.x,-vertex.y,-vertex.z);
     const group=new T.Group(),mat=this.mats[2].clone();
-    mat.side=T.DoubleSide;
+    dressPatrol(mat,this.band);mat.side=T.DoubleSide;
     group.add(new T.Mesh(g,mat));group.position.copy(vertex);
     this.helmetAnchor.visible=source.visible=false;
     return {group,radius};
@@ -246,18 +273,24 @@ export class SoldierRig{
     const breath=breathing(this.clock), c=this.crouchBlend;
     const move=this.move*(1-this.air), run=move*this.sprint;
     const flinch=clamp(s.flinch||0,0,1),aim=clamp(s.aim||0,0,1);
-    const yaw=.087*Math.sin(this.phase)*move;
-    const roll=clamp((s.turnRate||0)*.025,-.13,.13)*move;
-    const sideShift=.029*Math.sin(this.phase-.6)*move;
+    // Transfer load onto the stance leg before the shoulders counter-rotate.
+    const cycle=this.phase+.18;
+    const lateral=this.motionSide*move,turn=clamp(this.pivot*.061,-.21,.21);
+    const shift=Math.sin(this.clock*1.23+this.seed*TAU)*(1-move)*(1-aim);
+    const yaw=.113*Math.cos(cycle-.38)*move-.23*lateral-turn*.68;
+    const roll=clamp(-this.bank*.094-turn*.32,-.14,.14)*move;
+    const sideShift=-.034*Math.sin(cycle)*move+.013*shift+.014*this.bank;
     const pitch=s.aimPitch||0;
-    const z=-.106*c;
-    let hipY=.946-.372*c-.024*aim-.023*move-.028*run-.015*Math.cos(this.phase*2)*move;
+    const z=-.106*c-.015*this.brake;
+    const compression=Math.cos(2*cycle-1.67);
+    let hipY=.946-.372*c-.032*aim-.019*move-.026*run-
+      (.013*move+.016*run)*compression-.045*this.landing-.013*Math.abs(this.bank);
     this.contact.visible=!s.airborne;
     this.contact.count=0;
     for(const leg of this.legs){
       footstep(this,leg);
-      if(leg.target.y<.144)patch(this.contact,this.contact.count++,leg.target.x,
-        leg.target.z+.052,leg.yaw,.4,.605);
+      if(leg.target.y-leg.ground<.14)patch(this.contact,this.contact.count++,leg.target.x,
+        leg.target.z+.052,leg.yaw,.38,.57,leg.ground);
       const dx=leg.target.x-sideShift-leg.side*.1*Math.cos(yaw);
       const dz=leg.target.z-z+leg.side*.1*Math.sin(yaw);
       // A planted ankle is never pulled up to accommodate an unreachable
@@ -269,18 +302,25 @@ export class SoldierRig{
     const pelvisInv=this.focus.copy(this.pelvis.quaternion).invert();
     for(const leg of this.legs){
       leg.target.sub(this.pelvis.position).applyQuaternion(pelvisInv);
-      leg.pole.set(leg.side*(.21+.085*c)+this.motionSide*.43,0,1);
+      leg.pole.set(leg.side*(.24+.125*c)+lateral*.61+turn,0,1);
       solve(leg.hip,leg.knee,leg.target,leg.pole);
       tmp.copy(this.pelvis.quaternion).multiply(leg.hip.quaternion).multiply(leg.knee.quaternion).invert();
       leg.ankle.rotation.set(leg.pitch,leg.yaw,0,'YXZ');
       leg.ankle.quaternion.premultiply(tmp);
     }
-    const lean=.028+.164*c+.125*run+.019*this.air+.067*aim+.012*breath-.15*flinch;
-    this.spine.rotation.set(lean,-yaw*1.16-.315*aim-.154*(1-aim),.018*Math.sin(this.phase)*move+roll);
-    this.chest.rotation.set(-.04*this.kick+.07*this.blind,-.085*flinch,flinch*.086);
-    this.neck.rotation.set(-lean*.67+pitch*.45,.14*aim+.08*(1-aim),-roll*.68);
-    this.head.rotation.set(-lean*.26+pitch*.4-.15*flinch-.61*(s.glide||0),
-      .175*aim+.074*(1-aim)+.126*(s.scan||0)*Math.sin(s.scanPhase||0),-.062*aim);
+    const lean=.065+.148*c+.153*run+.046*this.brake+.033*this.air+
+      .084*aim+.011*breath-.153*flinch+.052*this.landing;
+    const sway=.024*Math.sin(cycle)*move;
+    this.spine.rotation.set(lean,-yaw*1.08-.31*aim-.163*(1-aim)-turn*.33,sway+roll);
+    this.chest.rotation.set(-.042*this.kick+.07*this.blind+.018*compression*move,
+      -.085*flinch-.052*Math.cos(cycle)*move*(1-.69*aim),flinch*.086-.012*shift);
+    this.neck.rotation.set(-lean*.65+pitch*.45,.14*aim+.08*(1-aim)+turn*.28,-roll*.63);
+    // Look into the turn, then settle on the sights. Check the well on
+    // reload with a short delay rather than following the support wrist.
+    const check=smoothstep(s.reload||0,.11,.32)*(1-smoothstep(s.reload||0,.64,.86));
+    this.head.rotation.set(-lean*.26+pitch*.4-.15*flinch-.61*(s.glide||0)+check*.22+.05*run,
+      .17*aim+.083*(1-aim)+turn*.52+.126*(s.scan||0)*Math.sin(s.scanPhase||0),
+      .077*aim-.48*sway-.24*roll+.027*shift);
     if(s.unarmed)this.visitPose(s);
     else this.weaponPose(s,aim,run,breath);
   }
@@ -337,12 +377,17 @@ export class SoldierRig{
     const long=this.support.z>.34;
     const chestInv=this.focus.copy(this.pelvis.quaternion).multiply(this.spine.quaternion)
       .multiply(this.chest.quaternion).invert();
-    this.mount.position.set(-.057+.034*reload,
-      .093+.127*aim-.054*reload+.002*breath+.009*run*Math.cos(this.phase*2),
-      (long?.164:.221)+.018*reload-.027*this.kick);
-    const low=(1-aim)*(.234+.11*run);
-    this.mount.rotation.set((s.aimPitch||0)+low-.049*this.kick-.25*reload+.32*blind,
-      .17*reload+(.32+.1*run)*(1-aim),-.27*reload-.027*run*Math.sin(this.phase),'YXZ');
+    const free=(1-aim)*(1-reload);
+    const carry=free*run,arc=Math.sin(this.phase-.48);
+    const swayGain=(1-this.air)*this.move*(1-.73*aim)*(1-reload);
+    this.mount.position.set(-.068+.018*aim+.032*reload+.014*swayGain*arc,
+      .098+.144*aim-.054*reload+.003*breath+.012*swayGain*Math.cos(this.phase*2-.91)-.026*carry,
+      (long?.158:.208)+.018*reload-.027*this.kick-.016*carry);
+    const low=(1-aim)*.253+.22*carry;
+    this.mount.rotation.set((s.aimPitch||0)+low-.049*this.kick-.25*reload+.32*blind+
+        .025*swayGain*Math.sin(2*this.phase-.77)+.033*this.landing,
+      .17*reload+.30*(1-aim)+.17*carry-.035*swayGain*arc-.028*free*this.pivot,
+      -.27*reload-.074*swayGain*arc-.156*carry-.038*this.bank,'YXZ');
     this.mount.quaternion.premultiply(chestInv);
     this.magazinePose(p);
     for(const arm of this.arms){
@@ -354,8 +399,11 @@ export class SoldierRig{
       if(left){
         const cover=blind*(1-release);
         target.lerp(a.set(.039,.365,.18),cover);
+        // Rotate the palm around the M4 vertical grip. The longer rifles
+        // are cradled under a horizontal fore-end.
+        const grip=this.gunId==='cfv_m4a1'?-1.51*(1-cover):0;
         arm.rotation.multiply(this.magRotation)
-          .multiply(tmp.setFromEuler(euler.set(-1.37*release,0,-.63*release-1.1*cover)));
+          .multiply(tmp.setFromEuler(euler.set(grip*(1-release)-1.37*release,0,-.63*release-1.1*cover)));
       }
       arm.pole.set(arm.side*((left?.56:1.04)+.15*run),-1,-.56);
       wrist(arm,target,arm.rotation);

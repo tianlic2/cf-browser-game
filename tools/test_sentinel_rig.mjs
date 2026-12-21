@@ -111,3 +111,62 @@ console.log(JSON.stringify(log,null,2));
 assert.ok(log.maxMuzzle<1e-6,'emitter alignment');
 assert.ok(log.maxGrip<.002,'grip alignment');
 assert.ok(log.low>-.003,'ground clearance');
+
+// Contact regression in world metres. Sample the actual skinned rig joints
+// while moving the group through a known trajectory, not just the IK inputs.
+assert.ok(log.triangles<50000);
+for(const fps of [30,60,144]){
+  const dt=1/fps;
+  for(const [vx,vz,turn] of [[0,5.5],[3.2,0],[-3.2,0],[0,-3],[2.4,-2.4],[0,0,3.1]]){
+    rig.root.position.set(0,0,0);rig.root.rotation.y=0;
+    rig.reset();const prev=[null,null],speed=Math.hypot(vx,vz);
+    let n=0,slip=0,plants=0;
+    for(let i=0;i<fps*3;i++){
+      const yaw=rig.root.rotation.y+=(turn||0)*dt;
+      rig.root.position.x+=dt*(vx*Math.cos(yaw)+vz*Math.sin(yaw));
+      rig.root.position.z+=dt*(vz*Math.cos(yaw)-vx*Math.sin(yaw));
+      rig.animate(dt,{speed,moved:speed*dt,turnRate:turn,aim:.7,
+        moveSide:vx/(speed||1),moveForward:vz/(speed||1)});
+      rig.root.updateMatrixWorld(true);
+      if(i<.6*fps)continue;
+      for(const [j,leg] of rig.legs.entries()){
+        const pos=leg.ankle.getWorldPosition(new T.Vector3());
+        if(pos.y<.10005){
+          if(prev[j]?.y<.10005){slip+=prev[j].distanceTo(pos);n++}
+          else plants++;
+        }
+        prev[j]=pos;
+      }
+      assert.ok(prev[0].distanceTo(prev[1])>.14,'no intersecting ankles');
+    }
+    assert.ok(n>fps*.38&&plants>=4,'heel strikes and sustained contact');
+    assert.ok(slip*fps/n<.08,'no skating on flat ground '+[fps,vx,vz,slip*fps/n]);
+    for(let j=0;j<fps;j++)rig.animate(dt,{});
+    assert.ok(rig.legs.every(l=>l.down&&l.raise===0),'settle on both feet');
+  }
+}
+rig.reset();
+rig.root.position.set(0,0,0);rig.root.rotation.y=0;
+rig.animate(1/60,{ground:{heightAt:x=>x>0?.146:0},origin:rig.root.position,yawCos:1,yawSin:0});
+assert.ok(Math.abs(rig.legL.ankle.getWorldPosition(a).y-.246)<1e-6);
+assert.ok(Math.abs(rig.legR.ankle.getWorldPosition(a).y-.10)<1e-6);
+rig.setFriendly(true);rig.reset();
+assert.equal(rig.band.value.getHexString(),'cb4922','clear friendly dye on reuse');
+console.log('PASS: stance, sprint, strafe, backpedal, pivot, stop and step heights.');
+
+// Draw-only detail reduction must never change head or body raycasts.
+const camera=new T.PerspectiveCamera(60,16/9,.01,200);
+for(const mesh of rig.meshes){
+  const g=mesh.geometry,original=g.drawRange.count;
+  const [full,mid,far]=g.userData.ranges;
+  assert.ok(full===g.index.count&&full>mid&&mid>far);
+  for(const [z,fov,count] of [[2,60,full],[6,60,mid],[17,60,far],[17,10,full]]){
+    camera.position.z=z;camera.fov=fov;
+    camera.updateProjectionMatrix();camera.updateMatrixWorld();
+    mesh.onBeforeRender(null,null,camera,g);
+    assert.equal(g.drawRange.count,count);
+    mesh.onAfterRender(null,null,camera,g);
+    assert.equal(g.drawRange.count,original);
+  }
+}
+console.log('PASS: detail ranges, scope and draw state.');

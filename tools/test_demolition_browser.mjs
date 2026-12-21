@@ -44,6 +44,12 @@ try{
  await p.click('#startBtn');
  await p.waitForFunction(()=>window.__tactical?.gameMenuState().state==='playing',null,{timeout:90000});
  console.log(await p.evaluate(()=>{const t=window.__tactical;t.freezeEnemies(true);return t.demolitionState()}));
+ const markings=await p.evaluate(()=>{
+   const {blue,red}=window.__tactical.demolitionActors();
+   return [blue,red].map(team=>[...new Set(team.map(a=>a.group.getObjectByName('enemy-yellow-outline')?
+     'shell':a.rig.band.value.getHexString()))]);
+ });
+ assert.deepEqual(markings,[['37c1ff'],['cb4922']]);
  await shot('home');
  const initial=await p.evaluate(()=>window.__tactical.player.pos.toArray());
  await p.keyboard.down('w');await p.waitForTimeout(540);await p.keyboard.up('w');

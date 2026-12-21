@@ -282,7 +282,6 @@ scripts/editions/world.js
 scripts/enemies.js
 scripts/enemy_ballistics.js
 scripts/enemy_model.js
-scripts/enemy_outline.js
 scripts/enemy_tracer_material.js
 scripts/envtame.js
 scripts/evolution.js

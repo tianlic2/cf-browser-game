@@ -1,8 +1,7 @@
-// ===== 敌人系统（Fox 原生人物动作 + 点射走位 AI + 倒地尸体 + 对象池）=====
+// ===== 敌人系统（巡卫骨架动作 + 点射走位 AI + 倒地尸体 + 对象池）=====
 import * as THREE from "three";
 import { createNpcNamePool } from './npc_names.js';
 import { FoxSoldierRig as SoldierRig } from "./fox_soldier.js?v=npc-natural-2";
-import { addEnemyOutline } from './enemy_outline.js?v=ruins-1';
 import { makeBlobShadow } from "./blobshadow.js";
 import { intersectsBrush, canMoveThroughBrushes, brushCandidates } from "./brush_collision.js?v=ruins-1";
 import { overlapsActors, sweepActorAxis, findActorSpawn } from "./actor_collision.js";
@@ -55,8 +54,8 @@ const BASE_TAU = 0.18;
 
 // ---- ADAD 点按横移的节拍 ----
 const FLIP_REST_MIN = 0.3, FLIP_REST_SPAN = 0.5;   // burst 之间的停顿
-const FLIP_GAP_MIN = 0.1, FLIP_GAP_SPAN = 0.2;     // burst 内两次急转的间隔
-// 平滑必须分档：k(3.0) 的时间常数约 0.33s，会把 0.1~0.3s 的点按抹成接近零幅（看不出 ADAD）。
+const FLIP_GAP_MIN = .24, FLIP_GAP_SPAN = .28;     // 横移至重心转换的间隔
+// 平滑必须分档：k(3.0) 的时间常数约 0.33s，会把 0.24~0.52s 的侧步抹成接近零幅（看不出 ADAD）。
 // burst 期用 K_STRAFE_BURST 才有干脆的急停急转；rest / 远距离衰减仍用 K_STRAFE_REST。
 const K_STRAFE_BURST = 8.0;
 const K_STRAFE_REST = 3.0;
@@ -129,7 +128,6 @@ export class Enemy {
     // 步枪不进 meshes：① 受击闪红不该闪到枪上；② 子弹可以穿过枪身不算命中
     this.meshes = this.rig.meshes;
     for (const m of this.meshes) m.userData.enemy = this;
-    this.outlineMeshes = addEnemyOutline(this.meshes);
 
     // 贴地假影：静态阴影被冻结、敌人骨架又不投射真实阴影（enemy_model.js 显式关掉），
     // 接地感由这一层补。挂在 group 下（跟着走位与朝向转），**不进 rig.meshes**——
@@ -373,6 +371,8 @@ export class Enemy {
       this.aimLevel += (0 - this.aimLevel) * k;
       this.scanPhase += dt * (0.6 + this.traits.scan * 0.8);
       this.rig.animate(dt, {
+        ground:this.navigation,origin:this.group.position,
+        yawSin:Math.sin(this.group.rotation.y),yawCos:Math.cos(this.group.rotation.y),
         moved: 0, speed: 0, aim: this.aimLevel, aimPitch: this.aimPitch,
         blind: this.blindT > 0 ? 1 : 0, flinch: this.flinch, dead: false,
         airborne: this.airborne, jumpPhase: this.jumpPhase,
@@ -561,11 +561,22 @@ export class Enemy {
     const turnError = Math.abs(angleDelta(targetRot, this.group.rotation.y));
     const cornerPace = !canSee && !this.airborne ? .28 + .72 * Math.max(0, Math.cos(turnError)) : 1;
     this.chill=Math.max(0,this.chill-dt);
-    const sp = this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
+    // Normalization used to turn even a fading .001 sidestep into a full
+    // sprint. Preserve the intensity of a peek and brake on arrival. Nav
+    // waypoints and mid-air travel keep their own pace.
+    const fight=canSee&&!blind&&!route&&!this.airborne;
+    const forward=wl>1e-4?(wx*dir.x+wz*dir.z)/wl:0;
+    const stride = fight ? .65 + .35 * Math.max(0, forward) : 1;
+    const control = !fight ? 1 : moveGoal
+      ? THREE.MathUtils.smoothstep(walkingDist,.61,1.92)*.76+.24
+      : Math.min(1,wl*1.15);
+    const sp = stride*control*this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
     const tx = wl > 1e-4 ? (wx / wl) * sp : 0;
     const tz = wl > 1e-4 ? (wz / wl) * sp : 0;
-    this.vel.x += (tx - this.vel.x) * k(MOVE_ACCEL);
-    this.vel.z += (tz - this.vel.z) * k(MOVE_ACCEL);
+    const braking=this.vel.x*tx+this.vel.z*tz<=0 || control<.44;
+    const acceleration=k(fight && braking ? 9.2 : MOVE_ACCEL);
+    this.vel.x += (tx - this.vel.x) * acceleration;
+    this.vel.z += (tz - this.vel.z) * acceleration;
 
     if (!this.airborne && this.travelPauseT <= 0 && walkingDist > 2.5)
       this._tryJump(this.vel.x, this.vel.z);
@@ -650,6 +661,7 @@ export class Enemy {
     const wantPitch = Math.atan2((gp.y + (this.crouching ? 1.08 : 1.50)) - (player.pos.y + (player.eyeH ?? 1.62)), Math.max(dist, 1));
     this.aimPitch += (Math.max(-0.22, Math.min(0.22, wantPitch)) - this.aimPitch) * k(6);
     this.rig.animate(dt, {
+      ground:this.navigation,origin:gp,yawSin:Math.sin(yaw),yawCos:Math.cos(yaw),
       moved,                          // 本帧实际走过的路程 → 步频/步幅
       speed: speedNow,
       crouching: this.crouching,

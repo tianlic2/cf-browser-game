@@ -79,3 +79,15 @@ assert.ok(report.maxError<1e-5);
 assert.ok(report.maxMuzzleError<1e-5);
 assert.ok(report.minTravel>.145);
 console.log(JSON.stringify(report,null,2));
+
+actor.reset(0,0);
+assert.equal(actor.group.getObjectByName('enemy-yellow-outline'),undefined);
+actor.takeDamage(100,false,{x:0,z:1});
+assert.equal(actor.corpseLifetime,1.7);
+actor.updateCorpse(.69);assert.ok(actor.rig.deathTime<.7);
+actor.updateCorpse(.02);assert.equal(actor.rig.deathTime,.7);
+actor.updateCorpse(.98);assert.ok(!actor.corpseDone);
+actor.updateCorpse(.02);assert.ok(actor.corpseDone);
+actor.reset(1,2);
+assert.ok(!actor.rig.dying&&actor.rig.mount.visible&&actor.rig.helmetAnchor.visible);
+console.log('PASS: death timing and reuse.');

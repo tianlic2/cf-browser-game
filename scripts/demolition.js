@@ -114,8 +114,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       for(let i=0;i<slots.length;i++){
         const [x,y,z]=friendly?ours[i+1]:theirs[i],a=manager.acquire(x,z);
         a.group.position.y=y;a.eyeline.y=y+1.68;
-        // Friendly and hostile pools are separate. Yellow silhouettes are enemy-only.
-        if(friendly)for(const shell of a.outlineMeshes)shell.visible=false;
+        a.rig.setFriendly(friendly);
         a.name=slots[i].name;a.roster=slots[i];slots[i].enemy=a;
         a.group.rotation.y=map.headings?map.headings[friendly===attacking?0:1][friendly?i+1:i]+pi:
           friendly===attacking?Math.PI:0;

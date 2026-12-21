@@ -242,14 +242,14 @@ class MilledReceiver extends T.MeshStandardMaterial {
     this.defines={...source.defines};
     return this;
   }
-  customProgramCacheKey(){return 'receiver-lap-v1-'+this.defines.FINISH}
+  customProgramCacheKey(){return 'receiver-lap-v2-'+this.defines.FINISH}
   onBeforeCompile(shader){
     shader.uniforms.handPad=this.padCenters;
-    shader.vertexShader='attribute vec3 forgeProfile; varying vec3 stock; varying vec3 alloy;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nstock=position; alloy=forgeProfile;');
+    shader.vertexShader='attribute vec3 forgeProfile; varying vec3 stock; varying vec3 forgeAlloy;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nstock=position; forgeAlloy=forgeProfile;');
     shader.fragmentShader=`
       varying vec3 stock;
-      varying vec3 alloy;
+      varying vec3 forgeAlloy;
       uniform vec3 handPad[8];
       float padFalloff(vec3 v,float reach){
         return 1.-smoothstep(.15,1.,dot(v,v)*reach);
@@ -260,21 +260,24 @@ class MilledReceiver extends T.MeshStandardMaterial {
       shader.fragmentShader=shader.fragmentShader.replace(token,token+'\n'+source);
     }
     append('color_fragment',`
-      float glass=smoothstep(.977,.983,vMapUv.y);
-      float metal=step(.04,alloy.r);
-      float exposed=alloy.g*metal;
-      float grade=smoothstep(.17,.85,alloy.r);
-      float mag=step(.9,alloy.b);
-      float slide=step(.35,alloy.b)-mag;
+      float coatedGlass=smoothstep(.977,.983,vMapUv.y);
+      float metal=step(.04,forgeAlloy.r);
+      float exposed=forgeAlloy.g*metal;
+      float grade=smoothstep(.17,.85,forgeAlloy.r);
+      float mag=step(.9,forgeAlloy.b);
+      float slide=step(.35,forgeAlloy.b)-mag;
       // Local cylindrical and flat cuts use the same physical pitch.
       // Orthogonal samples keep the end caps and the grip clear of streaks.
       vec2 mill=vec2(-stock.z+.39*stock.x,stock.y+.61*stock.x);
       vec2 lines=texture2D(roughnessMap,vec2(mill.x*6.3,.15+.126*sin(mill.y*28.))).rg;
       vec2 rub=texture2D(roughnessMap,vec2(mill.x*2.2+mill.y*1.2,.155+.123*sin(mill.y*11.-mill.x*4.))).rg;
-      float grain=clamp((lines.r-.52)*1.4+(lines.g-.433)*.86,-.3,.3);
-      float wear=clamp(.66+3.2*(rub.g-.433)+.82*grain,.08,1.);
-      float scuff=smoothstep(.56,.707,lines.r)*(1.-smoothstep(.24,.38,lines.g));
-      float lip=exposed*wear;
+      float millGrain=clamp((lines.r-.52)*1.4+(lines.g-.433)*.86,-.3,.3);
+      // The tier 2–4 paint pass in evolution.js reads coatedGlass, scratch
+      // and wear. Its enamel needs a near-unit gain, not the edge mask.
+      float wear=clamp(1.+.34*(rub.g-.433)+.27*millGrain,.9,1.09);
+      float edgeWear=clamp(.66+3.2*(rub.g-.433)+.82*millGrain,.08,1.);
+      float scratch=smoothstep(.56,.707,lines.r)*(1.-smoothstep(.24,.38,lines.g));
+      float lip=exposed*edgeWear;
       float Y=stock.y;
       float occlusion=1.;
       // A short-range approximation of the occlusion under the real
@@ -287,7 +290,7 @@ class MilledReceiver extends T.MeshStandardMaterial {
       #if FINISH == 1
         // The underside of the moving slide shades the frame.
         occlusion-=.42*exp(-abs(Y-.053)*380.)*(1.-mag);
-        float satin=smoothstep(.34,.65,alloy.r)*(1.-mag);
+        float satin=smoothstep(.34,.65,forgeAlloy.r)*(1.-mag);
         vec3 base=mix(vColor.rgb,vColor.rgb*vec3(.94,.97,1.03),satin);
         base*=1.-.31*satin;
       #else
@@ -304,23 +307,23 @@ class MilledReceiver extends T.MeshStandardMaterial {
       #endif
       // Dark oxide and anodised flats retain highlights only at glancing
       // angles. The rubbed shoulder shows a small amount of bare steel.
-      float bright=clamp(.37*lip+.12*scuff*wear,0.,.48);
-      base*=.93+.39*grain+.44*(rub.g-.433);
+      float bright=clamp(.37*lip+.12*scratch*edgeWear,0.,.48);
+      base*=.93+.39*millGrain+.44*(rub.g-.433);
       base*=1.-.16*mag;
       // A pressed, parkerised magazine has a coarser, darker finish
       // than the milled receiver. Keep the brass cartridge heads bright.
-      if(alloy.r>.87&&vColor.r>vColor.b*1.3)base=vColor.rgb;
+      if(forgeAlloy.r>.87&&vColor.r>vColor.b*1.3)base=vColor.rgb;
       base=mix(base,vec3(.51,.535,.55),bright*(.31+.69*grade));
       diffuseColor.rgb=mix(diffuseColor.rgb,base,metal);
       float timber=(1.-metal)*step(.318,vMapUv.y)*(1.-step(.53,vMapUv.y));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.55,.49),timber);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.018,.028),glass);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.018,.028),coatedGlass);
     `);
     append('roughnessmap_fragment',`
       float oxide=.48-.143*grade+.074*mag-.036*slide;
-      float fine=mix(oxide,.315,satin)+.21*grain+.48*(rub.g-.433)-.134*lip-.075*scuff;
+      float fine=mix(oxide,.315,satin)+.21*millGrain+.48*(rub.g-.433)-.134*lip-.075*scratch;
       roughnessFactor=mix(roughnessFactor,clamp(fine,.19,.58),metal);
-      roughnessFactor=mix(roughnessFactor,.134,glass);
+      roughnessFactor=mix(roughnessFactor,.134,coatedGlass);
     `);
     append('metalnessmap_fragment',`
       metalnessFactor=mix(metalnessFactor,clamp(.69+.207*grade+.11*lip+.07*satin,0.,.97),metal);
@@ -354,7 +357,7 @@ class MilledReceiver extends T.MeshStandardMaterial {
       reflectedLight.indirectDiffuse*=1.-.54*shade;
       reflectedLight.directSpecular*=contact;
       reflectedLight.indirectSpecular*=contact;
-      totalEmissiveRadiance+=glass*(vec3(.005,.018,.026)+wall*vec3(.025,.094,.12)+edge*vec3(.13,.041,.116));
+      totalEmissiveRadiance+=coatedGlass*(vec3(.005,.018,.026)+wall*vec3(.025,.094,.12)+edge*vec3(.13,.041,.116));
     `);
   }
 }

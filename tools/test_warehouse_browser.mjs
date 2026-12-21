@@ -49,6 +49,34 @@ try{
    await p.waitForFunction(()=>document.querySelector('#vaPanel').hidden&&document.querySelector('#fwStatus').textContent.includes('已导入'));
  };
  p.on('dialog',d=>d.accept());
+ // A failed receiver shader still leaves badges and trim in a valid PNG.
+ // Measure opaque coverage against the same model in its original finish.
+ async function assertGunBodies(guns){
+   const coverage=await p.locator('.inventory-item').evaluateAll(async items=>{
+     const counts={};
+     for(const item of items){
+       const {weapon,level}=item.dataset;
+       if(!level||Number(level)>4)continue;
+       const img=item.querySelector('img');
+       await img.decode();
+       const canvas=document.createElement('canvas');
+       canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+       const ctx=canvas.getContext('2d');
+       ctx.drawImage(img,0,0);
+       const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+       let solid=0;
+       for(let i=3;i<pixels.length;i+=4)if(pixels[i]>100)solid++;
+       (counts[weapon]??={})[level]=solid/(canvas.width*canvas.height);
+     }
+     return counts;
+   });
+   for(const id of guns){
+     const base=coverage[id][1];
+     assert.ok(base>.1,id+' base thumbnail');
+     for(const tier of [2,3,4])assert.ok(coverage[id][tier]>.85*base,id+' tier '+tier+' missing body');
+   }
+   assert.deepEqual(errors,[]);
+ }
  const testPack=async index=>p.locator('.inventory-pack-tab').nth(index).click();
  const slot=async key=>p.click('.inventory-slot[data-slot="'+key+'"]');
  const item=(id,skin,lv)=>p.locator('.inventory-item[data-weapon="'+id+'"][data-skin="'+skin+'"]'+(lv?'[data-level="'+lv+'"]':''));
@@ -67,9 +95,11 @@ try{
  await shot('axe-locked');await p.click('#fwClose');await storage();await slot('primary');
  assert.equal(await p.locator('.inventory-item').count(),27);
  assert.equal(await p.locator('.inventory-item:not(:disabled)').count(),27);
+ await assertGunBodies(['ak','cfv_m4a1','barrett']);
  await shot('warehouse');
  await equip('cfv_m4a1','stock',2);await slot('secondary');
  assert.equal(await p.locator('.inventory-item').count(),16);
+ await assertGunBodies(['cfv_deagle']);
  await equip('cfv_deagle','thunder',5);
  await slot('melee');assert.equal(await p.locator('.inventory-item').count(),1);
  await testPack(1);await slot('primary');await equip('cfv_m4a1','stock',4);

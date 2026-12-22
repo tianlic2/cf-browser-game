@@ -47,7 +47,7 @@ import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { FieldHands, ARM_ANCHORS, ELBOWS, MAGWELL } from './field_hands.js';
 import { createOriginalWorld, createOriginalView, originalWeaponIds, weaponAnchors } from './original_armory.js';
 import { prepareMapMaterials, prepareMapTextures } from "./map_material_warmup.js?v=2";
-import { RenderBudget } from './render_budget.js?v=edge-stability-1';
+import { RenderBudget, setRenderArea } from './render_budget.js?v=edge-stability-1';
 import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
   skinsFor, findSkin, isSkinned, skinLabel, paintSkin, modelOf, allModelSkins,
@@ -563,9 +563,12 @@ async function prepareMap(report = () => {}) {
   for (const root of [scene, vmScene]) root.traverse(object => {
     const materials = object.material ? (Array.isArray(object.material) ? object.material : [object.material]) : [];
     for (const material of materials) for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
-      if (material[key] && material[key].anisotropy !== maxAniso) {
-        material[key].anisotropy = maxAniso;
-        material[key].needsUpdate = true;
+      const texture=material[key];
+      if(!texture)continue;
+      const filtering=Math.min(maxAniso,texture.userData.estateFilter??maxAniso);
+      if (texture.anisotropy !== filtering) {
+        texture.anisotropy = filtering;
+        texture.needsUpdate = true;
         anisoCountTotal++;
       }
     }
@@ -3573,6 +3576,7 @@ function activateMap(selected) {
     sun.shadow.mapSize.set(shadowSize, shadowSize);
     renderer.shadowMap.needsUpdate = true;
   }
+  mapData.outdoor?.prepareSun(renderer,sun.shadow);
   Object.assign(shadowCamera, MAP_ID==='quarter'?{left:-91,right:91,top:81,bottom:-78}:
     {left:-50,right:50,top:48,bottom:-38});
   shadowCamera.updateProjectionMatrix();
@@ -5418,17 +5422,30 @@ try{
   const saved=graphicsStorage?.getItem(estateQualityKey);
   if(['0','1','2'].includes(saved))estatePreference=Number(saved);
 }catch{}
+let presentedScale=1;
+function syncRenderArea(resize){
+  renderBudget.setViewport(innerWidth,innerHeight,devicePixelRatio);
+  const estate=!!mapData?.outdoor;
+  const ratio=estate?renderBudget.base:renderBudget.ratio;
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
+  if(resize)renderer.setSize(innerWidth,innerHeight);
+  presentedScale=estate?renderBudget.scale:1;
+  setRenderArea(renderer,innerWidth,innerHeight,presentedScale);
+}
 function applyEstateQuality(resize){
   const here=mapData?.source==='ruins';
   estateMenu.hidden=!here;
   if(resize){
     const fast=here&&(estatePreference===0||graphicsRecoveryBoot);
-    const limit=fast?1440000:graphicsRecoveryBoot?1800000:3000000;
+    // Bound the allocated multisampled surface as well as the live viewport.
+    // The browser resolves and composites this whole surface on every turn.
+    const limit=here ? [1080000,1680000,3000000][fast?0:estatePreference] :
+      (graphicsRecoveryBoot?1800000:3000000);
     if(renderBudget.maxPixels!==limit){
       renderBudget.maxPixels=limit;
       renderBudget.maxDpr=graphicsRecoveryBoot?1:fast?1.1:1.75;
-      renderer.setPixelRatio(renderBudget.setViewport(innerWidth,innerHeight,devicePixelRatio));
     }
+    syncRenderArea(false);
   }
   if(!here)return;
   const scale=renderBudget.scale;
@@ -7345,13 +7362,23 @@ function loop(now) {
         }
         camera.updateMatrixWorld();bomb.project(camera);
       }
+      // Commit the viewport and CSS transform together on a fresh frame.
+      if(mapData?.outdoor&&presentedScale!==renderBudget.scale){
+        presentedScale=renderBudget.scale;
+        setRenderArea(renderer,innerWidth,innerHeight,presentedScale);
+      }
       mapData?.beforeRender?.(renderer, scene, camera, false,
         state === 'playing' && locked && !matchPaused && !document.hidden ? rawDt * 1000 : undefined);
       renderer.clear();
-      if(observed){
-        observed.visible=false;
-        try{renderer.render(scene,camera)}finally{observed.visible=true}
-      }else renderer.render(scene, camera);
+      const outdoor=mapData?.outdoor;
+      try{
+        outdoor?.begin(renderer,camera,enemyManager.enemies,scene);
+        if(observed)observed.visible=false;
+        renderer.render(scene,camera);
+      }finally{
+        outdoor?.restore();
+        if(observed)observed.visible=true;
+      }
     }
     // 清深度但**不清颜色**：视模从此在「深度归零」的画布上重画一遍，
     // 于是枪和手永远压在世界之上 —— 这就是防穿墙的全部机制。
@@ -7387,9 +7414,10 @@ function loop(now) {
       vmFrames++;
     }
     const nextRatio=renderBudget.sample(rawDt*1000,now,
-      state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused);
+      state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused,
+      !!mapData?.outdoor&&camera.position.y> -4.05);
     if(nextRatio!==null){
-      renderer.setPixelRatio(nextRatio);
+      if(!mapData?.outdoor)renderer.setPixelRatio(nextRatio);
       applyEstateQuality(false);
     }
   } catch (err) {
@@ -7465,8 +7493,7 @@ async function init() {
   const plus = document.getElementById("enemyPlus");
   if (minus) minus.onclick = () => { sfx.ui("click"); setEnemyTarget(enemyTarget - 1); buildMenuMatch(); };
   if (plus) plus.onclick = () => { sfx.ui("click"); setEnemyTarget(enemyTarget + 1); buildMenuMatch(); };
-  renderer.setPixelRatio(renderBudget.setViewport(window.innerWidth,window.innerHeight,window.devicePixelRatio));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  syncRenderArea(true);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   vmCamera.aspect = camera.aspect;
@@ -8412,6 +8439,7 @@ async function init() {
           shadowAuto: renderer.shadowMap.autoUpdate,
           anisoSet: anisoCountTotal, // 改写了多少张贴图的 anisotropy（应是正数，0 = 空跑）
           resolutionBudget:renderBudget.stats(),
+          renderArea:renderer.getViewport(new THREE.Vector4()).multiplyScalar(renderer.getPixelRatio()).floor().toArray(),
         };
         statsBaseFrame = frameCount;
         r.reset();
@@ -8693,8 +8721,7 @@ async function init() {
   }
 }
 window.addEventListener("resize", () => {
-  renderer.setPixelRatio(renderBudget.setViewport(window.innerWidth,window.innerHeight,window.devicePixelRatio));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  syncRenderArea(true);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   // 视模相机必须一起跟 —— 差了这一行，改窗口后枪和手会被横向拉伸（不报错）

@@ -16,14 +16,32 @@ for(const s of sides)offsets.push([s*.185,1.495,0],[s*.185,1.175,0],
 // Heights are local to a joint. Near articulated creases only the inner
 // sleeve is blended, so the rigid hardware on top never stretches.
 offsets.push([0,1.695,0]); // eye station
+// Only the outdoor colour pass uses the reduced topology. Keep this out of
+// userData so copying the helmet or serializing a hit mesh stays inexpensive.
+const patrolSilhouettes=new WeakMap();
+export function distantPatrolGeometry(source){return patrolSilhouettes.get(source);}
+
 function surface(){
   const pos=[],idx=[],uv=[],colors=[],indices=[],weights=[],seams=[],response=[];
   // Assemble complete islands in descending size so the renderer can
   // omit subpixel stitches and fittings without extra draw calls.
-  const islands=[[],[],[]];
-  function classify(first,size){
+  const islands=[[],[],[]],distant=[];
+  function classify(first,size,start,n,open=false){
     const dest=islands[size<=.0045?2:size<=.0085?1:0];
     for(let i=first;i<idx.length;i++)dest.push(idx[i]);
+    if(dest!==islands[0])return;
+    // Sample the same UV seam and skin weights around each ring. Retain the
+    // lengthwise rows at elbows and knees so bending never opens a gap.
+    const last=count()-n-1, stride=(n+1)*(open?2:1);
+    const sides=Math.min(n,Math.max(5,Math.min(10,Math.ceil(n/2))));
+    for(let k=0;k<sides;k++){
+      const i=Math.round(n*k/sides),j=Math.round(n*(k+1)/sides);
+      for(let a=start;a<last;a+=stride){
+        const b=a+stride;
+        distant.push(a+i,a+j,b+j,a+i,b+j,b+i);
+      }
+      if(!open&&k>0&&k<sides-1)distant.push(start,start+j,start+i,last,last+i,last+j);
+    }
   }
   const hue=new T.Color();
   const count=()=>pos.length/3;
@@ -86,7 +104,7 @@ function surface(){
     }
     cap(start,n,false);cap(count()-n-1,n,true);
     const span=Math.max(...rows.map(r=>Math.min(r[1],r[2])));
-    classify(first,Math.min(span,(rows[rows.length-1][0]-rows[0][0])*.5));
+    classify(first,Math.min(span,(rows[rows.length-1][0]-rows[0][0])*.5),start,n);
   }
   function pad(key,color,x,y,z,a,h,b,power=.6,n=10){
     loft(key,color,[[-1,.76,.57],[-.7,1,.85],[.66,1,1],[1,.76,.85]].map(
@@ -111,10 +129,10 @@ function surface(){
       seams.push([row,row+n]);
     }
     cap(start,n,false);cap(count()-n-1,n,true);
-    classify(first,Array.isArray(r)?Math.max(...r):r);
+    classify(first,Array.isArray(r)?Math.max(...r):r,start,n);
   }
   function visor(color,w,h,z){
-    const first=idx.length,n=32;
+    const first=idx.length,n=32,start=count();
     for(let j=0;j<=10;j++){
       const t=(j-5)/5,row=count();
       for(let i=0;i<=n;i++){
@@ -127,7 +145,7 @@ function surface(){
       }
       if(j)join(row-n-1,row,n);
     }
-    classify(first,h);
+    classify(first,h,start,n,true);
   }
   function finish(){
     const g=new T.BufferGeometry();
@@ -148,6 +166,12 @@ function surface(){
       normals.setXYZ(i,a.x,a.y,a.z);normals.setXYZ(j,a.x,a.y,a.z);
     }
     occlude(g);g.computeBoundingSphere();
+    const far=new T.BufferGeometry();
+    for(const [key,attribute] of Object.entries(g.attributes))far.setAttribute(key,attribute);
+    far.setIndex(distant);
+    far.boundingSphere=g.boundingSphere;
+    far.userData.ranges=[distant.length,distant.length,distant.length];
+    patrolSilhouettes.set(g,far);
     return g;
   }
   return {loft,pad,tube,visor,finish};

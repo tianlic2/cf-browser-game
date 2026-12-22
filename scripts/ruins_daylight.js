@@ -64,9 +64,12 @@ const sample=`
 // share one draw and use the existing scene depth. The sky, a character
 // in a doorway and the painted field then see the same shaft at the jamb.
 function dustyAir(root,uniforms){
-  const count=20,radius=6.42;
+  const radius=6.42;
   const pos=[],faces=[];
-  for(let i=0;i<count;i++){
+  // Two complete midpoint grids share one mesh. In balanced mode sample
+  // two intervals at once with the equivalent combined transparency.
+  const fine=20,coarse=fine/2;
+  for(const count of [fine,coarse])for(let i=0;i<count;i++){
     const z=(2*(i+.5)/count-1)*radius,r=Math.sqrt(radius*radius-z*z);
     const start=pos.length/3;
     for(let j=0;j<12;j++){
@@ -88,6 +91,7 @@ function dustyAir(root,uniforms){
         gl_Position=projectionMatrix*v;
       }`,
     fragmentShader:sample+`
+      uniform float airStep;
       varying vec3 point,local;
       void main(){
         vec3 q=local/vec3(6.4,3.28,5.89);
@@ -99,22 +103,29 @@ function dustyAir(root,uniforms){
         float angle=max(.5,abs((viewMatrix*vec4(direction,0.)).z));
         float light=throughBay(point);
         float opacity=density*smoothstep(.35,1.8,d)*light*(.013+.034*sun*sun)/angle;
+        if(airStep>1.)opacity*=2.-opacity;
         gl_FragColor=vec4(1.,.843,.641,opacity);
       }`});
   const air=new T.Mesh(g,m);
   air.name='ruins-lit-air';
   air.position.set(-1.37,4.02,-14.28);
   air.renderOrder=2;root.add(air);
+  const split=faces.length*fine/(fine+coarse);
+  g.setDrawRange(0,split);
+  return function setSamples(fast){
+    uniforms.airStep.value=fast?2:1;
+    g.setDrawRange(fast?split:0,fast?faces.length-split:split);
+  };
 }
 
-export function hallDaylight(root,sun){
+export function hallDaylight(root,sun,quality){
   const slope=new T.Vector2(sun[0]/sun[1],sun[2]/sun[1]);
   root.updateMatrixWorld(true);
   const parts=[...root.getObjectByName('ruins-joinery').children,
     ...root.getObjectByName('ruins-sanctum').children,...root.getObjectByName('ruins-library').children,
     root.getObjectByName('ruins-landscape')];
   const uniforms={hallSlope:{value:slope},hallDaylight:{value:projectHall(parts,slope)}};
-  dustyAir(root,uniforms);
+  const setSamples=dustyAir(root,{...uniforms,airStep:{value:1}});
   const points=[];
   for(let i=1;i<=580;i++){
     const rnd=k=>Math.abs(Math.sin((i+k)*23.526)*25731.267)%1;
@@ -144,5 +155,5 @@ export function hallDaylight(root,sun){
       }`});
   const motes=new T.Points(g,m);
   motes.name='ruins-sunlit-dust';root.add(motes);
-  return t=>{clock.value=t;};
+  return t=>{clock.value=t;setSamples(quality.value<2);};
 }

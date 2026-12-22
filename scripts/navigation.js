@@ -119,7 +119,13 @@ export class GroundNavigation {
     let head=0,tail=1;this.queue[0]=goal;this.distance[goal]=0;
     while(head<tail) {
       const i=this.queue[head++];
-      this.neighbors(i,j=>{if(this.distance[j]<0){this.distance[j]=this.distance[i]+1;this.queue[tail++]=j;}});
+      // The palace graph has 24k nodes. Walk its existing edge lists in the
+      // same order without constructing a closure for each visited node.
+      const links=this.edges[i],next=this.distance[i]+1;
+      for(let k=0;k<links.length;k++){
+        const j=links[k];
+        if(this.distance[j]<0){this.distance[j]=next;this.queue[tail++]=j;}
+      }
     }
     this.flowCache.set(goal,this.distance);
     if(this.flowCache.size>12)this.flowCache.delete(this.flowCache.keys().next().value);

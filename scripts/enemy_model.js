@@ -2,6 +2,7 @@
 // project. +Z is forward. 'Bip01_*' names keep the ship's animated light
 // blockers working without a second set of invisible targets.
 import * as T from '../vendor/three/build/three.module.js';
+import {indexPatrol} from './sentinel_picking.js';
 import {offsets, patrolUniform, dressPatrol} from './sentinel_uniform.js';
 import {stepClock,footstep,resetGait} from './npc_gait.js';
 import {breathing} from './fox_idle.js';
@@ -166,6 +167,7 @@ export class SoldierRig{
       mesh.boundingSphere=new T.Sphere(V(0,.83,0),1.8);
       (i===2?this.helmetAnchor:this.fox).add(mesh);
       mesh.bind(this.skeleton,new T.Matrix4());
+      indexPatrol(mesh);
       this.meshes.push(mesh);this.mats.push(mat);
       if(i)this.headMats.push(mat);
     }

@@ -116,7 +116,8 @@ export function hallOptics(group,uniforms){
     const now=performance.now()*.001;
     if(now<cooldown)return;
     camera.getWorldDirection(dir);
-    const {width:targetWidth,height:targetHeight}=renderer.domElement;
+    renderer.getCurrentViewport(oldViewport);
+    const targetWidth=oldViewport.z,targetHeight=oldViewport.w;
     const zoom=camera.projectionMatrix.elements[5];
     if(Number.isFinite(frameMs))slow=T.MathUtils.clamp(slow+(frameMs>31?2:-.4),0,42);
     if(slow>=30)state.limited=true;

@@ -266,10 +266,15 @@ try {
   console.log('probe',JSON.stringify(Object.fromEntries(Object.entries(report.probe).map(([k,x])=>[k,[x.count,x.bad.length,x.narrow.length]]))));
   await page.evaluate(()=>{
     const t=__tactical,p=t.player,a=t.sfx;
-    a.ensure();window.wavs=[];
+    a.ensure();window.wavs=[];window.steps=[];
     const fn=a.ctx.createBufferSource.bind(a.ctx);
     a.ctx.createBufferSource=()=>{const s=fn(),play=s.start.bind(s);s.start=(...args)=>{
       if(s.buffer?.sampleRate===22050)window.wavs.push(s.buffer.duration);
+      // Footsteps now have multiple 48 kHz takes. Identify what actually
+      // starts playing, irrespective of clip length and context resampling.
+      for(const id of ['step_wood','step_water']){
+        if(a._buffers.get(id)?.includes(s.buffer))window.steps.push(id);
+      }
       return play(...args);
     };return s;};
     // simulationStep advances the fixed-step logic with the RAF stopped.
@@ -318,11 +323,11 @@ try {
   ev.hit=await shoot();
   ev.settled=await page.evaluate(()=>{window.tick(392);return window.eventState();});
   for(const [name,point] of [['wood',[30,0,9]],['water',[-17.72,-3.24,-10.63]]]){
-    await page.evaluate(p=>{window.place(...p);window.wavs.length=0;},point);
+    await page.evaluate(p=>{window.place(...p);window.wavs.length=0;window.steps.length=0;},point);
     await page.keyboard.down('w');
     ev[name]=await page.evaluate(()=>{
       window.tick(39);const t=__tactical;
-      return {...window.eventState(),p:t.player.pos.toArray(),
+      return {...window.eventState(),p:t.player.pos.toArray(),steps:window.steps.slice(),
         waves:t.scene.getObjectByName('ruins-grotto-water').material.uniforms.wakes.value.map(v=>v.toArray())};
     });
     await page.keyboard.up('w');
@@ -356,7 +361,10 @@ try {
   assert(ev.hit.ammo===ev.miss.ammo-1);
   assert(Math.abs(ev.hit.angle)>.001&&ev.hit.wavs.some(t=>t>4.6));
   assert(!ev.settled.angle&&!ev.settled.birds&&ev.blast.chips);
-  assert(ev.wood.wavs.includes(.38)&&ev.water.wavs.includes(.38));
+  for(const material of ['wood','water']){
+    assert(ev[material].steps.length>0,'missing footsteps on '+material);
+    assert(ev[material].steps.every(id=>id==='step_'+material),'incorrect footsteps on '+material);
+  }
   assert(ev.water.waves.filter(v=>v[2]>0).length>=2);
   assert(Math.abs(ev.wheel.turning)>.01&&Math.abs(ev.wheel.stop)>Math.abs(ev.wheel.turning));
   assert(ev.wheel.wavs.includes(2.4));

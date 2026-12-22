@@ -416,6 +416,7 @@ scripts/ruins_joinery.js
 scripts/ruins_library.js
 scripts/ruins_map.js
 scripts/ruins_memorial.js
+scripts/ruins_outdoors.js
 scripts/ruins_palace.js
 scripts/ruins_palace_canopy.js
 scripts/ruins_palace_gallery.js
@@ -430,6 +431,7 @@ scripts/ruins_relief.js
 scripts/ruins_sanctum.js
 scripts/ruins_wreckage.js
 scripts/scar_light.js
+scripts/sentinel_picking.js
 scripts/sentinel_uniform.js
 scripts/serve.ps1
 scripts/shot_feedback.js
@@ -598,6 +600,7 @@ tools/test_public_editions_browser.mjs
 tools/test_public_ordinary_browser.mjs
 tools/test_quarter_finishes.mjs
 tools/test_render_budget.mjs
+tools/test_ruins_outdoors.mjs
 tools/test_ruins_rendering.mjs
 tools/test_ruins_routes_browser.mjs
 tools/test_scar_light.mjs
@@ -605,6 +608,7 @@ tools/test_scar_light_browser.mjs
 tools/test_scope_audio.mjs
 tools/test_scope_visual_browser.mjs
 tools/test_sentinel_magazine.mjs
+tools/test_sentinel_picking.mjs
 tools/test_sentinel_rig.mjs
 tools/test_shot_impact_feedback.mjs
 tools/test_soldier_retarget.mjs

@@ -1,6 +1,7 @@
 // Shuanglin, a late-autumn palace in a wooded ravine. Metres, Y up.
 // Lazy-loaded when the palace is selected.
 import * as T from 'three';
+import {outdoorBatches} from './ruins_outdoors.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import { makeKit } from './foundry_kit.js';
 import { indexStaticBrushes } from './brush_collision.js?v=ruins-1';
@@ -73,7 +74,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const hall=[...root.getObjectByName('ruins-sanctum').children,...eaves.children];
   shadeHall(hall,bakeHallOcclusion(hall));
   const updateLibrary=buildLibrary(k,root);close('library');
-  const updateDust=hallDaylight(root,sunPosition);
+  const updateDust=hallDaylight(root,sunPosition,quality);
   onProgress(.52);
   buildBelfry(k,close);close('belfry');
   memorial(k);close('memorial');
@@ -133,6 +134,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       root.getObjectByName('ruins-sunlit-dust').visible=level>0;
     },
     beforeRender:updatePalace.beforeRender,
+    outdoor:outdoorBatches(root),
     update(t,dt,camera){
       // Both arms turn before this depth. Neither has line of sight
       // to the courtyard. Keep the ravine visible during fall recovery.

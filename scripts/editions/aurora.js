@@ -10,14 +10,14 @@ const spectrum=`
 // One allocation shared by all three finishes, resized with the drawing buffer.
 export function sceneGlass(){
   const frame={value:null},size={value:new T.Vector2()},origin=new T.Vector2();
-  const buffer=new T.Vector2();
+  const viewport=new T.Vector4();
   function capture(renderer){
     const tex=frame.value;
     if(renderer.getRenderTarget()||renderer.getScissorTest()){
       size.value.set(0,0);return;
     }
-    renderer.getDrawingBufferSize(buffer);
-    const w=buffer.x,h=buffer.y;
+    renderer.getCurrentViewport(viewport);
+    const w=viewport.z,h=viewport.w;
     if(!w||!h||w>renderer.capabilities.maxTextureSize||h>renderer.capabilities.maxTextureSize){
       size.value.set(0,0);return;
     }
@@ -27,8 +27,9 @@ export function sceneGlass(){
       frame.value.name='aurora-world-color';
       frame.value.magFilter=frame.value.minFilter=T.LinearFilter;
     }
+    origin.set(viewport.x,viewport.y);
     renderer.copyFramebufferToTexture(origin,frame.value);
-    size.value.copy(buffer);
+    size.value.set(w,h);
   }
   return {capture,uniforms:{crystalFrame:frame,crystalSize:size}};
 }

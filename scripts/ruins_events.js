@@ -4,21 +4,18 @@ import * as T from 'three';
 
 function acoustics(audio){
   const live=new Set(),sounds=new Map();
-  let ringAt=-10,dropAt=-10,drumAt=-10;
+  let ringAt=-10,drumAt=-10;
   function buffer(kind){
     if(sounds.has(kind))return sounds.get(kind);
-    const rate=22050,length=kind==='bell'?4.7:kind==='drum'?2.4:kind==='drop'?.31:.38;
+    const rate=22050,length=kind==='bell'?4.7:2.4;
     const data=audio.ctx.createBuffer(1,Math.ceil(rate*length),rate),out=data.getChannelData(0);
     // An unequal pair of low partials gives the beating of cast bronze.
     const modes=kind==='bell'?[[99,.22,1.67],[101,.23,1.81],[203,.19,1.1],[265,.114,.77],
       [454,.17,.61],[672,.086,.45],[911,.059,.38],[1524,.041,.21]]:
-      kind==='drum'?[[174,.34,.61],[278,.18,.37],[517,.14,.65],[798,.097,.33],[1435,.081,.104]]:
-      [];
-    let low=0;
+      [[174,.34,.61],[278,.18,.37],[517,.14,.65],[798,.097,.33],[1435,.081,.104]];
     for(let i=0;i<out.length;i++){
       const t=i/rate,u=t*6.2831853;
       const noise=Math.random()*2-1;
-      low+=.19*(noise-low);
       let mix=0;
       for(let k=0;k<modes.length;k++){
         const mode=modes[k];
@@ -28,8 +25,6 @@ function acoustics(audio){
         // A wooden pawl clicks more slowly as the spindle comes to rest.
         const tooth=(1-(1-t/3.2)**3)*15;
         mix+=.24*noise*Math.exp(-62*(tooth%1)-t);
-      }else if(kind==='drop'){
-        mix=.5*Math.sin(u*(722+2121*t))*Math.exp(-32*t)+.31*low*Math.exp(-57*t);
       }
       out[i]=mix*Math.min(1,t*380,(length-t)*23);
     }
@@ -41,16 +36,12 @@ function acoustics(audio){
     if(kind==='bell'){
       if(now-ringAt<.68)return;
       ringAt=now;
-    }else if(kind==='drum'){
+    }else{
       if(now-drumAt<.32)return;
       drumAt=now;
-    }else{
-      if(now-dropAt<.046)return;
-      dropAt=now;
     }
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer(kind);
-    if(kind!=='bell'&&kind!=='drum')source.playbackRate.value=.93+Math.random()*.146;
     gain.gain.value=volume;
     source.connect(gain);
     audio.out3d(gain,x,y,z,kind==='bell'?.55:.19);
@@ -58,7 +49,7 @@ function acoustics(audio){
     live.add(source);source.start();
   }
   return {play,clear(){
-    ringAt=dropAt=drumAt=-10;
+    ringAt=drumAt=-10;
     for(const s of live)s.stop();
     live.clear();
   }};
@@ -150,7 +141,7 @@ function debris(root){
 export function estateEvents(root,audio,wheel){
   const bell=root.getObjectByName('ruins-bell-casting');
   const pivot=new T.Vector3(-18,3.59,1),birds=roost(root),chips=debris(root),sound=acoustics(audio);
-  let struck=-20,last=-1,direction=1,active=true;
+  let struck=-20,direction=1,active=true;
   let turned=-20,spin=0,phase=0;
   return {
     shot:birds.start,
@@ -167,7 +158,7 @@ export function estateEvents(root,audio,wheel){
       struck=t;direction=hit.point.z<1?1:-1;
       sound.play('bell',-18,1.94,1,.55);
     },
-    update(t,camera){
+    update(t){
       if(!active)return;
       if(spin){
         const u=Math.min(1,Math.max(0,(t-turned)/3.2));
@@ -182,16 +173,10 @@ export function estateEvents(root,audio,wheel){
         bell.updateMatrixWorld(true);
       }
       birds.update(t);chips.update(t);
-      const p=camera?.position;
-      if(p&&last>0&&t-last<.25&&p.y<1.4&&p.y> -4.4&&Math.abs(p.x+17)<6&&Math.abs(p.z+13)<8){
-        if(Math.floor(t/2.67)>Math.floor(last/2.67))sound.play('drop',-18.27,-3.1,-15.91,.12);
-        if(Math.floor((t+.39)/2.31)>Math.floor((last+.39)/2.31))sound.play('drop',-17.86,-3.1,-10.91,.08);
-      }
-      last=t;
     },
     reset(playing=false){
       active=playing;
-      sound.clear();birds.reset();chips.reset();struck=-20;last=-1;
+      sound.clear();birds.reset();chips.reset();struck=-20;
       turned=-20;spin=0;
       if(wheel){wheel.rotation.y=0;wheel.updateMatrixWorld(true);}
       bell.rotation.x=0;bell.position.set(0,0,0);bell.updateMatrixWorld(true);

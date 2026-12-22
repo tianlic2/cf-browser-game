@@ -492,7 +492,11 @@ export async function buildQuarter(scene,report=()=>{}){
   const south=bank(0,[4,8,10,3,13]),north=bank(1,[6,7,11,0,12]);
   const starts=south.map(a=>a.xyz),ends=north.map(a=>a.xyz);
   zonePaint(root,sites);root.updateMatrixWorld(true);scene.add(root);report(1);
-  return {name:'黑色城镇',source:'quarter',visuals:[root],colliders,bounds,obstacles,topdown:[],
+  // Use the actual top faces so the radar preserves rotated and stepped
+  // crates. Side faces, balconies and roofs are not ground-level cover.
+  const topdown=shell.filter(s=>s.kind==='case'&&s.N[1]>.98)
+    .map(s=>({kind:'crate',rings:s.paths.map(path=>path.map(v=>[v.x,v.y]))}));
+  return {name:'黑色城镇',source:'quarter',visuals:[root],colliders,bounds,obstacles,topdown,
     south:starts,north:ends,headings:[south,north].map(b=>b.map(p=>p.yaw)),inside,sites,
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,

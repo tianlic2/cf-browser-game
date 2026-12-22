@@ -16,7 +16,13 @@ assert.equal(field.blocked(ear,-3,1.5,0,8),true);
 assert.equal(field.blocked(ear,1.54,1.5,0,3.46),false,'impact on the near face');
 assert.equal(field.blocked(ear,-3,1.5,6,10),false,'opening');
 assert.equal(field.blocked(ear,0,4,0,5.55),false,'clear above wall');
+const taps=field.reflections(ear);
+assert.equal(taps.length,1);
+assert.equal(taps[0].x,-1);
+assert(Math.abs(taps[0].delay-2*(5-1.568)/343)<1e-6);
+assert.deepEqual(field.reflections({...ear,y:3}),[]);
 wall.active=false;
+assert.deepEqual(field.reflections(ear),[]);
 assert.equal(field.blocked(ear,-3,1.5,0,8),false);
 wall.active=true;
 const covered={x:-7,z:-7,y:1.6};
@@ -83,6 +89,19 @@ for(const surface of ['metal','wood','stone']){
   assert.equal(events[0].id,surface==='stone'?'impact_wall':'impact_'+surface);
 }
 
+events.length=0;
+s.enemyReload('ak','release',-2,1,0);
+s.enemyReload('ak','seat',-2,1,0);
+s.enemyReload('ak','stow',-2,1,0);
+s.enemyReload('ak','seat',25,1,0);
+assert.deepEqual(events.map(e=>e.id),['cf_ak_out','cf_ak_in','sling']);
+wall.active=true;
+s.enemyReload('ak','release',-2,1,0);
+assert(events[3].vol<events[0].vol*.3&&events[3].lowpass<1200);
+s.weaponLand('cfv_deagle',5,0,1,'wood');
+s.weaponLand('ak',5,0,1,'stone');
+assert.deepEqual(events.slice(-2).map(e=>e.id),['pistol_land','rifle_land']);
+assert(events.at(-2).lowpass<events.at(-1).lowpass);
 const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
 const {takes}=json('./field_recordings.json');
 const manifest=json('../audio/original/manifest.json');

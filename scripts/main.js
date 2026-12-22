@@ -1606,6 +1606,10 @@ const editions = PUBLIC_DEPLOY
   : null;
 const enemyManager = new EnemyManager(scene, 60);
 const floorAt=(x,y,z)=>mapData?.footMaterialAt?.(x,y,z)??'stone';
+enemyManager.onReloadContact = (actor,contact) => {
+  const {x,y,z}=actor.group.position;
+  sfx.enemyReload(actor.gunId,contact,x,y+(actor.crouching?.88:1.23),z);
+};
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
   sfx.footstep(x,y+.14,z,floorAt(x,y,z),speed,landingStrength);
 };
@@ -2702,10 +2706,15 @@ function cancelWeaponReload(weaponState) {
 // `colliders` 直接给引用（静态，构建后不再变），不要每帧 slice。
 function updateMinimap(dt) {
   if (!minimap) return;
-  mmView.px = player.pos.x;
-  mmView.py = player.pos.y;
-  mmView.pz = player.pos.z;
-  mmView.yaw = player.yaw;
+  // When spectating, follow the same squad member as the camera. Keep
+  // enemy visibility disabled for a dead player even while observing.
+  const watching=dead&&bombMode()?bomb.observer():null;
+  const origin=watching?.position??player.pos;
+  mmView.px=origin.x;
+  mmView.py=origin.y;
+  mmView.pz=origin.z;
+  mmView.yaw=watching?watching.rotation.y+Math.PI:player.yaw;
+  mmView.observing=!!watching;
   mmView.time = time;
   mmView.colliders = colliders;
   mmView.smokeBlocks = smokeBlocks;
@@ -3206,7 +3215,7 @@ function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle 
   const mag = ammo && Number.isFinite(ammo.mag) ? ammo.mag : (lifecycle?.enemyDrop?d.stats.magSize:magazineSizeFor(id,skin));
   const reserve = ammo && Number.isFinite(ammo.reserve) ? ammo.reserve : (d.stats.reserve ?? 0);
   // 三层容器，缺一层都不行：
-  //   root —— 世界位置（玩家掉枪每帧自转；敌人掉枪保持死亡时朝向）
+  //   root —— 世界位置（从离手到拾取，朝向保持不变）
   //   tier —— 侧躺
   //   模型
   // **侧躺必须放在外层**：模型归一化后枪管沿 ±z（rotY 摆好了），所以绕 **z** 轴滚 90°
@@ -3220,25 +3229,22 @@ function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle 
   // （见 guncatalog.js 顶部那段；手雷世界模型同样共享缓存几何与材质）。
   tier.add(tpl.clone(true));
   root.add(tier);
-  // 掉落高度取地面加上枪械平放时的半高，避免悬空或陷入地面。
-  // 三把枪的粗细差得多（AWM 还带个镜子），写死总有一把会陷进地面或浮在空中。
+  // 模型原点未必在厚度正中。只在生成时计算一次侧躺后的最低点。
   tier.updateWorldMatrix(false, true);
-  const box = new THREE.Box3().setFromObject(tier);
-  const half = (box.max.y - box.min.y) / 2;
-  const baseY = deckY + half + 0.012;
+  const box = new THREE.Box3().setFromObject(tier, true);
+  if (box.isEmpty()) return null;
+  const baseY = deckY - box.min.y + .004;
   root.position.set(x, baseY, z);
 
-  // 贴地假影让枪真正压在地面上。玩家主动掉枪仍会浮动/自转，因此 updateGroundItems
-  // 每帧反向补掉起伏；敌人阵亡掉枪完全静止，影子也固定在 deckY + 2cm。
+  // 阴影随落地显现，之后与枪身一起保持静止。
   const blob = makeBlobShadow(1.15, 0.62, 0);
-  const blobBaseY = deckY + 0.02 - baseY;
-  blob.position.y = blobBaseY;
+  blob.position.y = deckY + .009 - baseY;
   root.add(blob);
 
   scene.add(root);
 
   const item = {
-    id, skin, slotKind, root, blob, blobBaseY, t: Math.random() * 6.283, baseY,
+    id, skin, slotKind, root, blob, deckY, baseY,
     armed: !!armed, x, z,
     lv:lifecycle?.lv,loan: lifecycle?.loan===true,enemyDrop: lifecycle?.enemyDrop === true,
     age: 0,
@@ -3246,17 +3252,16 @@ function spawnGroundGun(id, skin, slotKind, x, z, deckY, armed, ammo, lifecycle 
     mag, reserve,   // 自带弹药（见函数头）；pickUpItem 按它写回 owned[id].state
   };
   // 玩家主动丢枪先从第一人称右手附近沿短弧线抛向既定落点。世界模型仍只用枪体，
-  // 飞行结束后才进入原有的贴地自转/起伏和拾取状态；敌人阵亡掉枪绝不走此分支。
+  // 落地后开放拾取；敌人阵亡掉枪绝不走此分支。
   const playerThrow = !item.enemyDrop ? lifecycle?.playerThrow : null;
   if (playerThrow?.start?.length === 3) {
     const start = new THREE.Vector3().fromArray(playerThrow.start);
     const end = new THREE.Vector3(x, baseY, z);
     const control = start.clone().lerp(end, .48);
     control.y = Math.max(start.y, end.y) + .28;
-    item.throwMotion = { age: 0, duration: PLAYER_DROP_FLIGHT_TIME, start, control, end,
-      startYaw: Number.isFinite(playerThrow.yaw) ? playerThrow.yaw : 0 };
+    item.throwMotion = { age: 0, duration: PLAYER_DROP_FLIGHT_TIME, start, control, end };
     root.position.copy(start);
-    root.rotation.y = item.throwMotion.startYaw;
+    root.rotation.y = Number.isFinite(playerThrow.yaw) ? playerThrow.yaw : 0;
     blob.visible = false;
   }
   // 敌人阵亡掉枪保持它倒下瞬间的朝向；之后不再旋转、漂浮。
@@ -3310,7 +3315,7 @@ function dropWeapon() {
   // 还会指着那把已经躺在地上的枪（平时被 emptySlot 挡着看不出来，但按 B 切背包时
   // 会拿它去 `switchWeapon`，等于把丢掉的那把又装回手上）。
   lifePickup[slot] = null;
-  sfx.empty(id); // The handling cue follows the weapon being removed.
+  sfx.grip(false);
   showToast("已丢弃 " + gunDisplayName(id, skin));
   // 切到另一个槽位；两个都空就掏刀（拿刀时按 G 是被上面挡掉的，不会空转）
   const next = slotWeapon(slot === "primary" ? "secondary" : "primary");
@@ -3345,12 +3350,13 @@ function pickUpItem(it, idx) {
   // force=true 必须传：currentId 恰好就是这把枪时（同型号同皮肤再捡一把的情况）
   // 不 force 会提前 return，可见性与枪口火光都不刷新。
   switchWeapon(it.id, true);
+  sfx.grip(true);
   showToast("拾取 " + gunDisplayName(it.id, it.skin));
   chat.taunt("pickup", {});
   return it;
 }
 
-// 每帧：自转 + 起伏 + 拾取判定。敌人阵亡掉枪走静止并 20 秒清理的独立分支。
+// 每帧：投掷轨迹与拾取判定。敌人阵亡掉枪走静止并 20 秒清理的独立分支。
 // 玩家死亡时拾取必须挡住：update() 的死亡分支会继续执行，不挡的话死亡倒计时内仍可能
 // 捡枪。展示和短时清理继续推进，避免掉落物的生命周期被玩家死亡状态暂停。
 function updateGroundItems(dt) {
@@ -3358,7 +3364,6 @@ function updateGroundItems(dt) {
   const canPick = !dead;
   for (let i = groundItems.length - 1; i >= 0; i--) {
     const it = groundItems[i];
-    it.t += dt;
     if (it.enemyDrop) {
       it.age += dt;
       if (it.age >= it.lifetime) {
@@ -3366,8 +3371,6 @@ function updateGroundItems(dt) {
         scene.remove(it.root);
         continue;
       }
-      it.root.position.y = it.baseY;
-      it.blob.position.y = it.blobBaseY;
     } else if (it.throwMotion) {
       const motion = it.throwMotion;
       motion.age = Math.min(motion.duration, motion.age + dt);
@@ -3377,24 +3380,14 @@ function updateGroundItems(dt) {
         q * q * motion.start.y + 2 * q * p * motion.control.y + p * p * motion.end.y,
         q * q * motion.start.z + 2 * q * p * motion.control.z + p * p * motion.end.z,
       );
-      it.root.rotation.y = motion.startYaw + p * Math.PI * 1.15;
-      it.root.rotation.x = Math.sin(p * Math.PI) * .34;
-      it.root.rotation.z = Math.sin(p * Math.PI * 2) * .11;
       if (p >= 1) {
         it.root.position.copy(motion.end);
-        it.root.rotation.x = 0; it.root.rotation.z = 0;
-        it.t = it.root.rotation.y / .9;
         it.blob.visible = true;
-        it.blob.position.y = it.blobBaseY;
         it.throwMotion = null;
+        sfx.weaponLand(it.id,it.x,it.deckY,it.z,floorAt(it.x,it.deckY,it.z));
       }
       // 飞行帧内不允许拾取；落地后的下一帧才恢复原有拾取判定。
       continue;
-    } else {
-      it.root.rotation.y = it.t * 0.9;                                // 玩家掉枪缓慢自转
-      it.root.position.y = it.baseY + Math.sin(it.t * 1.7) * 0.02;    // 轻微起伏
-      // 把上面的起伏从假影里减掉：影子必须钉在地面上，不能跟着枪一起飘（见 spawnGroundGun）
-      it.blob.position.y = it.blobBaseY - (it.root.position.y - it.baseY);
     }
     if (!canPick) continue;
     const d = Math.hypot(player.pos.x - it.x, player.pos.z - it.z);
@@ -3420,12 +3413,13 @@ function dropEnemyGun(e) {
   const p = e.group.position;
   // 可能在高台上阵亡，落点高度按脚下实际台面取（不能抄 player.groundY）
   // **不传 ammo** ⇒ 掉下来的是一把满弹的枪（敌人不记弹药，见 spawnGroundGun）。
-  spawnGroundGun(e.gunId, e.gunSkin, "primary", p.x, p.z,
+  const item = spawnGroundGun(e.gunId, e.gunSkin, "primary", p.x, p.z,
     supportAt(p.x, p.z, p.y), true, undefined, {
       enemyDrop: true,
       lifetime: ENEMY_DROP_LIFETIME,
       restYaw: e.group.rotation.y,
     });
+  if (item) sfx.weaponLand(item.id,item.x,item.deckY,item.z,floorAt(item.x,item.deckY,item.z),true);
 }
 
 // 敌人手里的枪名。每局随机（见 guncatalog.js），敌人对象池复用时由 reset() 重写 ——
@@ -4433,7 +4427,7 @@ function fire() {
   // （AK 与 M4A1-C 各播自己的原速采样，见 audio.js 的 GUN 表）。
   const shotSkin=activeSkinId(def.id),shotRank=appearance(def.id,shotSkin);
   const zeus=isZeus(def.id,shotSkin,shotRank);
-  sfx.shoot(def.type,def.id,shotSkin,shotRank,floorAt(player.pos.x,player.pos.y,player.pos.z));
+  sfx.shoot(def.type,def.id,shotSkin,shotRank,floorAt(player.pos.x,player.pos.y,player.pos.z),player.pos);
   enemyManager.hearPlayer(player.pos, def.type === 'sniper' ? 52 : 36);
 
   if (currentId === 'hbr7') {
@@ -7208,7 +7202,7 @@ function update(dt, rawDt) {
   updateReload(dt);
   updateGrenadeAction(dt);
   updateGrenades(dt);
-  // 地面掉落物：自转 + 起伏 + 拾取判定。这里**必须显式挡死亡** ——
+  // 地面掉落物：投掷轨迹与拾取判定。这里**必须显式挡死亡** ——
   // update() 的死亡分支是往下穿透的（不会提前 return），不挡的话尸体飘过去也能捡枪。
   updateGroundItems(dt);
 
@@ -7255,7 +7249,7 @@ const graphicsRecovery=installGraphicsRecovery({canvas:renderer.domElement,stora
     loopPaused=true;cancelAnimationFrame(rid);
     clearBackpackInput();cancelAllSkillPreviews();
     matchPaused=true;releasePointerLock('graphics-lost');
-    sfx.setMusic(false);sfx.cancelFlybys();
+    sfx.setMusic(false);sfx.setAmbience(false);sfx.cancelFlybys();
   },
 });
 // 视模通道真正画了几遍。**不能用 frameCount 或绘制调用数代替**：frameCount 在 loop 的
@@ -7363,6 +7357,7 @@ function loop(now) {
     //     等 `ensure()` 或 preload 完成时补触发 —— 见 audio.js 里那两句。
     // 注意方向：lobbyCover 为真是「大厅在遮挡」，那时**要**音乐，所以直接传它，别取反。
     sfx.setMusic(lobbyCover);
+    sfx.setAmbience(state==='playing' && !lobbyCover && !mapLoading && !matchPaused && !gameMenuOpen() && !document.hidden);
     if (!lobbyCover && !mapLoading && !dead) {
       renderer.clearDepth();
       vmSun.castShadow = !!harborView?.root.visible;
@@ -8538,6 +8533,7 @@ async function init() {
         flightProgress: it.throwMotion ? +(it.throwMotion.age / it.throwMotion.duration).toFixed(3) : 1,
         worldPosition: it.root.position.toArray().map(value => +value.toFixed(3)),
         yaw: +it.root.rotation.y.toFixed(4),
+        rotation: it.root.rotation.toArray().slice(0,3), deckY: it.deckY,
         // 这把枪自带的弹药快照（见 spawnGroundGun 的 ammo 那条）。
         // 「捡起来的枪有几发」这条断言就靠它：捡之前读一次、捡之后读 `getAmmo()`。
         mag: it.mag, reserve: it.reserve,

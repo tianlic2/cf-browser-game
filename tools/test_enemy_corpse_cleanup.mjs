@@ -6,11 +6,12 @@ const [enemies, main, html, fox] = await Promise.all([
   readFile(new URL('scripts/enemies.js', root), 'utf8'),
   readFile(new URL('scripts/main.js', root), 'utf8'),
   readFile(new URL('index.html', root), 'utf8'),
-  readFile(new URL('scripts/fox_soldier.js', root), 'utf8'),
+  readFile(new URL('scripts/enemy_model.js', root), 'utf8'),
 ]);
 
-assert.match(fox, /death\.setDuration\(\.70\)/,
-  'the Fox authored death fall remains 0.70 seconds');
+assert.match(fox, /this\.deathTime=Math\.min\(\.7,this\.deathTime\+dt\)/,
+  'the public soldier finishes falling after 0.70 seconds');
+assert.match(enemies, /const NATIVE_DEATH_FALL = 0\.70/);
 assert.match(enemies, /const CORPSE_GROUND_HOLD = 1\.0/,
   'the grounded corpse hold is one second');
 assert.match(enemies, /return this\.corpseFallDuration \+ CORPSE_GROUND_HOLD/,
@@ -21,14 +22,12 @@ assert.doesNotMatch(enemies, /CORPSE_SINK|this\.tilt\.position\.y -= sink/,
   'the corpse no longer sinks below the floor');
 assert.doesNotMatch(enemies, /drop\.group\.scale\.setScalar\(fade\)/,
   'the detached helmet is removed with the corpse instead of shrinking away');
-assert.match(fox, /createFoxHelmet\(source\.headLocalUp\)/,
-  'the formal Fox receives a head-bone-following headshot-effect template');
-assert.match(fox, /this\.helmetMeshes = helmet\.meshes/,
-  'the inherited helmet detach path receives real Fox helmet meshes');
-assert.match(fox, /for \(const mesh of this\.helmetMeshes \|\| \[\]\) mesh\.visible = false/,
-  'living and pooled Fox enemies keep the effect-only helmet hidden');
-assert.match(fox, /detachHelmet\(\) \{[\s\S]*mesh\.visible = true;[\s\S]*super\.detachHelmet\(\)[\s\S]*mesh\.visible = false/,
-  'the hidden template is exposed only while baking the lethal-headshot prop');
+assert.match(fox,/this\.helmetMeshes=\[this\.meshes\[2\]\]/,
+  'the public soldier has an authored helmet');
+assert.match(fox,/detachHelmet\(\)[\s\S]*?source\.geometry\.clone\(\)[\s\S]*?this\.helmetAnchor\.visible=source\.visible=false/,
+  'the detached helmet is independent of the dying soldier');
+assert.match(fox,/this\.helmetAnchor\.visible=true[\s\S]*?this\.helmetMeshes\[0\]\.visible=true/,
+  'pooled soldiers show the helmet again on reuse');
 assert.match(enemies, /add\(new THREE\.Vector3\(0, 4\.25, 0\)\)/,
   'a lethal headshot launches the detached helmet visibly upward');
 assert.match(enemies, /drop\.bounces === 0 && impactSpeed > 1\.25/,
@@ -52,8 +51,11 @@ assert.match(main, /while \(groundItems\.length > GROUND_MAX\) scene\.remove\(gr
   'the oldest gun is removed first when the cap is exceeded');
 assert.match(main, /enemyDrop: true,[\s\S]*?lifetime: ENEMY_DROP_LIFETIME,[\s\S]*?restYaw: e\.group\.rotation\.y/,
   'enemy weapon lifetime is decoupled from corpse cleanup while preserving death yaw');
-assert.match(main, /\} else \{[\s\S]*?it\.root\.rotation\.y = it\.t \* 0\.9/,
-  'player-dropped weapons retain their existing pickup presentation');
+const move=main.slice(main.indexOf('function updateGroundItems('),main.indexOf('function clearGroundItems('));
+assert.doesNotMatch(move,/\.rotation|\.quaternion|Math\.sin|position\.y\s*=/,
+  'no spinning in flight, no bobbing at rest');
+assert.match(move,/if \(p >= 1\)[\s\S]*?it\.throwMotion = null;[\s\S]*?sfx\.weaponLand\(/,
+  'landing triggers a single contact');
 assert.match(main, /PLAYER_DROP_FORWARD = 1\.35[\s\S]*?GROUND_PICKUP_RADIUS = 1\.15/,
   'player guns spawn just beyond the unchanged pickup radius');
 assert.match(main, /const PLAYER_DROP_FLIGHT_TIME = \.52/,
@@ -62,8 +64,8 @@ assert.match(main, /playerThrow: \{ start: dropStart\.toArray\(\), yaw: player\.
   'the player drop begins at the first-person hand-side launch position');
 assert.match(main, /q \* q \* motion\.start\.x[\s\S]*?2 \* q \* p \* motion\.control\.y[\s\S]*?p \* p \* motion\.end\.z/,
   'the dropped gun follows a quadratic forward arc to the ground');
-assert.match(main, /it\.root\.rotation\.y = motion\.startYaw[\s\S]*?it\.root\.rotation\.x = Math\.sin/,
-  'the flying gun tumbles before settling');
+assert.match(main, /root\.rotation\.y = Number\.isFinite\(playerThrow\.yaw\) \? playerThrow\.yaw : 0/,
+  'the thrown gun keeps its original heading');
 assert.match(main, /true, ammo, \{[\s\S]*?playerThrow: \{/,
   'player-dropped guns remain armed while receiving the throw lifecycle');
 assert.doesNotMatch(main, /d > 2\.2/,

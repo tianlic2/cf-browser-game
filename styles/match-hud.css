@@ -88,14 +88,25 @@ body:has(#scoreboard:not(.hidden)) .fx-layer .hitmark { visibility:hidden; }
   100% {opacity:0;transform:translate(-50%,-9%)}
 }
 @media (prefers-reduced-motion:reduce) {#hud .killicon.show {animation:killIconFade .6s linear forwards}}
-/* North-up map, aligned with the top readouts and clear of the reticle. */
-#hud #minimap{display:block;--mm-w:clamp(140px,min(17vw,24vh),254px);--mm-h:var(--mm-w);
-  top:calc(var(--sat) + 2.4vh);left:var(--gl);width:var(--mm-w);height:var(--mm-h);
-  background:linear-gradient(145deg,#071119d6,#0c1621ab);border:1px solid #c1e5eb59;
-  box-shadow:0 6px 15px #0003,inset 0 0 15px #07142270;pointer-events:none}
+/* Heading-up radar. Keep the dial and the location strip clear of input. */
+#hud #minimap{display:block;--mm-w:clamp(154px,min(17vw,25vh),250px);--mm-h:var(--mm-w);
+  top:calc(var(--sat) + 1.55vh);left:var(--gl);width:var(--mm-w);height:var(--mm-h);
+  pointer-events:none}
+#hud #minimap::before{content:"";position:absolute;inset:3.1%;border-radius:50%;
+  box-shadow:0 3px 12px #04091173,0 0 0 1px #eaf6ff54;background:#09151dc2}
+#hud #minimap canvas{position:relative}
 #hud #minimap::after{content:none}
-#mmStatus:not([hidden]){display:block;position:absolute;top:100%;width:100%;text-align:center;
-  font:600 clamp(10px,.82vw,15px)/1.95 system-ui;color:#ffe1a2;letter-spacing:.06em;background:#101920cb;border-top:1px solid #edb56193}
+#mmCaption,#mmStatus:not([hidden]){display:flex;position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  background:linear-gradient(90deg,#0a141d00,#0a141dd9 16% 84%,#0a141d00);white-space:nowrap;
+  justify-content:center;align-items:center;font:650 clamp(11px,.88vw,14px)/1.85 system-ui;
+  color:#f3f8f6;letter-spacing:.085em;padding:0 16%;gap:9px}
+#mmCaption b{font:600 .96em var(--f-mono);letter-spacing:.02em;color:#a6edeb;border-left:1px solid #b7dddb73;padding-left:8px}
+#mmStatus:not([hidden]){top:calc(100% + 2em);padding:0 10px;background:#101920d9;
+  color:#ffe1a2;border-top:1px solid #edb56193;letter-spacing:.04em}
 #mmStatus[data-kind=planted]{color:#ffb3a1;border-color:#ff7966}
 @media(max-width:850px),(max-height:560px){#hud #minimap{--mm-w:clamp(94px,min(18vw,24vh),142px);top:calc(var(--sat) + 55px);left:12px}}
+@media(max-width:520px),(max-height:480px){
+  #hud #minimap #mmCaption{display:none}
+  #hud #minimap #mmStatus{top:100%;font-size:10px;padding:0 4px}
+}
 @media(max-width:520px){#hud #minimap{top:calc(var(--sat) + 99px);--mm-w:94px}}

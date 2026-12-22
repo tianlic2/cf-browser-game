@@ -1,6 +1,12 @@
 # 公开版音库
 
-157 条音频中有 155 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
+168 条音频中有 162 条 48 kHz 单声道 PCM WAV、1 条立体声雷击、1 条立体声大厅音乐和 4 条按区域加载的立体声环境音。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
+
+## 空间环境与物体接触
+
+[七份 CC0 素材](../../tools/environment_recordings.json) 来自 Freesound，记录了作品页、作者、文件地址和 SHA-256。枪械接触包含拟音。保留四段步枪落地、三段手枪落地，五段独立的弹壳碰撞取代底版弹壳。林间、城镇、石窟和地宫使用 24 kHz 双声道，循环交接位置两侧各保留 250 毫秒。游戏内按房间遮挡、高度与距离混合，环境声不参与大厅预载。
+
+在下方底版混音完成后，将清单中的 download 文件按编号存为目录外的 数字编号.mp3。运行 `python3 tools/build_environment_audio.py --sources /path/to/takes`，依赖 FFmpeg、NumPy、SciPy。成品在 manifest.json 中标为 environment，source 对应素材编号。
 
 ## 战斗与环境混音
 

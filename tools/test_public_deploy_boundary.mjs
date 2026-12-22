@@ -4,7 +4,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
-import {SAMPLES} from '../scripts/original_audio_bank.js';
+import {SAMPLES,FIELD_LOOPS} from '../scripts/original_audio_bank.js';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const raw=path=>readFileSync(join(root,path));
 const source=path=>raw(path).toString();
@@ -36,7 +36,10 @@ for(const [path,hash] of Object.entries(media)){
   if(path.startsWith('assets/edition-cards/'))cards++;
 }
 const cues=new Set(Object.values(SAMPLES).flat());
-assert.equal(cues.size,157);
+assert.equal(cues.size,164);
+for(const {file} of Object.values(FIELD_LOOPS))cues.add(file);
+assert.equal(cues.size,168);
+assert.deepEqual(cues,new Set(Object.keys(bank)));
 for (const n of [2,3,4,5,6,7,8]) {
   const clip=bank['radio/'+n+'.wav'];
   assert.equal(clip.recipe,'spoken');

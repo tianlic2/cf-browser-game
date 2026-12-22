@@ -192,9 +192,16 @@ audio/original/impacts/flesh_3.wav
 audio/original/impacts/metal_1.wav
 audio/original/impacts/metal_2.wav
 audio/original/impacts/metal_3.wav
+audio/original/impacts/pistol_land_1.wav
+audio/original/impacts/pistol_land_2.wav
+audio/original/impacts/pistol_land_3.wav
 audio/original/impacts/ricochet_1.wav
 audio/original/impacts/ricochet_2.wav
 audio/original/impacts/ricochet_3.wav
+audio/original/impacts/rifle_land_1.wav
+audio/original/impacts/rifle_land_2.wav
+audio/original/impacts/rifle_land_3.wav
+audio/original/impacts/rifle_land_4.wav
 audio/original/impacts/slice_1.wav
 audio/original/impacts/slice_2.wav
 audio/original/impacts/slice_3.wav
@@ -247,6 +254,10 @@ audio/original/radio/pain.wav
 audio/original/radio/pain_2.wav
 audio/original/radio/pain_3.wav
 audio/original/radio/throw.wav
+audio/original/space/canopy.mp3
+audio/original/space/district.mp3
+audio/original/space/grotto.mp3
+audio/original/space/vault.mp3
 audio/original/steps/grit_1.wav
 audio/original/steps/grit_2.wav
 audio/original/steps/grit_3.wav
@@ -332,6 +343,7 @@ scripts/envtame.js
 scripts/evolution.js
 scripts/evolution_effects.js
 scripts/field_acoustics.js
+scripts/field_ambience.js
 scripts/field_gloves.js
 scripts/field_hands.js
 scripts/field_timing.js
@@ -450,6 +462,7 @@ styles/workshop.css
 tools/bake_impact_marks.mjs
 tools/bake_quarter.py
 tools/build_bullet_flyby_audio.py
+tools/build_environment_audio.py
 tools/build_field_digits.py
 tools/build_field_insignia.py
 tools/build_field_takes.py
@@ -460,6 +473,7 @@ tools/build_ironbeast_world.py
 tools/build_old_quarter.py
 tools/build_original_audio.py
 tools/chunk_publish_assets.py
+tools/environment_recordings.json
 tools/extract_npc_gait.py
 tools/field_files.txt
 tools/field_media.json
@@ -549,6 +563,7 @@ tools/test_kn57_inspect_browser.mjs
 tools/test_kn57_preview_browser.mjs
 tools/test_kn57_tuner_browser.mjs
 tools/test_kukri_dragon.mjs
+tools/test_local_radar.mjs
 tools/test_m4c_view.mjs
 tools/test_map_material_warmup.mjs
 tools/test_match_result.mjs
@@ -598,8 +613,8 @@ tools/test_ultimate.mjs
 tools/test_unity_skin_motion_preview.mjs
 tools/test_unity_skin_preview.mjs
 tools/test_viewmodel_bob.mjs
-tools/test_weapon_asset_admission.mjs
 tools/test_warehouse_browser.mjs
+tools/test_weapon_asset_admission.mjs
 tools/test_weapon_evolution_browser.mjs
 tools/test_weapon_finishes_browser.mjs
 tools/test_weapon_progression.mjs

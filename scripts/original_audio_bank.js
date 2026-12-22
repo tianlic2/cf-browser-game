@@ -9,7 +9,17 @@ export const eventKey = (spec, event) => spec.id+':'+event;
 export const weaponSpec = id => (id==='cfv_m4a1'||id==='cfv_deagle')
   ? CF_VANILLA.find(spec => spec.id===id) : null;
 
+// Decode the long beds only when the listener enters their neighbourhood.
+export const FIELD_LOOPS = {
+  canopy:{file:'space/canopy.mp3',seconds:27},
+  district:{file:'space/district.mp3',seconds:25},
+  grotto:{file:'space/grotto.mp3',seconds:19},
+  vault:{file:'space/vault.mp3',seconds:29},
+};
+
 export const SAMPLES = {
+  rifle_land:variants('impacts/rifle_land',4),
+  pistol_land:variants('impacts/pistol_land'),
   cf_ak_fire:variants('arms/ak_shot'),
   cf_ak_out:pair('arms/ak_release'),
   cf_ak_in:pair('arms/ak_seat'),

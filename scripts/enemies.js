@@ -1,3 +1,4 @@
+import { FIELD_TIMING } from './field_timing.js';
 // ===== 敌人系统（巡卫骨架动作 + 点射走位 AI + 倒地尸体 + 对象池）=====
 import * as THREE from "three";
 import { createNpcNamePool } from './npc_names.js';
@@ -356,7 +357,18 @@ export class Enemy {
     if (this.blindT > 0) this.blindT -= dt;
     if (this.flinch > 0) this.flinch = Math.max(0, this.flinch - dt * 4);
     if (this.reloadT > 0) {
+      const before = this.reloadT;
       this.reloadT = Math.max(0, this.reloadT - dt);
+      // Match magazinePose. Trigger only as each contact is crossed, so a
+      // casualty or pooled actor cannot play the rest of a queued reload.
+      if (this.onReloadContact && FIELD_TIMING[this.gunId]) {
+        const release = .795 * this.reloadDuration;
+        const stow = .57 * this.reloadDuration;
+        const seat = .22 * this.reloadDuration + FIELD_TIMING[this.gunId].impact;
+        if (before > release && this.reloadT <= release) this.onReloadContact(this,'release');
+        if (before > stow && this.reloadT <= stow) this.onReloadContact(this,'stow');
+        if (before > seat && this.reloadT <= seat) this.onReloadContact(this,'seat');
+      }
       if (this.reloadT === 0) this.mag = this.magSize;
     } else if (this.mag <= 0) {
       // Reload begins after the last shot even if the target leaves sight.
@@ -1265,6 +1277,7 @@ export class EnemyManager {
       e.bounds = this._bounds || null;
     }
     e.reset(x, z, Object.assign({ name: this.nextName() }, load || {}));
+    e.onReloadContact = this.onReloadContact;
     const tacticalSlot = this.tacticalSerial++;
     // Reset on acquisition too, so a pooled actor cannot carry a patrol
     // across maps or into a different slot.

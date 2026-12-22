@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,157);
+assert.equal(entries.length,168);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Object.entries({stone:6,wood:4,metal:4,water:4,grit:4,lift:3,sling:3})
     .flatMap(([key,length])=>Array.from({length},(_,i)=>'steps/'+key+'_'+(i+1)+'.wav')).sort());
@@ -42,7 +42,7 @@ try {
   await page.goto(base);
   const stats=await page.evaluate(async bank=>{
     const {SFX}=await import('./scripts/audio.js');
-    const {SAMPLES}=await import('./scripts/original_audio_bank.js');
+    const {SAMPLES,FIELD_LOOPS}=await import('./scripts/original_audio_bank.js');
     const s=new SFX();
     window.s=s;
     s.setMuted(true);
@@ -57,7 +57,20 @@ try {
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length && buffers.length===Object.keys(bank).length,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===164 && Object.keys(FIELD_LOOPS).length===4 && buffers.length+4===Object.keys(bank).length,'unexpected decodes');
+    const {FieldAmbience}=await import('./scripts/field_ambience.js');
+    const beds=new FieldAmbience('ruins',null,null);
+    for(const [name,{file,seconds}] of Object.entries(FIELD_LOOPS)){
+      const clip=await beds.load(name);
+      test(clip.numberOfChannels===2 && clip.sampleRate===24000,file+' stereo');
+      test(clip===await beds.load(name),'one decode per track');
+      test(Math.abs(clip.duration-bank[file].duration)<.025 && clip.duration>seconds+.25,file+' bounds');
+      for(let ch=0;ch<2;ch++){
+        const data=clip.getChannelData(ch),last=(seconds+.25)*clip.sampleRate;
+        test(data.every(x=>Number.isFinite(x)&&Math.abs(x)<1),file+' peak');
+        test(Math.abs(data[last-1]-data[6000])<.085,file+' loop seam');
+      }
+    }
     const peaks=[];
     for(const [id,files] of Object.entries(SAMPLES)){
       const list=s._buffers.get(id);

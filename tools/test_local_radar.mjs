@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {MM_RANGE, radarFrame, radarPoint, mmVisible, lowerLevel} from '../scripts/minimap.js';
+assert.equal(MM_RANGE,18);
+for(const yaw of [0,.34,-1.82,Math.PI/2,Math.PI,3.5]){
+  const f=radarFrame(-7,24,yaw,180,180);
+  assert.deepEqual(radarPoint(f,-7,24),{sx:90,sy:90});
+  const q=radarPoint(f,-7-18*Math.sin(yaw),24-18*Math.cos(yaw));
+  assert(Math.abs(q.sx-90)<1e-6 && Math.abs(q.sy-90+f.r)<1e-6);
+  const right=radarPoint(f,-7+9*Math.cos(yaw),24-9*Math.sin(yaw));
+  assert(Math.abs(right.sx-90-f.r/2)<1e-6&&Math.abs(right.sy-90)<1e-6);
+}
+const view={px:0,py:0,pz:0,yaw:0,time:5,colliders:[]};
+assert.equal(mmVisible({x:0,z:-17},view),'fov');
+assert.equal(mmVisible({x:0,z:-18.1,combatAt:5},view),null);
+assert.equal(mmVisible({x:0,z:9,combatAt:4},view),'combat');
+assert.equal(mmVisible({x:0,z:9,combatAt:3},view),null);
+assert.equal(mmVisible({x:0,z:-9},{...view,smokeBlocks:()=>true}),null);
+assert.equal(mmVisible({x:0,z:-9},{...view,colliders:[{x:0,z:-3,hx:3,hz:.2,y0:0,h:3}]}),null);
+assert.equal(lowerLevel(false,-17,-3.37,-11),false);
+assert.equal(lowerLevel(false,-11.4,-3.06,-12),true);
+assert.equal(lowerLevel(true,-11.4,-2.7,-12),true);
+assert.equal(lowerLevel(false,2,-16.2,12),true);
+assert.equal(lowerLevel(true,2,0,12),false);
+const src=readFileSync(new URL('../scripts/demolition.js',import.meta.url),'utf8');
+const project=src.slice(src.indexOf('function project('),src.indexOf('function spectate('));
+assert(project.includes('mark(loose,')&&project.includes('mark(at(a)'));
+assert.doesNotMatch(project,/map\.sites|site\.id|mark\(planted/);
+assert.doesNotMatch(src,/前往 A 或 B|前往 A \/ B|守住 A、B/);
+console.log('PASS local map, rotation, sight, smoke, stairs, no projected zone prompts');

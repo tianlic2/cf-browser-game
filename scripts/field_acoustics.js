@@ -43,7 +43,7 @@ function crosses(box,x,y,z,dx,dy,dz,margin){
     else lo=Math.max(lo,room/k);
     if(hi<=lo)return false;
   }
-  return hi-lo>margin*.23;
+  return hi-lo>margin*.23 ? lo : false;
 }
 
 const probes=[[0,0],[1.45,0],[-1.45,0],[0,1.45],[0,-1.45]];
@@ -64,6 +64,28 @@ export function fieldAcoustics(map,solids){
         }
       }
       return depth+(1-depth)*.76*roofs/probes.length;
+    },
+    // Scan for two distinct early returns. Reuse the indexed wall tests
+    // and only run the scan on a local shot, never in the animation loop.
+    reflections({x,y,z}){
+      const hits=[],range=17;
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,dx=range*Math.cos(a),dz=range*Math.sin(a);
+        let nearest=range,wall=null;
+        for(let n=.5;n<nearest+.5 && n<range;n++){
+          for(const b of brushCandidates(solids,x+dx*n/range,z+dz*n/range,0)){
+            if(b.active===false||b.h<=y||(b.y0??0)>=y||Math.max(b.hx,b.hz)<.9)continue;
+            const u=crosses(b,x,y,z,dx,0,dz,.02/range);
+            if(u && u*range<nearest){nearest=u*range;wall=b}
+          }
+        }
+        if(wall && nearest>.28)hits.push({x:dx/range,z:dz/range,wall,metres:nearest,delay:2*nearest/343});
+      }
+      hits.sort((a,b)=>a.metres-b.metres);
+      if(hits.length<2)return hits;
+      const first=hits[0];
+      const other=hits.find(h=>h.wall!==first.wall && h.x*first.x+h.z*first.z<.25);
+      return other?[first,other]:[first];
     },
     blocked(ear,x,y,z,distance){
       if(!ear||distance<1.2||distance>85)return false;

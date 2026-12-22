@@ -110,6 +110,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     for(const manager of [blue,red]){
       const friendly=manager===blue,slots=friendly?allies:roster;
       manager.loadoutPicker=red.loadoutPicker;manager.onFootstep=red.onFootstep;
+      manager.onReloadContact=red.onReloadContact;
       manager.navigation=map.navigation;manager._colliders=map.colliders;manager._bounds=map.bounds;
       for(let i=0;i<slots.length;i++){
         const [x,y,z]=friendly?ours[i+1]:theirs[i],a=manager.acquire(x,z);
@@ -127,7 +128,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     carrier=attack[0];route=Math.random()<.5?0:1;
     blueLive=team.length;redLive=red.enemies.length;
     markers.hidden=hud.hidden=false;
-    notify((round===4?'攻守互换　':'')+(attacking?'进攻方':'防守方'),attacking?'前往 A 或 B 区，按住 E 安装':'守住 A、B 两区，按住 E 拆除',2350);
+    if(round===4)notify('攻守互换',attacking?'进攻方':'防守方',1250);
     draw();
   }
   function finish(wonByAttack,why){
@@ -184,7 +185,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
         if(planted){finish(false,'装置已拆除');return}
         planted=at(actor).clone();site=inside;carrier=operator=null;task='';work=0;
         phase='armed';clock=rules.fuse;beep=0;
-        notify(site.id+' 区已安装',attacking?'守住装置':'回防并按住 E 拆除',2100);
+        // The score strip and radar both show the installed device.
       }
     }
     const pos=planted||loose;device.root.visible=!!pos;
@@ -315,8 +316,8 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     return phase==='end'?'wait':'play';
   }
   function draw(){
-    const summary=phase==='end'?reason:site?site.id+' 区已安装':carrier===player?'携带装置　·　前往 A / B 区':
-      attacking?(loose?'取回装置':'掩护持包队友'):'守卫 A / B 区';
+    const summary=phase==='end'?reason:site?site.id+' 区已安装':carrier===player?'携带装置':
+      attacking?(loose?'取回装置':'掩护持包队友'):'守卫目标区';
     const label='第 '+round+' 回合　'+(attacking?'进攻':'防守')+'　 ·　 '+blueLive+'  对  '+redLive+'　 /　 '+summary;
     if(hud.textContent!==label)hud.textContent=label;
     hud.classList.toggle('armed',!!planted);
@@ -336,17 +337,17 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       node.className=friendly?'partner':'';node.textContent=text;
     }
     if(phase!=='end'){
-      if(planted)mark(planted,'◆ '+site.id+'　'+Math.round(distance(observer,planted))+' m');
-      else{
-        for(const s of map.sites)if(distance(observer,s)>3)mark(s,s.id+'　'+Math.round(distance(observer,s))+' m');
-        if(loose&&attacking)mark(loose,'◆  装置');
-      }
+      if(loose&&attacking)mark(loose,'◆  装置');
       for(const a of blue.enemies)if(!a.dead&&distance(observer,at(a))>.45)mark(at(a),a===carrier?'◆ '+a.name:'▾ '+a.name,true);
     }
     while(n<pin.length)pin[n++].hidden=true;
   }
+  function observedActor(){
+    const list=blue.enemies.filter(alive);
+    return list.length?list[watch%list.length]:null;
+  }
   function spectate(camera){
-    const list=blue.enemies.filter(alive),a=list.length?list[watch%list.length]:null;
+    const a=observedActor();
     if(!a){
       id('spectator').textContent=phase==='end'?reason:planted?'装置已启动　·　等待拆除或引爆':'等待回合结束';
       return;
@@ -354,10 +355,10 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     const p=at(a),dir=a.group.rotation.y;
     camera.position.set(p.x,p.y+1.96,p.z);
     camera.rotation.set(-.12,dir+pi,0,'YXZ');
-    id('spectator').textContent='正在观战　'+a.name+(list.length>1?'　·　空格切换':'');
+    id('spectator').textContent='正在观战　'+a.name+(blueLive>1?'　·　空格切换':'');
     return a.group;
   }
-  return {begin,deploy,tick,project,spectate,snapshot,setAllies,clear:clearSquads,result,allies,cycle(){watch++},
+  return {begin,deploy,tick,project,spectate,snapshot,setAllies,clear:clearSquads,result,allies,observer:()=>observedActor()?.group,cycle(){watch++},
     get using(){return operator===player},get ended(){return phase==='end'},
     get time(){return clock},get attacking(){return attacking},get score(){return score}};
 }

@@ -1,17 +1,42 @@
-// North-up tactical map. Cache the connected walkable layer on an offscreen canvas.
-const MM_RANGE = 48;
+// Local radar. World geometry is baked north-up. The plan and markers
+// share the same camera rotation, centre and scale in metres.
+export const MM_RANGE=18;
+const TAU=Math.PI*2;
 const MM_FOV_HALF = (50 * Math.PI) / 180;
 const MM_COMBAT_HOLD = 1.5;
 const MM_VIS_HZ = 10;
-const MM_PAD = 7;
+function disk(g,x,y,r,fill,edge,width=1){
+  g.beginPath();g.arc(x,y,r,0,TAU);
+  if(fill){g.fillStyle=fill;g.fill()}
+  if(edge){g.lineWidth=width;g.strokeStyle=edge;g.stroke()}
+}
 
-const MM_COLOR = {
-  player: "#4ade80",
-  playerEdge: "rgba(8, 12, 16, 0.85)",
-  enemy: "#ef4444",
-  enemyCombat: "#fca5a5",
-  enemyEdge: "rgba(8, 12, 16, 0.85)",
-};
+export function radarFrame(x,z,yaw,w,h){
+  const r=Math.min(w,h)*.455,scale=r/MM_RANGE;
+  return {x,z,yaw,r,scale,cx:w/2,cy:h/2,c:Math.cos(yaw)*scale,s:Math.sin(yaw)*scale};
+}
+
+export function radarPoint(f,x,z){
+  const dx=x-f.x,dz=z-f.z;
+  return {sx:f.cx+dx*f.c-dz*f.s,sy:f.cy+dx*f.s+dz*f.c};
+}
+
+// The shallow water is on the upper route. Share the sill of the stairs
+// across the two plans, with hysteresis to avoid flashing on a single step.
+export function lowerLevel(below,x,y,z){
+  if(y < -4.2)return true;
+  if(x < -13.9 && z < -6.9 && z > -19)return false;
+  return y < (below ? -2.58 : -2.96);
+}
+
+function placeName(ruins,below,x,z){
+  if(!ruins)return z>28?'南街':z< -28?'北街':x< -15?'西区':x>15?'东区':'中路';
+  if(below)return z< -9?'地宫回廊':x< -16?'秘库':'地下大殿';
+  if(z>20)return '宫门';
+  if(z< -26)return '后院';
+  if(z< -6)return x< -12?'石窟':x>12?'藏书楼':'主殿';
+  return x< -12?'钟楼':x>12?'东廊':'前庭';
+}
 
 // Clip the sight segment against all three axes, including raised floors.
 function segHitsBox(x0, z0, dx, dz, c, y0, y1) {
@@ -96,12 +121,12 @@ export function mmVisible(e, view) {
 }
 
 export class Minimap {
-  constructor(canvas, opts = {}) {
+  constructor(canvas) {
     this._canvas = canvas || null;
     this._ok = !!(canvas && typeof canvas.getContext === "function");
     this._ctx = this._ok ? canvas.getContext("2d") : null;
     if (!this._ctx) this._ok = false;
-    this._opts = { pad: MM_PAD, ...opts };
+    this._frame = null;
     this._layout = [];
     this._bounds = null;
     this._base = null;      // 离屏底图
@@ -150,8 +175,13 @@ export class Minimap {
 
   // ---- 布局与底图 -------------------------------------------------------------
   setLayout(topdown, bounds, navigation, sites, mapId) {
+    const scale=this._canvas?.parentNode?.querySelector?.('#mmCaption b');
+    if(scale)scale.textContent=MM_RANGE+' m';
     this._roadsData=this._roads(navigation);
     this._sites=sites||[];
+    this._frame=null;
+    this._caption=this._canvas?.parentNode?.querySelector?.('#mmPlace');
+    this._area='';
     this._hasVault=mapId==='ruins';
     this._underground=false;
     this._cell=navigation?.step||.55;
@@ -172,40 +202,17 @@ export class Minimap {
     this._sourceOverview = config ? { ...config } : null;
     this._sourceImage = null;
     this._base = null;
-    if (!config?.url || typeof Image === "undefined") { this._bake(); return; }
+    if (!config?.url || typeof Image === "undefined") return;
     const image = new Image();
     image.decoding = "async";
-    image.onload = () => { this._sourceImage = image; this._base = null; this._bake(); };
-    image.onerror = () => { this._sourceImage = null; this._base = null; this._bake(); };
+    const request=this._sourceOverview;
+    image.onload = () => { if(request!==this._sourceOverview)return; this._sourceImage = image; this._base = null; this._bake(); };
+    image.onerror = () => { if(request!==this._sourceOverview)return; this._sourceImage = null; this._base = null; this._bake(); };
     image.src = config.url;
   }
 
-  // 世界 → CSS 像素。少一维的 `sy` 也要暴露给测试，所以单独给一个。
-  // Uniform metres-to-pixels scale; all deck corners fit inside the circular frame.
-  // Sharing this transform with _box prevents stretched cover or drifting enemy dots.
-  toPx(wx, wz) {
-    const overview = this._sourceOverview;
-    if (overview && this._sourceImage && this._w > 0) {
-      const metres = overview.metresPerSourceUnit || .0254;
-      const sourceX = wx / metres;
-      const sourceY = -wz / metres;
-      const width = overview.width || this._sourceImage.naturalWidth || 1024;
-      const height = overview.height || this._sourceImage.naturalHeight || 1024;
-      const u = ((sourceX - overview.posX) / overview.scale) / width;
-      const v = ((overview.posY - sourceY) / overview.scale) / height;
-      return { sx: u * this._w, sy: v * this._h };
-    }
-    const b = this._bounds;
-    if (!b || this._w <= 0) return { sx: 0, sy: 0 };
-    const radius = Math.min(this._w, this._h) / 2 - this._opts.pad;
-    const scale = radius / Math.max(b.hw,b.hl);
-    return { sx: this._w / 2 + wx * scale, sy: this._h / 2 + wz * scale };
-  }
-
-  _box(e) {
-    const a = this.toPx(e.x - e.hx, e.z - e.hz);
-    const b = this.toPx(e.x + e.hx, e.z + e.hz);
-    return { x: a.sx, y: a.sy, w: Math.max(1, b.sx - a.sx), h: Math.max(1, b.sy - a.sy) };
+  toPx(wx,wz){
+    return this._frame ? radarPoint(this._frame,wx,wz) : {sx:0,sy:0};
   }
 
   // Flood the largest connected component without changing the active AI goal.
@@ -225,67 +232,102 @@ export class Minimap {
     return main.map(i=>nav.points[i]).sort((a,b)=>a.y-b.y);
   }
 
-  _drawPlan(g,below=false){
-    const w=this._w,h=this._h;
-    g.strokeStyle='#b7d6e71b';g.lineWidth=.55;
-    for(let i=1;i<8;i++){
-      g.beginPath();g.moveTo(i*w/8,0);g.lineTo(i*w/8,h);
-      g.moveTo(0,i*h/8);g.lineTo(w,i*h/8);g.stroke();
+  _drawPlan(below){
+    const cv=document.createElement('canvas'),k=this._texels;
+    const {hw,hl}=this._bounds;
+    cv.width=Math.ceil(hw*2*k);cv.height=Math.ceil(hl*2*k);
+    const g=cv.getContext('2d');
+    g.setTransform(k,0,0,k,cv.width/2,cv.height/2);
+    if(this._sourceImage){
+      const o=this._sourceOverview,units=o.metresPerSourceUnit||.0254;
+      g.drawImage(this._sourceImage,o.posX*units,-o.posY*units,
+        (o.width||this._sourceImage.width)*o.scale*units,(o.height||this._sourceImage.height)*o.scale*units);
+      return cv;
     }
-    const pts=this._roadsData;
-    const scale=this.toPx(1,0).sx-this.toPx(0,0).sx;
-    const span=this._cell*scale;
-    // Draw the player radius back onto the path, then trace the edge once.
-    const bands=['#385365','#54707c','#698590','#859ca4'];
-    const road=new Path2D(),paths=bands.map(()=>new Path2D());
-    for(const p of pts){
-      // Share the connecting stairs on both plans.
-      if(this._hasVault&&(below?p.y>-.55:p.y< -4.2))continue;
-      const {sx,sy}=this.toPx(p.x,p.z);
-      const size=span+scale*.58;
-      road.rect(sx-size/2,sy-size/2,size,size);
+    const bands=['#354850','#51636a','#66777a','#87908d'];
+    const paths=bands.map(()=>new Path2D()),size=this._cell+.42;
+    for(const p of this._roadsData){
+      if(this._hasVault && (below?p.y> -2.3:p.y< -4.2))continue;
       const band=below?(p.y< -14?1:p.y< -9?2:3):(p.y<-.5?0:p.y<.3?1:p.y<2?2:3);
-      paths[band].rect(sx-size/2,sy-size/2,size,size);
+      const shape=paths[band];
+      if(!this._hasVault && shape.roundRect)shape.roundRect(p.x-size/2,p.z-size/2,size,size,.37);
+      else shape.rect(p.x-size/2,p.z-size/2,size,size);
     }
-    g.save();g.lineWidth=1.36;g.strokeStyle='#a6c0c9';g.stroke(road);
-    for(let i=0;i<bands.length;i++){g.fillStyle=bands[i];g.fill(paths[i])}
-    g.restore();
-    for(const e of this._layout){
-      if(below||pts.length&&(e.kind!=='crate'||e.hx>1.5&&e.hz>1.5))continue;
-      const r=this._box(e);
-      g.fillStyle=e.kind==='crate'?'#28383f':'#53636d';
-      g.fillRect(r.x,r.y,r.w,r.h);
+    g.lineJoin='round';
+    for(const path of paths){
+      g.strokeStyle='#c0d0cb';g.lineWidth=.39;g.stroke(path);
     }
-    if(this._hasVault){
-      g.fillStyle='#ddf9ff';g.font='bold 10px system-ui';g.textAlign='center';
-      const tags=below?[[-23,-21,'秘库'],[2,24,'地宫']]:[[0,-14,'主殿'],[-18,-10,'石窟'],[20,-13,'藏书楼'],[0,25,'宫门']];
-      for(const [x,z,label] of tags){
-        const p=this.toPx(x,z);
-        g.lineWidth=2.7;g.strokeStyle='#12212b';g.strokeText(label,p.sx,p.sy+3);
-        g.fillText(label,p.sx,p.sy+3);
-      }
+    for(let i=0;i<paths.length;i++){g.fillStyle=bands[i];g.fill(paths[i])}
+    g.save();g.globalCompositeOperation='source-atop';
+    g.beginPath();
+    for(let u=-Math.ceil(Math.max(hw,hl)/5)*5;u<=Math.max(hw,hl);u+=5){
+      g.moveTo(u,-hl);g.lineTo(u,hl);g.moveTo(-hw,u);g.lineTo(hw,u);
     }
-    g.font='bold 9px Arial';g.textAlign='center';g.fillStyle='#bdd9de';g.fillText('N',w*.5,10);
-    const line=Math.min(w,h)*.061;
-    g.strokeStyle='#d3f4ffb3';g.lineWidth=1.25;
-    for(const x of [0,w])for(const y of [0,h]){
-      g.beginPath();g.moveTo(x?x-line:line,y);g.lineTo(x,y);g.lineTo(x,y?y-line:line);g.stroke();
-    }
-    for(const s of this._sites){
-      const {sx,sy}=this.toPx(s.x,s.z);
-      g.fillStyle='#ffbb4e5e';
-      if(s.cells){
-        for(const r of s.cells){
-          const p=this.toPx(r.x0,r.z0);
-          g.fillRect(p.sx,p.sy,(r.x1-r.x0)*scale,(r.z1-r.z0)*scale);
+    g.lineWidth=.12;g.strokeStyle='#d8e9eb30';g.stroke();g.restore();
+    if(!below)for(const b of this._layout){
+      if(this._roadsData.length && (b.y0>1.1||b.kind!=='crate'||b.hx>1.5&&b.hz>1.5))continue;
+      g.fillStyle='#25323a';g.strokeStyle='#b4c3bd';g.lineWidth=.13;
+      if(b.rings){
+        const cover=new Path2D();
+        for(const ring of b.rings){
+          cover.moveTo(...ring[0]);
+          for(let j=1;j<ring.length;j++)cover.lineTo(...ring[j]);
+          cover.closePath();
         }
-      }else{g.beginPath();g.arc(sx,sy,3*scale,0,Math.PI*2);g.fill()}
-      const offset=s.x>0?1:-1;
-      const x=Math.max(8,Math.min(w-8,sx+offset*11));
-      g.font='900 '+Math.max(11,Math.min(16,w*.082))+'px Arial';
-      g.lineWidth=3;g.strokeStyle='#141b20';g.strokeText(s.id,x,sy+3);
-      g.fillStyle='#ffda8a';g.fillText(s.id,x,sy+3);
+        g.fill(cover,'evenodd');g.stroke(cover);
+        continue;
+      }
+      g.fillRect(b.x-b.hx,b.z-b.hz,b.hx*2,b.hz*2);
+      g.strokeRect(b.x-b.hx,b.z-b.hz,b.hx*2,b.hz*2);
     }
+    // Only the actual objective footprints, with no floating A/B text.
+    for(const site of this._sites){
+      const zone=new Path2D();
+      for(const b of site.cells||[])zone.rect(b.x0,b.z0,b.x1-b.x0,b.z1-b.z0);
+      g.fillStyle='#eba43772';g.fill(zone);
+    }
+    return cv;
+  }
+
+  _plan(ctx,f,layer){
+    ctx.save();ctx.translate(f.cx,f.cy);
+    disk(ctx,0,0,f.r,'#0e1922ec');ctx.clip();
+    ctx.save();ctx.rotate(f.yaw);
+    const k=f.scale/this._texels;
+    ctx.drawImage(layer,-layer.width*k/2-f.x*f.scale,-layer.height*k/2-f.z*f.scale,layer.width*k,layer.height*k);
+    ctx.restore();
+    ctx.fillStyle=this._shade;ctx.fillRect(-f.r,-f.r,2*f.r,2*f.r);
+    ctx.setLineDash([2,4]);disk(ctx,0,0,f.r/2,null,'#e6f7f967',.95);ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,f.r*.94,-2.34,-.80);ctx.closePath();
+    ctx.fillStyle=this._cone;ctx.fill();
+    ctx.restore();
+    ctx.save();ctx.translate(f.cx,f.cy);
+    disk(ctx,0,0,f.r+.4,null,'#c9d8d8ac',1.2);
+    disk(ctx,0,0,f.r*.962,null,'#09121890',.9);
+    ctx.save();ctx.rotate(f.yaw);
+    ctx.beginPath();
+    for(let i=1;i<48;i++){
+      const phi=i*TAU/48,x=Math.sin(phi),y=-Math.cos(phi);
+      ctx.moveTo(x*f.r,y*f.r);const d=i%12===0?6:i%3===0?3.4:1.6;
+      ctx.lineTo(x*(f.r-d),y*(f.r-d));
+    }
+    ctx.strokeStyle='#deebedef';ctx.lineWidth=.95;ctx.stroke();ctx.restore();
+    const nr=Math.min(8,f.r*.117),nx=Math.sin(f.yaw)*f.r*.982,ny=-Math.cos(f.yaw)*f.r*.982;
+    disk(ctx,nx,ny,nr,'#0e1a22','#c6d4c8',.88);
+    ctx.font='bold '+(nr*1.42)+'px Arial';ctx.fillStyle='#fff2bc';
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('N',nx,ny+.4);
+    ctx.restore();
+  }
+
+  // Only squad and device positions may produce a bearing.
+  _bearing(ctx,p,color){
+    const f=this._frame,{sx,sy}=this.toPx(p.x,p.z);
+    const dx=sx-f.cx,dy=sy-f.cy,dist=Math.hypot(dx,dy);
+    if(dist<f.r-9)return false;
+    ctx.save();ctx.translate(f.cx,f.cy);ctx.rotate(Math.atan2(dy,dx));ctx.translate(f.r-10,0);
+    ctx.beginPath();ctx.moveTo(3,0);ctx.lineTo(-3,-3.5);ctx.lineTo(-3,3.5);
+    ctx.closePath();ctx.strokeStyle='#0a161c';ctx.lineWidth=2;ctx.stroke();
+    ctx.fillStyle=color;ctx.fill();ctx.restore();return true;
   }
 
   _team(ctx,squad,time){
@@ -294,9 +336,10 @@ export class Minimap {
       ctx.beginPath();ctx.arc(sx,sy,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();
       ctx.strokeStyle=border;ctx.lineWidth=1.2;ctx.stroke();
     };
-    for(const f of squad.friends)dot(f,3.45,'#53e6ff','#003043');
+    for(const f of squad.friends)if(!this._bearing(ctx,f,'#75eeff'))dot(f,3.45,'#75eeff','#003043');
     const obj=squad.objective;
     for(const f of squad.fallen){
+      if(Math.hypot(f.x-this._frame.x,f.z-this._frame.z)>MM_RANGE-1)continue;
       const {sx,sy}=this.toPx(f.x,f.z);
       // Keep the tips visible when the carrier dies on top of the dropped device.
       const r=obj?.kind==='dropped'&&Math.hypot(f.x-obj.x,f.z-obj.z)<5?7:3.8;
@@ -305,10 +348,12 @@ export class Minimap {
       ctx.strokeStyle='#07131b';ctx.lineWidth=4;ctx.stroke();
       ctx.strokeStyle='#a6f2ff';ctx.lineWidth=2;ctx.stroke();
     }
-    if(!obj)return;
+    if(!obj || obj.kind==='carried' && obj.owner==='你')return;
     const {sx,sy}=this.toPx(obj.x,obj.z);
     const carried=obj.kind==='carried',armed=obj.kind==='planted';
     const tint=armed?'#ff654b':'#ffd05a';
+    if(armed && Math.hypot(obj.x-this._frame.x,obj.z-this._frame.z)>MM_RANGE)return;
+    if(!armed && this._bearing(ctx,obj,tint))return;
     ctx.save();ctx.translate(sx,sy);
     if(!carried){
       const t=(time*(armed?1.45:.78))%1;
@@ -326,22 +371,16 @@ export class Minimap {
   _bake() {
     this._base = null;
     if (!this._ok || !this._bounds || this._w <= 0 || this._h <= 0) return;
-    const cv = document.createElement("canvas");
-    cv.width = Math.round(this._w * this._dpr);
-    cv.height = Math.round(this._h * this._dpr);
-    const g = cv.getContext("2d");
-    if (!g) return;
-    g.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
-    if(this._sourceImage)g.drawImage(this._sourceImage,0,0,this._w,this._h);
-    else this._drawPlan(g);
-    this._vault=null;
-    if(this._hasVault){
-      const layer=document.createElement('canvas');layer.width=cv.width;layer.height=cv.height;
-      const ctx=layer.getContext('2d');
-      ctx.setTransform(this._dpr,0,0,this._dpr,0,0);
-      this._drawPlan(ctx,true);this._vault=layer;
-    }
-    this._base = cv;
+    const radius=Math.min(this._w,this._h)*.455;
+    this._texels=Math.min(1536/(2*Math.max(this._bounds.hw,this._bounds.hl)),
+      Math.max(7,Math.ceil(radius*this._dpr*1.32/MM_RANGE)));
+    this._base=this._drawPlan(false);
+    this._vault=this._hasVault?this._drawPlan(true):null;
+    this._shade=this._ctx.createRadialGradient(0,0,radius*.46,0,0,radius);
+    this._shade.addColorStop(0,'#08131b00');this._shade.addColorStop(1,'#04121ca6');
+    this._cone=this._ctx.createRadialGradient(0,0,0,0,0,radius);
+    this._cone.addColorStop(0,'#bdffed80');this._cone.addColorStop(.66,'#9bfbe52c');
+    this._cone.addColorStop(1,'#9bfbe500');
     this._stat.baked++;
   }
 
@@ -355,10 +394,16 @@ export class Minimap {
     this._stat.frames++;
     ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
     ctx.clearRect(0, 0, this._w, this._h);
-    const below=!!this._vault&&v.py<(this._underground?-1.95:-2.6);
+    const f=this._frame=radarFrame(v.px||0,v.pz||0,v.yaw||0,this._w,this._h);
+    const below=!!this._vault&&lowerLevel(this._underground,f.x,v.py??0,f.z);
     if(below!==this._underground)this._visT=0;
     this._underground=below;
-    ctx.drawImage(below?this._vault:this._base, 0, 0, this._w, this._h);
+    const area=placeName(this._hasVault,below,f.x,f.z);
+    if(this._area!==area){
+      this._area=area;
+      if(this._caption)this._caption.textContent=area;
+    }
+    this._plan(ctx,f,below?this._vault:this._base);
 
     const list = Array.isArray(v.enemies) ? v.enemies : [];
 
@@ -372,23 +417,25 @@ export class Minimap {
       this._vis = vis;
     }
 
+    ctx.save();
+    ctx.beginPath();ctx.arc(f.cx,f.cy,f.r,0,TAU);ctx.clip();
     let shown = 0;
     this._enemies = [];
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      const otherFloor=this._hasVault&&(below?e.y>-.55:e.y< -4.2);
-      const why = otherFloor?null:this._vis[i] || null;
+      const otherFloor=this._hasVault && (below?e.y> -2.3:e.y< -4.2);
+      const outside=(e.x-f.x)**2+(e.z-f.z)**2>MM_RANGE**2;
+      const why = otherFloor||outside?null:this._vis[i] || null;
       if (!why) { this._enemies.push({ x: e.x, z: e.z, visible: false, reason: null }); continue; }
       shown++;
       const q = this.toPx(e.x, e.z);
-      const rad = why === "combat" ? 3.6 : 3.2;
-      ctx.beginPath();
-      ctx.arc(q.sx, q.sy, rad, 0, Math.PI * 2);
-      ctx.fillStyle = why === "combat" ? MM_COLOR.enemyCombat : MM_COLOR.enemy;
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = MM_COLOR.enemyEdge;
-      ctx.stroke();
+      const combat=why==='combat';
+      if(combat){
+        const pulse=Math.min(1,Math.max(0,(v.time-e.combatAt)/.74));
+        ctx.globalAlpha=1-pulse;
+        disk(ctx,q.sx,q.sy,5+pulse*6,null,'#ffac81',1.5);ctx.globalAlpha=1;
+      }
+      disk(ctx,q.sx,q.sy,combat?4:3.55,combat?'#ff7848':'#ff534a','#3b100b',1.25);
       this._enemies.push({ x: e.x, z: e.z, visible: true, reason: why });
     }
     this._stat.drawn = shown;
@@ -396,47 +443,31 @@ export class Minimap {
 
     const squad=this._squad=v.squad;
     if(squad)this._team(ctx,squad,v.time||0);
+    ctx.restore();
     const obj=squad?.objective;
     if(this._label){
-      const label=!obj?'':obj.kind==='dropped'?'◆　装置掉落':obj.kind==='planted'?obj.site+' 区　已安装':'◇　'+obj.owner+'携带装置';
+      const label=!obj||obj.kind==='carried'&&obj.owner==='你'?'':obj.kind==='dropped'?'◆　装置掉落':obj.kind==='planted'?obj.site+' 区　已安装':'◇　'+obj.owner+'携带装置';
       if(this._label.textContent!==label){
         this._label.textContent=label;
         this._label.dataset.kind=obj?.kind||'';
       }
       if(this._label.hidden!==!label)this._label.hidden=!label;
     }
-    if(v.dead){this._player=null;return}
-    // 玩家箭头（最后画，永远在最上层）
-    const pp = this.toPx(v.px || 0, v.pz || 0);
-    // 画布 +y 朝下（= 世界 +z），所以「世界 yaw 顺时针转」在画布上是**负角**：
-    // yaw=0（面朝 -z = 屏幕上方）→ 0；yaw=π/2（面朝 -x = 屏幕左方）→ -π/2。
-    const angle = -(v.yaw || 0);
-    this._player = { x: v.px || 0, z: v.pz || 0, yaw: v.yaw || 0, angle };
-    ctx.save();
-    ctx.translate(pp.sx, pp.sy);
-    ctx.rotate(angle);
-    const cone=ctx.createRadialGradient(0,0,1,0,0,25);
-    cone.addColorStop(0,'#daffbdb3');cone.addColorStop(1,'#d6ffb500');
-    ctx.fillStyle=cone;ctx.beginPath();ctx.moveTo(0,0);
-    ctx.arc(0,0,25,-Math.PI*.74,-Math.PI*.26);ctx.closePath();ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(0, -6.2);      // 箭尖
-    ctx.lineTo(4.2, 4.6);
-    ctx.lineTo(0, 2.4);       // 尾凹口
-    ctx.lineTo(-4.2, 4.6);
-    ctx.closePath();
-    ctx.fillStyle = MM_COLOR.player;
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = MM_COLOR.playerEdge;
-    ctx.stroke();
-    ctx.restore();
+    if(v.dead&&!v.observing){this._player=null;return}
+    this._player={x:f.x,z:f.z,yaw:f.yaw,angle:0,sx:f.cx,sy:f.cy};
+    ctx.save();ctx.translate(f.cx,f.cy);
+    const k=Math.min(1.15,Math.max(.78,f.r/81));ctx.scale(k,k);
+    ctx.beginPath();ctx.moveTo(0,-9.5);ctx.lineTo(6.3,6.7);ctx.lineTo(0,3.9);
+    ctx.lineTo(-6.3,6.7);ctx.closePath();
+    ctx.lineWidth=2.65;ctx.lineJoin='round';ctx.strokeStyle='#03191e';ctx.stroke();
+    ctx.fillStyle=v.observing?'#75eeff':'#73ffdf';ctx.fill();ctx.lineWidth=.9;ctx.strokeStyle='#e4fff9';ctx.stroke();ctx.restore();
   }
 
   // 取合成后的像素（测试用：证明底图真的画了东西，而不是「元素在、CSS 盒在、零像素」）。
   // **必须有这一条** —— 与 icons.js 那个骷髅徽记是同一族陷阱：DOM 存在性断言全是假绿。
   sample(wx, wz) {
     if (!this._ok || !this._base) return null;
+    if(!this._frame || Math.hypot(wx-this._frame.x,wz-this._frame.z)>MM_RANGE)return null;
     const q = this.toPx(wx, wz);
     const x = Math.round(q.sx * this._dpr), y = Math.round(q.sy * this._dpr);
     if (x < 0 || y < 0 || x >= this._canvas.width || y >= this._canvas.height) return null;
@@ -446,6 +477,7 @@ export class Minimap {
 
   state() {
     return {
+      range:MM_RANGE,headingUp:true,area:this._area,
       ok: this._ok, underground:!!this._underground,
       squad:this._squad||null,sites:this._sites?.length||0,
       w: this._w, h: this._h, dpr: this._dpr,

@@ -1,3 +1,4 @@
+import {FieldAmbience} from './field_ambience.js';
 import {fieldAcoustics, roomResponse} from './field_acoustics.js';
 import {isZeus} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
@@ -12,6 +13,13 @@ const GUN = {
 for (const id of ['cfv_m4a1','cfv_deagle']) {
   const spec = cfSpec(id);
   GUN[id] = { sample:cfSample(spec,spec.fireSound), vol:1, window:0 };
+}
+
+function reloadSamples(id){
+  const spec=cfSpec(id);
+  if(spec)return spec.reloadEvents.map(e=>cfSample(spec,e.audio));
+  return id==='barrett' ? ['barrett_clipout','barrett_clipin','barrett_bolt']
+    : ['cf_ak_out','cf_ak_in','cf_ak_bolt'];
 }
 
 // Player and NPC shots share one profile, including their playback speed.
@@ -76,6 +84,9 @@ export class SFX {
     };
     addEventListener("pointerdown", unlock);
     addEventListener("keydown", unlock);
+    globalThis.document?.addEventListener('visibilitychange',()=>{
+      if(document.hidden)this.setAmbience(false);
+    });
   }
 
   ensure() {
@@ -157,7 +168,8 @@ export class SFX {
   }
 
   async _loadOne(dec, id, file) {
-    const version = file.startsWith('impacts/wake_') ? '?v=rush-2' :
+    const version = file.startsWith('impacts/brass_') ? '?v=contact-2' :
+      file.startsWith('impacts/wake_') ? '?v=rush-2' :
       file.endsWith('.wav') ? '?v=field-mix-1' : '';
     const url = './audio/original/' + file + version;
     try {
@@ -307,6 +319,22 @@ export class SFX {
       this.send(pan,wet,output);
     } else {
       this.send(gain, wet, output);
+    }
+
+    if(o.reflections?.length && c.createStereoPanner){
+      // Feed the original pressure transient into short, one-way taps.
+      // The room's existing diffuse return stays on a separate send.
+      for(const h of o.reflections){
+        const echo=c.createDelay(.12),filter=c.createBiquadFilter();
+        const pan=c.createStereoPanner(),level=c.createGain();
+        echo.delayTime.value=h.delay;
+        filter.type='lowpass';filter.Q.value=.52;filter.frequency.value=7200/(1+.076*h.metres);
+        pan.pan.value=.82*(h.x*Math.cos(this._yaw)-h.z*Math.sin(this._yaw));
+        level.gain.value=.265/(1+.14*h.metres);
+        level.gain.setTargetAtTime(0,t+.064,.075);
+        gain.connect(echo).connect(filter).connect(pan).connect(level).connect(output);
+        cleanupNodes.push(echo,filter,pan,level);
+      }
     }
 
     // start(when, offset, duration)：duration 的单位是**缓冲秒**，所以输出 win 秒要乘 rate。
@@ -484,19 +512,34 @@ export class SFX {
   }
 
   setField(map,solids) {
+    this.setAmbience(false);
+    this._ambience=null;
+    this._mapSource=map.source;
+    this._reflectProbe=null;
     this._field=fieldAcoustics(map,solids);
     this._room=0;
     this._probeAt=this._lastBrass=this._lastRicochet=-Infinity;
     this._stepRight=false;
   }
 
+  setAmbience(active){
+    const on=!!(active && this.ready() && !this.muted && this._mapSource);
+    if(on===this._ambienceOn)return;
+    this._ambienceOn=on;
+    if(!on){this._ambience?.close();return}
+    this._ambience??=new FieldAmbience(this._mapSource,this.ctx,this.master);
+    if(this._lpos)this._ambience.update(this._lpos,this._room);
+  }
+
   // 每帧同步一次听者位姿（位置 + 朝向），PannerNode 便自动给出左右与远近
   updateListener(pos, yaw) {
     if (!this.ctx) return;
+    this._yaw=yaw;
     this._lpos = { x: pos.x, y: pos.y, z: pos.z };
     if(this._field && this.ctx.currentTime>=this._probeAt){
       this._probeAt=this.ctx.currentTime+.12;
       this._room=this._field.room(pos);
+      if(this._ambienceOn)this._ambience.update(pos,this._room);
       this.wet.gain.setTargetAtTime(.115+.31*this._room,this.ctx.currentTime,.075);
     }
     const L = this.ctx.listener;
@@ -540,6 +583,7 @@ export class SFX {
 
   setMuted(muted) {
     this.muted = !!muted;
+    if(this.muted)this.setAmbience(false);
     if (!this.ctx) {
       if (!this.muted) this.ensure();
       return this.muted;
@@ -556,9 +600,17 @@ export class SFX {
 
   // 枪声。`id` 是**武器 id**（ak/m4/awm/barrett/pistol）—— 只有它能区分 AK 与 M4，两者的
   // `def.type` 都是 "rifle"。省略时按 type 兜底。
-  shoot(kind, id, skin, rank=1, surface='stone') {
+  shoot(kind, id, skin, rank=1, surface='stone', feet) {
     if (!this.ready()) return;
     const profile = weaponShotProfile(kind,id,skin);
+    const ear=this._lpos;
+    if(feet && ear && this._field && Number.isFinite(this._yaw) && !this.muted && this._voices<28){
+      const probe=this._reflectProbe,t=this.ctx.currentTime;
+      if(!probe||t-probe.time>.24||Math.hypot(ear.x-probe.x,ear.y-probe.y,ear.z-probe.z)>.6){
+        this._reflectProbe={...ear,time:t,hits:this._field.reflections(ear)};
+      }
+      profile.options.reflections=this._reflectProbe.hits;
+    }
     this._playMapped("shoot", profile.options,
       profile.syntheticFallback ? () => this._shootSynth(kind) : undefined);
     if(isZeus(id,skin,rank)&&!this.muted){
@@ -572,10 +624,19 @@ export class SFX {
     const now=this.ctx.currentTime;
     if(surface==='water'||now-(this._lastBrass??-Infinity)<.125 || this._voices>=this.maxVoices-14)return;
     this._lastBrass=now;
+    // The case stays where it landed as the player turns away. Shorten
+    // the outward throw beside a wall. Crouching reduces the flight time.
+    const offset=.76+Math.random()*.54,yaw=this._yaw||0;
+    const at=feet&&ear?{x:feet.x+Math.cos(yaw)*offset,y:feet.y+.045,z:feet.z-Math.sin(yaw)*offset}
+      :{pan:.49};
+    if(at.x!=null && this._field?.blocked(ear,at.x,at.y,at.z,this._dist3(at.x,at.y,at.z))){
+      at.x=feet.x+.22*Math.cos(yaw);at.z=feet.z-.22*Math.sin(yaw);
+    }
+    const height=feet&&ear?Math.min(2,Math.max(.45,ear.y-feet.y-.31)):1.25;
     this._playMapped('brass', {
-      id:'brass', schedule:'brass', delay:.365+Math.random()*.12, pan:.42+Math.random()*.22,
-      vol:(profile.key==='barrett'?.22:.16)*(surface==='grit'?.3:surface==='wood'?.64:1),
-      lowpass:surface==='grit'?2400:surface==='wood'?6500:0,wet:.25, rateJitter:.047, quiet:true,
+      ...at,id:'brass',schedule:'brass',delay:Math.sqrt(2*height/9.81)+Math.random()*.046,
+      foot:true,vol:(profile.key==='barrett'?.245:.193)*(surface==='grit'?.22:surface==='wood'?.57:1),
+      lowpass:surface==='grit'?1950:surface==='wood'?5800:0,wet:.25,rateJitter:.026,quiet:true,
     });
   }
 
@@ -595,15 +656,46 @@ export class SFX {
     const spec = cfSpec(id);
     const duration = dur ?? spec?.reloadDuration ?? (id==='barrett' ? 3.85 : 2.43);
     const delays = reloadCueTimes(id,duration);
-    const ids = spec ? spec.reloadEvents.map(e=>cfSample(spec,e.audio))
-      : id==='barrett' ? ['barrett_clipout','barrett_clipin','barrett_bolt']
-      : ['cf_ak_out','cf_ak_in','cf_ak_bolt'];
+    const ids = reloadSamples(id);
     const emittedAt = this.ctx.currentTime;
     const hits = ids.map((sample,i) => this._sample(sample,{
       emittedAt, delay:delays[i], vol:[.72,.88,.82,.78][i], wet:id==='ak' ? .12 : 0,
       rate:1, rateJitter:0, volJitter:0, schedule:'reload',
     }));
     this._note('reload',{id,kind:id,events:delays},hits.every(Boolean)?'sample':'missing',delays.at(-1));
+  }
+
+  grip(pickup){
+    if(!this.ready()||this._voices>=this.maxVoices-10)return;
+    this._playMapped('grip',{id:'sling',schedule:'sling',quiet:true,vol:pickup?.38:.31,
+      pan:pickup?-.18:.14,rate:pickup?1.09:.93,rateJitter:.025,wet:.08});
+  }
+
+  weaponLand(id,x,y,z,surface,remote=false){
+    if(!this.ready())return;
+    const dist=this._dist3(x,y,z);
+    if(dist>21 || remote&&this._voices>=this.maxVoices-12)return;
+    const blocked=this._field?.blocked(this._lpos,x,y+.1,z,dist);
+    const key=surface==='water'?'step_water':id==='cfv_deagle'?'pistol_land':'rifle_land';
+    const soft=surface==='grit',wood=surface==='wood';
+    this._playMapped('weaponLand',{id:key,x,y:y+.1,z,quiet:true,foot:true,
+      delay:dist/343,schedule:'contact',hrtf:dist<10&&this._voices<24,
+      vol:(remote?.45:.72)*(soft?.51:wood?.81:1)*(blocked?.28:1),wet:.53,
+      lowpass:blocked?1050:soft?2100:wood?6400:this._absorb(dist),
+      rate:id==='barrett'?.91:wood?.96:1,rateJitter:.019,volJitter:.054});
+  }
+
+  enemyReload(id,contact,x,y,z){
+    if(!this.ready()||this.muted||!FIELD_TIMING[id]||this._voices>=this.maxVoices-10)return;
+    const dist=this._dist3(x,y,z);
+    if(dist>16)return;
+    const blocked=this._field?.blocked(this._lpos,x,y,z,dist);
+    const cloth=contact==='stow',seat=contact==='seat';
+    const sample=cloth?'sling':reloadSamples(id)[seat?1:0];
+    this._playMapped('enemyReload',{id:sample,x,y,z,foot:true,wet:.31,quiet:true,
+      delay:dist/343,schedule:'contact',hrtf:dist<10&&this._voices<24,
+      vol:(cloth?.21:seat?.5:.42)*(blocked?.23:1)*Math.min(1,(16-dist)/4),
+      lowpass:blocked?1040:this._absorb(dist),rateJitter:cloth?.024:0,volJitter:.046});
   }
 
   empty() {
@@ -1667,6 +1759,7 @@ export class SFX {
     return {
       ready: !!this.ready(),
       muted: !!this.muted,
+      ambience:this._ambience?.state()??null,
       ctxState: this.ctx ? this.ctx.state : null,
       sampleRate: this.ctx ? this.ctx.sampleRate : (this._decoder ? this._decoder.sampleRate : 0),
       decodeSupported: !!(this.ctx || this._decoder),

@@ -1169,69 +1169,49 @@
     ]
   },
   "impacts/brass_1.wav": {
-    "bytes": 36140,
+    "bytes": 114284,
     "channels": 1,
-    "dry": {
-      "impacts/brass_1.wav": "3ae4a8f77f83435611c3c3e4f4b97183877d7e1bf6f973bfed506c7f7fdd11b0"
-    },
-    "duration": 0.376,
-    "recipe": "field_mix",
-    "sha256": "b0abc953e9dfe84180385adcee0c936e30f61cf16e89d7d568331cbf9cfed6f7",
-    "takes": [
-      "casing_1"
-    ]
+    "duration": 1.19,
+    "recipe": "environment",
+    "sha256": "fdbc8d76edb287d074c266efb794194a0844f508e79efc2122adb250ecb0a798",
+    "source": "490309",
+    "start_ms": 0
   },
   "impacts/brass_2.wav": {
-    "bytes": 36140,
+    "bytes": 114284,
     "channels": 1,
-    "dry": {
-      "impacts/brass_2.wav": "e9b9678d32f2bda2a8f02940179cd80e8fda80f8d4a65e42936627047a699d64"
-    },
-    "duration": 0.376,
-    "recipe": "field_mix",
-    "sha256": "bafa6031b8f12ba7776d9f362c341a39f7e73f8fceff055d458ee57d084302c4",
-    "takes": [
-      "casing_1"
-    ]
+    "duration": 1.19,
+    "recipe": "environment",
+    "sha256": "8feba5b46be390231dcc66ca2925af3def19338f1b600ae389066c131324683d",
+    "source": "490309",
+    "start_ms": 1789
   },
   "impacts/brass_3.wav": {
-    "bytes": 36140,
+    "bytes": 114284,
     "channels": 1,
-    "dry": {
-      "impacts/brass_3.wav": "14c3805b2ade48dbd2966e645f170d12d2ec76bca4de8c53f64503e0fe143f3e"
-    },
-    "duration": 0.376,
-    "recipe": "field_mix",
-    "sha256": "0fc786bd8c87173901106ea51382beed21f0b0b5e6b2c413eac6f269f2cb33fa",
-    "takes": [
-      "casing_1"
-    ]
+    "duration": 1.19,
+    "recipe": "environment",
+    "sha256": "ca30d1c69207ce3a72d17ebb5626bb511542e74f61d7e6cffa0d12f66f56f17f",
+    "source": "490309",
+    "start_ms": 3258
   },
   "impacts/brass_4.wav": {
-    "bytes": 36140,
+    "bytes": 114284,
     "channels": 1,
-    "dry": {
-      "impacts/brass_4.wav": "fe1fd118a3d4b79b3146066bcedc4e2ac821d5511447bd321f8c332bc9bfae3e"
-    },
-    "duration": 0.376,
-    "recipe": "field_mix",
-    "sha256": "79f4c3639864ebb3d00c67f05b7d7e529635f14353243b9d883d79ebf873313e",
-    "takes": [
-      "casing_1"
-    ]
+    "duration": 1.19,
+    "recipe": "environment",
+    "sha256": "88b60e72c36bc81138e100a75a17346e254a6edec9b538baf76ab69d3fcfe4f6",
+    "source": "490309",
+    "start_ms": 4429
   },
   "impacts/brass_5.wav": {
-    "bytes": 36140,
+    "bytes": 114284,
     "channels": 1,
-    "dry": {
-      "impacts/brass_5.wav": "58ada5eaf986c279a93a1da823e07d03dee9aea50ac2214a845e3dc144e76491"
-    },
-    "duration": 0.376,
-    "recipe": "field_mix",
-    "sha256": "7b59ba4d8d3833a7fe01fe1292cfaa36ac808bf77c3dc842be173121ea76fc4d",
-    "takes": [
-      "casing_1"
-    ]
+    "duration": 1.19,
+    "recipe": "environment",
+    "sha256": "27e517d7ae293f574cf33ce6f7d1d4d693794c53eedf3e6827495e89132afae6",
+    "source": "490309",
+    "start_ms": 5955
   },
   "impacts/flesh_1.wav": {
     "bytes": 23372,
@@ -1317,6 +1297,33 @@
       "qubodupImpactMetal"
     ]
   },
+  "impacts/pistol_land_1.wav": {
+    "bytes": 65132,
+    "channels": 1,
+    "duration": 0.678,
+    "recipe": "environment",
+    "sha256": "f97e99c32ce0ce972276bfbf64424a20d31395010f7ecfce024178de4c26056e",
+    "source": "677157",
+    "start_ms": 83
+  },
+  "impacts/pistol_land_2.wav": {
+    "bytes": 65132,
+    "channels": 1,
+    "duration": 0.678,
+    "recipe": "environment",
+    "sha256": "f6d7294e8a17f5837ccf7ac59c5651631ff809fe29b7d90153cea9a637939a96",
+    "source": "677157",
+    "start_ms": 3134
+  },
+  "impacts/pistol_land_3.wav": {
+    "bytes": 65132,
+    "channels": 1,
+    "duration": 0.678,
+    "recipe": "environment",
+    "sha256": "091227a4d7b1ac9189fec6b9b1a84bb1aa33e0b8ff34773377c83ffda26b6c97",
+    "source": "677157",
+    "start_ms": 6165
+  },
   "impacts/ricochet_1.wav": {
     "bytes": 34988,
     "channels": 1,
@@ -1346,6 +1353,42 @@
     ],
     "recipe": "impact",
     "sha256": "e30cc2d7d10d3b18567ccb45a351d5103fc9f9b2134956b4058e030af516e435"
+  },
+  "impacts/rifle_land_1.wav": {
+    "bytes": 71564,
+    "channels": 1,
+    "duration": 0.745,
+    "recipe": "environment",
+    "sha256": "545a35cac2691d9948977e53fc7e78f0c8fbe621e669f1eab5838816dd864fee",
+    "source": "755987",
+    "start_ms": 399
+  },
+  "impacts/rifle_land_2.wav": {
+    "bytes": 71564,
+    "channels": 1,
+    "duration": 0.745,
+    "recipe": "environment",
+    "sha256": "0e1715403f782f22cb02576fe74ed8e2ac83df7dfdd18e863031cfaf7c24eeb7",
+    "source": "755987",
+    "start_ms": 2295
+  },
+  "impacts/rifle_land_3.wav": {
+    "bytes": 71564,
+    "channels": 1,
+    "duration": 0.745,
+    "recipe": "environment",
+    "sha256": "3d1b8ff688cd84466add14aa12082a6e90cad3f5d0c3877e07af2cd7c83ad01f",
+    "source": "755987",
+    "start_ms": 4456
+  },
+  "impacts/rifle_land_4.wav": {
+    "bytes": 71564,
+    "channels": 1,
+    "duration": 0.745,
+    "recipe": "environment",
+    "sha256": "e914a61dd3d72e91a22dea5dd7b7956bf17479dce040f8f8a7eb68889e7e7200",
+    "source": "755987",
+    "start_ms": 6840
   },
   "impacts/slice_1.wav": {
     "bytes": 21836,
@@ -2016,6 +2059,50 @@
     ],
     "recipe": "spoken",
     "sha256": "9f8a168048f1be315f8a68f8618b4e2c211939032d6a87a96fe79f96004841d8"
+  },
+  "space/canopy.mp3": {
+    "bytes": 386108,
+    "channels": 2,
+    "duration": 27.5,
+    "loop_end": 27.25,
+    "loop_start": 0.25,
+    "recipe": "environment",
+    "sha256": "c3373912eae481bfbc41b3b10c38e991b17147258a50d0981144ed35989fb7c2",
+    "source": "523389",
+    "start_ms": 11000
+  },
+  "space/district.mp3": {
+    "bytes": 358220,
+    "channels": 2,
+    "duration": 25.5,
+    "loop_end": 25.25,
+    "loop_start": 0.25,
+    "recipe": "environment",
+    "sha256": "c6e876f80ba3eb8e156b67c3e7987dd668dc2f46421ebd4bfb19fa3bf9e4008f",
+    "source": "460114",
+    "start_ms": 10000
+  },
+  "space/grotto.mp3": {
+    "bytes": 274220,
+    "channels": 2,
+    "duration": 19.5,
+    "loop_end": 19.25,
+    "loop_start": 0.25,
+    "recipe": "environment",
+    "sha256": "510a0f1b4d60b3cfd775eb3ed9a3580abedde6cf96449dc42b753075ae85d18f",
+    "source": "343741",
+    "start_ms": 2000
+  },
+  "space/vault.mp3": {
+    "bytes": 414332,
+    "channels": 2,
+    "duration": 29.5,
+    "loop_end": 29.25,
+    "loop_start": 0.25,
+    "recipe": "environment",
+    "sha256": "119a4dc282cf86aedc2761122fd6d73639856b6df55c7b4e45de7f480139166e",
+    "source": "609161",
+    "start_ms": 8000
   },
   "steps/grit_1.wav": {
     "bytes": 32204,

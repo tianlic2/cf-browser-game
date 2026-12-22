@@ -6,6 +6,7 @@ import {archStones} from './quarter_masonry.js';
 import {cargoJoinery,closeCrateEdges} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {dawn} from './ruins_dawn.js?v=palace-3';
+import {indexStaticBrushes} from './brush_collision.js?v=ruins-1';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
 
 import {grainMap} from './ruins_finish.js?v=quarter-1';
@@ -399,6 +400,9 @@ export async function buildQuarter(scene,report=()=>{}){
     for(let i=0;i<p.length;i+=4)planes.push(p.slice(i,i+4));
     return {x:(x0+x1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1-z0)/2,y0,h,planes,localStep:true};
   });
+  // The player has a separately filtered array. Both bot squads share
+  // this exact static prefix; later dynamic cover stays outside the grid.
+  indexStaticBrushes(colliders,bounds);
   sky.colorSpace=T.SRGBColorSpace;
   const footings=[];
   const materialType=key=>{

@@ -15,6 +15,29 @@ export function setEnemyMuzzleTexture(texture){ flashMap=texture; }
 export const RIFLE_LEN=.92;
 export async function preparePatrol(){ patrolUniform();return true; }
 
+function patrolMaterial(i,tint,maps,band){
+  const mat=new T.MeshStandardMaterial({
+    color:i?0xffffff:tint,vertexColors:true,...maps,
+    roughness:1,metalness:1,envMapIntensity:i?.79:.44,
+    normalScale:new T.Vector2().setScalar(i?.17:.63),
+  });
+  dressPatrol(mat,band);
+  return mat;
+}
+
+// A detached helmet uses the same finish but a rigid, two-sided shader.
+// Hold one material reference so removing the last prop cannot evict its
+// linked program between headshots. Live drops still own their tint and hit flash.
+let rigidHelmet;
+export function helmetForWarmup(){
+  const {parts,maps}=patrolUniform();
+  if(!rigidHelmet){
+    rigidHelmet=patrolMaterial(2,0xffffff,maps,{value:new T.Color()});
+    rigidHelmet.side=T.DoubleSide;
+  }
+  return new T.Mesh(parts[2],rigidHelmet);
+}
+
 function joint(parent,name,x=0,y=0,z=0){
   const bone=new T.Bone();
   bone.name='Bip01_'+name;bone.position.set(x,y,z);
@@ -132,12 +155,7 @@ export class SoldierRig{
     this.band={value:new T.Color()};
     const tint=[0xfffdfa,0xc3d8f2,0xffe1bd,0xc4d6b4][Math.floor(4*this.seed)];
     for(const [i,g] of parts.entries()){
-      const mat=new T.MeshStandardMaterial({
-        color:i?0xffffff:tint,vertexColors:true,...maps,
-        roughness:1,metalness:1,envMapIntensity:i?.79:.44,
-        normalScale:new T.Vector2().setScalar(i?.17:.63),
-      });
-      dressPatrol(mat,this.band);
+      const mat=patrolMaterial(i,tint,maps,this.band);
       const mesh=new T.SkinnedMesh(g,mat);
       mesh.receiveShadow=true;
       mesh.name=mat.name=['sentinel-patrol-coat','sentinel-respirator','sentinel-helmet'][i];

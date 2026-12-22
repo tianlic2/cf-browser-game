@@ -769,7 +769,7 @@ export function createSleeve(left) {
   const mesh=new THREE.Mesh(geo,sleeveMaterial()); mesh.frustumCulled=false;
   mesh.name=left?'Field left field sleeve':'Field right field sleeve';
   const shoulder=v(side*.211,-.225,.153),w=v(0,0,0),elbow=v(0,0,0),axis=v(0,0,0);
-  const cross=v(0,0,0),dir=v(0,0,0),basis=v(0,0,0),centre=v(0,0,0),p=v(0,0,0),n=v(0,0,0);
+  const cross=v(0,0,0),dir=v(0,0,0),basis=v(0,0,0),centre=v(0,0,0),p=v(0,0,0);
   const dorsal=v(),fore=v(),local=v(1,0,0),forward=v(0,0,1),orient=new THREE.Quaternion();
   let lastTwist=0,positioned=false;
   return {mesh,update(wrist,pose){
@@ -786,6 +786,8 @@ export function createSleeve(left) {
     const bend=Math.sqrt(Math.max(.002,.27*.27-u*u));
     basis.set(side*.72,-1,.03).addScaledVector(axis,-basis.dot(axis)).normalize();
     elbow.copy(w).addScaledVector(axis,u).addScaledVector(basis,bend);
+    const stride=numSides+1,span=3*stride;
+    const compression=THREE.MathUtils.clamp((.49-reach)*4,-.65,1);
     for(let j=0;j<stations.length;j++){
       const t=stations[j][0];
       // Quadratic control pushes the material toward the estimated elbow
@@ -803,21 +805,29 @@ export function createSleeve(left) {
       const co=Math.cos(roll),si=Math.sin(roll);
       fore.copy(cross).multiplyScalar(co).addScaledVector(basis,si);
       basis.multiplyScalar(co).addScaledVector(cross,-si);
-      const compression=THREE.MathUtils.clamp((.49-reach)*4,-.65,1);
-      for(let k=0;k<=numSides;k++){
-        const i=j*(numSides+1)+k,h=i*3,f=1+compression*flex[i];
-        p.copy(centre).addScaledVector(fore,section[h]*f).addScaledVector(basis,section[h+1]*f)
-          .addScaledVector(dir,section[h+2]);
-        p.toArray(xyz,h);
+      // Stream the cross sections into their existing dynamic buffers.
+      // Compute the original finite differences directly, including the
+      // duplicate UV seam, without round-tripping each vertex via Vector3.
+      const end=(j+1)*stride;
+      for(let i=j*stride,h=i*3;i<end;i++,h+=3){
+        const f=1+compression*flex[i],x=section[h]*f,y=section[h+1]*f,z=section[h+2];
+        xyz[h]=centre.x+fore.x*x+basis.x*y+dir.x*z;
+        xyz[h+1]=centre.y+fore.y*x+basis.y*y+dir.y*z;
+        xyz[h+2]=centre.z+fore.z*x+basis.z*y+dir.z*z;
       }
     }
-    const stride=numSides+1;
-    for(let j=0;j<stations.length;j++)for(let k=0;k<=numSides;k++){
-      const i=j*stride+k,prevJ=Math.max(0,j-1),nextJ=Math.min(stations.length-1,j+1);
-      cross.fromArray(xyz,3*(j*stride+(k+1)%numSides))
-        .sub(p.fromArray(xyz,3*(j*stride+(k+numSides-1)%numSides)));
-      basis.fromArray(xyz,3*(nextJ*stride+k)).sub(p.fromArray(xyz,3*(prevJ*stride+k)));
-      n.crossVectors(cross,basis).normalize().toArray(normals,3*i);
+    for(let row=0;row<xyz.length;row+=span){
+      const prev=row>0?span:0,next=row+span<xyz.length?span:0;
+      for(let h=row;h<row+span;h+=3){
+        const a=h>=row+span-6?h+3-numSides*3:h+3;
+        const b=h===row?row+span-6:h-3;
+        const c=h+next,d=h-prev;
+        const ux=xyz[a]-xyz[b],uy=xyz[a+1]-xyz[b+1],uz=xyz[a+2]-xyz[b+2];
+        const vx=xyz[c]-xyz[d],vy=xyz[c+1]-xyz[d+1],vz=xyz[c+2]-xyz[d+2];
+        const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx;
+        const m=1/(Math.sqrt(x*x+y*y+z*z)||1);
+        normals[h]=x*m;normals[h+1]=y*m;normals[h+2]=z*m;
+      }
     }
     geo.attributes.position.needsUpdate=geo.attributes.normal.needsUpdate=true;
   }};

@@ -306,6 +306,7 @@ scripts/cf_vanilla_catalog.js
 scripts/chat.js
 scripts/chunked_asset.js
 scripts/classic_soldier.js
+scripts/combat_silhouettes.js
 scripts/demolition.js
 scripts/distributed_spawns.js
 scripts/editions/atelier.js
@@ -461,6 +462,7 @@ styles/ops-armory.css
 styles/ops-match.css
 styles/room.css
 styles/workshop.css
+tools/bake_combat_silhouettes.mjs
 tools/bake_impact_marks.mjs
 tools/bake_quarter.py
 tools/build_bullet_flyby_audio.py
@@ -523,6 +525,7 @@ tools/test_barrett_penetration.mjs
 tools/test_barrett_view.mjs
 tools/test_battlefield_bullets.mjs
 tools/test_browser_shortcuts.mjs
+tools/test_combat_queries.mjs
 tools/test_crosshair_settings.mjs
 tools/test_deagle_festa.mjs
 tools/test_death_review.mjs

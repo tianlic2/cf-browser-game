@@ -48,7 +48,7 @@ export function brushSupportIsExposed(colliders, source, x, z, surface,
     epsilon = 2e-4) {
   if (!colliders || !Number.isFinite(surface)) return true;
   const y = surface + epsilon;
-  for (const c of colliders) {
+  for (const c of brushCandidates(colliders,x,z,epsilon*.25)) {
     if (c === source) continue;
     if (brushContainsPoint(c, x, y, z, epsilon * .25)) return false;
   }

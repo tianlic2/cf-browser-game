@@ -23,7 +23,7 @@ import { makeGLTFLoader } from "./gltf.js";
 import { SFX } from "./audio.js?v=pass-field-4";
 let createHarborRifleModel, createHarborRifleView, HARBOR_ACTION_SECONDS;
 import { EnemyManager, ENEMY_TUNING } from "./enemies.js?v=approach-1";
-import { setEnemyMuzzleTexture } from "./enemy_model.js";
+import { setEnemyMuzzleTexture, helmetForWarmup } from "./enemy_model.js";
 import { SCAR_LIGHT_SELECT_DURATION,
   SCAR_LIGHT_FIRE_CLIPS } from './scar_light.js?v=ruins-1';
 import { CF_VANILLA } from './cf_vanilla_catalog.js?v=cfv-awp-name-2';
@@ -60,6 +60,8 @@ import { tameEnvIntensity as tameWorldEnv } from "./envtame.js";
 import { weaponIconSvg, headshotBadgeSvg, killMedalSvg } from "./icons.js?v=hbr7-1";
 import { Minimap, mmVisible } from "./minimap.js";
 import { Lobby } from "./lobby.js?v=room-ui-1";
+import { occludedByMeshes } from './transport_geometry_index.js';
+import { silhouettes } from './combat_silhouettes.js';
 import { weaponPreview } from "./weapon_preview.js?v=atelier-1";
 import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
 import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
@@ -529,6 +531,29 @@ async function ensureMapLoaded(onProgress) {
     throw error;
   }
 }
+// Compile a single representative of each first-shot effect while the loading
+// screen is up. No firing, scene reparenting, or extra in-game render pass.
+async function prepareCombatEffects(map) {
+  if (!renderer.compileAsync || map.combatProgramsReady) return;
+  const effects = new THREE.Group();
+  for (const material of [impactVfx.playerTracerMaterial, impactVfx.enemyTracerMaterial]) {
+    effects.add(new THREE.Mesh(impactVfx.tracerGeometry, material));
+  }
+  effects.add(helmetForWarmup(), new THREE.Sprite(impactVfx.particles[0].sprite.material));
+  for (const mesh of [scene.getObjectByName('impact-powder'), map.visuals[0].getObjectByName('ruins-jackdaws')]) {
+    if (mesh) effects.add(new THREE.Mesh(mesh.geometry, mesh.material));
+  }
+  await renderer.compileAsync(effects, camera, scene);
+  for (const {material} of effects.children) {
+    // The bundled Three still defers program diagnostics and uniform
+    // locations until first use, even after compileAsync resolves.
+    renderer.properties?.get(material)?.currentProgram?.getUniforms?.();
+  }
+  for (const texture of [...MUZZLE_FLASHES,impactVfx.dustMap,impactVfx.fleckMap,impactVfx.sparkMap]) {
+    renderer.initTexture?.(texture);
+  }
+  map.combatProgramsReady = true;
+}
 async function prepareMap(report = () => {}) {
   const selected = await ensureMapLoaded(value => report(value * .94));
   if (!activateMap(selected)) throw new Error('地图无法启用：' + MAP_META.name);
@@ -550,6 +575,7 @@ async function prepareMap(report = () => {}) {
   // Compile only the selected palace, including surfaces hidden at spawn.
   await prepareMapMaterials(selected, renderer, camera, scene);
   await prepareMapTextures(selected,renderer);
+  await prepareCombatEffects(selected);
   report(1);
 }
 async function startSelectedMap() {
@@ -2254,28 +2280,17 @@ function weaponIconId(id, skinId = activeSkinId(id)) {
   return id;
 }
 
-// HUD、击杀信息、阵亡面板和结算页共用同一份枪模剪影缓存。这样显示的不只是同类
-// “步枪图标”，而是当前枪与皮肤的真实侧面轮廓；资源尚未就绪时才回退到专属 SVG。
+// Combat only needs the contour. Baking it with the inventory camera avoids
+// creating a model, compiling a shader and reading GPU pixels during a kill.
 function combatWeaponIcon(id, cls, skinId = null) {
   const safeId = WEAPON_DEFS[id] ? id : 'ak';
-  const resolvedSkin = skinId || (safeId === currentId ? activeSkinId(safeId) : null);
-  const iconId = weaponIconId(safeId, resolvedSkin);
-  try {
-    const source = weaponUiPreviewSource(safeId, resolvedSkin);
-    const type = WEAPON_DEFS[safeId]?.type;
-    const url = weaponPreview(renderer, source,
-      `combat-icon:${safeId}:${resolvedSkin || 'default'}`, scene.environment,
-      type === 'grenade' || type === 'melee');
-    if (url) {
-      // 所有长枪都以世界模型的标准正侧面出图：枪托在左、枪口朝右。
-      // KN-57 不再单独绕到反面，避免护木、机匣和弹匣结构与原枪相反。
-      const previewSource = source?.userData?.previewSource || 'world-model';
-      return `<img class="${cls} weapon-model-icon" data-preview-side="default" data-preview-source="${previewSource}" src="${url}" alt="" aria-hidden="true">`;
-    }
-  } catch (error) {
-    console.warn('战斗武器剪影生成失败', safeId, error);
-  }
-  return weaponIconSvg(iconId, cls);
+  const base = tracks[safeId]?.base ?? (safeId === 'knife' ? 'stock' : 'default');
+  const skin = skinId || (safeId === currentId && activeSkinId(safeId)) || base;
+  const level = tracks[safeId] ? appearance(safeId,skin) : 1;
+  const family = safeId+'.'+skin+'.';
+  const url = silhouettes[family+level] || silhouettes[family+5] || silhouettes[safeId+'.'+base+'.1'];
+  if (!url) return weaponIconSvg(weaponIconId(safeId,skin),cls);
+  return `<img class="${cls} weapon-model-icon" data-preview-side="default" data-preview-source="world-model" src="${url}" alt="" aria-hidden="true">`;
 }
 
 const IRONBEAST_MAG_SIZE = WEAPON_TUNING.ironbeast.stats.magSize;
@@ -3807,7 +3822,7 @@ function grenadeExposure(from,to){
   // Resolve the whole segment before applying the masonry clearance below.
   const d=from.distanceTo(to);if(d<.02)return true;
   raycaster.set(from,new THREE.Vector3().subVectors(to,from).divideScalar(d));raycaster.far=Math.max(0,d-.03);
-  return raycaster.intersectObjects(obstacleFlat,false).length===0;
+  return !occludedByMeshes(raycaster,obstacleFlat);
 }
 const smokes = [];
 const SMOKE_PUFFS = 28;
@@ -3984,7 +3999,7 @@ function detonateFlash(p) {
     const dir = new THREE.Vector3(dx, dy, dz).divideScalar(dist);
     raycaster.set(eye, dir);
     raycaster.far = dist;
-    if (raycaster.intersectObjects(obstacleFlat, false).length === 0) {
+    if (!occludedByMeshes(raycaster, obstacleFlat)) {
       const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(player.pitch, player.yaw, 0, "YXZ"));
       const facing = Math.max(0, (dx * fwd.x + dy * fwd.y + dz * fwd.z) / dist);
       const intensity = Math.max(0, 1 - dist / R) * (0.35 + 0.65 * facing);
@@ -4837,7 +4852,7 @@ function passOccluded(point,ear){
   enemyPassDirection.copy(ear).sub(enemyPassPoint).normalize();
   enemyFlybyRay.set(enemyPassPoint,enemyPassDirection);
   enemyFlybyRay.near=.015;enemyFlybyRay.far=Math.max(.015,point.distance-.02);
-  return playerSkills.occludesSound(enemyPassPoint,ear)||enemyFlybyRay.intersectObjects(obstacleFlat,false).length>0;
+  return playerSkills.occludesSound(enemyPassPoint,ear)||occludedByMeshes(enemyFlybyRay,obstacleFlat);
 }
 function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   mapData?.siteEvents?.shot(start,time);
@@ -4885,7 +4900,7 @@ function enemySeesPlayer(e) {
   enemySightDirection.multiplyScalar(1 / Math.max(distance, .001));
   enemySightRay.set(enemySightOrigin, enemySightDirection);
   enemySightRay.far = distance;
-  if (enemySightRay.intersectObjects(obstacleFlat, false).length) return false;
+  if (occludedByMeshes(enemySightRay, obstacleFlat, e)) return false;
   return !smokeBlocks(from.x, from.y + eyeHeight, from.z,
     to.x, to.y + EYE, to.z);
 }
@@ -4948,7 +4963,7 @@ function enemiesShoot() {
 
     raycaster.set(from, dir);
     raycaster.far = dist;
-    if (raycaster.intersectObjects(losMeshes, false).length > 0) continue;
+    if (occludedByMeshes(raycaster, losMeshes, e)) continue;
     // 烟雾弹真的挡视线（否则烟雾只是好看）
     if (smokeBlocks(from.x, from.y, from.z, eye.x, eye.y, eye.z)) continue;
     if (!e.onShot()) continue;

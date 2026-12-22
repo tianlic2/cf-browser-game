@@ -1,7 +1,9 @@
 import * as T from 'three';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 import {makeKit} from './foundry_kit.js';
-import {cargoJoinery} from './quarter_joinery.js';
+import {streetLight,districtShader} from './quarter_finishes.js';
+import {archStones} from './quarter_masonry.js';
+import {cargoJoinery,closeCrateEdges} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {dawn} from './ruins_dawn.js?v=palace-3';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
@@ -11,7 +13,8 @@ import {ivyAtlas} from './ruins_ivy.js?v=quarter-1';
 
 const sun=[-73,49,38],pi=Math.PI;
 async function archive(key){
-  const r=await fetch(new URL('../assets/ui/field/quarter-'+key+'.u8?v=1',import.meta.url));
+  const version=key==='survey'?'1':'stone-2';
+  const r=await fetch(new URL('../assets/ui/field/quarter-'+key+'.u8?v='+version,import.meta.url));
   if(!r.ok)throw Error('街区数据加载失败 '+key);
   return gunzipSync(new Uint8Array(await r.arrayBuffer()));
 }
@@ -39,71 +42,11 @@ async function finishes(){
   };
   const grain=grainMap();
   const [field,baked]=await Promise.all([archive('sky'),archive('contact')]);
-  const light=new T.Data3DTexture(field,232,232,40);
+  const light=streetLight(field,sun);
   const header=new DataView(baked.buffer,baked.byteOffset,4).getUint32(0,true)+4;
   const [width,height,layout]=JSON.parse(new TextDecoder().decode(baked.subarray(4,header)));
   const contact=new T.DataTexture(baked.subarray(header),width,height,T.RedFormat);
   contact.minFilter=contact.magFilter=T.LinearFilter;contact.needsUpdate=true;
-  light.format=T.RedFormat;light.minFilter=light.magFilter=T.LinearFilter;light.needsUpdate=true;
-  // The survey field is stored in X, Z, elevation order. Offset each lookup
-  // into the street so a thick masonry wall doesn't shade its own outer face.
-  function lightField(s){
-    s.uniforms.shadowChart={value:contact};
-    s.uniforms.air={value:light};s.uniforms.wear={value:grain};
-    s.vertexShader='attribute vec2 contactUV;varying vec2 shadeUV;varying vec3 streetP,streetN;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n shadeUV=contactUV;streetP=position;streetN=normal;');
-    s.fragmentShader='varying vec2 shadeUV;uniform sampler2D shadowChart;uniform highp sampler3D air;uniform sampler2D wear;varying vec3 streetP,streetN;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      vec2 planeUV=abs(streetN.y)>.68?streetP.xz:vec2(streetP.x+streetP.z,streetP.y);
-      vec4 grit=texture2D(wear,planeUV*.224);
-      vec4 seep=texture2D(wear,planeUV*.074);
-      float joint=shadeUV.x>0.?texture2D(shadowChart,shadeUV).r:1.;
-      #ifdef WHITEWASH
-        float stain=smoothstep(.38,.8,grit.b*.58+seep.g*.42);
-        float chalk=smoothstep(.31,.81,seep.g+.28*(grit.r-.5));
-        diffuseColor.rgb=mix(diffuseColor.rgb*1.35,vec3(.61,.575,.49)*(.61+.68*grit.r),.17+chalk*.35);
-        diffuseColor.rgb*=1.08-.31*stain;
-        float patina=smoothstep(.53,.81,grit.g*.44+seep.b*.28+stain*.28+.32*(1.-joint));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.059,.064,.036),.54*patina);
-      #endif
-      #ifdef MORTAR
-        float dust=smoothstep(.32,.76,grit.r*.33+seep.g*.67);
-        diffuseColor.rgb=mix(diffuseColor.rgb*vec3(1.1,1.3,1.46),vec3(.28,.226,.17),.12+.34*dust);
-      #endif
-      #ifdef PANES
-        vec3 viewDir=normalize(cameraPosition-streetP);
-        float fade=clamp(.56-1.45*viewDir.y,.0,1.);
-        diffuseColor.rgb=mix(vec3(.014,.024,.03),vec3(.12,.185,.216),fade);
-        diffuseColor.rgb*=.51+.67*grit.b+.3*seep.r;
-      #endif
-      #ifdef CARGO
-        float fade=smoothstep(.32,.76,grit.r*.32+seep.g*.68);
-        diffuseColor.rgb=diffuseColor.rgb*vec3(1.52,1.37,1.17)+vec3(.029,.023,.018)*fade;
-      #endif
-      #ifdef METAL_TRIM
-        float flake=smoothstep(.60,.73,.38*grit.r+.42*grit.g+.2*seep.r);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.206,.071,.026),flake*.74);
-      #endif
-      #ifdef PAVEMENT
-        float patina=smoothstep(.39,.75,grit.g*.46+seep.g*.54);
-        diffuseColor.rgb*=mix(vec3(.5,.54,.57),vec3(.98,.96,.9),patina);
-        float silt=smoothstep(.55,.79,seep.g*.59+grit.g*.41+.24*(1.-joint));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.148,.096)*(.6+.72*grit.r),.46*silt);
-      #endif
-      diffuseColor.rgb*=.66+.45*grit.r+.21*seep.g;`).replace(
-      '#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        #ifdef PAVEMENT
-          roughnessFactor=clamp(.61+.39*roughnessFactor,.76,.98);
-        #endif
-      `).replace(
-      '#include <aomap_fragment>',`#include <aomap_fragment>
-        vec3 receiver=streetP+streetN*.34;
-        float access=texture(air,(receiver.xzy+vec3(68.,68.,5.))/vec3(136.,136.,24.)).r;
-        float ao=smoothstep(.18,.91,access);
-        reflectedLight.indirectDiffuse*=mix(vec3(.39,.44,.52),vec3(1.04,1.06,1.09),ao)*joint;
-        reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.071,.041,.019)*joint*ao*(1.-abs(streetN.y));
-        reflectedLight.indirectSpecular*=(.18+.82*ao)*joint;
-        reflectedLight.directDiffuse*=.92+.08*joint;`);
-  }
   async function mat(id,color,texture,scale=.45,props={}){
     const opts={color,roughness:.9,vertexColors:true,side:T.DoubleSide,...props};
     if(texture?.startsWith('quarter-')){
@@ -117,26 +60,31 @@ async function finishes(){
         family==='roof'?null:load(family+'-roughness')]);
       opts.normalScale=new T.Vector2(scale,scale);
     }
-    const m=materials[id]=new T.MeshStandardMaterial(opts);m.onBeforeCompile=lightField;
-    m.defaultAttributeValues={contactUV:[0,0]};
-    const flag=({glass:'PANES',strap:'METAL_TRIM',steel:'METAL_TRIM',brick:'MORTAR',timber:'CARGO',lime:'WHITEWASH',asphalt:'PAVEMENT',sand:'PAVEMENT',slab:'PAVEMENT'})[id];
+    const m=materials[id]=new T.MeshStandardMaterial(opts);
+    m.defaultAttributeValues={contactUV:[0,0],reveal:[8,8]};
+    if(id==='asphalt'||id==='sand')m.defines.COBBLES=1;
+    if(id==='wood')m.defines.BEAMS=1;
+    if(id==='concrete')m.defines.ASHLAR=1;
+    const flag=({concrete:'RENDER',cutstone:'RENDER',glass:'PANES',strap:'METAL_TRIM',steel:'METAL_TRIM',brick:'MORTAR',timber:'CARGO',lime:'WHITEWASH',asphalt:'PAVEMENT',sand:'PAVEMENT',slab:'PAVEMENT'})[id];
     if(flag)m.defines[flag]=1;
   }
   await Promise.all([
-    mat('lime',0xfffcf7,'quarter-lime',.56),mat('slab',0xe1dbcc,'courtyard',.64),mat('concrete',0xd7d2bb,'stone',.52),
-    mat('brick',0xf3dcd0,'quarter-brick',.7),mat('asphalt',0xd2cec3,'quarter-flags',.64),
+    mat('lime',0xfffcf7,'quarter-lime',.72),mat('slab',0xe1dbcc,'courtyard',.64),mat('concrete',0xd7d2bb,'stone',.52),
+    mat('brick',0xf2dfce,'quarter-brick',.92),mat('asphalt',0xd0cdc7,'quarter-flags',.98),
     mat('wood',0xbfa588,'quarter-case',.43),mat('packing',0xb19370,'quarter-case',.48),
-    mat('timber',0xfff4de,'quarter-oak',.49),mat('cutstone',0xe6dfcc,'stone',.39),
-    mat('strap',0x5e5f57,null,0,{metalness:.48,roughness:.56}),mat('zinc',0xb7b4a4,null,0,{metalness:.64,roughness:.41}),mat('teal',0xf0f9fa,'wood-teal',.33),
+    mat('timber',0xfff6ed,'quarter-oak',.73),mat('cutstone',0xe6dfcc,'stone',.39),
+    mat('strap',0x495053,null,0,{metalness:.62,roughness:.49}),mat('zinc',0xaaa99c,null,0,{metalness:.76,roughness:.36}),mat('teal',0xf0f9fa,'wood-teal',.33),
     mat('roof',0xb2bfcb,'roof',.47),mat('sand',0xb8b2a2,'quarter-flags',.61),
     mat('steel',0x778588,'plaster',.15,{metalness:.48,roughness:.63}),
     mat('rust',0xbc7251,'plaster',.24,{metalness:.38,roughness:.73}),
-    mat('glass',0x45616b,null,0,{roughness:.4,metalness:.35,envMapIntensity:.38}),
+    mat('glass',0x45616b,null,0,{roughness:.28,metalness:.45,envMapIntensity:.57}),
     mat('grate',0x535453,null,0,{map:meshWire(),alphaTest:.28}),
     mat('cream',0xdcc9a2),mat('red',0xa83e21),mat('ochre',0xe3a438),
     mat('lamp',0xffefb6,null,0,{emissive:0xff9b49,emissiveIntensity:1.5}),
     mat('water',0x396166,null,0,{roughness:.37,transparent:true,opacity:.72,depthWrite:false})
   ]);
+  const apply=districtShader(contact,light,grain,materials.brick);
+  for(const m of Object.values(materials))m.onBeforeCompile=apply;
   return {materials,layout,width,height};
 }
 
@@ -172,7 +120,7 @@ function surface(s){
 
 // Work in a panel's own tangent frame. A rectangle is valid only if it
 // is entirely on masonry, including around oblique lintels and openings.
-function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
+function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines,corners){
   if(ny!==0||!['lime','brick','base','yard','case','grid','sash','entry','steel','wood'].includes(kind))return;
   const loops=paths.map(path=>path.map(p=>axis===0?[(plane*nz-p.y)/nx,p.x]:
     [(p.x-plane*nx)/nz,p.y]));
@@ -216,6 +164,7 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
       band(u,y+f*(h-t)/2,w-2*t,t,d,m);
     }
   }
+  if(kind==='lime'&&loops[0].length>=8)archStones(kit,at,loops,inside,lo);
   if(kind==='case'){
     // Faces of stacked crates may form a single stepped polygon.
     // Slice at each ledge first so an offset upper crate also gets a frame.
@@ -238,7 +187,7 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
         if(w<.54)continue;
         for(let col=0;col<cols;col++)for(let row=0;row<rows;row++){
           const x=cuts[i-1]+w*(col+.5),y=low+h*(row+.5);
-          if(fits(x,y,w,h))cargoJoinery(kit,at,yaw,x,y,w,h,1+Math.abs(Math.round(x*23564+plane*1951+y*387581)));
+          if(fits(x,y,w,h))cargoJoinery(kit,at,yaw,x,y,w,h,1+Math.abs(Math.round(x*23564+plane*1951+y*387581)),corners);
         }
       }
     }
@@ -302,8 +251,26 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines){
       }
     }
     if(fits(u,lo+.16,w,.32)){
-      band(u,lo+.116,w,.23,.052,masonry?'concrete':'steel');
-      band(u,lo+.251,w,.049,.078,masonry?'concrete':'steel');
+      if(masonry&&lo<7.75&&H>1.15){
+        const steps=Math.max(1,Math.round(w/1.22)),pitch=w/steps;
+        kit.face([at(u-w*.5,lo,.044),at(u+w*.5,lo,.044),at(u+w*.5,lo+.271,.044),at(u-w*.5,lo+.271,.044)],'concrete');
+        for(let j=0;j<steps;j++){
+          const a=u-w*.5+j*pitch+.005,b=a+pitch-.01;
+          const stone=['cutstone',[0xdad1c0,0xf6e4cd,0xe7dfd4][(i*7+j)%3]];
+          const p=[[.003,.066],[.209,.066],[.224,.081],[.25,.081],[.273,.041]];
+          for(let t=1;t<p.length;t++){
+            const [h,z]=p[t-1],[h2,z2]=p[t];
+            kit.face([at(a,lo+h,z),at(b,lo+h,z),at(b,lo+h2,z2),at(a,lo+h2,z2)],stone);
+          }
+          for(const x of [a,b]){
+            const side=[at(x,lo+.003,0),at(x,lo+.003,.066),at(x,lo+.25,.081),at(x,lo+.273,0)];
+            kit.face(x===a?side:side.reverse(),stone);
+          }
+        }
+      }else{
+        band(u,lo+.116,w,.23,.052,masonry?'concrete':'steel');
+        band(u,lo+.251,w,.049,.078,masonry?'concrete':'steel');
+      }
     }
     if(industrial&&fits(u,Y,w,H)){
       kit.sheet(...at(u,Y,.014),w-.023,H-.025,'steel',yaw,Math.ceil(w/.24),.024);
@@ -442,17 +409,20 @@ export async function buildQuarter(scene,report=()=>{}){
   const root=new T.Group(),obstacles=[],walk=[],kit=makeKit(root,mats,[],obstacles,[]);
   root.name='old-quarter';dawn(root,sun,sky);report(.29);
   const vines=[],shell=data.profiles.map(section);
-  const charts=new Map();
+  const charts=new Map(),reveals=new Map();
   for(const [id,s] of shell.entries()){
     if(['grid','water'].includes(s.kind))continue;
     const material=surface(s),key=Array.isArray(material)?material[0]:material;
-    if(!charts.has(key))charts.set(key,[]);
+    if(!charts.has(key)){charts.set(key,[]);reveals.set(key,[]);}
+    const reveal=reveals.get(key),ys=s.vertices.map(p=>p[1]);
+    const vertical=Math.abs(s.N[1])<.3,lo=Math.min(...ys),hi=Math.max(...ys);
     const uv=charts.get(key),[ox,oy,turn,rate,lowU,lowV]=layout[id];
     for(const f of s.triangles){
       const tri=f.map(i=>s.vertices[i]);
       if(!kit.face(tri,material))continue;
       for(const p of tri){
         const u=(p[s.axis===0?1:0]-lowU)*rate,v=(p[s.axis===2?1:2]-lowV)*rate;
+        reveal.push(vertical?p[1]-lo:8,vertical?hi-p[1]:8);
         uv.push((ox+2.5+(turn?v:u))/width,(oy+2.5+(turn?u:v))/height);
       }
       walk.push(...tri[0],...tri[1],...tri[2]);
@@ -464,9 +434,17 @@ export async function buildQuarter(scene,report=()=>{}){
     const uv=charts.get(key);
     if(uv.length!==geo.attributes.position.count*2)throw Error('Invalid light chart '+key);
     geo.setAttribute('contactUV',new T.Float32BufferAttribute(uv,2));
-    const scale={asphalt:1.55,brick:1.22,lime:1.24}[key]||1;
+    geo.setAttribute('reveal',new T.Float32BufferAttribute(reveals.get(key),2));
+    const scale={asphalt:1.91,sand:1,brick:3.25/3.12,lime:1.04,concrete:1.26,slab:1.22}[key]||1;
     const tex=geo.attributes.uv;
-    for(let i=0;i<tex.count;i++)tex.setXY(i,tex.getX(i)*scale,tex.getY(i)*scale);
+    for(let i=0;i<tex.count;i++){
+      const u=tex.getX(i)*scale,v=tex.getY(i)*scale;
+      const edge=geo.attributes.reveal;
+      // Timber lintels and horizontal stringers should be sawn along
+      // their length. Vertical cladding keeps its own grain direction.
+      if(key==='wood'&&edge.getX(i)+edge.getY(i)<.87)tex.setXY(i,v,-u*.74);
+      else tex.setXY(i,u,v);
+    }
   });
   for(const mesh of district.children){
     const type=materialType(Object.keys(mats).find(key=>mesh.material===mats[key]));
@@ -502,9 +480,9 @@ export async function buildQuarter(scene,report=()=>{}){
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,
     stepHeight:.56,navigationMaxHeight:20,navigationStep:.85,groundSnap:.56,
     jumpHeightScale:1.2,smoothGroundTransitions:true,downhillViewRecovery:5.2,
-    background:sky,environment:sky,fog:new T.FogExp2(0xb4c5d2,.015),
-    renderLook:{sunPosition:sun,sunIntensity:4.45,sunColor:0xffdfb5,exposure:1.06,
-      hemiSky:0xc2dbff,hemiGround:0xb7a999,hemiIntensity:1.82}};
+    background:sky,environment:sky,fog:new T.FogExp2(0xb2c6da,.0126),
+    renderLook:{sunPosition:sun,sunIntensity:4.78,sunColor:0xffe1c1,exposure:1.075,
+      hemiSky:0xc2dcff,hemiGround:0xbfada1,hemiIntensity:1.78}};
 }
 
 // Use the palace's folded-leaf atlas, with the root of every trail placed
@@ -574,12 +552,14 @@ function skyline({pipe,box,beam},random){
 }
 
 export function buildDetails(data,kit,vines=[],shell=data.profiles.map(section)){
+  const corners=new Map();
   let seed=6929;const random=()=>((seed=seed*16807%2147483647)/2147483647);
   for(const s of shell){
     if(['grid','water'].includes(s.kind))
       for(const f of s.triangles)kit.face(f.map(i=>s.vertices[i]),surface(s));
-    dress(kit,s,random,vines);
+    dress(kit,s,random,vines,corners);
   }
+  closeCrateEdges(kit,corners);
   landmarks(kit);
   skyline(kit,random);
   return random;

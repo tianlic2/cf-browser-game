@@ -3561,8 +3561,10 @@ function activateMap(selected) {
   Object.assign(shadowCamera, MAP_ID==='quarter'?{left:-91,right:91,top:81,bottom:-78}:
     {left:-50,right:50,top:48,bottom:-38});
   shadowCamera.updateProjectionMatrix();
-  sun.shadow.normalBias = .025;
-  sun.shadow.bias = -.0004;
+  // Quarter's thin sills and crate cleats need less separation from
+  // their cast shadows. Keep the palace's independent tuning intact.
+  sun.shadow.normalBias = MAP_ID==='quarter'?.019:.025;
+  sun.shadow.bias = MAP_ID==='quarter'?-.00014:-.0004;
   worldHemi.color.setHex(renderLook.hemiSky);
   worldHemi.groundColor.setHex(renderLook.hemiGround);
   worldHemi.intensity = renderLook.hemiIntensity;

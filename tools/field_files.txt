@@ -394,7 +394,9 @@ scripts/player_jump_motion.js
 scripts/player_skills.js
 scripts/progression.js
 scripts/public_weapons.js
+scripts/quarter_finishes.js
 scripts/quarter_joinery.js
+scripts/quarter_masonry.js
 scripts/render_budget.js
 scripts/ruins_bell.js
 scripts/ruins_court.js
@@ -591,6 +593,7 @@ tools/test_public_deploy_boundary.mjs
 tools/test_public_deploy_browser.mjs
 tools/test_public_editions_browser.mjs
 tools/test_public_ordinary_browser.mjs
+tools/test_quarter_finishes.mjs
 tools/test_render_budget.mjs
 tools/test_ruins_rendering.mjs
 tools/test_ruins_routes_browser.mjs

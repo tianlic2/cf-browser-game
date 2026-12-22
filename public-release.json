@@ -1,14 +1,18 @@
 {
-  "files": 637,
-  "bytes": 37801423,
+  "files": 640,
+  "bytes": 38287227,
   "largest": [
     [
-      2836371,
+      2518872,
       "assets/ui/field/quarter-contact.u8"
     ],
     [
       2448475,
       "audio/original/interface/heist_menu.mp3"
+    ],
+    [
+      1437242,
+      "assets/ui/field/quarter-sky.u8"
     ],
     [
       1428763,
@@ -33,10 +37,6 @@
     [
       674855,
       "assets/ui/field/quarter-dawn.jpg"
-    ],
-    [
-      655495,
-      "assets/ui/field/quarter-sky.u8"
     ],
     [
       653518,

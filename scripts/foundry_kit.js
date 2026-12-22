@@ -26,13 +26,15 @@ export function makeKit(root,materials,colliders,obstacles,topdown) {
     const dest=batches.get(id), factor=1/(metres[id]||2.34);
     const initial=dest.pos.length;
     const src=g.attributes.position, normals=g.attributes.normal,idx=g.index;
+    const occlusion=g.attributes.joineryAO;
     const count=idx?idx.count:src.count;
     blackWhite.set(tint);nm.getNormalMatrix(transform);
     function emit(point,index,face){
       dest.pos.push(point.x,point.y,point.z);
       if(normals)n.fromBufferAttribute(normals,index).applyNormalMatrix(nm);
       dest.normal.push(n.x,n.y,n.z);
-      dest.color.push(blackWhite.r,blackWhite.g,blackWhite.b);
+      const ao=occlusion?occlusion.getX(index):1;
+      dest.color.push(blackWhite.r*ao,blackWhite.g*ao,blackWhite.b*ao);
       if(g.userData.localUV)dest.uv.push(g.attributes.uv.getX(index),g.attributes.uv.getY(index));
       else if(face===1)dest.uv.push(point.x*factor,-point.z*factor);
       else dest.uv.push((face===2?point.x:-point.z)*factor,point.y*factor);

@@ -1,5 +1,5 @@
 """Rebuild the architectural survey from user-provided level measurements.
-Requires numpy, shapely, embreex. No bitmaps, lightmaps, UVs or original
+Requires numpy, shapely. No bitmaps, lightmaps, UVs or original
 triangle buffers are copied to the public runtime. Supply the source folder
 of the project conversion and the associated original map as arguments.
 """
@@ -8,8 +8,6 @@ from collections import defaultdict,Counter
 from pathlib import Path
 import numpy as np
 from shapely import Polygon,union_all, get_parts
-from embreex import rtcore_scene
-from embreex.mesh_construction import TriangleMesh
 
 folder,bsp=map(Path,sys.argv[1:3])
 out=Path(__file__).resolve().parents[1]/'assets/ui/field'
@@ -46,12 +44,10 @@ def kind(name):
 # Solve each plane in its dominant two axes and union coplanar footprints.
 # Keep boundaries and voids. Floors above tunnels must stay separate.
 groups=defaultdict(list)
-walls=[]
 for part in model['parts']:
     name=part['material']['name']
     if name in ('{invisible','{bt_sign_A','{bt_sign_B','{bt_mblack') or re.match(r'^(?:409)?ad\d*$',name):continue
     tri=np.frombuffer(raw,dtype='<f4',offset=part['offset'],count=part['count']*7).reshape(-1,3,7)[:,:,:3].astype(float)
-    if kind(name) not in ('grid','glass','water'):walls.append(tri)
     normals=np.cross(tri[:,2]-tri[:,0],tri[:,1]-tri[:,0])
     for t,n in zip(tri,normals):
         length=np.linalg.norm(n)
@@ -89,23 +85,5 @@ def store(name,content):
     (out/('quarter-'+name+'.u8')).write_bytes(gzip.compress(content,compresslevel=9,mtime=0))
 store('survey',json.dumps(data,separators=(',',':')).encode())
 
-# A voxel field of visibility to the upper hemisphere and nearby occlusion.
-# Sample empty space just above the receiver, never the far side of a wall.
-scene=rtcore_scene.EmbreeScene()
-geo=TriangleMesh(scene,np.ascontiguousarray(np.concatenate(walls),dtype='f'))
-n=232;ny=40
-z,x=np.mgrid[0:n,0:n]
-field=[]
-for j in range(ny):
-    pts=np.stack([(x+.5)*136/n-68,x*0+(j+.5)*24/ny-5,(z+.5)*136/n-68],axis=-1).reshape(-1,3).astype('f')
-    v=np.zeros(len(pts))
-    for k in range(24):
-        y=(k+.5)/24
-        theta=2.399963*k
-        r=(1-y*y)**.5
-        ray=np.array([r*np.sin(theta),y,r*np.cos(theta)],'f')
-        dist=scene.run(pts,np.tile(ray,(len(pts),1)),output=1)['tfar']
-        v+=(.47+.53*np.minimum(1,dist/9))*(1-.78*np.exp(-dist*2.3))
-    field.append(np.rint(v*255/24).astype('u1'))
-store('sky',np.stack(field).tobytes())
-print('Ambient field ready',flush=True)
+# Rebuild both light fields from the final survey and procedural details.
+print('Survey ready. Run tools/bake_quarter.py after changing geometry.',flush=True)

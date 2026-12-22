@@ -132,22 +132,72 @@ const base=`
     inlayLight+=vec3(.52,.72,1.)*energy*pow(.5+.5*sin(62.*x-22.*chronos),8.)*3.;
   #endif
   #ifdef ZEUS_RAIL
-    // Engrave the twelve existing Picatinny teeth below the cooling slots.
-    // Work in forging coordinates so the cut remains fixed during recoil.
+    // Finish the actual forged teeth, vent webs and barrel. Use the
+    // tooth's own local distance before taking derivatives at its ends.
     float station=-vMill.z;
-    float tooth=fract((station-176.)/14.)-.5;
-    float railSide=step(175.,station)*step(station,345.)*side;
-    float onRail=railSide*step(69.,vMill.y)*step(vMill.y,89.);
-    float trace=onRail*fillet(vMill.y-80.+tooth*5.2,1.12);
-    float gilding=onRail*fillet(abs(vMill.y-80.+tooth*5.2)-4.7,.72);
-    gilding+=railSide*fillet(vMill.y-102.,.85);
-    float barrel=step(406.,station)*step(station,587.);
-    float collar=barrel*(fillet(station-535.,2.)+fillet(station-553.,1.3));
-    float stripe=barrel*fillet(vMill.y-85.,.79)*side;
-    float railPulse=pow(.5+.5*cos((station-181.)*.042-chronos*5.4),7.);
-    finish=mix(finish,mix(lacquer,gem,.27+.31*abs(tooth)),onRail);
-    finish=mix(finish,gold,clamp(gilding+collar,0.,1.));
-    inlayLight=mix(inlayLight,plasma*(trace+stripe)*(.5+2.6*railPulse+2.*tide.y),max(onRail,barrel));
+    float heightMm=vMill.y;
+    float guard=step(174.5,station)*step(station,345.5);
+    float upper=guard*step(104.,heightMm);
+    float lower=guard*step(52.,heightMm)*step(heightMm,66.);
+    float blade=guard*step(66.,heightMm)*step(heightMm,92.)*side;
+    float rail=guard*step(66.,heightMm)*step(heightMm,105.);
+    float tooth=mod(station-176.,14.)-7.;
+    float web=smoothstep(26.5,28.,abs(vMill.x));
+    float lathe=abs(vMill.x);
+    float bar=smoothstep(4.,6.,abs(tooth));
+    float nick=abs(heightMm-81.2+tooth*.91);
+    float stroke=fillet(nick,1.32)*blade;
+    float border=fillet(nick-4.4,.8)*blade;
+    float lipLine=rail*(fillet(heightMm-101.5,1.38)+fillet(heightMm-69.,1.3));
+    float highSpot=fillet(lathe-9.,1.13)*upper;
+    float shaft=step(405.,station)*step(station,591.4);
+    float fitting=step(352.,station)*step(station,405.)*step(94.,heightMm);
+    float trim=shaft*(fillet(station-415.,2.2)+fillet(station-466.,1.2)+fillet(station-530.,1.12)+
+      fillet(station-539.,3.3)+fillet(station-552.,1.1)+fillet(station-585.,1.9));
+    float lead=shaft*side*(fillet(abs(heightMm-85.)-6.1,.58)+.27*fillet(heightMm-85.,1.15));
+    float sightEdge=fitting*(fillet(heightMm-101.,1.4)+fillet(heightMm-145.,1.3)+fillet(heightMm-150.,.85));
+    float sleeve=step(151.,station)*step(station,175.)+step(345.,station)*step(station,358.);
+    float joint=sleeve*(fillet(station-160.,1.5)+fillet(station-171.,.8)+fillet(station-352.,2.1));
+    float landing=max(max(guard,shaft),max(sleeve,fitting));
+    vec3 blued=mix(lacquer,gem,.13+.32*smoothstep(.08,.44,patina));
+    vec3 sleevePaint=mix(blued,cut,clamp(.31+.42*face.y+.31*lipLine,0.,1.));
+    finish=mix(finish,blued,landing);
+    finish=mix(finish,sleevePaint,max(max(upper,lower),fitting));
+    finish=mix(finish,cut,web*blade*(1.-bar)*.87);
+    finish=mix(finish,gem,blade*web*(1.-smoothstep(.6,4.,nick)));
+    finish=mix(finish,cut,.68*shaft*step(554.,station));
+    float goldBands=clamp(trim+border+lipLine+highSpot+sightEdge+joint,0.,1.);
+    finish=mix(finish,gold,goldBands);
+    float sweepMm=.5+.5*cos((station-181.)*.032-chronos*4.);
+    float railPulse=sweepMm*sweepMm*sweepMm*sweepMm;
+    float spark=stroke+.42*highSpot+lead;
+    gleam=mix(gleam,.25+.59*goldBands+.14*web,landing);
+    energy=mix(energy,spark,landing);
+    inlayLight=mix(inlayLight,plasma*spark*(.38+1.9*railPulse+1.85*tide.y),landing);
+
+    // The closest visible face in the grip camera is the rear of the
+    // sight. Ice-blued steel inside, warm gold index at the outside.
+    float heel=step(-55.,station)*step(station,153.)*step(108.,heightMm);
+    float comb=step(138.,heightMm)*step(-28.,station)*step(station,145.);
+    float ringRadius=length(vec2(vMill.x,vMill.y-149.));
+    float disk=step(-43.,station)*step(station,-24.)*step(136.,heightMm);
+    float rims=clamp(heel*(fillet(lathe-12.,1.)*comb+fillet(heightMm-113.,1.1))+
+      disk*fillet(ringRadius-8.5,.82),0.,1.);
+    finish=mix(finish,mix(blued,cut,.58*face.y+.07),heel);
+    finish=mix(finish,gold,rims);
+    inlayLight=mix(inlayLight,plasma*comb*fillet(lathe-7.9,.59)*face.y*(.37+.68*railPulse),heel);
+    float stock=step(station,-54.)*step(50.,heightMm);
+    float combEdge=stock*(fillet(lathe-12.6,.76)+fillet(lathe-7.,.28))*face.y;
+    finish=mix(finish,mix(blued,body,.42),stock);
+    finish=mix(finish,gold,combEdge);
+    inlayLight=mix(inlayLight,plasma*combEdge*.11,stock);
+    // No stamping over the chamber's mechanical hardware.
+    float lock=step(-36.,station)*step(station,154.)*step(5.,heightMm)*step(heightMm,107.);
+    float latch=lock*(fillet(heightMm-11.,1.43)+fillet(heightMm-77.,1.));
+    finish=mix(finish,mix(blued,cut,.39*step(.21,patina)+.21*face.y),lock);
+    finish=mix(finish,gold,latch);
+    inlayLight*=1.-lock;
+    gleam=max(gleam,max(rims,latch));
   #endif
   #ifdef GENESIS_RAIL
     // Work in rest-pose millimetres. Keep all eight vents open and the
@@ -199,12 +249,25 @@ const base=`
     // valleys of the moulding or cover the clamp pin.
     float forwardGrip=step(266.,station)*step(station,306.)*step(-56.,vMill.y)*step(vMill.y,46.);
     float handle=step(-75.,station)*step(station,42.)*step(vMill.y,0.)*step(-118.,vMill.y);
-    float rubberBand=fillet(vMill.y-27.,2.4)+fillet(vMill.y+42.,1.65);
+    float rubberBand=fillet(vMill.y-32.,2.15)+fillet(vMill.y+46.,1.42);
     float ribs=.5+.5*cos((vMill.y+13.)*1.232);
-    vec3 padding=mix(vec3(.019,.066,.19),vec3(.051,.171,.37),.48*patina+.52*ribs);
+    vec3 padding=mix(vec3(.004,.009,.025),vec3(.026,.057,.117),.5*patina+.5*ribs);
     diffuseColor.rgb=mix(diffuseColor.rgb,padding,max(forwardGrip,handle)*.89);
     diffuseColor.rgb=mix(diffuseColor.rgb,gold,rubberBand*forwardGrip);
-    inlayLight+=forwardGrip*plasma*fillet(vMill.y-21.,1.2)*(.41+.18*wave);
+    float ringBand=clamp(rubberBand*forwardGrip,0.,1.);
+    float gripTrace=forwardGrip*fillet(vMill.y-24.,.87);
+    grip*=1.-ringBand;
+    backing*=1.-max(ringBand,gripTrace);
+    alloy=max(alloy,ringBand);
+    inlayLight+=forwardGrip*(plasma*gripTrace*(.33+.23*wave)+gold*ringBand*.18);
+    // Gold heel ferrule and checkered indigo rubber follow the actual
+    // handle; nothing is added between the hand and its contact surface.
+    float heelBand=handle*fillet(heightMm+51.-station*.104,1.2);
+    float rake=station-heightMm*.236;
+    float knurl=fillet(mod(rake+heightMm,5.)-2.5,.52)*fillet(mod(rake-heightMm,5.)-2.5,.58);
+    float gripEdge=handle*fillet(rake+17.4,.9);
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.008,.019,.064),vec3(.027,.052,.104),knurl),handle*side*.67);
+    diffuseColor.rgb=mix(diffuseColor.rgb,gold,clamp(heelBand+gripEdge,0.,1.));
   #elif defined(GENESIS_RAIL)
     // Dye the existing fluted front grip, leaving the clamp hardware clear.
     float pad=step(266.,axial)*step(axial,306.)*step(-55.,vMill.y)*step(vMill.y,45.);
@@ -366,7 +429,7 @@ export function makeFinish(id,skin,stock,uniforms=null,lv=5){
     lv===7&&id==='cfv_m4a1'&&skin==='imperial'?[0x27212a,0x38090f,0xb05d20,0xffdf80,0xc5100c,0xff2d08]:
     lv===7&&(id==='cfv_m4a1'||id==='cfv_deagle')&&skin==='aurora'?[0x8095ad,0x261945,0xcca974,0xe8f9ff,0x633dbc,0x60dbff]:
     lv===7&&id==='cfv_deagle'&&skin==='thunder'?[0xb0c9de,0x102c66,0xce984b,0xe6f6ff,0x1437b4,0x3299ff]:
-    lv===7&&id==='cfv_m4a1'&&skin==='thunder'?[0x293b55,0x09162e,0xb98240,0xc7e3ff,0x0a3c95,0x3299ff]:
+    lv===7&&id==='cfv_m4a1'&&skin==='thunder'?[0x54749e,0x08132c,0xf7ad48,0xd2e8ff,0x0b47b2,0x3cd5ff]:
     grades[series]?.[lv-6]||palette[skin];
   const centre=lv<6||lv===7&&(id==='ak'||id==='barrett'||id==='cfv_m4a1'&&skin==='imperial')?null:id==='cfv_deagle'?[42,66,13]:id==='ak'?[81,76,25]:
     id==='barrett'?[109,89,32]:id==='cfv_m4a1'?(lv===7?[67,76,29]:[60,78,24]):null;

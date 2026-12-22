@@ -90,11 +90,19 @@ function studio(canvas,sfx,tent){
   const flash=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xffda92}));
   let v,id,skin,lv,intensity,angle=.17,tilt=.08,zoom=1,drag,raf=0,action='',start=0,wake=false;
   let lift=0,speedBonus=0;
+  // Separate the two fans of feathers and show the face of the eagle.
+  // Preserve an intentional user orbit when comparing finishes.
+  let orbited=false;
+  const eagle=(gun,finish,rank)=>gun==='cfv_m4a1'&&isZeus(gun,finish,rank);
+  function home(){
+    const crown=eagle(id,skin,lv);
+    angle=crown?.52:.17;tilt=crown?.218:.08;zoom=1;orbited=false;
+  }
   const now=()=>performance.now()/1000;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
-  canvas.onpointermove=e=>{if(drag){angle=drag[2]+(e.clientX-drag[0])*.008;tilt=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])*.008,-1.38,1.38)}};
+  canvas.onpointermove=e=>{if(drag){orbited=true;angle=drag[2]+(e.clientX-drag[0])*.008;tilt=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])*.008,-1.38,1.38)}};
   canvas.onlostpointercapture=()=>drag=null;
-  canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0012),.63,2.6)};
+  canvas.onwheel=e=>{e.preventDefault();orbited=true;zoom=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0012),.63,2.6)};
   function frame(){
     const t=now(),age=t-start,ratio=Math.min(devicePixelRatio,1.6);
     const w=Math.max(2,Math.round(canvas.clientWidth*ratio)),h=Math.max(2,Math.round(canvas.clientHeight*ratio));
@@ -134,8 +142,9 @@ function studio(canvas,sfx,tent){
       lift=lightColor?now():0;speedBonus=bonus;
       edge.intensity=lightColor?2.8:0;edge.color.set(lightColor||0xffffff);
       sweep.intensity=0;pivot.position.y=0;
-      if(id!==next){angle=.17;tilt=.08;zoom=1}
+      const reframe=id!==next||(!orbited&&eagle(id,skin,lv)!==eagle(next,path,rank));
       id=next;skin=path;lv=rank;intensity=amount;
+      if(reframe)home();
       const showing=canvas.closest('[data-page="reveal"]');
       scene.environment=lv>=5||showing||id!=='ak'?tent:null;
       renderer.toneMapping=lv>=2?T.ACESFilmicToneMapping:T.NoToneMapping;
@@ -161,7 +170,7 @@ function studio(canvas,sfx,tent){
       return wake;
     },
     stop(){cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
-    reset(){angle=.17;tilt=.08;zoom=1}
+    reset:home
   };
 }
 

@@ -62,13 +62,13 @@ for(const id of ["cfv_m4a1","cfv_deagle"]){
   const [draw]=sfx.samples.splice(0);
   assert.equal(draw.schedule,"deploy");
   assert.equal(draw.delay,spec.selectEvents[0].time);
-  assert.deepEqual(SAMPLES[draw.id],["arms/"+family+"_rack.wav"]);
+  assert.deepEqual(SAMPLES[draw.id],["arms/"+family+"_rack.wav","arms/"+family+"_rack_b.wav"]);
   sfx.shoot(spec.type,id);
   const [report]=sfx.samples.splice(0);
   assert.equal(report.sample,eventKey(spec,spec.fireSound));
   assert.equal(report.rate,1);
   assert.equal(report.wet,0);
-  assert.equal(SAMPLES[report.sample].length,3);
+  assert.equal(SAMPLES[report.sample].length,family==="side"?5:3);
   sfx.reload({id,dur:2.20});
   const actions=sfx.samples.splice(0);
   const sequence=family==="m4" ? ["release","seat","rack"] : ["release","seat","open","close"];
@@ -106,8 +106,10 @@ assert.deepEqual(sfx.samples.splice(0).map(({ id }) => id), ["barrett_bolt"],
 assert.equal(sfx.notes.at(-1).reason, "missing",
   "a missing bolt sample stays silent instead of creating oscillator scratches");
 
+sfx._sample=(id)=>{sfx.samples.push(id);return {dur:.2}};
 sfx.throwGrenade();
-assert.equal(sfx.notes.at(-1).reason, "silent",
-  "grenade throwing no longer reuses the removed synthetic melee whoosh");
+assert.deepEqual(sfx.samples.splice(0),["grenade_release"]);
+sfx.holster('rifle',.14);
+assert.deepEqual(sfx.samples.splice(0),["sling"]);
 
 console.log("weapon action audio passes with the original public bank");

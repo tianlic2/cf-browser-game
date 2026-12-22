@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {thunderEagle,eagleCrown} from './zeus.js';
 import {chaseFinish} from './intaglio.js';
 import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 
@@ -8,7 +9,7 @@ import {rolled,chase,cutStone,lustre,luminousWire} from './relief.js';
 export const m4Forms={
   imperial:'红宝石镶座与贴身金丝嵌纹',
   aurora:'嵌入式星核与流晶导轨',
-  thunder:'鎏金雷纹与内嵌电弧'
+  thunder:'白金神鹰与鎏金霆纹'
 };
 
 export function m4Ultimate(view,skin,assembly){
@@ -161,71 +162,15 @@ export function m4Ultimate(view,skin,assembly){
     };
   }
 
-  function zeus(){
-    const copper=metal(0xdeaa56,.215);
-    // Flush, overlapping plates. The discharge runs along the milled seams.
-    side(shell,[-277,-16,-269,97,-241,120,-125,110,-81,85,-96,58,-202,54,-239,33,-250,-18],0,56);
-    side(blue,[-272,-17,-247,-23,-186,-7,-99,39,-87,67,-116,49,-200,6,-249,-7],0,44);
-    side(blue,[-277,-16,-269,97,-244,113,-242,97,-256,-20],29,4);
-    chase(fixed,copper,32,[[-266,-17,.3],[-267,19,2.7],[-257,95,3],[-221,113,.25]],2);
-    chase(fixed,silver,24,[[-260,-19,.1],[-234,-16,2],[-189,-3,2],[-103,44,.1]],2);
-    const line=(m,x,v,d=2)=>chase(fixed,m,x,v,d);
-    line(silver,29,[[-244,-7,.1],[-243,93,4],[-223,111,5],[-131,107,3],[-79,84,.1]],3);
-    line(copper,30,[[-247,21,.3],[-217,52,3],[-167,58,3],[-98,65,.1]]);
-    line(blue,30,[[-240,15,.3],[-219,60,9],[-157,74,13],[-98,79,.1]],4);
-    line(copper,33,[[-242,34,.1],[-211,63,2],[-150,82,2.8],[-94,80,.2]]);
-    line(plasma,33,[[-219,48,.1],[-166,71,1.3],[-183,59,1],[-107,80,.12]],1);
-    stone(fixed,core,-202,63,33,11,9,4);
-    side(shell,[-24,69,7,104,128,103,158,84,132,55,55,44],25,5);
-    line(silver,28,[[-24,69,.1],[4,101,4],[97,102,3],[152,88,.3]]);
-    line(copper,28,[[-16,66,.1],[44,51,3],[108,56,3],[155,82,.2]]);
-    line(copper,17,[[3,152,.1],[43,150,1.9],[107,146,1.4],[133,145,.2]],1.3);
-    for(const sign of both){
-      line(blue,29,[[70+sign*86,82,.1],[70+sign*51,79,9],[70+sign*20,72,6],[70,75,.12]],3);
-      line(silver,31,[[70+sign*74,83,.1],[70+sign*39,86,2.3],[70+sign*16,92,.3]]);
-      line(plasma,32,[[70+sign*70,81,.1],[70+sign*34,78,1.2],[70+sign*43,72,.8],[70,76,.18]],1);
-    }
-    disk(fixed,shell,70,76,30,24,6,12);
-    hoop(fixed,copper,70,76,33,22,1.7);
-    stone(fixed,core,70,76,34,18,19,4);
-    side(copper,[55,73,76,97,83,97,71,80,86,80,59,52,69,73],39,2);
-    side(plasma,[61,75,78,94,68,78,81,78,64,60,73,75],40,1);
-    // Keep the original ventilated rail, front grip, sight and muzzle
-    // fully exposed. Zeus' forward inlay lives on those meshes in atelier.
-    // The magazine and shoe share a satin blue substrate. The low
-    // enamel floor preserves its hue when the studio softbox is behind it.
-    const cobalt=metal(0x367dd1,.31);
-    cobalt.defines.COBALT_MAG=1;cobalt.metalness=.72;cobalt.emissive.setHex(0x113b81);cobalt.emissiveIntensity=.44;
-    shoe(cobalt,[76,1,144,1,158,-101,92,-113],18,4);
-    for(const s of both){
-      chase(mag,silver,21,[[116+s*35,0,.2],[116+s*31,-30,2],[116+s*30,-86,1.6],[116+s*19,-105,.13]],1.4);
-    }
-    for(let i=0;i<3;i++){
-      const y=-22-i*25,x=85+i*3;
-      chase(mag,i===0?copper:silver,21,[[x-3,y+4,.3],[x+18,y-6,4.5],[x+36,y+1,4],[x+52,y+8,.25]],2.7);
-      chase(mag,blue,22,[[x,y-4,.3],[x+16,y-13,2],[x+47,y,.35]],1.8);
-    }
-    shoe(silver,[76,0,81,0,95,-97,90,-98],21,2);
-    shoe(copper,[84,-2,86,-2,99,-96,97,-96],21,1.4);
-    shoe(plasma,[141,-6,146,-6,155,-94,150,-94],23,2);
-    shoe(shell,[84,-96,160,-84,173,-99,176,-133,163,-145,103,-154,87,-142],0,45);
-    shoe(cobalt,[87,-110,164,-96,174,-124,162,-139,106,-148,91,-140],24,3);
-    chase(mag,copper,26,[[88,-113,.3],[107,-120,3],[153,-111,3],[169,-101,.1]],2);
-    chase(mag,silver,26,[[90,-132,.3],[109,-146,3],[161,-137,3],[175,-126,.2]],2);
-    chase(mag,plasma,26,[[96,-127,.1],[119,-134,1.5],[160,-126,.1]],1.2);
-    return (t,wake,kick,reload,draw,fx)=>{
-      plasma.emissiveIntensity=.37+fx*.12*Math.sin(11*t)+.37*wake+1.1*kick;
-    };
-  }
-
-  const animate=skin==='imperial'?royal():skin==='aurora'?genesis():zeus();
+  const animate=skin==='imperial'?royal():skin==='aurora'?genesis():thunderEagle(fixed,mag,plasma);
   fixed.finish();mag.finish();
   const materials=new Set();
   for(const part of [group,badge])part.traverse(o=>{if(o.isMesh)materials.add(o.material)});
-  const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus':'genesis-m4',materials,plasma,pink,view);
+  const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus-m4':'genesis-m4',materials,plasma,pink,view);
+  const crown=skin==='thunder'?eagleCrown(group):null;
   view.body.add(group);view.body.getObjectByName('magazine').add(badge);
   let charge=0,lastTime;
-  return {group,badge,step(time,stage,fx){
+  return {group,badge,contacts:crown?.contacts,step(time,stage,fx){
     // Ease through live streak changes. A cold equip or a new life must
     // never replay a previously cached awakening.
     polish?.(time,stage,fx);
@@ -235,6 +180,7 @@ export function m4Ultimate(view,skin,assembly){
     charge=dt>=0&&dt<.5&&stage>0?T.MathUtils.damp(charge,target,10,dt):target;
     const clip=view.clip,phase=T.MathUtils.clamp(view.seconds/view.duration(clip),0,1);
     const kick=clip.startsWith('fire')?Math.exp(-view.seconds*16):0;
+    crown?.update(time,clip,phase,stage,charge,kick,fx*.5);
     animate(time,charge,kick,clip==='reload'?Math.sin(Math.PI*phase):0,
       clip==='select'?(1-phase)**2:0,fx*.5);
   }};

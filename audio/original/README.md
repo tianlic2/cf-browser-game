@@ -1,8 +1,14 @@
 # 公开版音库
 
-113 条音频中有 111 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
+157 条音频中有 155 条 48 kHz 单声道 PCM WAV、1 条立体声雷击和 1 条立体声大厅音乐。游戏直接加载本目录的成品，不连接外部配音服务。文件配方、时长、声道、字节数和 SHA-256 见 [manifest.json](manifest.json)。
 
-## 录音署名与改编
+## 战斗与环境混音
+
+新增素材采用 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。[来源清单](../../tools/field_recordings.json) 逐条列出作者、作品、原始页面、采用的中间文件、压缩包内路径和摘要，包含 Freesound、OpenGameArt 与 CORDITE 整理的剪辑。枪械操作中也有拟音和气动道具录音。每条成品的 takes 与 dry 字段分别指向本次素材和底版输入。底版采用项目方文件时，原切点保留在 original_take。底版和成品各组成部分沿用各自许可。
+
+[混音脚本](../../tools/mix_field_audio.py) 合成 115 条成品，替换底版 71 条并新增 44 条。枪口冲击按前 160 毫秒能量匹配。每个装卸动作有两个独立剪辑，最后的机械止点与手部动作共用时标。石地、木板、松散地表、金属和浅水的脚步由鞋跟、前掌、地面接触和衣料层混合。斧头挥动、碰撞、投掷及受击同样保留原动作时长，补入布料、石材与金属的录音。游戏在本地解码，另行计算空间方位、遮挡及房间回响。
+
+## 底版录音署名与改编
 
 项目方提供了以下六份 MP3。未独立核实这六份原录音及大厅音乐的再分发许可。见 manifest.json 中 field_take 的原文件名、摘要和解码后毫秒切点。提取工具将枪声处理成单声道，方位由游戏根据开火位置计算。
 
@@ -22,12 +28,13 @@
 
 ## 重建
 
-将这六个 MP3 按原名与上述 12 个战斗和语音录音源放入同一个目录，WARLORD 的 WAV 保留下载时的文件名。大厅音乐从本目录的 `interface/heist_menu.mp3` 原样复制，其余音效由工具从噪声、振荡器及滤波器生成。使用 Python 3.9+、NumPy 2.0.2、SciPy 1.13.1、含 libmp3lame 的 FFmpeg 7.1。不同编码器版本可能改变摘要。
+将这六个 MP3 按原名与上述 12 个战斗和语音录音源放入同一个目录，WARLORD 的 WAV 保留下载时的文件名。大厅音乐从本目录的 `interface/heist_menu.mp3` 原样复制，其余底版音效由工具从噪声、振荡器及滤波器生成。第二步需要 bsdtar 与 curl，下载目录已有原录音时可以省去 --download。使用 Python 3.9+、NumPy 2.0.2、SciPy 1.13.1、含 libmp3lame 的 FFmpeg 7.1。不同编码器版本可能改变摘要。
 
 ```sh
-python3 tools/build_original_audio.py --recordings ../takes --out ../audio-rebuilt
+python3 tools/build_original_audio.py --recordings ../takes --out ../audio-dry
+python3 tools/mix_field_audio.py --base ../audio-dry --sources ../field-sources --download --out ../audio-rebuilt
 diff -rq -x README.md audio/original ../audio-rebuilt
 node tools/test_original_audio_browser.mjs ../audio-browser.json
 ```
 
-仅更新六份 MP3 时在已有音库上使用 `--field-only`。可指定 `--ffmpeg`，或用 `--combat-only` 在已有音库内仅重建战斗反馈。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。
+若已有仓库历史，也可将提交 `f55f99e` 的 `audio/original` 导出到独立目录作为底版，直接运行第二步。已有底版可以使用 `--field-only` 或 `--combat-only` 增量重建，再运行第二步。两步均可指定 `--ffmpeg`。不要把成品作为底版重复混音。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。

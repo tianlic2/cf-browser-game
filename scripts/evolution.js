@@ -330,6 +330,7 @@ export function evolutionRig(view,frame){
     if(active.mats)view.parts.forEach((m,i)=>m.material=active.mats[i]);
     active.group.visible=active.badge.visible=true;
     active.step(time,lv===7?stage:0,fx);
+    return active.contacts;
   };
 }
 

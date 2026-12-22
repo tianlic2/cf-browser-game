@@ -433,6 +433,12 @@ export async function buildQuarter(scene,report=()=>{}){
     return {x:(x0+x1)/2,z:(z0+z1)/2,hx:(x1-x0)/2,hz:(z1-z0)/2,y0,h,planes,localStep:true};
   });
   sky.colorSpace=T.SRGBColorSpace;
+  const footings=[];
+  const materialType=key=>{
+    if(['packing','wood','teal','timber'].includes(key))return 'wood';
+    if(['steel','rust','zinc','strap','grate'].includes(key))return 'metal';
+    return key==='sand'?'grit':'stone';
+  };
   const root=new T.Group(),obstacles=[],walk=[],kit=makeKit(root,mats,[],obstacles,[]);
   root.name='old-quarter';dawn(root,sun,sky);report(.29);
   const vines=[],shell=data.profiles.map(section);
@@ -450,9 +456,10 @@ export async function buildQuarter(scene,report=()=>{}){
         uv.push((ox+2.5+(turn?v:u))/width,(oy+2.5+(turn?u:v))/height);
       }
       walk.push(...tri[0],...tri[1],...tri[2]);
+      footings.push(materialType(key));
     }
   }
-  const {surfaceAt,surfacesAt,blockerAt}=buildWalkSurfaces(walk);
+  const {surfaceAt,surfacesAt,blockerAt,footMaterialAt}=buildWalkSurfaces(walk,footings);
   const district=kit.flush('district',true,(geo,key)=>{
     const uv=charts.get(key);
     if(uv.length!==geo.attributes.position.count*2)throw Error('Invalid light chart '+key);
@@ -462,7 +469,8 @@ export async function buildQuarter(scene,report=()=>{}){
     for(let i=0;i<tex.count;i++)tex.setXY(i,tex.getX(i)*scale,tex.getY(i)*scale);
   });
   for(const mesh of district.children){
-    if(mesh.material===mats.packing)mesh.userData.impactSurface='wood';
+    const type=materialType(Object.keys(mats).find(key=>mesh.material===mats[key]));
+    if(type==='wood'||type==='metal')mesh.userData.impactSurface=type;
     mesh.castShadow=true;
   }
   report(.57);
@@ -487,7 +495,7 @@ export async function buildQuarter(scene,report=()=>{}){
   return {name:'黑色城镇',source:'quarter',visuals:[root],colliders,bounds,obstacles,topdown:[],
     south:starts,north:ends,headings:[south,north].map(b=>b.map(p=>p.yaw)),inside,sites,
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
-    surfaceAt,surfacesAt,blockerAt,floorY:-6.44,voidY:-8,
+    surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,
     stepHeight:.56,navigationMaxHeight:20,navigationStep:.85,groundSnap:.56,
     jumpHeightScale:1.2,smoothGroundTransitions:true,downhillViewRecovery:5.2,
     background:sky,environment:sky,fog:new T.FogExp2(0xb4c5d2,.015),

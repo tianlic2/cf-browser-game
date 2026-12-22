@@ -4,7 +4,7 @@ import * as T from 'three';
 
 function acoustics(audio){
   const live=new Set(),sounds=new Map();
-  let ringAt=-10,stepAt=-10,drumAt=-10;
+  let ringAt=-10,dropAt=-10,drumAt=-10;
   function buffer(kind){
     if(sounds.has(kind))return sounds.get(kind);
     const rate=22050,length=kind==='bell'?4.7:kind==='drum'?2.4:kind==='drop'?.31:.38;
@@ -13,8 +13,8 @@ function acoustics(audio){
     const modes=kind==='bell'?[[99,.22,1.67],[101,.23,1.81],[203,.19,1.1],[265,.114,.77],
       [454,.17,.61],[672,.086,.45],[911,.059,.38],[1524,.041,.21]]:
       kind==='drum'?[[174,.34,.61],[278,.18,.37],[517,.14,.65],[798,.097,.33],[1435,.081,.104]]:
-      kind==='wood'?[[106,.29,.047],[179,.29,.051],[402,.065,.036]]:[];
-    let low=0,prev=0;
+      [];
+    let low=0;
     for(let i=0;i<out.length;i++){
       const t=i/rate,u=t*6.2831853;
       const noise=Math.random()*2-1;
@@ -28,24 +28,14 @@ function acoustics(audio){
         // A wooden pawl clicks more slowly as the spindle comes to rest.
         const tooth=(1-(1-t/3.2)**3)*15;
         mix+=.24*noise*Math.exp(-62*(tooth%1)-t);
-      }else if(kind==='wood'){
-        mix+=.58*low*Math.exp(-t*23);
-        mix+=.057*Math.sin(u*(534-380*t)+Math.sin(215*t)*1.5)*Math.exp(-((t-.114)**2)*237);
-      }else if(kind==='water'){
-        mix+=(low*1.6+.23*(noise-prev))*Math.exp(-t*13);
-        for(let j=0;j<6;j++){
-          const v=t-.027*j;
-          if(v>0)mix+=.089*Math.sin(v*(2400+j*1039+v*31100))*Math.exp(-v*59);
-        }
       }else if(kind==='drop'){
         mix=.5*Math.sin(u*(722+2121*t))*Math.exp(-32*t)+.31*low*Math.exp(-57*t);
       }
-      prev=noise;
       out[i]=mix*Math.min(1,t*380,(length-t)*23);
     }
     sounds.set(kind,data);return data;
   }
-  function play(kind,x,y,z,volume,local=false){
+  function play(kind,x,y,z,volume){
     if(!audio?.ready()||audio.muted||live.size>=12)return;
     const ctx=audio.ctx,now=ctx.currentTime;
     if(kind==='bell'){
@@ -54,22 +44,21 @@ function acoustics(audio){
     }else if(kind==='drum'){
       if(now-drumAt<.32)return;
       drumAt=now;
-    }else if(!local){
-      if(now-stepAt<.046)return;
-      stepAt=now;
+    }else{
+      if(now-dropAt<.046)return;
+      dropAt=now;
     }
     const source=ctx.createBufferSource(),gain=ctx.createGain();
     source.buffer=buffer(kind);
     if(kind!=='bell'&&kind!=='drum')source.playbackRate.value=.93+Math.random()*.146;
     gain.gain.value=volume;
     source.connect(gain);
-    if(local)audio.send(gain,.12);
-    else audio.out3d(gain,x,y,z,kind==='bell'?.55:.19);
+    audio.out3d(gain,x,y,z,kind==='bell'?.55:.19);
     source.onended=()=>{live.delete(source);source.disconnect();gain.disconnect();};
     live.add(source);source.start();
   }
   return {play,clear(){
-    ringAt=stepAt=drumAt=-10;
+    ringAt=dropAt=drumAt=-10;
     for(const s of live)s.stop();
     live.clear();
   }};
@@ -177,13 +166,6 @@ export function estateEvents(root,audio,wheel){
       if(hit.object?.parent!==bell||t-struck<.31)return;
       struck=t;direction=hit.point.z<1?1:-1;
       sound.play('bell',-18,1.94,1,.55);
-    },
-    // Suppress the steel resonance on timber and in shallow water.
-    foot(x,y,z,local){
-      const wet=y> -3.6&&y< -3.11&&x< -13.5&&x> -19.2&&z< -6.98&&z> -18.8;
-      const wood=(x>27.98&&Math.abs(z)<16.2)||(x>2.4&&z< -12.82&&z> -24.9&&y>(x<15?1.29:.01));
-      if(wet||wood)sound.play(wet?'water':'wood',x,y+.12,z,local?.32:.38,local);
-      return wet||wood;
     },
     update(t,camera){
       if(!active)return;

@@ -50,6 +50,7 @@ function impulse(file) {
   };
 }
 
+let take=0;
 const calls=[];
 const s=Object.assign(Object.create(SFX.prototype),{
   ctx:{currentTime:8.75},enabled:true,maxVoices:64,_voices:0,
@@ -57,31 +58,35 @@ const s=Object.assign(Object.create(SFX.prototype),{
     assert.equal(opts.rate,1);
     assert.equal(opts.rateJitter,0);
     assert.equal(opts.volJitter,0);
-    assert.ok(SAMPLES[id]?.length===1,'missing or ambiguous '+id);
-    calls.push({id,file:SAMPLES[id][0],...opts});
+    assert.equal(SAMPLES[id]?.length,2,'two synchronized takes for '+id);
+    calls.push({id,file:SAMPLES[id][take],...opts});
     return {dur:.5};
   },
 });
 const getCalls=()=>calls.splice(0);
-for(const [id,[family,drawDuration,out,seat,rack,select,back,close,impact]] of Object.entries(guns)) {
+for(take=0;take<2;take++)for(const [id,[family,drawDuration,out,seat,rack,select,back,close,impact]] of Object.entries(guns)) {
+  const suffix=take?'_b.wav':'.wav';
   const spec=weaponSpec(id);
   assert.deepEqual(FIELD_TIMING[id],{out,seat,rack,select,back,close,impact});
   const duration=WEAPON_TUNING[id]?.stats.reload ?? spec.reloadDuration;
   const side=family==='side';
   const actions=side?['release','seat','open','close']:['release','seat','rack'];
-  const peak=actions.map(action=>impulse('arms/'+family+'_'+action+'.wav'));
+  const peak=actions.map(action=>impulse('arms/'+family+'_'+action+suffix));
   const type=side?'pistol':id==='barrett'?'sniper':'rifle';
   for(const speed of [.72,1,1.32]){
     const selectDur=drawDuration/speed, dur=duration/speed;
     s.deploy(type,{weaponId:id,selectDur});
     const draw=getCalls();
     assert.equal(draw.length,1,id+' deploy once');
-    assert.equal(draw[0].file,'arms/'+family+'_rack.wav');
+    assert.equal(draw[0].file,'arms/'+family+'_rack'+suffix);
+    const selectPeak=impulse(draw[0].file);
+    near(selectPeak(back-.018,back+.018),back,id+' draw rear stop',.002);
+    near(selectPeak(),close,id+' draw closure',.001);
     assert.equal(draw[0].schedule,'deploy');
     near(draw[0].delay,selectDur*select,id+' draw');
     s.reload({id,dur});
     const events=getCalls();
-    assert.deepEqual(events.map(e=>e.file),actions.map(a=>'arms/'+family+'_'+a+'.wav'));
+    assert.deepEqual(events.map(e=>e.file),actions.map(a=>'arms/'+family+'_'+a+suffix));
     assert.ok(events.every(e=>e.emittedAt===8.75&&e.schedule==='reload'));
     near(events[0].delay,dur*out,id+' release');
     near(events[1].delay,dur*seat-impact,id+' seat lead');
@@ -122,4 +127,4 @@ s.cancelReload();
 s.cancelBolt();
 s.cancelPendingDeploy();
 assert.deepEqual(cancelled,['reload','bolt','deploy']);
-console.log('PASS four weapons, three speeds, measured PCM contacts and cancellation');
+console.log('PASS four weapons, two takes, three speeds, measured PCM contacts and cancellation');

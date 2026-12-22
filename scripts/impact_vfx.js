@@ -375,7 +375,7 @@ export class ImpactVfx {
     }
     if (bullet && (surface === 'metal' || surface === 'wood' || surface === 'stone')) {
       this.impactBurst(surface,pos,n,incomingDirection,info.impactGrainAxis);
-      return;
+      return surface;
     }
     if (bullet) {
       for (let i=0; i<2; i++) {
@@ -385,6 +385,7 @@ export class ImpactVfx {
       }
     }
     this.puff(pos,n,surface,false);
+    return surface;
   }
 
   impactBurst(surface,pos,n,incoming,grainAxis) {

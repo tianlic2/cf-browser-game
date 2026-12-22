@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fieldAcoustics, roomResponse } from '../scripts/field_acoustics.js';
+import { indexStaticBrushes } from '../scripts/brush_collision.js?v=ruins-1';
+import { buildWalkSurfaces } from '../scripts/goldsrc_surface.js';
+import { SFX } from '../scripts/audio.js';
+import { SAMPLES } from '../scripts/original_audio_bank.js';
+
+const wall={x:1.55,z:0,hx:.018,hz:2,y0:0,h:2.4};
+const ceiling={x:-7,z:-7,hx:3,hz:3,y0:4,h:4.5};
+const boxes=[wall,ceiling];
+indexStaticBrushes(boxes,{hw:20,hl:20});
+const field=fieldAcoustics({source:'ruins'},boxes);
+const ear={x:5,y:1.6,z:0};
+assert.equal(field.blocked(ear,-3,1.5,0,8),true);
+assert.equal(field.blocked(ear,1.54,1.5,0,3.46),false,'impact on the near face');
+assert.equal(field.blocked(ear,-3,1.5,6,10),false,'opening');
+assert.equal(field.blocked(ear,0,4,0,5.55),false,'clear above wall');
+wall.active=false;
+assert.equal(field.blocked(ear,-3,1.5,0,8),false);
+wall.active=true;
+const covered={x:-7,z:-7,y:1.6};
+assert.equal(field.room(covered),.76);
+assert.equal(field.room(ear),0);
+assert.equal(field.room({...ear,y:-14}),1);
+assert.equal(fieldAcoustics({source:'quarter'},boxes).room({...ear,y:-14}),0);
+assert.equal(field.blocked(covered,-7,6,-7,4.4),true,'different storeys');
+const wedge={...wall,x:0,hx:2,planes:[[1,0,1,0]]};
+const sloped=fieldAcoustics({},[wedge]);
+assert(!sloped.blocked({x:3,y:1,z:1.8},-.1,1,1.8,3.1));
+assert(sloped.blocked({x:3,y:1,z:-1.8},-.1,1,-1.8,3.1));
+
+const floors=buildWalkSurfaces([0,-1,0, 2,-1,0, 0,-1,2, 0,2,0, 2,3,0, 0,2,2],['metal','wood']);
+assert.deepEqual(floors.surfacesAt(.5,.5),[-1,2.25]);
+assert.equal(floors.footMaterialAt(.5,-1,.5),'metal');
+assert.equal(floors.footMaterialAt(.5,2.25,.5),'wood');
+assert.equal(floors.footMaterialAt(.5,0,.5),'stone');
+assert.equal(floors.footMaterialAt(1.99,2.99,1.99),'stone','outside both triangles');
+for(const sampleRate of [44100,48000]){
+  const response=roomResponse({sampleRate,createBuffer(count,n){
+    const data=Array.from({length:count},()=>new Float32Array(n));
+    return {getChannelData:i=>data[i]};
+  }});
+  const l=response.getChannelData(0),r=response.getChannelData(1);
+  assert(Math.abs(l.findIndex(v=>v!==0)/sampleRate-.012)<.0001);
+  assert(Math.abs(r.findIndex(v=>v!==0)/sampleRate-.016)<.0001);
+  for(const arr of [l,r]){
+    assert(Math.abs(arr.reduce((a,x)=>a+x*x,0)-1)<1e-5);
+    assert(arr.slice(-1000).every(v=>Math.abs(v)<.001));
+  }
+}
+
+const events=[];
+const s=Object.assign(Object.create(SFX.prototype),{
+  enabled:true,_lpos:ear,ctx:{currentTime:0},maxVoices:64,_voices:0,
+  _sample:(id,o)=>{events.push({id,...o});return {dur:.2}}
+});
+s.setField({source:'ruins'},boxes);
+s.footstep(-3,.14,0,'wood',3);
+s.enemyShoot(-3,1.6,0,'ak');
+wall.active=false;
+s.footstep(-3,.14,0,'wood',3);
+s.enemyShoot(-3,1.6,0,'ak');
+for(const i of [0,1]){
+  const quiet=events[i],clear=events[i+2];
+  assert(clear.hrtf && clear.delay>0 && clear.delay===quiet.delay);
+  assert(clear.vol>quiet.vol*1.8 && quiet.lowpass<clear.lowpass*.2);
+}
+assert.equal(events[0].id,'step_wood');
+s.enemyDeath(3,-4,false,-15.6);
+assert.equal(events.at(-1).y,-15.4);
+assert(events.at(-1).delay>.265);
+events.length=0;
+s.footstep(50,0,0);
+assert.equal(events.length,0);
+s.footstep();s.footstep();
+assert.equal(events[0].pan,-events[1].pan);
+s.land(.8,'water');
+assert.equal(events.at(-1).id,'step_water');
+for(const surface of ['metal','wood','stone']){
+  events.length=0;
+  s.impact({x:3,y:.7,z:2},surface);
+  assert.equal(events[0].id,surface==='stone'?'impact_wall':'impact_'+surface);
+}
+
+const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
+const {takes}=json('./field_recordings.json');
+const manifest=json('../audio/original/manifest.json');
+const used=new Set();
+for(const file of Object.values(SAMPLES).flat()){
+  const meta=manifest[file];
+  if(meta.recipe!=='field_mix')continue;
+  assert(meta.takes.length>0,file);
+  for(const key of meta.takes){
+    const src=takes[key];
+    assert(src.author&&src.source&&src.download&&/^[a-f0-9]{64}$/.test(src.sha256),key);
+    used.add(key);
+  }
+}
+assert.deepEqual(used,new Set(Object.keys(takes)));
+console.log('PASS room, walls, floor height, shot/step attenuation, impacts and',used.size,'traceable inputs');

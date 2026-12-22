@@ -71,6 +71,7 @@ const fragmentShader=`
       float overlap=smoothstep(.0,1.4,min(q.x,span-q.x)/radius);
       alpha*=mix(.44,1.,overlap)*mix(.36,1.,smoothstep(.0,1.25,span));
     }
+    if(lightData.w<-.5)light=vec3(1.,.78,.37)*core+vec3(.99,.43,.056)*(ion+.52*mist);
     gl_FragColor=vec4(light*alpha,clamp(alpha*(.74*core+.31*ion+.10*mist),0.,.96));
   }`;
 
@@ -85,12 +86,12 @@ const patterns=[
 ];
 const N=20,F=8;
 const slots=patterns.length*(N+2*F+4);
-function batch(){
+function batch(capacity){
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',new T.BufferAttribute(new Float32Array(12),3));
   geo.setAttribute('uv',new T.Float32BufferAttribute([0,-1,0,1,1,-1,1,1],2));
   geo.setIndex([0,2,1,2,3,1]);
-  const data=new T.InstancedInterleavedBuffer(new Float32Array(slots*10),10);
+  const data=new T.InstancedInterleavedBuffer(new Float32Array(capacity*10),10);
   data.setUsage(T.DynamicDrawUsage);
   geo.setAttribute('startPoint',new T.InterleavedBufferAttribute(data,3,0));
   geo.setAttribute('endPoint',new T.InterleavedBufferAttribute(data,3,3));
@@ -151,12 +152,46 @@ function sampleSurface(profile,z,s,c,point){
 // An optional profile lists [z, half width, crest height, centre height]
 // stations in ascending order in the attached object's normalized space.
 export function createThunderArcs(kind,profile=surfaces[kind]){
-  const {root,segment,flush}=batch();
+  const {root,segment,flush}=batch(slots+(kind==='rifle'?6*18:0));
   const nodes=Array.from({length:N+1},()=>new T.Vector3());
   const tip=new T.Vector3(),spark=new T.Vector3(),last=new T.Vector3();
   const size=kind==='pistol'?1.34:kind==='blade'?.86:1;
   const envelope=Float32Array.from({length:N+1},(_,i)=>pow(sin(PI*i/N),.59));
-  function update(time,charge=0){
+  // Six paths of thirteen segments, one flash and four sparks each. The contacts
+  // move with the M4's actual hinges, still in the existing GPU batch.
+  const lens=new T.Vector3(0,41/637,-3/637);
+  function crownArcs(time,{vanes,power,surge}){
+    const phase=time*11,clock=floor(phase),fade=smoothstep(phase-clock,.07,.93);
+    for(let j=0;j<6;j++){
+      const a=vanes[j].contact,b=j%3===2?lens:vanes[j+1].contact;
+      const glow=power*(.15+.74*pow(.5+.5*sin(time*6.3+j*1.23),3));
+      const key=clock*613+31*j;
+      last.copy(a);
+      segment(a,a,1.93,.49*power+.46*glow,.055,1);
+      if(surge>.03){
+        for(let n=0;n<4;n++){
+          // Material shed at the electrode follows the blade, then burns out.
+          const seed=421*j+173*n,flight=time*2.7+hash(seed)*3.;
+          const age=flight-floor(flight),side=vanes[j].side;
+          tip.set(side*(.024+.028*hash(seed+2)),.066+.044*hash(seed+5),.034*hash(seed+7));
+          spark.copy(a).addScaledVector(tip,age);
+          spark.y-=.021*age*age;
+          tip.multiplyScalar(.069).add(spark);
+          segment(spark,tip,1.28,surge*(1.-age*age)*1.56,-1);
+        }
+      }
+      for(let n=1;n<=13;n++){
+        const t=n/13,lift=(n===13?0:.009)*sin(PI*t);
+        tip.lerpVectors(a,b,t);
+        tip.x+=lift*rough(key,n,fade);
+        tip.y+=lift*(.52+rough(key+112,n,fade));
+        tip.z-=lift*(.72+rough(key+20,n,fade));
+        segment(last,tip,.88+.28*power,glow,.18);
+        last.copy(tip);
+      }
+    }
+  }
+  function update(time,charge=0,contacts){
     const power=clamp(charge,0,1);
     for(let lane=0;lane<patterns.length;lane++){
       const [start,end,from,to,rank]=patterns[lane];
@@ -224,6 +259,7 @@ export function createThunderArcs(kind,profile=surfaces[kind]){
         segment(spark,spark,.76*width,sin(age*PI)*weight*(.36+.52*power),.26,1);
       }
     }
+    if(contacts?.power>.01&&kind==='rifle')crownArcs(time,contacts);
     flush();
   }
   update(0,0);

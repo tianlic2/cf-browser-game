@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the public sound bank. See audio/original/README.md for recording credits.
+"""Build the dry bank for mix_field_audio.py. See audio/original/README.md for recording credits.
 
-    python3 tools/build_original_audio.py --recordings /path/to/licensed-clips
+    python3 tools/build_original_audio.py --recordings /path/to/licensed-clips --out ../audio-dry
 
 Python 3.9+, NumPy, SciPy and FFmpeg with libmp3lame. Times are seconds and frequencies Hz.
 Every cue has a distinct stable random seed. Adding a cue will not change others.
@@ -622,6 +622,10 @@ if __name__ == '__main__':
     RECORDINGS = args.recordings
     FFMPEG = args.ffmpeg
     BANK = args.out
+    existing = BANK/'manifest.json'
+    if existing.is_file() and any(entry.get('recipe') == 'field_mix'
+                                  for entry in json.loads(existing.read_text()).values()):
+        parser.error('This is the mixed bank. Rebuild the base separately with --out ../audio-dry')
     if args.combat_only or args.field_only:
         manifest.update(json.loads((BANK/'manifest.json').read_text()))
     else:

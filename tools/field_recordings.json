@@ -1,0 +1,389 @@
+{
+  "license": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "intermediate_credits": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/CREDITS.txt",
+  "takes": {
+    "861369": {
+      "author": "ChristopherJngs",
+      "title": "Splashing Footsteps Shallow Water",
+      "source": "https://freesound.org/people/ChristopherJngs/sounds/861369/",
+      "download": "https://cdn.freesound.org/previews/861/861369_8154783-hq.mp3",
+      "sha256": "f9f67010299d84663bdaca507e1a9696fa2e659311c852db3d5e2b8b155c99e3"
+    },
+    "555307": {
+      "author": "Nox_Sound",
+      "title": "Foley Cloth Movement Jacket",
+      "source": "https://freesound.org/people/Nox_Sound/sounds/555307/",
+      "download": "https://cdn.freesound.org/previews/555/555307_9250976-hq.mp3",
+      "sha256": "501d5f517a612f404b490996a3c17db52519b170a1e626bcdf9604cd58528b20"
+    },
+    "778518": {
+      "author": "BlondPanda",
+      "title": "Denim And Cloth Step Foley 16",
+      "source": "https://freesound.org/people/BlondPanda/sounds/778518/",
+      "download": "https://cdn.freesound.org/previews/778/778518_8927049-hq.mp3",
+      "sha256": "43c782f6f1d8dc7a5d671c6945e870306dcd60401050d2d11ba55b2a34b0c031"
+    },
+    "788342": {
+      "author": "xkeril",
+      "title": "Clothes movements (walking foley)",
+      "source": "https://freesound.org/people/xkeril/sounds/788342/",
+      "download": "https://cdn.freesound.org/previews/788/788342_13504080-hq.mp3",
+      "sha256": "ac775a79be0ccc347ec19bc216176968cc468f0b072f147aac2ccf847916d927"
+    },
+    "wood01": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "wood01.ogg"
+    },
+    "wood02": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "wood02.ogg"
+    },
+    "wood03": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "wood03.ogg"
+    },
+    "stone01": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "stone01.ogg"
+    },
+    "gravel": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "gravel.ogg"
+    },
+    "mud02": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "mud02.ogg"
+    },
+    "leaves01": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "leaves01.ogg"
+    },
+    "leaves02": {
+      "author": "TinyWorlds",
+      "title": "Different steps on wood, stone, leaves, gravel and mud",
+      "source": "https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud",
+      "download": "https://opengameart.org/sites/default/files/%5Bkdd%5DDifferentSteps_0.zip",
+      "sha256": "987d072b7deaa65177e005ddd8185f2351be7c9a76cd7575dea560549c39b33b",
+      "archive": "steps.zip",
+      "member": "leaves02.ogg"
+    },
+    "qubodupImpactMeat01": {
+      "author": "qubodup",
+      "title": "Impact",
+      "source": "https://opengameart.org/content/impact",
+      "download": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+      "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+      "archive": "impact.7z",
+      "member": "qubodupImpact/qubodupImpactMeat01.flac"
+    },
+    "qubodupImpactMeat02": {
+      "author": "qubodup",
+      "title": "Impact",
+      "source": "https://opengameart.org/content/impact",
+      "download": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+      "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+      "archive": "impact.7z",
+      "member": "qubodupImpact/qubodupImpactMeat02.flac"
+    },
+    "qubodupImpactStone": {
+      "author": "qubodup",
+      "title": "Impact",
+      "source": "https://opengameart.org/content/impact",
+      "download": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+      "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+      "archive": "impact.7z",
+      "member": "qubodupImpact/qubodupImpactStone.flac"
+    },
+    "qubodupImpactWood": {
+      "author": "qubodup",
+      "title": "Impact",
+      "source": "https://opengameart.org/content/impact",
+      "download": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+      "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+      "archive": "impact.7z",
+      "member": "qubodupImpact/qubodupImpactWood.flac"
+    },
+    "qubodupImpactMetal": {
+      "author": "qubodup",
+      "title": "Impact",
+      "source": "https://opengameart.org/content/impact",
+      "download": "https://opengameart.org/sites/default/files/qubodupImpact.7z",
+      "sha256": "98d72b55d6f78a32072439ed4d052fc43fdd80b8b409d18a9bb3150fc2ccd97b",
+      "archive": "impact.7z",
+      "member": "qubodupImpact/qubodupImpactMetal.flac"
+    },
+    "assault": {
+      "author": "SpringySpringo",
+      "title": "Gun reload sounds (airsoft)",
+      "source": "https://opengameart.org/content/gun-reload-sounds",
+      "download": "https://opengameart.org/sites/default/files/assaultriflereload1_0.wav",
+      "sha256": "efb2d724d634eabe6ba8d3065686abca848bb7497d4d43a5e4aed5e5ea23016f"
+    },
+    "gun": {
+      "author": "SpringySpringo",
+      "title": "Gun reload sounds (airsoft)",
+      "source": "https://opengameart.org/content/gun-reload-sounds",
+      "download": "https://opengameart.org/sites/default/files/gunreload1.wav",
+      "sha256": "685cac6a184e3cc3ec09a25b6ddb1d6feffd86d469778f339aa423d384035c50"
+    },
+    "shotAr_0": {
+      "author": "areniporgen",
+      "title": "Colt M4A1 SOCOM",
+      "source": "https://freesound.org/s/737569/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAr_0.flac",
+      "sha256": "0a7d2a587be3b3a297f3e7237aeb934d758cf8c6d14e82de236de7e3564e2123"
+    },
+    "shotAr_1": {
+      "author": "michorvath",
+      "title": "AR15 rifle shot",
+      "source": "https://freesound.org/s/427596/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAr_1.flac",
+      "sha256": "07b54d055399be233589b70b83f9d96565f890f6e252a74bcbf20f490a4bef09"
+    },
+    "shotAr_2": {
+      "author": "qubodup",
+      "title": "M16 Single Shot 3.flac",
+      "source": "https://freesound.org/s/162396/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAr_2.flac",
+      "sha256": "20dc807e3c42de8a7fe3c6bd95b0d450994a7dd9b6f359b1d5194f607db03a9b"
+    },
+    "shotAr_3": {
+      "author": "qubodup",
+      "title": "M16 Single Shot 5.flac",
+      "source": "https://freesound.org/s/162403/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAr_3.flac",
+      "sha256": "7ca80b1a1bf5dccc872a909e0a79cac0c4ef5dfe92896af96d29c88e1be99967"
+    },
+    "shotAr_4": {
+      "author": "areniporgen",
+      "title": "Colt Model 733, Exterior close",
+      "source": "https://freesound.org/s/704511/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAr_4.flac",
+      "sha256": "c2ce93e40fdc698f336f3fa9de9f3a279c3d37d7039f44b91f8c3556fc18d815"
+    },
+    "shotAk_0": {
+      "author": "ninebilly",
+      "title": "ak 47 - single shot.mp3",
+      "source": "https://freesound.org/s/520934/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAk_0.flac",
+      "sha256": "21e1b8d15eb928a1d9d7ab57a879c9c07dade6d703f8d44398f9e84452b2ae11"
+    },
+    "shotAk_1": {
+      "author": "LeMudCrab",
+      "title": "AK47 Shot",
+      "source": "https://freesound.org/s/163457/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAk_1.flac",
+      "sha256": "8b63ccc74a2c19954e42e9a522271c5f031270049ebe899f8cb596cefca15fdc"
+    },
+    "shotAk_2": {
+      "author": "areniporgen",
+      "title": "Izhmash Saiga MK Ver. 030",
+      "source": "https://freesound.org/s/698984/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAk_2.flac",
+      "sha256": "ec74e4937a91c7c1f1d7dac916e0b8f416a2ce713ddf4f0fefafe6d9094b22da"
+    },
+    "shotMagnum_0": {
+      "author": "areniporgen",
+      "title": "Magnum Research Desert Eagle",
+      "source": "https://freesound.org/s/712310/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotMagnum_0.flac",
+      "sha256": "483f65c85490cc116543ece72c5f4cb644e62a80dc0de7a756cc712a92fe3a1b"
+    },
+    "shotAmr_0": {
+      "author": "ajhartman42295",
+      "title": "50 cal shot.wav",
+      "source": "https://freesound.org/s/668071/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAmr_0.flac",
+      "sha256": "96725f53bff3ac08b720afd49a565e4eadffdee5e926dae9f2073e3fbf8394ea"
+    },
+    "shotSniper_0": {
+      "author": "qubodup",
+      "title": "Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR)",
+      "source": "https://freesound.org/s/855608/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotSniper_0.flac",
+      "sha256": "b7bccfe54e8d6a29169ccb5626d16f8d6b562b36255ec75c91cbc0c8204da3fd"
+    },
+    "magOut_0": {
+      "author": "qubodup",
+      "title": "Assault Rifle Reload",
+      "source": "https://freesound.org/s/815879/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magOut_0.flac",
+      "sha256": "d39697e35f5463682a4743f0cb71b21cdc0750a5bdb0eea82a85dec53bd0872c"
+    },
+    "magOut_1": {
+      "author": "CoalescenceGames",
+      "title": "Handgun clip change",
+      "source": "https://freesound.org/s/812532/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magOut_1.flac",
+      "sha256": "b67000a73c59eae1c0d9ca966ca3968d3585a14349c40740017194d520c84934"
+    },
+    "magIn_0": {
+      "author": "brianhanson2nd",
+      "title": "Magazine Insert",
+      "source": "https://freesound.org/s/171209/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magIn_0.flac",
+      "sha256": "21e1b21ca0e613a13a714f05d92ca171e35faa2db527ca912da200fb2df81d88"
+    },
+    "magIn_1": {
+      "author": "Pjkasinski3",
+      "title": "Mag Reload 1.mp3",
+      "source": "https://freesound.org/s/171614/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magIn_1.flac",
+      "sha256": "e6bbfa0dcabf05f34afb3e41cb27506fa9fdd5aaf691b1ea4410c4e2cc9be426"
+    },
+    "magIn_2": {
+      "author": "michorvath",
+      "title": "9mm pistol load and chamber",
+      "source": "https://freesound.org/s/427593/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magIn_2.flac",
+      "sha256": "3d36574dd69f65fea8c49cd4710211ed2ef006084e53ce4a196bc510343ef242"
+    },
+    "magIn_3": {
+      "author": "michorvath",
+      "title": "AR15 pistol load and chamber",
+      "source": "https://freesound.org/s/427599/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/magIn_3.flac",
+      "sha256": "509fae1687c4e1e089dbbae1295931a7188c1a98ff8bbe5f5bd94fd8b075e171"
+    },
+    "bolt_0": {
+      "author": "michorvath",
+      "title": "9mm pistol load and chamber",
+      "source": "https://freesound.org/s/427593/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/bolt_0.flac",
+      "sha256": "aa25a11ab9534389be59257dbab41c6050de7e285230a072e2a8c1ffd7ea9d68"
+    },
+    "bolt_1": {
+      "author": "michorvath",
+      "title": "AR15 pistol load and chamber",
+      "source": "https://freesound.org/s/427599/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/bolt_1.flac",
+      "sha256": "401d3481c4d7081becd26f2085a8c636da8bf143c04d721f6130ae1186485188"
+    },
+    "bolt_2": {
+      "author": "qubodup",
+      "title": "Assault Rifle Reload",
+      "source": "https://freesound.org/s/815879/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/bolt_2.flac",
+      "sha256": "2f0ca09c5d15c6dfbeb747b36efe7af30303a8d815b624257cfaec4070f9e1d4"
+    },
+    "boltHeavy_0": {
+      "author": "qubodup",
+      "title": "Pulling and Releasing Barrett M82A1 Charging Handle to Load Round 2",
+      "source": "https://freesound.org/s/855599/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/boltHeavy_0.flac",
+      "sha256": "f97ed879c662c4e335922215cbd10f89772d6918ddd5e58cc7aac2c928c7abd1"
+    },
+    "casing_1": {
+      "author": "BlondPanda",
+      "title": "Small_Bullet_Very_Soft_Hit_07",
+      "source": "https://freesound.org/s/778028/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/casing_1.flac",
+      "sha256": "52b9b0c06fb5ebbf5eb8d190d801e1ecde32befc2924efbedaa60966016566f0"
+    },
+    "stepHard_0": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_0.flac",
+      "sha256": "efea3f5a79eaaf7c728486c054623d7586813e7d38b7afc6e34f4b9c9cfc10da"
+    },
+    "stepHard_1": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_1.flac",
+      "sha256": "0da1831fcf20536863f27d420d322d093ae2ea8ccfe9087ade4d374f35b1a08f"
+    },
+    "stepHard_2": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_2.flac",
+      "sha256": "d569012d1a24bf701993188908927e9c81fd66cba9a9d308e3140ea4ef5ecbe3"
+    },
+    "stepHard_3": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_3.flac",
+      "sha256": "87b0116ab1b5a46cd32285bf3b702f6e03e7e5ccd540bbedf71531bef9adbec3"
+    },
+    "stepHard_4": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_4.flac",
+      "sha256": "03a05c49117c467c09afe424365c7475efc167ca91afd70433f5cd64f137f75c"
+    },
+    "stepHard_5": {
+      "author": "areniporgen",
+      "title": "Steps on concrete, indoor",
+      "source": "https://freesound.org/s/712084/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepHard_5.flac",
+      "sha256": "db7837973dada23ddcc60b5ba274c028b70c502b941bb459c4d835b780c92a19"
+    },
+    "stepMetal_0": {
+      "author": "GiocoSound",
+      "title": "Footstep_Metal_Crouch_5.wav",
+      "source": "https://freesound.org/s/421151/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepMetal_0.flac",
+      "sha256": "efb9d6a2609945cbcc0c4be980f966853567f067455b0476165943cd33164455"
+    },
+    "stepMetal_2": {
+      "author": "raceynovel",
+      "title": "footstep_metal.ogg",
+      "source": "https://freesound.org/s/398554/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/stepMetal_2.flac",
+      "sha256": "34e19bdb75a7d176cc70038d119a48153213bb427e952104011f4f1decb8e05e"
+    },
+    "bodyfall": {
+      "author": "leonelmail",
+      "title": "BODY FALL - V HVY - DIRT",
+      "source": "https://freesound.org/s/504626/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/bodyfall.flac",
+      "sha256": "957e9301350adc9ec9c2b40bb7432427500189978589e2eab43e9a0f894ff90c"
+    },
+    "hitFlesh_2": {
+      "author": "Pablobd",
+      "title": "Headshot.wav",
+      "source": "https://freesound.org/s/511194/",
+      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/hitFlesh_2.flac",
+      "sha256": "cb40be4935518f560767333173f7c3060c854d9fb8f99e672e9e31de11295226"
+    }
+  }
+}

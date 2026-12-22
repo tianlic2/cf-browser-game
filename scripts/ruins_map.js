@@ -108,7 +108,20 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const enemy=[-21,-16,-11,-6,-2,2,6,12,17,22].flatMap(x=>[[x,0,-33.5],[x,0,-36.7]]);
   const siteEvents=estateEvents(root,audio,updatePalace.wheel);
   world.updateMatrixWorld(true);scene.add(world);onProgress(1);
-  return {name:'霜林遗宫',source:'ruins',siteEvents,visuals:[world],colliders,obstacles,topdown,bounds,
+  // Use foot height, not camera height. The same XZ can be a timber
+  // balcony, the courtyard or a lower gallery.
+  function footMaterialAt(x,y,z){
+    if(y> -3.6&&y< -3.11&&x< -13.5&&x> -19.2&&z< -6.98&&z> -18.8)return 'water';
+    if((x>27.98&&Math.abs(z)<16.2&&y>-.25)||
+       (x>2.4&&z< -12.82&&z> -24.9&&y>(x<15?1.29:.01)))return 'wood';
+    if(Math.abs(y)<.1){
+      for(const [tx,tz,,,reach] of trees){
+        if((x-tx)**2+(z-tz)**2<(reach*.55)**2)return 'grit';
+      }
+    }
+    return 'stone';
+  }
+  return {name:'霜林遗宫',source:'ruins',siteEvents,footMaterialAt,visuals:[world],colliders,obstacles,topdown,bounds,
     spawns:{player,enemy},spawnYaws:{player:player.map(([x])=>Math.atan2(x,17))},
     // Restore the last footing below the lowest actual slab (-16.2 m).
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,

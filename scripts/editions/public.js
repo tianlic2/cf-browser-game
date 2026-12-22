@@ -68,7 +68,7 @@ function bind(id,view,glass){
       previous=skin;previousRank=lv;
     }
     if(arcs)arcs.root.visible=skin==='thunder'&&fx>0;
-    evolve?.(skin,lv,time,stage,fx);
+    const contacts=evolve?.(skin,lv,time,stage,fx);
     sweep?.(fx?skin:'stock',view.clip,view.seconds/view.duration(view.clip),interval,time);
     if(!look)return;
     const {u}=look;
@@ -77,7 +77,7 @@ function bind(id,view,glass){
     u.chronos.value=time;u.laurel.value=pulse;u.tide.value.set(phase,glow);
     if(skin==='thunder'&&fx){
       const charge=.14+.86*(interval?Math.sin(Math.PI*view.seconds/view.duration(view.clip)):glow);
-      arcs.update(time,charge);
+      arcs.update(time,charge,contacts);
     }
   };
 }

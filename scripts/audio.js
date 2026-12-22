@@ -1,11 +1,12 @@
+import {fieldAcoustics, roomResponse} from './field_acoustics.js';
 import {isZeus} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
 import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
-// Public sound sources are rendered by tools/build_original_audio.py. Live
+// The base bank is layered offline in tools/mix_field_audio.py. Live
 // effects, propagation, obstruction and voice cancellation run in Web Audio.
 const GUN = {
-  ak: { sample:'cf_ak_fire', vol:.85, window:.8 },
+  ak: { sample:'cf_ak_fire', vol:.92, window:.8 },
   barrett: { sample:'barrett_fire', vol:1, window:0 },
 };
 for (const id of ['cfv_m4a1','cfv_deagle']) {
@@ -22,7 +23,7 @@ function weaponShotProfile(kind, id) {
     key, dedicated, syntheticFallback: !dedicated, crack:0,
     options: {
       id:id || kind || 'rifle', sample:gun.sample, kind:kind || 'rifle',
-      rate:1, window:gun.window, vol:gun.vol, report:true, volJitter:dedicated ? 0 : undefined,
+      rate:1, window:gun.window, vol:gun.vol, report:true, volJitter:dedicated ? 0 : .036,
       rateJitter:0, wet:0,
     },
   };
@@ -111,21 +112,14 @@ export class SFX {
       this.hf.gain.value = this.muted ? 0 : 1;
       this.hf.connect(this.ctx.destination);
 
-      // 小型空间混响（仓库/金属货舱回声）。注意：**预渲染的尾音已经过了空间渲染**，
-      // 所以 enemyShoot / explosion / whiz / UI 一律走 wet 0 或很小的 wet（见各处）。
+      // One stereo return, even during automatic fire. Smooth room transitions
+      // without rebuilding the impulse or touching speech, music or UI.
       this.verb = this.ctx.createConvolver();
-      const len = this.ctx.sampleRate * 1.1;
-      const imp = this.ctx.createBuffer(2, len, this.ctx.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = imp.getChannelData(ch);
-        for (let i = 0; i < len; i++)
-          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
-      }
-      this.verb.buffer = imp;
-      const wet = this.ctx.createGain();
-      wet.gain.value = 0.16;
-      this.verb.connect(wet).connect(this.master);
-      this.wet = wet;
+      this.verb.normalize = false;
+      this.verb.buffer = roomResponse(this.ctx);
+      this.wet = this.ctx.createGain();
+      this.wet.gain.value = .115;
+      this.verb.connect(this.wet).connect(this.master);
     }
     if (this.ctx.state === "suspended") this.ctx.resume();
     // context 建起来了 —— 补触发素材预载与「大厅 BGM 的意愿」（可能是在 ctx 之前就被设上的）
@@ -150,20 +144,22 @@ export class SFX {
     if (!dec && !this._decoder) this._decoder = OAC ? new OAC(1, 1, 48000) : null;
     if (!dec) dec = this._decoder;
     if (!dec) { this._preloadDone = true; return this; }   // 浏览器连解码器都没有 —— 全部退回合成
-    const jobs = [];
-    for (const [id, stems] of Object.entries(SAMPLES)) {
-      for (const stem of stems) { this._total++; jobs.push(this._loadOne(dec, id, stem)); }
-    }
-    await Promise.all(jobs);
+    // Limit concurrent network and decode jobs on mobile browsers.
+    const jobs = Object.entries(SAMPLES).flatMap(([id,files])=>files.map(file=>[id,file]));
+    this._total = jobs.length;
+    let next = 0;
+    await Promise.all(Array.from({length:10},async()=>{
+      while(next<jobs.length) await this._loadOne(dec,...jobs[next++]);
+    }));
     this._preloadDone = true;
     if (this._musicOn && this.ctx && !this._music) this._startMusic();
     return this;
   }
 
   async _loadOne(dec, id, file) {
-    const revised = /^(?:radio\/|arms\/frag\.wav$)/.test(file);
-    const field = /^(?:arms\/(?:ak_|m4_shot_|side_shot_)|interface\/dry\.)/.test(file);
-    const url = './audio/original/' + file + (file.startsWith('impacts/wake_') ? '?v=rush-2' : field ? '?v=field-takes-1' : revised ? '?v=field-voice-1' : '');
+    const version = file.startsWith('impacts/wake_') ? '?v=rush-2' :
+      file.endsWith('.wav') ? '?v=field-mix-1' : '';
+    const url = './audio/original/' + file + version;
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -179,7 +175,7 @@ export class SFX {
     }
   }
 
-  // The pre-rendered shots, flybys, interface and explosions already have tails.
+  // Route the direct signal and a separate amount to the shared room return.
   send(node, wet = 1, output = this.master) {
     node.connect(output);
     if (!this.verb || wet <= 0) return;
@@ -268,15 +264,18 @@ export class SFX {
     }
     node.connect(gain);
 
+    const wet = o.report && id!=='distant_report' && id!=='zeus_arc'
+      ? .35+.52*(this._room??0) : (o.wet??1);
     const output = o.report && this.reports ? this.reports : this.master;
     if (o.hudBus) {
-      // 固定的界面人声：不受距离、闪光低通或货舱混响影响。
+      // 固定的界面人声不受距离、闪光低通或房间混响影响。
       gain.connect(this.hf);
     } else if (typeof o.x === "number") {
       // 有世界坐标 → 走 panner（左右 + 远近），这正是 FPS 里最关键的听觉信息
       const pn = this.panner(o.x, o.y == null ? 0 : o.y, o.z);
       spatial=pn;cleanupNodes.push(pn);
       if(o.hrtf)pn.panningModel='HRTF';
+      if(o.foot){pn.refDistance=3.4;pn.rolloffFactor=1.35;}
       if(o.nearField){pn.refDistance=1;pn.rolloffFactor=o.motion ? .10 : .35;}
       if(o.motion && pn.positionX){
         // The shock is timed by ballistics. Move the longer air recording
@@ -299,9 +298,15 @@ export class SFX {
         }
       }
       gain.connect(pn);
-      this.send(pn, o.wet == null ? 1 : o.wet, output);
+      this.send(pn, wet, output);
+    } else if(Number.isFinite(o.pan) && c.createStereoPanner){
+      const pan=c.createStereoPanner();
+      pan.pan.value=o.pan;
+      gain.connect(pan);
+      cleanupNodes.push(pan);
+      this.send(pan,wet,output);
     } else {
-      this.send(gain, o.wet == null ? 1 : o.wet, output);
+      this.send(gain, wet, output);
     }
 
     // start(when, offset, duration)：duration 的单位是**缓冲秒**，所以输出 win 秒要乘 rate。
@@ -321,6 +326,7 @@ export class SFX {
         try { gain.gain.cancelScheduledValues(now); } catch (_) {}
         try { gain.gain.setValueAtTime(0.0001, now); } catch (_) {}
         try { src.stop(now); } catch (_) {}
+        if(t>now)release();
       },
       stop: (fade = 0.03) => {
         if (h.stopped) return;
@@ -331,11 +337,15 @@ export class SFX {
         try { src.stop(now + fade + 0.02); } catch (_) {}
       },
     };
-    src.onended = () => {
+    let released=false;
+    const release=()=>{
+      if(released)return;
+      released=true;
       this._voices--;
       if (h.method) this._scheduled.delete(h);
       try { src.disconnect(); gain.disconnect();for(const node of cleanupNodes)node.disconnect(); } catch (_) {}
     };
+    src.onended=release;
     if (o.schedule) this._scheduled.add(h);
     return h;
   }
@@ -376,7 +386,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice'].includes(h.method)) h.cancelPending();
+      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice','brass','body','foot','sling','contact'].includes(h.method)) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -473,10 +483,22 @@ export class SFX {
     return p;
   }
 
+  setField(map,solids) {
+    this._field=fieldAcoustics(map,solids);
+    this._room=0;
+    this._probeAt=this._lastBrass=this._lastRicochet=-Infinity;
+    this._stepRight=false;
+  }
+
   // 每帧同步一次听者位姿（位置 + 朝向），PannerNode 便自动给出左右与远近
   updateListener(pos, yaw) {
     if (!this.ctx) return;
     this._lpos = { x: pos.x, y: pos.y, z: pos.z };
+    if(this._field && this.ctx.currentTime>=this._probeAt){
+      this._probeAt=this.ctx.currentTime+.12;
+      this._room=this._field.room(pos);
+      this.wet.gain.setTargetAtTime(.115+.31*this._room,this.ctx.currentTime,.075);
+    }
     const L = this.ctx.listener;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const t = this.ctx.currentTime;
@@ -534,7 +556,7 @@ export class SFX {
 
   // 枪声。`id` 是**武器 id**（ak/m4/awm/barrett/pistol）—— 只有它能区分 AK 与 M4，两者的
   // `def.type` 都是 "rifle"。省略时按 type 兜底。
-  shoot(kind, id, skin, rank=1) {
+  shoot(kind, id, skin, rank=1, surface='stone') {
     if (!this.ready()) return;
     const profile = weaponShotProfile(kind,id,skin);
     this._playMapped("shoot", profile.options,
@@ -545,11 +567,16 @@ export class SFX {
     const spec = cfSpec(id);
     if (spec?.fireEvents.length) this.cfEvents(id, spec.fireEvents, 'bolt');
     if (profile.crack > 0) this._crackLayer(profile.crack);
-    if (profile.dedicated) return;
-    // 空弹壳：0.42s 后落地。**quiet** —— 这是子层，不该覆盖 lastAttempt
-    this._playMapped("brass", {
-      id: "brass", delay: 0.42, vol: profile.key==="ak" ? .16 : .35, wet: 0.3, rateJitter: 0.06, quiet: true,
-    }, () => this.shellPing(this.ctx.currentTime + 0.055));
+    // Let the last few cases come to rest after a burst. Preserve voice
+    // capacity for the next shot, reload or near miss.
+    const now=this.ctx.currentTime;
+    if(surface==='water'||now-(this._lastBrass??-Infinity)<.125 || this._voices>=this.maxVoices-14)return;
+    this._lastBrass=now;
+    this._playMapped('brass', {
+      id:'brass', schedule:'brass', delay:.365+Math.random()*.12, pan:.42+Math.random()*.22,
+      vol:(profile.key==='barrett'?.22:.16)*(surface==='grit'?.3:surface==='wood'?.64:1),
+      lowpass:surface==='grit'?2400:surface==='wood'?6500:0,wet:.25, rateJitter:.047, quiet:true,
+    });
   }
 
   // The heavy rifle cycles after the report. Interruptions cancel the bolt lane.
@@ -573,7 +600,7 @@ export class SFX {
       : ['cf_ak_out','cf_ak_in','cf_ak_bolt'];
     const emittedAt = this.ctx.currentTime;
     const hits = ids.map((sample,i) => this._sample(sample,{
-      emittedAt, delay:delays[i], vol:id==='ak' ? .86 : 1, wet:id==='ak' ? .12 : 0,
+      emittedAt, delay:delays[i], vol:[.72,.88,.82,.78][i], wet:id==='ak' ? .12 : 0,
       rate:1, rateJitter:0, volJitter:0, schedule:'reload',
     }));
     this._note('reload',{id,kind:id,events:delays},hits.every(Boolean)?'sample':'missing',delays.at(-1));
@@ -598,7 +625,7 @@ export class SFX {
     if (!this.ready()) return;
     this._playMapped("kill", {
       id: "kill_confirm", kind: headshot ? "head" : streak ? "streak" : "normal",
-      vol: headshot ? 0.65 : streak ? 0.73 : 1.05,
+      vol: headshot ? .62 : streak ? .76 : .96, delay:.018,
       volJitter: 0, rateJitter: 0, wet: 0,
     }, () => this._killSynth());
   }
@@ -635,9 +662,10 @@ export class SFX {
     const delay = profile.crack > 0 ? 0 : dist/343;
     const u = Math.max(0, Math.min(1, (dist-20)/26));
     const mix = u*u*(3-2*u);
-    const vol = profile.options.vol;
-    const lowpass = this._absorb(dist);
-    const report = {emittedAt,delay,schedule:'enemyReport',x,y,z,lowpass};
+    const blocked = this._field?.blocked(this._lpos,x,y,z,dist);
+    const vol = profile.options.vol*(blocked?.52:1);
+    const lowpass = blocked ? 1640 : this._absorb(dist);
+    const report = {emittedAt,delay,schedule:'enemyReport',x,y,z,lowpass,hrtf:dist<14&&this._voices<24};
     const layer = mix > .01 && this._voices < this.maxVoices-12 &&
       this._playMapped('distantReport', {
         ...report, id:'distant_report', quiet:true, report:true, wet:0,
@@ -654,39 +682,44 @@ export class SFX {
 
   headshot() {
     if (!this.ready()) return;
-    this._playMapped("headshot", { id: "headshot", vol: 0.95, wet: 0.2 },
+    this._playMapped("headshot", { id: "headshot", vol:.73, wet:.08 },
       () => this._headshotSynth());
   }
 
   headshotKill() {
     if (!this.ready()) return;
-    this._playMapped("headshotKill", { id: "headshot_kill", vol: 0.9, wet: 0.15 },
+    this._playMapped("headshotKill", { id: "headshot_kill", vol:.78, delay:.042, wet:.11 },
       () => this._headshotKillSynth());
   }
 
-  // Keep local steps quieter than spatialized opponent steps.
-  footstep(x, y, z) {
-    if (!this.ready()) return;
-    const local = x === undefined || x === null;
-    const mapped = this._sample("step", {
-      x, y, z, vol: local ? 0.5 : 0.95, rateJitter: 0.06, wet: 0.35,
-    });
-    this._note("footstep", { id: "step", kind: local ? "player" : "enemy" }, mapped ? "sample" : "synth", mapped ? mapped.dur : 0);
-    this._footstepRing(x, y, z, local);
+  // The heel and toe are in one take. Give the local boot a very small
+  // alternating pan and leave the full stereo field to opponents.
+  footstep(x,y,z,surface='stone',speed=5,landing=0) {
+    if(!this.ready())return;
+    const local=x==null, dist=local?0:this._dist3(x,y,z);
+    if(dist>32 || (!local && dist>13 && this._voices>=this.maxVoices-12))return;
+    const blocked=!local && this._field?.blocked(this._lpos,x,y,z,dist);
+    const pace=Math.min(1,Math.max(0,speed/6.6));
+    const id=surface==='stone'?'step':'step_'+surface;
+    const weight=landing ? .8+landing*.84 : .48+.52*pace;
+    if(local)this._stepRight=!this._stepRight;
+    this._playMapped(local&&landing?'land':'footstep',{
+      id,kind:local?'player':'enemy',x,y,z,foot:true,wet:.42,
+      delay:dist/343,schedule:'foot',pan:local?(this._stepRight?.085:-.085):undefined,
+      lowpass:blocked?1190:local?0:this._absorb(dist),
+      vol:(local?.52:.91)*weight*(blocked?.38:1),volJitter:.072,
+      rate:landing?.87:.9+.13*pace,rateJitter:.024,hrtf:!local&&dist<14&&this._voices<24,
+    },()=>local&&landing?this._landSynth(landing):this._footstepSynth(x,y,z));
   }
 
-  // 起跳（衣物摩擦的低频）
   jump() {
     if (!this.ready()) return;
-    this._note("jump", null, "synth", 0);
-    this._jumpSynth();
+    this._playMapped('jump',{id:'lift',schedule:'foot',vol:.35,wet:.15,rateJitter:.034},
+      ()=>this._jumpSynth());
   }
 
-  // 落地闷响，强度按冲击速度（玩家自馈，合成更可控 —— 保持合成）
-  land(strength = 1) {
-    if (!this.ready()) return;
-    this._note("land", null, "synth", 0);
-    this._landSynth(strength);
+  land(strength=1,surface='stone') {
+    if(strength>.14)this.footstep(undefined,undefined,undefined,surface,0,strength);
   }
 
   // 烟雾弹落地后的嘶嘶声
@@ -713,12 +746,23 @@ export class SFX {
     if (kind === "flesh") slot = "impact_flesh";
     else if (kind === "knife_flesh") slot = "knife_flesh";
     else if (kind === "knife_wall") slot = "knife_wall";
-    else if (kind === "metal" || Math.random() < 0.3) slot = "ricochet";
+    else if (kind === 'metal') slot = 'impact_metal';
+    else if (kind === 'wood' || kind === 'cloth') slot = 'impact_wood';
+    if(kind==='cloth')vol=.36;
     if (kind === "flesh" || kind === "knife_flesh") vol = 0.9;
+    const dist=this._dist3(x,y,z);
+    const muffled=p && this._field?.blocked(this._lpos,x,y,z,dist);
     this._playMapped("impact", {
-      id: slot, kind, x, y, z, vol, wet: meleeSkin === "dragon" ? 0 : 0.35,
+      id:slot, kind, x,y,z, vol:vol*(muffled?.46:1),
+      delay:p?dist/343:0, schedule:'contact',
+      lowpass:muffled?1580:kind==='cloth'?2400:this._absorb(dist), wet: meleeSkin === "dragon" ? 0 : 0.35,
       rateJitter: meleeSkin === "dragon" ? 0 : 0.05,
     }, () => this._impactSynth(kind));
+    if(!muffled && kind==='metal' && this.ctx.currentTime-(this._lastRicochet??-Infinity)>.36 &&
+        this._voices<this.maxVoices-15 && Math.random()<.26){
+      this._lastRicochet=this.ctx.currentTime;
+      this._playMapped('ricochet',{id:'ricochet',quiet:true,vol:.24,wet:.4,x,y,z,delay:dist/343,schedule:'contact'});
+    }
   }
 
   // Prioritize the moving air even if only one voice remains for this pass.
@@ -751,6 +795,7 @@ export class SFX {
   }
   cancelFlybys(){
     this.cancelScheduled('flyby',.01);
+    for(const lane of ['foot','brass','body','sling','contact'])this.cancelScheduled(lane,.015);
     // Only retract unheard gun reports. Never truncate a report already playing.
     for(const h of this._scheduled)if(h.method==='enemyReport'&&h.at>this.ctx.currentTime)h.cancelPending();
     this._lastFlybyAt=-Infinity;
@@ -759,13 +804,16 @@ export class SFX {
     return this.bulletFlyby({x,y,z,distance:this._dist3(x,y,z),dx:0,dy:0,dz:-1,delay:0,supersonic:true});
   }
 
-  // 敌人倒地（替代「击杀只有一声音调」：现在还有一具身体砸在钢甲板上）
-  enemyDeath(x, z, head) {
+  // Body meets the ground partway through the fall, on the victim's floor.
+  enemyDeath(x, z, head, floorY=0) {
     if (!this.ready()) return;
+    const y=floorY+.2,dist=this._dist3(x,y,z);
+    const blocked=this._field?.blocked(this._lpos,x,y,z,dist);
     this._playMapped("enemyDeath", {
-      id: "bodyfall", kind: head ? "head" : "body",
-      x, y: 0.2, z, vol: 0.95, wet: 0.3, rateJitter: 0.04,
-    }, () => this._bodyfallSynth(x, z));
+      id: "bodyfall", kind: head ? "head" : "body", schedule:'body',
+      x,y,z, delay:.265+dist/343, lowpass:blocked?1280:this._absorb(dist),
+      vol:blocked?.33:.86, wet:.43, rateJitter:.035,
+    }, () => this._bodyfallSynth(x, y, z));
   }
 
   melee(kindOrHeavy, meleeSkin = null, stage = "swing") {
@@ -811,16 +859,20 @@ export class SFX {
   grenadeBounce(p,speed) {
     if (!this.ready() || !(speed > 1.2)) return false;
     const energy = Math.min(1, speed/12);
+    const dist=this._dist3(p.x,p.y,p.z);
+    const blocked=this._field?.blocked(this._lpos,p.x,p.y,p.z,dist);
     return this._playMapped('grenadeBounce', {id:'grenade_bounce', x:p.x, y:p.y, z:p.z,
-      vol:.13+.62*energy, rate:1.08-.13*energy, rateJitter:.04, volJitter:.06,
-      lowpass:3600+6500*energy, wet:.18});
+      delay:dist/343, schedule:'contact',vol:(.13+.62*energy)*(blocked?.5:1), rate:1.08-.13*energy, rateJitter:.04, volJitter:.06,
+      lowpass:blocked?1280:3600+6500*energy, wet:.32});
   }
 
   explosion(position) {
     if (!this.ready()) return;
     const distance = position ? this._dist3(position.x,position.y,position.z) : 0;
+    const blocked=position&&this._field?.blocked(this._lpos,position.x,position.y,position.z,distance);
     this._playMapped("explosion", { id: "cf_grenade_explode", x:position?.x,y:position?.y,z:position?.z,
-      vol: .94, report:true, wet: 0, rateJitter:.012, volJitter:.035, lowpass:this._absorb(distance) },
+      delay:distance/343,schedule:'contact',vol:blocked?.64:.94,report:true,wet:0,
+      rateJitter:.012,volJitter:.035,lowpass:blocked?1430:this._absorb(distance) },
       () => this._explosionSynth());
   }
 
@@ -933,7 +985,12 @@ export class SFX {
     });
   }
 
-  holster(type) {
+  holster(type,duration=0) {
+    if(duration>0&&this.ready()){
+      this._playMapped('holster',{id:'sling',kind:type,schedule:'sling',vol:.28,
+        rateJitter:.033,volJitter:.05,wet:.14,pan:.14});
+      return;
+    }
     if (this.ready()) this._note("holster", {kind:type || null}, "silent", 0);
   }
 
@@ -958,7 +1015,7 @@ export class SFX {
     const sample = spec ? cfSample(spec,spec.selectEvents[0].audio)
       : id==='ak' ? 'cf_ak_bolt' : 'barrett_bolt';
     this._playMapped('deploy',{
-      id:sample, delay, kind:type || null, vol:1, volJitter:0, rate:1, rateJitter:0,
+      id:sample, delay, kind:type || null, vol:.8, volJitter:0, rate:1, rateJitter:0,
       wet:id==='ak' ? .2 : 0, schedule:'deploy',
     });
   }
@@ -1350,24 +1407,6 @@ export class SFX {
     up.start(t + 0.02); up.stop(t + 0.18);
   }
 
-  // 脚步的金属环层（**不是回退**，是叠加）：钢甲板的低频共鸣。
-  // 本地脚步较轻，避免掩盖对手方位。
-  _footstepRing(x, y, z, local) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = "triangle";
-    o.frequency.setValueAtTime(250 + Math.random() * 70, t);
-    o.frequency.exponentialRampToValueAtTime(140, t + 0.08);
-    const og = ctx.createGain();
-    const peak = local ? 0.035 : 0.06;
-    og.gain.setValueAtTime(0.0001, t);
-    og.gain.exponentialRampToValueAtTime(peak, t + 0.005);
-    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-    o.connect(og);
-    this.out3d(og, x, y, z, 0.5);
-    o.start(t); o.stop(t + 0.12);
-  }
-
   // 脚步（合成回退）：钢甲板上的短促脆响
   _footstepSynth(x, y, z) {
     const ctx = this.ctx, t = ctx.currentTime;
@@ -1507,7 +1546,7 @@ export class SFX {
   }
 
   // 倒地（bodyfall 采样缺失时的回退）：一记低频闷响
-  _bodyfallSynth(x, z) {
+  _bodyfallSynth(x, y, z) {
     const ctx = this.ctx, t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer(0.2);
@@ -1518,7 +1557,7 @@ export class SFX {
     g.gain.setValueAtTime(0.3, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     src.connect(f).connect(g);
-    this.out3d(g, x, 0.2, z, 0.3);
+    this.out3d(g, x, y, z, 0.3);
     src.start(t);
     src.stop(t + 0.24);
 
@@ -1530,7 +1569,7 @@ export class SFX {
     og.gain.setValueAtTime(0.22, t);
     og.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
     o.connect(og);
-    this.out3d(og, x, 0.2, z, 0.3);
+    this.out3d(og, x, y, z, 0.3);
     o.start(t); o.stop(t + 0.24);
   }
 

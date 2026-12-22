@@ -9,9 +9,10 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,113);
+assert.equal(entries.length,157);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
-  Array.from({length:6},(_,i)=>'steps/stone_'+(i+1)+'.wav'));
+  Object.entries({stone:6,wood:4,metal:4,water:4,grit:4,lift:3,sling:3})
+    .flatMap(([key,length])=>Array.from({length},(_,i)=>'steps/'+key+'_'+(i+1)+'.wav')).sort());
 for (const [file,info] of entries) {
   const bytes=await readFile('audio/original/'+file);
   assert.equal(bytes.length, info.bytes);
@@ -110,7 +111,32 @@ try {
       stereo.push(energy);
       test(energy[Number(x>0)]>1.15*energy[Number(x<0)],'direction '+x+' '+energy);
     }
-    return {loaded:state.loadedStems,slots:state.loaded.length,
+    // Same recording and direct path. Vary only the listener's room.
+    const AC=window.AudioContext;
+    const returns=[];
+    try{
+      for(const y of [1.62,-14]){
+        const c=new OfflineAudioContext(2,48000*2,48000);
+        const pass=Object.assign(Object.create(SFX.prototype),{
+          enabled:true,_voices:0,maxVoices:64,_variantIdx:{},_scheduled:new Set(),
+          _preloadPromise:Promise.resolve(),_buffers:new Map([['cfv_m4a1:shot',[s._buffers.get('cfv_m4a1:shot')[0]]]])
+        });
+        window.AudioContext=function(){return c};
+        c.resume=async()=>{};
+        pass.ensure();
+        pass.setField({source:'ruins'},[]);
+        pass.updateListener({x:0,y,z:0},0);
+        pass._sample('cfv_m4a1:shot',{report:true,vol:.73,rateJitter:0,volJitter:0,delay:.23});
+        const b=await c.startRendering();
+        const v=b.getChannelData(0);
+        const energy=(from,to)=>v.subarray(Math.round(from*48000),Math.round(to*48000)).reduce((a,x)=>a+x*x,0);
+        returns.push({y,direct:energy(.23,.246),tail:energy(1.02,1.83),peak:v.reduce((p,x)=>Math.max(p,Math.abs(x)),0)});
+      }
+    }finally{window.AudioContext=AC}
+    test(returns.every(o=>o.peak<1 && o.direct>.001 && o.tail>0),'invalid room levels');
+    test(Math.abs(returns[1].direct/returns[0].direct-1)<.01,'room changed muzzle onset');
+    test(returns[1].tail>returns[0].tail*4,'missing room return');
+    return {returns,loaded:state.loadedStems,slots:state.loaded.length,
       peakRange:[Math.min(...peaks),Math.max(...peaks)],stereo};
   },bank);
   await page.getByRole('button').click();
@@ -172,15 +198,33 @@ try {
     for(const f of ['headshot','headshotKill','kill','scopeIn','scopeOut','empty'])event(()=>s[f]());
     check(event(()=>s.footstep(),'step').kind==='player','local footstep');
     check(event(()=>s.footstep(2,1,-5),'step').kind==='enemy','spatial footstep');
+    for(const floor of ['wood','metal','water','grit']){
+      event(()=>s.footstep(undefined,undefined,undefined,floor,6),'step_'+floor);
+    }
+    for(const type of ['wood','metal'])event(()=>s.impact({x:0,y:1,z:-1},type),'impact_'+type);
+    event(()=>s.jump(),'lift');
+    event(()=>s.land(.8,'wood'),'step_wood');
+    s.cancelFlybys();
+    check(!active('foot').length&&!active('brass').length,'pause cancels delayed contacts');
     for(let n=2;n<=8;n++)event(()=>s.streak(n),'cf_streak_'+n);
     check(!s.streak(9),'streak cap');
     check(active('streak').length===1 && active('streak')[0].src.buffer===s._buffers.get('cf_streak_8')[0],'rapid streak priority');
     check(!active('playerVoice').length&&!s.fireInTheHole(),'suppress competing speech');
-    await new Promise(resolve=>setTimeout(resolve,120));
-    check(s.reports.gain.value<.82,'gun report ducking');
+    // The muted headless device can start several render quanta after
+    // the JS task. Assert the same deadlines on the sound device's clock.
+    const waitAudio=async seconds=>{
+      const start=s.ctx.currentTime,timeout=performance.now()+2000;
+      while(s.ctx.currentTime-start<seconds){
+        check(performance.now()<timeout,'audio clock stalled at '+s.ctx.currentTime);
+        await new Promise(resolve=>setTimeout(resolve,5));
+      }
+      return s.reports.gain.value;
+    };
+    result.ducked=await waitAudio(.12);
+    check(result.ducked<.82,'gun report ducking '+result.ducked);
     s.cancelCombatVoices();
-    await new Promise(resolve=>setTimeout(resolve,220));
-    check(!active('streak').length&&s.reports.gain.value>.98,'pause restores the mix');
+    result.restored=await waitAudio(.22);
+    check(!active('streak').length&&result.restored>.98,'pause restores the mix');
     const calls=[],sample=s._sample.bind(s);
     s._sample=(id,options)=>{const h=sample(id,options);if(h)calls.push(id);return h};
     s.shoot('rifle','cfv_m4a1','thunder',7);

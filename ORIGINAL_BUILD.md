@@ -48,6 +48,7 @@ node tools/test_original_armory.mjs
 node tools/test_field_hands.mjs
 node tools/test_field_contacts.mjs
 node tools/test_field_audio_timing.mjs
+node tools/test_field_acoustics.mjs
 node tools/test_field_motion_browser.mjs . ../motion-frames
 node tools/test_sentinel_rig.mjs
 node tools/test_sentinel_magazine.mjs

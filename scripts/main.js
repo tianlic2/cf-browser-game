@@ -1605,10 +1605,9 @@ const editions = PUBLIC_DEPLOY
   ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx,strikeContact)
   : null;
 const enemyManager = new EnemyManager(scene, 60);
+const floorAt=(x,y,z)=>mapData?.footMaterialAt?.(x,y,z)??'stone';
 enemyManager.onFootstep = (x,z,y,speed,landingStrength) => {
-  if (landingStrength===undefined && !mapData?.siteEvents?.foot(x,y,z,false)) {
-    sfx.footstep(x,mapData?.siteEvents ? y+.14 : 1,z);
-  }
+  sfx.footstep(x,y+.14,z,floorAt(x,y,z),speed,landingStrength);
 };
 
 const raycaster = new THREE.Raycaster();
@@ -1817,7 +1816,7 @@ function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   dropEnemyGun(enemy);
   // 落地声使用 enemy.group.position 作为世界坐标。
   // —— `enemy.root` 只是内层模型，位置是零（见 AGENTS.md 的敌人四层结构）。
-  sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot);
+  sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot, enemy.group.position.y);
   onKill(headshot, enemy.name, weaponName, golden, killDetails);
 }
 
@@ -2798,6 +2797,7 @@ function switchWeapon(id, force, opts) {
   // Use the front of the existing switch window for lowering. Retargeting
   // during this short interval never resurrects a weapon we never drew.
   const holster=continuingHolster?switchState.holster:canLower?lowerSeconds(from,deploy):0;
+  if(holster>0 && !continuingHolster)sfx.holster(from,holster);
   switchState={from,to:id,kind:draw?'draw':'swap',holster,
     dur:deploy+outgoingElapsed,t:outgoingElapsed,committed:!holster};
   if(!holster)commitWeaponVisual(id);
@@ -3582,6 +3582,7 @@ function activateMap(selected) {
   // Filtering creates a new array, so it cannot use the NPC grid keyed
   // by the original list. Index each fixed map independently.
   if (mapData.source) indexStaticBrushes(playerColliders, mapData.bounds);
+  sfx.setField(mapData,playerColliders);
   playerSkills.bindColliders(colliders);
   obstacleMeshes = mapData.obstacles;
   obstacleFlat = [];
@@ -4432,7 +4433,7 @@ function fire() {
   // （AK 与 M4A1-C 各播自己的原速采样，见 audio.js 的 GUN 表）。
   const shotSkin=activeSkinId(def.id),shotRank=appearance(def.id,shotSkin);
   const zeus=isZeus(def.id,shotSkin,shotRank);
-  sfx.shoot(def.type,def.id,shotSkin,shotRank);
+  sfx.shoot(def.type,def.id,shotSkin,shotRank,floorAt(player.pos.x,player.pos.y,player.pos.z));
   enemyManager.hearPlayer(player.pos, def.type === 'sniper' ? 52 : 36);
 
   if (currentId === 'hbr7') {
@@ -4515,8 +4516,7 @@ function fire() {
         const dmg = Math.max(1, Math.round(baseDamage * (charged?1.65:1) * (h.damageMultiplier ?? 1)));
         enemy.combatAt = time;   // 挨打即暴露（小地图），见 enemiesShoot 那条
         spawnBlood(h.point,dir);
-        // 子弹入肉的闷响。与 `sfx.hit()/headshot()` 那两声音调**并存**：音调是奖励反馈、
-        // 采样是世界反馈，CF 的手感正是这两层叠出来的（见 audio.js 的 hit() 注释）。
+        // 空间中的命中声按距离传播，中央确认声即时响应。
         sfx.impact(h.point, "flesh");
         if(head)sfx.headshot();
         if (damageEnemyByPlayer(enemy,dmg,head,dir)) {
@@ -4531,8 +4531,8 @@ function fire() {
       }
     } else {
       mapData?.siteEvents?.hit(h,time);
-      impactVfx.surface(h,true,dir);
-      sfx.impact(h.point,'wall');
+      const contact=impactVfx.surface(h,true,dir);
+      sfx.impact(h.point,contact);
     }
   }
   if(state==='playing'&&myth&&(def.id==='barrett'||def.id==='cfv_m4a1')){
@@ -4861,9 +4861,9 @@ function queueEnemyImpact(hit,direction,tracer){
   // The analytical surface has no triangle face, so surfaceAtArrival
   // schedules the reaction without stamping a decal or scattering chips.
   impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
-    ()=>{
+    contact=>{
       mapData?.siteEvents?.hit(hit,time);
-      sfx.impact(hit.point,'wall');
+      sfx.impact(hit.point,contact);
     });
 }
 
@@ -4922,7 +4922,9 @@ function squadShot(a,b,actors){
   if(wall){queueEnemyImpact(wall,dir,tr);return}
   if(!hit)return;
   if(b===player){damagePlayer(a.damage,true,a);return}
+  sfx.impact(aim,'flesh');
   if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir))return;
+  sfx.enemyDeath(q.x,q.z,false,q.y);
   a.roster.kills++;b.roster.deaths++;b.roster.enemy=null;
   pushKillFeed(a.name,a.weaponName,b.name,false,!a.objective.friendly,a.gunId,a.gunSkin);
   dropEnemyGun(b);
@@ -6406,6 +6408,7 @@ function triggerSkyCage() {
 }
 
 function movePlayer(dt) {
+  const stepX=player.pos.x,stepZ=player.pos.z;
   const startedGrounded = player.onGround;
   // 死亡视角：只保留重力与落地，一切输入都不接受 —— 但**不能整块跳过这个函数**，
   // 否则在空中被打死时尸体会挂在半空 3 秒。水平速度在这段时间里按加速度自然衰减停下。
@@ -6612,8 +6615,7 @@ function movePlayer(dt) {
       const impact = Math.min(1, Math.abs(vyBefore) / 9);
       player.viewDip = impact;     // 落地缓冲，独立于 eyeH
       player.landingViewVelocity = -.9 * impact;
-      if(impact>.17)mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true);
-      sfx.land(impact);
+      sfx.land(impact,floorAt(player.pos.x,player.pos.y,player.pos.z));
     }
     player.vel.y = 0;
     player.onGround = true;
@@ -6645,17 +6647,19 @@ function movePlayer(dt) {
       player.stepLift = preserveCameraAcrossGroundStep(player.stepLift, rise);
   }
 
-  // 脚步声：静步 / 空中都不出声，否则按步频触发
-  const hSpeed = Math.hypot(player.vel.x, player.vel.z);
-  if (player.onGround && !player.sneaking && hSpeed > 1.4) {
-    strideAcc += hSpeed * dt;
-    if (strideAcc >= 2.7) {
-      strideAcc = 0;
-      if(!mapData?.siteEvents?.foot(player.pos.x,player.pos.y,player.pos.z,true))sfx.footstep();
+  // Count actual travel, including wall slides. A landing already makes
+  // contact so don't charge another step on its first frame.
+  const travel=Math.hypot(player.pos.x-stepX,player.pos.z-stepZ);
+  const hSpeed=Math.hypot(player.vel.x,player.vel.z);
+  if(canAct && startedGrounded && player.onGround && !player.sneaking && travel>dt*1.1){
+    const stride=Math.min(2.1,.87+hSpeed*.185);
+    strideAcc+=Math.min(travel,hSpeed*dt);
+    if(strideAcc>=stride){
+      strideAcc%=stride;
+      const {x,y,z}=player.pos;
+      sfx.footstep(undefined,undefined,undefined,floorAt(x,y,z),hSpeed);
     }
-  } else if (!player.onGround) {
-    strideAcc = 2.5; // 落地后尽快踏出第一步
-  }
+  }else strideAcc=0;
 }
 
 // ---------- 武器视模动画 ----------

@@ -34,7 +34,34 @@ function die(id){
       }
     });
   }
-  if(id==='zeus'){
+  if(id==='zeus-m4'){
+    // Put the meander on the enamel margins only. A hollow section
+    // inside each feather leaves the crest free to catch a highlight.
+    const fret=(x,y,a,n,scale)=>at(x,y,a,scale,()=>{
+      for(let j=0;j<n;j++)at(12*j,0,0,1,()=>{
+        cut('M-6 -3 H-3 V3 H4 V-1 H0 V1 M4 -3 H6',.71,true);
+      });
+    });
+    fret(-228,99,.028,6,.91);
+    fret(-244,41,1.495,4,.89);
+    fret(-16,97,.045,4,.8);
+    fret(12,145,.02,8,.68);
+    fret(119,-112,.198,4,.9);
+    for(const [x,y,angle,count] of [[-211,85,.06,7],[-206,71,.13,6],[2,77,.085,5],
+      [28,64,.37,4],[89,-18,-1.23,4],[135,-19,-1.69,5]]){
+      at(x,y,angle,1,()=>{
+        for(let j=0;j<count;j++)
+          at(j*5,0,0,1,()=>cut('M-3 -2.7 L2 .1 L-2 3',.56));
+      });
+    }
+    cut('M-218 93 Q-187 97 -146 94 M-215 76 Q-188 82 -138 81',.88);
+    cut('M-218 62 Q-177 78 -139 77 M-223 58 Q-181 76 -138 76',.72,true);
+    cut('M-28 91 Q13 101 49 91 M18 58 Q50 67 76 78 M40 79 L68 83 M69 57 Q84 63 93 73',.67);
+    cut('M59 89 Q91 103 110 93 M37 68 L61 75 M34 88 L52 88',.7,true);
+    cut('M124 85 L132 82 M146 91 L147 80 M93 49 L125 60',.62);
+    cut('M96 -2 L96 -14 L111 -52 M132 -5 L132 -26 L126 -48 M97 -69 L130 -98 L143 -72',.95,true);
+    cut('M90 -60 Q98 -91 128 -102 M147 -52 Q149 -83 135 -99',.65);
+  }else if(id==='zeus'){
     for(const [x,y,r] of [[-202,63,19],[70,76,24],[316,84,12],[114,-45,13]])cartouche(x,y,r,12);
     for(const [x,y,angle,n] of [[-224,88,.045,6],[1,93,0,6],[11,149,-.05,6],[183,82,0,8],[104,-5,-1.42,5]]){
       at(x,y,angle,1,()=>{
@@ -153,6 +180,30 @@ const finish=`
     vec3 spill=vec3(.012,.23,1.);
     float focus=exp(-abs(h-83.-7.*sin(station*.07))*.135)*smoothstep(110.,185.,station)+.25*etch.b;
     float speed=2480.;
+    #ifdef THUNDER_EAGLE
+      // A wave runs from the quills into the eye. Keep the eye visible
+      // at low intensity, without animating when effects are disabled.
+      vec2 eyeOffset=vec2(station-97.,h-80.7);
+      float iris=exp(-length(eyeOffset*vec2(.099,.22)));
+      float caustic=dot(ray,vec3(.18,.89,-.36))+.0026*h-.0019*station;
+      float bevelLight=1.-smoothstep(.01,.164,abs(caustic+.19));
+      float bow=exp(-abs(h-85.-station*.03)*.16);
+      focus=.62*iris+.15*bow+.24*etch.b;
+      spill=vec3(.014,.37,1.);
+      #ifdef EAGLE_SILVER
+        vec3 platinum=vec3(.73,.865,1.);
+        outgoingLight=outgoingLight*(.59+.22*bevelLight)+platinum*
+          (.095+.14*bevelLight+.31*lip+.125*clamp(ray.y+.22,0.,1.));
+      #elif defined(EAGLE_GOLD)
+        vec3 electrum=vec3(1.,.497,.098);
+        outgoingLight=outgoingLight*vec3(.98,.83,.66)+electrum*
+          (.132+.32*bevelLight+.27*lip+.039*cos(24.*caustic))+
+          vec3(.46,.39,.22)*pow(bevelLight,5.)*.49;
+      #elif defined(CUT_STONE)
+        float table=.5+.5*sin(12.*ray.y+5.*ray.z+clockwork*2.);
+        outgoingLight=outgoingLight*.46+spill*(.31+.72*table)+iris*vec3(.16,.68,1.);
+      #endif
+    #endif
   #elif defined(STAR_FIELD)
     #ifdef RECEIVER_INSET
       vec2 orbitXY=vec2(station-67.,h-80.);
@@ -203,17 +254,31 @@ const finish=`
       mix(spill,vec3(1.),.46)*hotEdge*(.12+flow*.78)+spill*wave*amount*.49;
   #else
     #ifdef COBALT_MAG
+      #ifdef THUNDER_EAGLE
+      // Cobalt grand feu enamel. A softer second reflection carries the
+      // sky at grazing angles without turning the entire plate white.
+      float wash=.5+.5*cos(6.*caustic+.2);
+      outgoingLight=outgoingLight*vec3(.53,.64,.86)+
+        vec3(.003,.017,.129)*(.16+.6*wash)+vec3(.037,.124,.38)*(.36*bevelLight+.22*fres);
+      #else
       float bandMm=station+.23*h-104.+36.*dot(ray,vec3(.48,.7,.23));
       float bevel=1.-smoothstep(1.1,5.5,abs(bandMm-20.));
       float highlight=exp(-bandMm*bandMm*.0028);
       outgoingLight*=.56+.39*highlight+.28*windowLight;
       outgoingLight+=vec3(.044,.11,.21)*highlight+vec3(.11,.145,.18)*bevel;
+      #endif
     #endif
     vec3 cutMetal=mix(diffuse,edgeAlloy,.52);
     outgoingLight*=1.-.74*etch.r-.34*wrapBand;
     outgoingLight+=cutMetal*(.49*etch.g+.39*etch.b)*(.56+lip+windowLight);
     outgoingLight+=spill*focus*(.122+flow*.94)*(.62+fres+.34*windowLight);
     outgoingLight+=spill*flow*.096*etch.b;
+    #ifdef THUNDER_EAGLE
+      outgoingLight+=iris*spill*(.22+flow*.76);
+      // Keep broad metal faces below the narrow polished highlights.
+      float headroom=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+      outgoingLight*=.94/(1.+.56*max(0.,headroom-.49));
+    #endif
   #endif
 `;
 // Add the halo only around luminous inserts. A pair of outward-facing
@@ -247,7 +312,8 @@ export function chaseFinish(id,materials,light,hot,view){
   for(const mat of materials){
     const base=mat.onBeforeCompile;
     if(mat===light||mat===hot)mat.defines.LIVE_WIRE=1;
-    if(id==='zeus')mat.defines.ION_STORM=1;
+    if(id==='zeus'||id==='zeus-m4')mat.defines.ION_STORM=1;
+    if(id==='zeus-m4')mat.defines.THUNDER_EAGLE=1;
     if(id==='genesis'||id==='genesis-m4')mat.defines.STAR_FIELD=1;
     if(id==='genesis-m4')mat.defines.RECEIVER_INSET=1;
     if(id==='ak')mat.defines.FROST_VEIN=1;

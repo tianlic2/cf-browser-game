@@ -10,6 +10,7 @@ registerHooks({resolve(s,c,next){
 const T=await import('three');
 const {evolutionRig}=await import('../scripts/evolution.js');
 
+const {createThunderArcs}=await import('../scripts/editions/thunder_arcs.js');
 const {satinMap}=await import('../scripts/editions/metal.js');
 const texture=satinMap();
 assert.equal(texture,satinMap());
@@ -104,6 +105,40 @@ for(const [id,series] of Object.entries(paths)){
       assert.ok(clock.y<0&&clock.z<0);
       view.clip='idle';apply(skin,rank,1.46,0,0);
       assert.equal(clock.w,0);
+    }
+    if(id==='cfv_m4a1'&&skin==='thunder'&&rank===7){
+      const arcs=createThunderArcs('rifle'),geo=arcs.root.geometry;
+      const signal=geo.attributes.signal;
+      const sample=(clip,phase,time,stage,fx=2)=>{
+        view.clip=clip;view.seconds=phase;
+        const ports=apply(skin,rank,time,stage,fx);
+        body.updateMatrixWorld(true);
+        assert.equal(ports.vanes.length,6);
+        assert.ok(active.getObjectByName('zeus-storm-eye')?.isMesh);
+        for(const {mesh,contact,point} of ports.vanes){
+          const tip=mesh.localToWorld(point.clone());
+          const arc=new T.Vector3(.637*contact.x,.085+.637*contact.y,.045-.637*contact.z);
+          assert.ok(tip.distanceTo(arc)<1e-6,'discharge must follow the moving tip');
+        }
+        arcs.update(time,1,ports);
+        assert.ok(geo.instanceCount<=signal.data.count&&signal.data.array.every(Number.isFinite));
+        let sparks=0;
+        for(let i=0;i<geo.instanceCount;i++)if(signal.getZ(i)<0)sparks++;
+        return {y:ports.vanes[0].contact.y,power:ports.power,surge:ports.surge,sparks};
+      };
+      const folded=sample('select',.05,1.25,0),open=sample('select',.72,1.58,0);
+      assert.ok(open.y-folded.y>.08&&open.sparks>0&&folded.power===0);
+      const idle=sample('idle',0,1.85,0),fired=sample('fire_0',.01,1.95,0);
+      assert.ok(fired.sparks>0&&fired.power>idle.power&&fired.y>idle.y);
+      sample('idle',0,2.05,4);
+      assert.ok(sample('idle',0,2.22,4).surge>.8);
+      const charged=sample('idle',0,3,4);
+      assert.ok(charged.y>idle.y&&charged.power>idle.power&&charged.surge===0);
+      assert.ok(sample('reload',.5,3.28,4).y<idle.y);
+      const off=sample('fire_0',.01,3.37,4,0);
+      assert.equal(off.power+off.sparks,0);
+      assert.equal(sample('idle',0,3.43,0).surge,0);
+      assert.equal(apply('stock',1,3.5,0,2),undefined);
     }
     apply(skin,5,2,0,0);
     assert.ok(!active.visible&&!badge.visible);

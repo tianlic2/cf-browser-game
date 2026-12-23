@@ -1,3 +1,4 @@
+import {gallery,bracket,horsehead} from './canal_craft.js';
 import {crateHeight} from './canal_market.js';
 import {shutter} from './canal_surfaces.js';
 import {banks,berths} from './canal_plan.js';
@@ -64,6 +65,7 @@ export function town(k,finish,lamps,rand){
     box(x,.43,z,w+.03,.86,d+.03,'brick');box(x,.86,z,w+.085,.13,d+.085,'stone');
     box(x,h/2+.43,z,w-.024,h-.86,d-.024,['plaster',[0xe6e1d7,0xdbd8c6,0xf2eee8,0xc7c7c7][(i+(side>0?0:1))%4]]);
     roof(x,z,w,d,h,merchant?.82:.58);
+    if(merchant)horsehead(k,x-side*(w/2-.18),z,side);
     for(let j=0;j<4;j++){
       const nx=[0,1,0,-1][j],nz=[1,0,-1,0][j],u=nx?d:w,v=nx?w:d,half=u/2;
       const at=(l,y,out=0)=>[x+nx*(v/2+out)+nz*l,y,z+nz*(v/2+out)-nx*l];
@@ -98,19 +100,34 @@ export function town(k,finish,lamps,rand){
             }
           }
           hit(...at(0,3.49,1.03),2.05,.25,u);
-          trim(0,4.5,e-.07,u,.105,.12,'wood');
-          trim(0,3.86,e-.07,u,.094,.1,'wood');
-          for(let a=-half+.1;a<half;a+=.26)trim(a,4.15,e-.07,.051,.74,.057,'red');
+          gallery(k,at,trim,half,e,bays);
+          for(const s of [-1,1]){
+            const end=(u,y,t)=>at(s*(half+t),y,.995+u);
+            const cap=(u,y,t,w,h,d,m)=>trim(s*(half+t),y,.995+u,d,h,w,m);
+            gallery(k,end,cap,.995,.07,1);
+          }
           for(let j=0;j<=bays;j++){
             const offset=(j===0?.12:j===bays?-.12:0),l=-half+bw*j+offset;
             const [px,,pz]=at(l,0,1.88);
             post(px,0,pz,6.98,.137,'red');post(px,0,pz,.32,.205,'stone');post(px,.298,pz,.088,.178,'brass');
             hit(px,1.69,pz,.3,3.38,.3).walkable=false;
+            bracket(k,at,trim,l,3.23,1.88);
+            bracket(k,at,trim,l,6.57,1.88);
             for(const s of [-1,1])beam(at(l,2.72,1.88),at(l+s*.47,3.28,1.88),.11,.12,'wood');
             beam(at(l,6.19,1.88),at(l,7.16,.42),.145,.16,'wood');
           }
           face([at(-half,h,.12),at(half,h,.12),at(half,h-.55,2.46),at(-half,h-.55,2.46)],'roof');
           trim(0,h-.64,2.4,u+.12,.22,.15,black);
+          trim(0,h-.763,2.4,u+.18,.038,.17,'wood');
+          for(let n=0;n<50;n++){
+            const l=(n-24.5)*u/50;
+            pipe(at(l,h+.04,.12),at(l,h-.522,2.53),.074,'roof',7);
+            trim(l,h-.727,2.22,.102,.103,.45,timber);
+          }
+          for(const l of [-bw,bw]){
+            trim(l,6.52,1.53,.046,.32,.048,'dark');
+            lamp(...at(l,5.97,1.53));
+          }
         }else{
           face([at(-half,3.86,.03),at(half,3.86,.03),at(half,3.53,e+.12),at(-half,3.53,e+.12)],'roof');
         }
@@ -125,12 +142,26 @@ export function town(k,finish,lamps,rand){
           const isDoor=b===door||!shop,lit=arcade||rand()>.52;
           const bottom=isDoor?.13:1.04,top=3.12;
           shutter(k,...at(a,(bottom+top)/2,.063),bw-.22,top-bottom,j*PI/2,(lit?0:2)+(isDoor?0:1),lit?0xeae0d2:0xcacdd4);
+          // Deep jambs, lacquered transom and projecting rails catch the lamps.
+          for(const s of [-1,1]){
+            trim(a+s*(bw*.5-.127),(top+bottom)/2,.095,.077,top-bottom,.109,'wood');
+            trim(a+s*(bw*.5-.18),(top+bottom)/2,.132,.02,top-bottom,.034,timber);
+          }
+          trim(a,bottom+(top-bottom)*(isDoor?.358:.236),.091,bw-.26,.061,.078,'wood');
+          if(isDoor){
+            trim(a,(top+bottom)/2,.089,.047,top-bottom,.075,'dark');
+            if(merchant)for(const s of [-1,1]){
+              ring(...at(a+s*bw*.083,1.36,.145),.092,.015,'brass',nx?'x':'z',12);
+            }
+          }else for(let n=-1;n<=1;n++)trim(a+n*(bw-.22)*.249,(top+bottom)/2,.096,.038,top-bottom,.077,'wood');
           trim(a,top+.05,.09,bw-.07,.14,.19,'wood');
           trim(a,bottom-.04,.114,bw-.095,.114,.26,isDoor?'stone':'dark');
           if(!isDoor)trim(a,.52,.024,bw-.1,.73,.105,black);
-          if(h>5.8){
+          if(h>5.8&&!(merchant&&nz&&b===(nz===side?0:1))){
             const lit=arcade?b!==1:rand()>.53;
-            shutter(k,...at(a,(h+3.62)*.5,.046),bw-.23,h-4.29,j*PI/2,lit?1:3,lit?0xffdcad:0xe3e6eb);
+            shutter(k,...at(a,(h+3.62)*.5,.046),bw-.23,h-4.29,j*PI/2,lit?1:3,lit?(b%2?0xffdcad:0xc0ad98):0xe3e6eb);
+            for(let n=-1;n<=1;n++)trim(a+n*(bw-.23)*.249,(h+3.62)*.5,.085,.052,h-4.29,.09,'wood');
+            trim(a,h-.68,.088,bw-.19,.065,.15,'wood');
             trim(a,3.91,.099,bw,.11,.23,'dark');
           }
           if((arcade&&b%2===0)||b===door&&shop&&u>=5){
@@ -202,7 +233,11 @@ export function town(k,finish,lamps,rand){
       for(let j=0;j<=n;j++){
         const z=a+(b-a)*j/n;
         post(side*6.14,0,z,.69,.115,'stone');post(side*6.14,.55,z,.065,.14,'dark');
-        if(j)pipe([side*6.14,.54,z-(b-a)/n],[side*6.14,.54,z],.026,timber,6);
+        if(j){
+          const end=t=>[side*6.14,.54-.104*Math.sin(t*PI),z-(b-a)/n*(1-t)];
+          for(let v=0;v<5;v++)pipe(end(v/5),end((v+1)/5),.023,'bale',6);
+          for(const y of [.474,.51,.55])ring(side*6.14,y,z,.139,.019,'bale','y',10);
+        }
       }
     }
   }
@@ -240,6 +275,8 @@ export function town(k,finish,lamps,rand){
         for(const side of [-1,1]){
           box(x,y-.075,3.176*side,.583,.246,.095,cap);
           box(x,y-.225,3.14*side,.583,.27,.122,'brick');
+          // A continuous cheek to the stair outside the arch abutments.
+          if(Math.abs(x)>5.8)box(x,y*.5-.27,3.155*side,.583,y+.23,.112,'stone');
         }
       }
     }
@@ -268,13 +305,14 @@ export function town(k,finish,lamps,rand){
           beam([u,b+off,z],[x,h+off,z],thick===.78?.225:.32,thick,mat);
         }
         const point=(t,y,out)=>[u+(x-u)*t,b+(h-b)*t+y,z+s*out];
-        for(const y of [.223,.764])beam(point(.09,y,.112),point(.91,y,.112),.039,.056,cap);
-        for(const t of [.14,.86])beam(point(t,.22,.112),point(t,.76,.112),.079,.046,cap);
+        for(const y of [.223,.764])beam(point(.09,y,.126),point(.91,y,.126),.039,.056,cap);
+        beam(point(.11,.81,.127),point(.89,.81,.127),.041,.035,'brick');
+        for(const t of [.14,.86])beam(point(t,.22,.126),point(t,.76,.126),.079,.046,cap);
         for(const side of [-1,1]){
-          beam(point(.34,.49,.112*side),point(.5,.65,.112*side),.064,.036,cap);
-          beam(point(.5,.65,.112*side),point(.66,.49,.112*side),.064,.036,cap);
-          beam(point(.34,.49,.112*side),point(.5,.33,.112*side),.064,.036,cap);
-          beam(point(.5,.33,.112*side),point(.66,.49,.112*side),.064,.036,cap);
+          beam(point(.34,.49,.138*side),point(.5,.65,.138*side),.064,.036,cap);
+          beam(point(.5,.65,.138*side),point(.66,.49,.138*side),.064,.036,cap);
+          beam(point(.34,.49,.138*side),point(.5,.33,.138*side),.064,.036,cap);
+          beam(point(.5,.33,.138*side),point(.66,.49,.138*side),.064,.036,cap);
         }
         hit((x+u)/2,(h+b)/2+.57,z,x-u,1.05,.32).walkable=false;
       }
@@ -319,11 +357,18 @@ export function town(k,finish,lamps,rand){
         beam(p(j,s,1),p(j+1,s,1),.069,.088,'wood');
       }
       face([p(j,1,.74),p(j+1,1,.74),p(j+1,-1,.74),p(j,-1,.74)],'wood');
-      const arc=(i,v)=>at(.66*Math.cos(i*PI/10),-.18+.81*Math.sin(i*PI/10),v);
-      face([arc(j,-.7),arc(j+1,-.7),arc(j+1,1.32),arc(j,1.32)],['bale',0x354356]);
-      for(const v of [-.7,1.32])pipe(arc(j,v),arc(j+1,v),.032,'wood',6);
+      const arc=(i,v)=>at(.66*Math.cos(i*PI/10),-.08+1.19*Math.sin(i*PI/10),v);
+      face([arc(j,-.7),arc(j+1,-.7),arc(j+1,1.32),arc(j,1.32)],'canopy');
+      for(const v of [-.71,1.33])pipe(arc(j,v),arc(j+1,v),.033,'dark',6);
+      if(j%2===0)beam(arc(j,-.71),arc(j,1.33),.036,.027,timber);
       for(const t of [-.7,.27,1.32])pipe(arc(j,t),arc(j+1,t),.022,'wood',6);
     }
+    for(const side of [-1,1]){
+      const p=at(.55*side,-.061,.64);
+      box(...p,.12,.54,.96,'wood',yaw);
+    }
+    box(...at(0,-.03,-.25),.82,.52,.664,'bale',yaw);
+    for(const s of [-1,1])box(...at(s*.24,-.024,-.25),.034,.538,.694,'dark',yaw);
     for(const v of [-1.65,-1.11,1.65])beam(at(-.58,-.066,v),at(.58,-.066,v),.16,.09,'wood');
     for(const dir of [-1,1]){
       face([at(-.23,-.59,dir*2.4),at(.23,-.59,dir*2.4),at(.284,.04,dir*2.4),at(-.284,.04,dir*2.4)],'dark');

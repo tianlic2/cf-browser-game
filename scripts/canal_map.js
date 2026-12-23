@@ -15,7 +15,7 @@ export async function buildCanal(scene,report){
   root.name='canal-town';
   let seed=75352;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const [{materials,lamps,bake,clock},sky]=await Promise.all([canalSurfaces(),new T.CubeTextureLoader().loadAsync(
+  const [{materials,lamps,bake,clock,wet,garden,puddle},sky]=await Promise.all([canalSurfaces(),new T.CubeTextureLoader().loadAsync(
     ['px','nx','py','ny','pz','nz'].map(s=>new URL('../assets/transport-materials/sky/'+s+'.webp',import.meta.url).href))]);
   report(.25);
   sky.colorSpace=T.SRGBColorSpace;
@@ -29,7 +29,7 @@ export async function buildCanal(scene,report){
     }
   }
   town(k,finish,lamps,rand);report(.58);
-  willows(k,root,rand,materials);finish('willows');
+  willows(k,root,rand,materials,garden,clock);finish('willows');
   // Continue the town beyond the accessible embankments. Low silhouettes
   // at the bends keep the river from ending against an empty horizon.
   for(const s of [-1,1]){
@@ -89,8 +89,8 @@ export async function buildCanal(scene,report){
   signs.material.roughnessMap=materials.wood.roughnessMap;
   const quality={level:1,type:T.UnsignedByteType,reflections:0};
   const film=canalFilm(quality);
-  const beforeRender=canalWater(root,sky,clock,quality);
-  weather(root,lamps,clock,rand);
+  const {drops}=weather(root,lamps,clock,rand);
+  const beforeRender=canalWater(root,sky,clock,quality,wet,drops);
   // The navigation layer already contains all twenty treads. Do not
   // draw them a second time as shoulder-high obstacles on the radar.
   for(let j=topdown.length-1;j>=0;j--){
@@ -110,8 +110,8 @@ export async function buildCanal(scene,report){
     smoothGroundTransitions:true,groundSnap:.22,uphillViewRecovery:3.7,downhillViewRecovery:3.7,
     film,prepareRender(r,scene){film.prepare(r,scene,this)},
     setQuality(level,recovery){quality.level=level;quality.recovery=recovery},
-    setActive(active){if(!active)film.release()},
-    footMaterialAt:canalFoot,placeName:canalName,beforeRender,
+    setActive(active){if(!active){film.release();beforeRender.release()}},
+    footMaterialAt:(x,y,z)=>canalFoot(x,y,z,puddle),placeName:canalName,beforeRender,
     siteEvents,update(t){clock.value=t;siteEvents.update(t)},
     background:sky,environment:sky,fog:new T.FogExp2(0x829aaf,.0184),
     renderLook:{sunPosition,sunIntensity:1.76,sunColor:0xc4ddff,exposure:1.08,

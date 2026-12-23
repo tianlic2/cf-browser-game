@@ -1,38 +1,46 @@
 import * as T from 'three';
 import {banks} from './canal_plan.js';
 
-export function willows(k,root,rand,materials){
-  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=768;
-  const g=canvas.getContext('2d');
-  for(let i=0;i<17;i++){
-    const base=rand()*330+90,l=380+rand()*375,curve=rand()*180-90;
-    const X=y=>base+curve*Math.sin(y*.004)+13*Math.sin(y*.014+i);
-    g.beginPath();g.moveTo(base,0);
-    for(let y=0;y<l;y+=9)g.lineTo(X(y),y);
-    g.strokeStyle='#504b2c';g.lineWidth=2.3;g.stroke();
-    for(let y=13;y<l-41;y+=8+rand()*14){
-      g.save();g.translate(X(y),y);g.rotate((rand()-.5)*2.24);
-      g.fillStyle=['#819055','#647e44','#99a960','#8b9851','#475f36'][Math.floor(rand()*5)];
-      g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(10,16,1,44);g.quadraticCurveTo(-9,14,0,0);g.fill();g.restore();
-    }
-  }
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
-  const mat=new T.MeshStandardMaterial({map:tex,normalMap:materials.wood.normalMap,
-    normalScale:new T.Vector2(.22,.22),roughnessMap:materials.plaster.roughnessMap,roughness:.82,side:T.DoubleSide,alphaTest:.43,vertexColors:true});
-  const p=[],uv=[],c=[],ix=[];
-  function spray(x,y,z,w,h,a,tilt){
+export function willows(k,root,rand,materials,garden,clock){
+  const mat=new T.MeshStandardMaterial({map:garden,normalMap:materials.wood.normalMap,
+    normalScale:new T.Vector2(.12,.12),roughnessMap:materials.plaster.roughnessMap,roughness:.82,
+    side:T.DoubleSide,alphaTest:.46,vertexColors:true});
+  mat.onBeforeCompile=s=>{
+    s.uniforms.tWind=clock;
+    s.vertexShader='attribute float sway; uniform float tWind;\n'+s.vertexShader
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        float phase=tWind*1.35+position.x*.84+position.z*.49;
+        transformed.xz+=sway*vec2(.057*sin(phase)+.021*cos(phase*1.82),.034*cos(phase*.94));`);
+    // A little transmitted sky light through the outermost leaves.
+    s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+      totalEmissiveRadiance+=diffuseColor.rgb*.126;`);
+  };
+  const p=[],uv=[],c=[],ix=[],wind=[];
+  function spray(x,y,z,w,h,a,tilt,id=0){
     const off=p.length/3,dx=Math.cos(a),dz=Math.sin(a);
+    const slope=(rand()-.5)*w*.29,flip=rand()<.5,shade=.71+.44*rand();
     for(let j=0;j<=3;j++){
       const f=j/3,lean=tilt*(1-(1-f)**3);
-      for(const s of [-1,1]){
-        p.push(x+dx*w*s*.5-dz*lean,y-f*h,z+dz*w*s*.5+dx*lean);
-        uv.push((s+1)*.5,1-f);const t=.78+rand()*.46;
-        c.push(t,t,t);
+      for(const side of [-1,1]){
+        const u=w*side*.5;
+        p.push(x+dx*u-dz*lean,y-f*h+side*slope,z+dz*u+dx*lean);
+        uv.push((id%2)*.5+.005+(flip?side<0:side>0)*.49,1-(id>>1)*.5-.006-f*.488);
+        const v=shade*(1-f*.27);
+        c.push(v*.85,v,v*.96);wind.push(id===0?f*f:id===1?.4:.13*f);
       }
       const q=off+j*2;if(j<3)ix.push(q,q+1,q+2,q+1,q+3,q+2);
     }
   }
   banks((kind,x,z,r,d,i)=>{
+    if(kind==='houses'){
+      // Planting stays tight to the plinth and above doorways.
+      for(const side of [-1,1]){
+        for(let j=0;j<4;j++){
+          const a=x+(j-1.5)*.26;
+          spray(a,.52+rand()*.25,z+side*(d*.5+.16),.65+rand()*.32,.73,rand()*.55,.17*side,j===1?2:1);
+        }
+      }
+    }
     if(kind!=='groves')return;
     const tall=i===7||i===8,h=tall?6.55:r*3.26,reach=tall?3.34:r*1.52;
     const top=[x+.16,h*.51,z-.19];
@@ -43,11 +51,36 @@ export function willows(k,root,rand,materials){
       const joint=[top[0]+dx*len*.42,h*(.58+rand()*.27),top[2]+dz*len*.43];
       const last=[x+dx*len,h*(.73+rand()*.37),z+dz*len];
       k.pipe(top,joint,.076*r,'dark',6,.05*r);k.pipe(joint,last,.05*r,'dark',5,.017*r);
-      for(let n=0;n<5;n++)spray(last[0]+rand()-.5,last[1]+rand()*.52,last[2]+rand()-.5,1.16+rand()*1.67,
-        Math.min(last[1]-1.64,(.23+rand()*.52)*h),a+n*.79,n%2?.7:-.9);
+      for(let n=0;n<4;n++){
+        const drop=Math.max(.66,Math.min(last[1]-1.94,(.24+rand()*.46)*h));
+        spray(last[0]+rand()-.5,last[1]+rand()*.47,last[2]+rand()-.5,1.08+rand()*1.9,
+          n===0?1.4:drop,a+n*1.12,n%2?.61:-.67,n===0?1:0);
+      }
     }
   });
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    // White hydrangeas climb the return walls of the four waterfront shops.
+    for(const anchor of [5,16]){
+      const inward=anchor===5?1:-1;
+      for(let i=0;i<6;i++){
+        const x=sx*(10.15+i*.44),z=sz*(anchor-inward*.62);
+        const h=4.04+rand()*.44;
+        spray(x,h,z,1.18,1.32+rand()*.94,.26*rand(),-inward*sz*.24,3);
+        spray(x,h+.62,z,1.14,1.18,.62*rand(),-inward*sz*.35,i%3?2:1);
+        if(i<3)spray(sx*9.62,4.39,sz*(anchor+inward*(i*.52)),1.54,1.5,1.57,sx*.43,2);
+      }
+    }
+    for(let i=0;i<13;i++){
+      const x=sx*(5+rand()*39),z=sz*(32+rand()*6);
+      for(let j=0;j<4;j++)spray(x+rand()*4,10+rand()*5,z,5.6,5.2,j*.56,1.2,1);
+    }
+    for(const x of [2.8,4.8,5.22]){
+      const h=Math.min(1.8,(9-x)*.31);
+      spray(x*sx,h+.14,sz*3.29,.86,.65+rand()*.6,.16,sz*.12,3);
+    }
+  }
   const geo=new T.BufferGeometry();
+  geo.setAttribute('sway',new T.Float32BufferAttribute(wind,1));
   for(const [name,arr,n] of [['position',p,3],['uv',uv,2],['color',c,3]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,n));
   geo.setIndex(ix);geo.computeVertexNormals();
   const leaves=new T.Mesh(geo,mat);leaves.name='canal-willow';leaves.receiveShadow=true;leaves.castShadow=true;root.add(leaves);
@@ -86,9 +119,9 @@ export function weather(root,lamps,clock,rand){
   return {glow,drops};
 }
 
-// Only the water receives the reflected view. Capture the static town at
-// reduced resolution and project using the last capture's camera transform.
-export function canalWater(root,sky,clock,quality){
+// Both planes use the projection from their own last capture. Stagger
+// refreshes so only one extra scene pass is submitted in a frame.
+export function canalWater(root,sky,clock,quality,wet,drops){
   const rt=new T.WebGLRenderTarget(576,324),mirror=new T.PerspectiveCamera();
   const projection=new T.Matrix4(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
   const ready={value:0},water=new T.Mesh(new T.PlaneGeometry(12.1,142),new T.ShaderMaterial({
@@ -98,7 +131,8 @@ export function canalWater(root,sky,clock,quality){
     fragmentShader:`varying vec3 p;uniform samplerCube clouds; uniform float t,ready;uniform sampler2D ref;uniform mat4 projection;
       void main(){
         vec2 x=p.xz;
-        x+=vec2(sin(x.x*2.33+x.y*1.37+t*.4),cos(x.y*2.63-x.x*.24-t*.26))*.112;
+        x+=vec2(sin(x.x*2.33+x.y*1.37+t*.4),cos(x.y*2.63-x.x*.24-t*.26))*.079;
+        x+=vec2(sin(x.y*8.2+t*.83),cos(x.x*6.1-t*.79))*.036;
         vec3 look=normalize(cameraPosition-p);
         float a=sin(x.x*10.+x.y*17.-t*2.1)+sin(x.x*16.-x.y*27.+t*1.7)+.5*sin(x.x*19.+x.y*43.+t*3.);
         float b=sin(x.y*7.-t*1.4+x.x*2.)+cos(x.x*23.+x.y*32.+t*2.);
@@ -118,8 +152,8 @@ export function canalWater(root,sky,clock,quality){
         vec3 r=reflect(-look,normal);
         vec3 sky=textureCube(clouds,vec3(-r.x,r.yz)).rgb;
         float fresnel=.0204+.9796*pow(1.-clamp(dot(normal,look),0.,1.),5.);
-        vec3 color=mix(vec3(.012,.059,.065)*(.42+.58*shore),mix(sky*.55,env,mask),fresnel);
-        color+=vec3(.12,.18,.19)*(ring*.14+pow(max(0.,a*.4),9.)*.32*shore);
+        vec3 color=mix(vec3(.016,.043,.052)*(.42+.58*shore),mix(sky*.55,env,mask),fresnel);
+        color+=vec3(.12,.18,.19)*(ring*.19);
         color=mix(color,vec3(.22,.33,.41),smoothstep(28.,75.,distance(cameraPosition,p)));
         gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
@@ -129,25 +163,43 @@ export function canalWater(root,sky,clock,quality){
   const bank=new T.Box3(new T.Vector3(-6.1,-.79,-43),new T.Vector3(6.1,-.41,43)),frustum=new T.Frustum();
   const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4();
   const oldView=new T.Vector4(),oldScissor=new T.Vector4();
-  let last=-Infinity;
-  return function reflect(renderer,scene,camera,force,ms){
+  const road=new T.WebGLRenderTarget(512,288),pavers=[];
+  wet.roadLight.value=road.texture;
+  root.traverse(o=>{if(o.material?.name==='paving')pavers.push(o)});
+  const surface=(target,proj,active,height)=>({target,proj,active,height,
+    eye:new T.Vector3(),rotation:new T.Quaternion(),last:-Infinity,fov:0});
+  const river=surface(rt,projection,ready,-.59),street=surface(road,wet.roadVP.value,wet.roadReady,0);
+  quality.streetReflections=0;
+  function reflect(renderer,scene,camera,force,ms){
     const now=performance.now(),eye=camera.position;
-    if(Math.abs(eye.x)>27||eye.y<0){ready.value=0;return}
-    if(ready.value>0&&now-last<(ms>30?190:[145,76,42][quality.level]))return;
-    const w=[384,576,832][quality.level];
+    camera.updateMatrixWorld();camera.getWorldDirection(dir);
+    projectionTemp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const riverVisible=eye.y>0&&Math.abs(eye.x)<27&&frustum.setFromProjectionMatrix(projectionTemp).intersectsBox(bank);
+    const groundVisible=eye.y>0&&dir.y<.42&&quality.hdr&&quality.level>0;
+    if(!riverVisible)ready.value=0;
+    if(!groundVisible)wet.roadReady.value=0;
+    function priority(s,interval){
+      if(!s.active.value||eye.distanceToSquared(s.eye)>4||Math.abs(camera.quaternion.dot(s.rotation))<.96||s.fov!==camera.fov)return Infinity;
+      const still=eye.distanceToSquared(s.eye)<.001&&Math.abs(camera.quaternion.dot(s.rotation))>.99996;
+      return (now-s.last)/(still?330:ms>30?180:interval);
+    }
+    const a=riverVisible?priority(river,[145,76,48][quality.level]):0;
+    const b=groundVisible?priority(street,quality.level===2?64:96):0;
+    if(Math.max(a,b)<1)return;
+    const ground=b>a,s=ground?street:river;
+    const {target:rt,proj:projection,active:readyFlag,height}=s;
+    const w=ground?(quality.level===2?704:512):[384,576,832][quality.level];
     if(rt.width!==w||rt.texture.type!==quality.type){
       if(rt.width===w)rt.dispose();
       rt.texture.type=quality.type;rt.setSize(w,w*9/16);
     }
-    camera.updateMatrixWorld();projectionTemp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-    if(!frustum.setFromProjectionMatrix(projectionTemp).intersectsBox(bank))return;
-    camera.getWorldDirection(dir);mirror.position.set(eye.x,-1.18-eye.y,eye.z);
+    mirror.position.set(eye.x,2*height-eye.y,eye.z);
     mirror.up.setFromMatrixColumn(camera.matrixWorld,1).reflect(up);
     mirror.lookAt(dir.reflect(up).add(mirror.position));
     mirror.projectionMatrix.copy(camera.projectionMatrix);
     const e=mirror.projectionMatrix.elements;e[0]*=.86;e[5]*=.86;mirror.updateMatrixWorld();
     // Oblique near plane keeps foundations and submerged geometry out of the water.
-    plane.set(up,.58).applyMatrix4(mirror.matrixWorldInverse);
+    plane.set(up,-height-.01).applyMatrix4(mirror.matrixWorldInverse);
     clip.set(plane.normal.x,plane.normal.y,plane.normal.z,plane.constant);
     corner.set((Math.sign(clip.x)+e[8])/e[0],(Math.sign(clip.y)+e[9])/e[5],-1,(1+e[10])/e[14]);
     const dot=clip.dot(corner);
@@ -158,15 +210,21 @@ export function canalWater(root,sky,clock,quality){
     projection.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
     const prev=renderer.getRenderTarget(),test=renderer.getScissorTest(),auto=renderer.autoClear;
     renderer.getViewport(oldView);renderer.getScissor(oldScissor);
-    const shadow=renderer.shadowMap.needsUpdate;
+    const shadow=renderer.shadowMap.needsUpdate,show=water.visible,rain=drops.visible;
+    const hidden=ground?pavers.filter(m=>m.visible):[];
     try{
-      water.visible=false;renderer.autoClear=false;renderer.shadowMap.needsUpdate=false;
+      for(const m of hidden)m.visible=false;
+      drops.visible=water.visible=false;renderer.autoClear=false;renderer.shadowMap.needsUpdate=false;
       renderer.setRenderTarget(rt);renderer.setScissorTest(false);
-      renderer.clear();renderer.render(scene,mirror);quality.reflections++;last=now;ready.value=1;
+      renderer.clear();renderer.render(scene,mirror);if(ground)quality.streetReflections++;else quality.reflections++;
+      s.eye.copy(eye);s.rotation.copy(camera.quaternion);s.last=now;s.fov=camera.fov;readyFlag.value=1;
     }finally{
-      water.visible=true;renderer.autoClear=auto;renderer.shadowMap.needsUpdate=shadow;
+      for(const m of hidden)m.visible=true;
+      drops.visible=rain;water.visible=show;renderer.autoClear=auto;renderer.shadowMap.needsUpdate=shadow;
       renderer.setRenderTarget(prev);renderer.setViewport(oldView);renderer.setScissor(oldScissor);renderer.setScissorTest(test);
     }
-  };
+  }
+  reflect.release=()=>{rt.dispose();road.dispose();ready.value=wet.roadReady.value=0};
+  return reflect;
 }
 const projectionTemp=new T.Matrix4();

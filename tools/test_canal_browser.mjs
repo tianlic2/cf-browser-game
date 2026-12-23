@@ -12,7 +12,7 @@ try{
  const recovery=process.env.CASES==='recovery';
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  p.on('pageerror',e=>{errors.push(String(e));console.error(e.stack)});
- p.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(-1400))}});
+ p.on('console',m=>{if(m.type()==='error'||/feedback loop|INVALID_OPERATION/i.test(m.text())){errors.push(m.text());console.error(m.text().slice(-1400))}});
  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
  await p.addInitScript(()=>{
    let owner=null;Object.defineProperty(document,'pointerLockElement',{get:()=>owner});
@@ -64,7 +64,11 @@ try{
    return [!!sweepGrenade(a,b,map.physical),mmVisible({x:-7,z:8},view),t.grenadeExposure(a,b),map.navigation.index(0,8)];
  });
  assert.deepEqual(edge,[false,'fov',true,-1]);
- for(const [name,x,y,z,yaw,pitch] of [['bridge',7.55,0,8.7,.73,0],['quay',7.24,0,14.65,.35,0],['willow',-7.15,0,-11.67,-2.70,.035],['river',7.14,0,6.84,.32,.019],['walk',8.84,0,13.8,.51,0],['center',-12,0,0,-Math.PI/2,0],['north',11,0,-21,Math.PI/2,0],['south',-10,0,21,-1.57,0],['lane',-33,0,-8,-1.46,0]]){
+ for(const [name,x,y,z,yaw,pitch] of [
+   ['dock',7.44,0,16.73,.58,.045],['corner',9.52,0,11.35,.31,-.14],
+   ['tea',7.68,0,-4.12,1.92,.073],['towpath',-7.35,0,15.83,-.42,-.05],['bankside',7.33,0,9.55,.39,-.075],['puddles',8.19,0,12.88,.21,-.43],
+   ['plaster',-30.9,0,-8.54,-1.29,.12],['gallery',-5.1,1.3,.4,-2.39,.18],
+   ['bridge',7.55,0,8.7,.73,0],['quay',7.24,0,14.65,.35,0],['willow',-7.15,0,-11.67,-2.70,.035],['river',7.14,0,6.84,.32,.019],['walk',8.84,0,13.8,.51,0],['center',-12,0,0,-Math.PI/2,0],['north',11,0,-21,Math.PI/2,0],['south',-10,0,21,-1.57,0],['lane',-33,0,-8,-1.46,0]]){
    await p.evaluate(async([x,y,z,yaw,pitch])=>{
     let a=__tactical.player;
     a.pos.set(x,y,z);a.yaw=yaw;a.pitch=pitch;a.vel.set(0,0,0);a.groundY=y;
@@ -72,6 +76,20 @@ try{
    },[x,y,z,yaw,pitch]);
    await shot(name);console.log(name,JSON.stringify(await p.evaluate(()=>__tactical.canalState().map.film.stats())));
  }
+ const surfaces=await p.evaluate(()=>{
+   const {map}=__tactical.canalState(),root=map.visuals[0],ret={};
+   const leaves=root.getObjectByName('canal-willow');
+   if(!leaves.geometry.getAttribute('sway')||leaves.material.map.image.width<1024)throw Error('Garden missing');
+   root.traverse(o=>{
+     const m=o.material;
+     if(['plaster','brick','wood','stone','paving'].includes(m?.name)){
+       ret[m.name]=[m.map,m.normalMap,m.roughnessMap].map(t=>t.image.src.split('/').pop());
+     }
+   });
+   return ret;
+ });
+ for(const [material,id] of Object.entries({plaster:'chalk',brick:'brick',wood:'wood',stone:'granite',paving:'flags'}))
+   assert.deepEqual(surfaces[material],['albedo','normal','roughness'].map(kind=>'canal-'+id+'-'+kind+'.webp'));
  const preShot=await p.evaluate(()=>__tactical.cur().state.mag);
  await p.mouse.down();await p.waitForTimeout(164);await p.mouse.up();
  assert.ok(await p.evaluate(()=>__tactical.cur().state.mag)<preShot);
@@ -124,6 +142,9 @@ try{
  assert.deepEqual(metrics.roster,[8,7]);
  assert.equal(metrics.gl,0);assert.ok(metrics.target);
  assert.equal(metrics.start.hdr,!recovery);
+ assert.equal(metrics.start.streetReflections>0,!recovery);
+ assert.equal(metrics.timings[0].streetReflections,metrics.start.streetReflections);
+ if(!recovery)assert.ok(metrics.timings.at(-1).streetReflections>metrics.start.streetReflections);
  assert.ok(metrics.audio?.layers.some(l=>l.name==='rain'&&l.playing));
  assert.ok(recovery||metrics.start.age>1&&metrics.start.moving>0&&metrics.start.reflections>0);
  await p.evaluate(()=>{__tactical.pause();document.querySelector('#viewport').requestPointerLock()});

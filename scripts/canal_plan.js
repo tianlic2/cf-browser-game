@@ -85,9 +85,9 @@ export const bridges=[{z:-21,width:4.4,span:16},{z:0,width:6.4,span:18},{z:21,wi
 export const berths=[[-4.6,-12,.16],[4.7,10,3.1],[-4,14,-.16],[4.6,-25,.085]];
 export const west=[-3.2,3.2,-1.06,1.06].flatMap(z=>[-38.35,-40.65,-43].map(x=>[x,0,z]));
 export const east=west.map(([x,y,z])=>[-x,y,-z]);
-export function canalFoot(x,y,z){
+export function canalFoot(x,y,z,puddle){
   if(Math.abs(x)<8&&Math.abs(Math.abs(z)-21)<2.2)return 'wood';
-  if(y<.12&&Math.abs(x)>7&&Math.sin(x*.95+z*.4)+Math.sin(z*1.6-x*.2)>1.07)return 'water';
+  if(y<.12&&Math.abs(x)>7&&puddle?.(x,z))return 'water';
   return 'stone';
 }
 export function canalName(x,z){

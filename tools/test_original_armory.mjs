@@ -44,6 +44,10 @@ for(const id of originalWeaponIds){
     }
     const mat=mesh.material;
     assert(mat.map?.isDataTexture&&mat.roughnessMap?.isDataTexture&&mat.metalnessMap===mat.roughnessMap);
+    assert(mat.normalMap?.isDataTexture&&mat.normalMap!==mat.roughnessMap&&!mat.bumpMap);
+    assert.equal(mat.normalMap.image.width,1024);
+    assert.equal(mat.normalMap.colorSpace,T.NoColorSpace);
+    assert.equal(mat.normalMapType,T.TangentSpaceNormalMap);
     seenTextures.add(mat.map);seenTextures.add(mat.roughnessMap);
   }
   for(const finish of editionSkins(id)){

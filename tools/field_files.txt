@@ -348,6 +348,7 @@ scripts/field_ambience.js
 scripts/field_gloves.js
 scripts/field_hands.js
 scripts/field_timing.js
+scripts/first_person_film.js
 scripts/foundry_kit.js
 scripts/foundry_sheet.js
 scripts/fox_death_direction.js
@@ -622,6 +623,7 @@ tools/test_tracer_muzzle_runtime.mjs
 tools/test_ultimate.mjs
 tools/test_unity_skin_motion_preview.mjs
 tools/test_unity_skin_preview.mjs
+tools/test_view_film_browser.mjs
 tools/test_viewmodel_bob.mjs
 tools/test_warehouse_browser.mjs
 tools/test_weapon_asset_admission.mjs

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 const v = (x,y,z) => new THREE.Vector3(x,y,z);
 const color = hex => new THREE.Color(hex);
-const twill = 0x595f5e, web = 0x343737, leather = 0x64594d, edge = 0xb99f77, rubber = 0x232728;
+const twill = 0x636760, web = 0x363733, leather = 0x78654f, edge = 0xbfaa89, rubber = 0x262829;
 // Four physical surfaces share textures between both hands. Fibre, suede,
 // rubber and thread are kept separate through all morph target poses.
 let materials;
@@ -20,20 +20,35 @@ function handMaterials() {
       const weft=Math.cos(TWO_PI*(y+.16*Math.sin(x*.13))/8);
       const over=((Math.floor(x/8)+Math.floor(y/8))%2)*2-1;
       const weave=.40*(over>0?warp:weft)+.19*(warp+weft);
-      const creases=Math.pow(Math.max(0,Math.sin(x*.078+3*Math.sin(y*.017))),28);
+      const grain=TWO_PI*(3*x+y)/size+.86*Math.sin(TWO_PI*3*y/size);
+      const creases=Math.pow(Math.max(0,Math.sin(grain+.36*Math.sin(grain*2)+.15*noise)),15);
+      const nap=Math.cos(2*grain)*Math.sin(TWO_PI*(y-x)/size);
       const cloud=Math.sin(x*.049+y*.021)*Math.sin(y*.031);
       let tone, relief, r;
       if(kind==='fabric') {
         // Fine ripstop yarn, with thicker reinforcing threads every 64 texels.
         const rip=(x%64<2 || y%64<2)?1:0;
         tone=Math.min(255,227+15*weave+11*noise-13*rip+11*cloud);
-        relief=.29*weave+.12*noise+.09*rip;r=224+9*noise-7*weave;
+        relief=.36*weave+.075*noise+.18*rip;r=215+13*noise-14*weave-11*rip;
       }else if(kind==='suede') {
-        tone=224+17*noise+10*cloud-13*creases;
-        relief=.28*noise-.18*creases;r=228+12*noise-9*cloud;
+        tone=218+17*noise+13*cloud+12*nap-30*creases;
+        relief=.16*noise-.34*creases+.08*nap;r=189+15*noise-14*cloud+18*creases-20*nap;
+      }else if(kind==='thread'){
+        const twist=Math.sin(TWO_PI*(x+2*y)/8);
+        tone=227+12*twist+9*noise;relief=.18*twist+.08*noise;r=184-21*twist;
       }else {
-        const dots=Math.max(0,Math.cos(x*TWO_PI/10)*Math.cos(y*TWO_PI/10));
-        tone=233+7*noise+7*dots;relief=.14*noise+.22*dots;r=181+15*noise;
+        const dot=Math.max(0,Math.cos(x*TWO_PI/16)*Math.cos(y*TWO_PI/16))**3;
+        tone=224+13*noise-42*dot;relief=.10*noise-.63*dot;r=173+14*noise+49*dot;
+      }
+      if(kind==='suede'){
+        // Paired rolled panel edges run from a finger root to the tip.
+        const join=Math.min(Math.abs(x-58),Math.abs(x-198));
+        const welt=Math.max(0,1-Math.abs(join-5)/4);
+        const ditch=Math.max(0,1-join/3);
+        const lock=join>7&&join<12&&y%14<9;
+        relief+=.37*welt-.35*ditch+(lock?.27:0);
+        tone=Math.min(255,tone+12*welt-70*ditch+(lock?26:0));
+        r=Math.max(100,r-13*welt+20*ditch);
       }
       height[i]=relief;
       albedo.set([tone,tone,tone,255],k);
@@ -56,14 +71,14 @@ function handMaterials() {
       roughnessMap:texture(rough,'roughness')};
   }
   const fabric=new THREE.MeshPhysicalMaterial({...surface('fabric'),vertexColors:true,
-    roughness:.94,metalness:0,normalScale:new THREE.Vector2(.61,.61),sheen:.12,
+    roughness:.94,metalness:0,normalScale:new THREE.Vector2(.76,.76),sheen:.16,
     sheenRoughness:.8,sheenColor:new THREE.Color(0x959da0),envMapIntensity:.45});
   const suede=new THREE.MeshPhysicalMaterial({...surface('suede'),vertexColors:true,
-    roughness:.96,metalness:0,normalScale:new THREE.Vector2(.42,.42),sheen:.14,
-    sheenRoughness:.85,sheenColor:new THREE.Color(0x8092aa),envMapIntensity:.3});
+    roughness:.91,metalness:0,normalScale:new THREE.Vector2(.69,.69),sheen:.15,
+    sheenRoughness:.77,sheenColor:new THREE.Color(0xc4ab87),envMapIntensity:.42});
   const polymer=new THREE.MeshStandardMaterial({...surface('rubber'),vertexColors:true,
-    roughness:.86,metalness:0,normalScale:new THREE.Vector2(.4,.4),envMapIntensity:.3});
-  const thread=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:0});
+    roughness:.86,metalness:0,normalScale:new THREE.Vector2(.71,.71),envMapIntensity:.44});
+  const thread=new THREE.MeshStandardMaterial({...surface('thread'),vertexColors:true,roughness:.85,metalness:0});
   fabric.name='Field ripstop and woven nylon';suede.name='Field brushed suede palm';
   polymer.name='Field molded reinforcement';thread.name='Field sewn thread';
   return materials=[fabric,suede,polymer,thread];
@@ -77,6 +92,7 @@ let jacket;
 function sleeveMaterial(){
   if(jacket)return jacket;
   const cloth=handMaterials()[0], n=512, data=new Uint8Array(n*n*4);
+  const height=new Float32Array(n*n),normal=new Uint8Array(data.length),rough=new Uint8Array(data.length);
   let seed=341;
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     const rand=((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>16)/65535-.5;
@@ -102,7 +118,23 @@ function sleeveMaterial(){
       else if(u>6&&u<23)l-=22;
     }
     l=THREE.MathUtils.clamp(l,0,255);
-    data.set([l,l,l,255],4*(x+n*y));
+    const i=x+n*y;
+    data.set([l,l,l,255],4*i);
+    // A bar tack stands proud of the tape. The padded seam beside it
+    // rolls over, whereas the cuff closer to the wrist is ribbed knit.
+    const stitch=l>242,edge=strap?binding:selvedge;
+    const thread=strap?Math.cos((x+Math.abs(y-82))*.91):.6*tow+.5*pick;
+    height[i]=y<52?.52*Math.cos(TWO_PI*x/8)+.07*pick:
+      .14*thread+.11*rand+.19*Math.max(0,1-edge/6)+(stitch?.47:0)+(l<130?-.22:0);
+    const r=(stitch?164:strap?193:221)-12*thread+18*rand;
+    rough.set([r,r,r,255],4*i);
+  }
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=x+n*y;
+    const dx=height[(x+n-1)%n+n*y]-height[(x+1)%n+n*y];
+    const dy=height[Math.max(0,y-1)*n+x]-height[Math.min(n-1,y+1)*n+x];
+    const z=127/Math.sqrt(1+dx*dx+dy*dy);
+    normal.set([128+dx*z,128+dy*z,128+z,255],4*i);
   }
   const tex=new THREE.DataTexture(data,n,n);
   tex.colorSpace=THREE.SRGBColorSpace;
@@ -110,7 +142,13 @@ function sleeveMaterial(){
   tex.minFilter=THREE.LinearMipmapLinearFilter;tex.magFilter=THREE.LinearFilter;
   tex.generateMipmaps=true;tex.anisotropy=4;tex.name='Field stitched gauntlet';tex.needsUpdate=true;
   jacket=cloth.clone();jacket.name='Field cuff and fatigue';jacket.color=cloth.color;
-  jacket.map=tex;jacket.normalScale.set(.52,.52);
+  jacket.map=tex;jacket.normalScale.set(.68,.68);
+  for(const [name,bytes] of [['normalMap',normal],['roughnessMap',rough]]){
+    const t=new THREE.DataTexture(bytes,n,n);
+    t.wrapS=tex.wrapS;t.wrapT=THREE.ClampToEdgeWrapping;
+    t.generateMipmaps=true;t.anisotropy=4;t.minFilter=tex.minFilter;t.magFilter=tex.magFilter;
+    t.name='Field gauntlet '+name;t.needsUpdate=true;jacket[name]=t;
+  }
   return jacket;
 }
 
@@ -260,7 +298,12 @@ function shellBuilder(){
         const p=pts[j].clone().addScaledVector(n,widths[j]*section(c)).addScaledVector(b,thickness[j]*section(s));
         pos.push(p.x,p.y,p.z);digits.push(activeDigit);
         const shade=surface?color(surface(j/(pts.length-1),a)):shades[Math.min(shades.length-1,j)];
-        colors.push(shade.r,shade.g,shade.b); uv.push(k/sides*1.7,length*25);
+        const sectionT=j/(pts.length-1);
+        const groove=activeDigit<5?(sectionT>.4&&sectionT<.45||sectionT>.69&&sectionT<.75):false;
+        const gain=groove?.67:1;
+        colors.push(shade.r*gain,shade.g*gain,shade.b*gain);
+        // The fine suede has a smaller repeat than the woven back.
+        uv.push(k/sides*(activeDigit<5?1:3),length*(activeDigit<5?18:16));
         if(j && k){
           const it=start+j*(sides+1)+k,low=it-sides-1;
           const role=materialRole(surface?surface(j/(pts.length-1),(k-.5)/sides*TWO_PI):palette[Math.min(palette.length-1,j)]);
@@ -355,9 +398,11 @@ function handShape(pose, squeeze=false) {
     for(let j=0;j<=12;j++){
       const f=j/12, offset=(n-1.5)*.015,outer=Math.abs(offset)/.024;
       const u=.38+.40*f+.034*(n%2)-.044*outer;
-      const crest=Math.sin(Math.PI*f)**.45;
-      path.push(shell(u,offset*(.89+.11*f),-.0012+.0026*crest));
-      widths.push(.001+.0063*crest);depths.push(.0005+.0026*crest);
+      // The rubber flexes across two narrow notches above each knuckle.
+      const notch=Math.exp(-(((f-.34)*20)**2))+Math.exp(-(((f-.665)*20)**2));
+      const crest=Math.sin(Math.PI*f)**.54*(1-.36*notch);
+      path.push(shell(u,offset*(.89+.11*f),-.0012+.0033*crest));
+      widths.push(.001+.0063*crest);depths.push(.0005+.00285*crest);
     }
     g.tube(path,widths,depths,side,rubber,10,.75,(u,a)=>
       u<.13||u>.88||Math.sin(a)<.24?web:rubber);
@@ -395,16 +440,18 @@ function handShape(pose, squeeze=false) {
       const p=curve.getPoint(t);
       // Taper toward the distal phalanx. Small knuckle bulges and flexion
       // creases are part of the continuous shell, not separate blocky pads.
-      const joint=.045*Math.exp(-Math.pow((t-.35)/.065,2))+.04*Math.exp(-Math.pow((t-.65)/.06,2));
-      const crease=.075*Math.exp(-Math.pow((t-.43)/.027,2))+.065*Math.exp(-Math.pow((t-.73)/.025,2));
+      const joint=.069*Math.exp(-Math.pow((t-.35)/.065,2))+.062*Math.exp(-Math.pow((t-.65)/.06,2));
+      const crease=.094*Math.exp(-Math.pow((t-.43)/.027,2))+.065*Math.exp(-Math.pow((t-.73)/.025,2));
       const taper=1-.22*t;
-      const tip=t>.91?Math.sqrt(Math.max(.001,1-((t-.91)/.091)**2)):1;
+      // Ease the last two rings into the sewn cap without moving
+      // the grip samples along the finger.
+      const tip=t>.897?Math.sqrt(Math.max(.003,1-((t-.897)/.103)**2)):1;
       rows.push(p);radii.push(radius*(taper+joint-crease)*tip);
       thickness.push(radius*(taper+joint*.6-crease*.8)*tip*.88);
     }
     const axis=digit===4?tangent:side;
     g.tube(rows,radii,thickness,axis,twill,16,1,(t,a)=>{
-      if(t>.76)return leather;
+      if(t>.77)return t<.884&&Math.cos(a)>.64?web:leather;
       if(t>.39&&t<.44||t>.65&&t<.71)return web;
       if(t>.26&&t<.59&&Math.cos(a)>.22)return rubber;
       return Math.cos(a)<-.12?leather:Math.cos(a)>.45?twill:web;
@@ -507,7 +554,7 @@ export function createGlove(left) {
   const {position,normal,handDigit}=shape.attributes;
   position.setUsage(THREE.DynamicDrawUsage);normal.setUsage(THREE.DynamicDrawUsage);
   const hand=new THREE.Mesh(shape,handMaterials());
-  hand.name=left?'Field left glove':'Field right glove';hand.frustumCulled=false;
+  hand.name=left?'Field left glove':'Field right glove';hand.frustumCulled=false;hand.castShadow=hand.receiveShadow=true;
   const digit=handDigit.array,output=position.array,outNormal=normal.array;
   const wrist=hand.position,rotation=hand.quaternion,closure=new Float32Array(5);
   const inverse=new THREE.Quaternion(),guides=Array.from({length:5},()=>v(0,0,0));
@@ -750,7 +797,8 @@ export function createSleeve(left) {
     const fold=bunched*((.42+.24*Math.cos(3*a+4*t))*(Math.sin(phase)+.38*Math.sin(2*phase+.8))
       +.46*Math.sin(bias)-.19*Math.cos(2*bias));
     const bulge=1+fabric*(.041*Math.sin(3*a+13*t)+.018*Math.sin(7*a-23*t))
-      +.074*fold+.025*seam+(overlap?.065:0);
+      +.083*fold+.032*seam+(overlap?.061:0)
+      -.024*bunched*Math.max(0,Math.cos(phase+1.46))**6;
     const ao=t<.03?.82:t<.073?1:.76+.24*fabric+.126*fold-.21*seam;
     colors.set([shade.r*ao,shade.g*ao,shade.b*ao],3*i);
     const y=t<.032?Math.max(.001,.1*t/.032):t<.068?.102+.12*(t-.032)/.036:.224+.77*(t-.068)/.932;
@@ -766,7 +814,8 @@ export function createSleeve(left) {
   geo.setAttribute('position',new THREE.BufferAttribute(xyz,3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('normal',new THREE.BufferAttribute(normals,3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('uv',new THREE.BufferAttribute(uv,2));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));geo.setIndex(index);
-  const mesh=new THREE.Mesh(geo,sleeveMaterial()); mesh.frustumCulled=false;
+  geo.userData.sleeveStride=numSides+1;
+  const mesh=new THREE.Mesh(geo,sleeveMaterial()); mesh.frustumCulled=false;mesh.castShadow=mesh.receiveShadow=true;
   mesh.name=left?'Field left field sleeve':'Field right field sleeve';
   const shoulder=v(side*.211,-.225,.153),w=v(0,0,0),elbow=v(0,0,0),axis=v(0,0,0);
   const cross=v(0,0,0),dir=v(0,0,0),basis=v(0,0,0),centre=v(0,0,0),p=v(0,0,0);

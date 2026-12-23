@@ -47,6 +47,7 @@ import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { FieldHands, ARM_ANCHORS, ELBOWS, MAGWELL } from './field_hands.js';
 import { createOriginalWorld, createOriginalView, originalWeaponIds, weaponAnchors } from './original_armory.js';
 import { prepareMapMaterials, prepareMapTextures } from "./map_material_warmup.js?v=2";
+import { FirstPersonFilm } from './first_person_film.js';
 import { RenderBudget, setRenderArea } from './render_budget.js?v=edge-stability-1';
 import {
   SKINS, STOCK, DEFAULT_SKIN, DEFAULT_MUZZLE,
@@ -404,22 +405,25 @@ const vmCamera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / windo
 const vmHemi = new THREE.HemisphereLight(0xb0d0ea, 0x8f8a7e, 1.1);
 const vmSun = new THREE.DirectionalLight(0xfff4e0, 2.6);
 vmSun.position.set(0, 1, 0);
-// The close HBR-7 casts contact shadows between hands, receiver and scope.
+// The glove and weapon share a near-field directional shadow.
 // Refresh this small shadow only in the weapon render pass.
-vmSun.shadow.mapSize.set(2048, 2048);
-Object.assign(vmSun.shadow.camera, {left:-.85,right:.85,top:.85,bottom:-.85,near:47,far:53});
-vmSun.shadow.bias=-.000015;
-vmSun.shadow.normalBias=.00035;
+vmSun.target.position.set(.02,-.10,-.38);
+vmSun.shadow.mapSize.set(1024,1024);
+vmSun.castShadow=!graphicsRecoveryBoot;
+Object.assign(vmSun.shadow.camera, {left:-.64,right:.64,top:.64,bottom:-.64,near:48.8,far:51.2});
+vmSun.shadow.bias=-.000085;
+vmSun.shadow.normalBias=.00052;
 vmSun.shadow.radius=1.7;
 // 补光 + 轮廓光。只有「半球 + 镜像太阳」两盏时，太阳绕到背后（朝太阳走那半圈）
 // 手和袖子会整片压暗，手套的织纹与磨损糊成一块 —— 视模是**相机锁定**的，
 // 它永远待在画面的同一个角落，所以这两盏可以按相机空间写死方向，不必跟着世界转。
 // 反过来说：它们只服务视模，**不要**搬进主场景（世界的光照是另一套，见下方「灯光」一节）。
-const vmFill = new THREE.DirectionalLight(0xdae6f2, 0.55);   // 右后下方：托起掌背与袖管的底面
+const vmFill = new THREE.DirectionalLight(0xdae6f2, 0.68);   // 右后下方：托起掌背与袖管的底面
 vmFill.position.set(0.75, -0.5, 0.85);
-const vmRim = new THREE.DirectionalLight(0xfff2df, 0.7);     // 左后上方：给袖管勾一条边，与背景分开
+const vmRim = new THREE.DirectionalLight(0xfff2df, 0.84);     // 左后上方：给袖管勾一条边，与背景分开
 vmRim.position.set(-1.0, 0.75, 0.9);
-vmScene.add(vmHemi, vmSun, vmFill, vmRim, vmCamera);
+vmScene.add(vmHemi, vmSun, vmSun.target, vmFill, vmRim, vmCamera);
+const film = new FirstPersonFilm(renderer, vmScene, vmCamera, vmSun, graphicsRecoveryBoot);
 
 const worldHemi = new THREE.HemisphereLight(0xe0dcd2, 0x726a5a, 1.25);
 scene.add(worldHemi);
@@ -579,6 +583,7 @@ async function prepareMap(report = () => {}) {
   await prepareMapMaterials(selected, renderer, camera, scene);
   await prepareMapTextures(selected,renderer);
   await prepareCombatEffects(selected);
+  film.prepare(scene,selected,EYE);
   report(1);
 }
 async function startSelectedMap() {
@@ -4606,7 +4611,12 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   streakCount++;
   lastKillAt = time;
   const {sourceId:id,sourceSkin:skin,position,penetratedWood}=killDetails;
-  if(state==='playing'&&!tracks[id])progress.kill(id,headshot,false,streakCount);
+  if(state==='playing'&&!tracks[id]){
+    progress.kill(id,headshot,false,streakCount);
+    // Themed axes have legendary cards but no firearm XP or evolution stages.
+    const axe=id==='knife'&&cardFor(id,skin,5);
+    if(axe&&position)editions?.award(id,skin,position,time,headshot,axe.tier,0,progress.fx);
+  }
   if(state==='playing'&&tracks[id]){
     const lv=appearance(id,skin);
     const form=signature(id,skin,lv);
@@ -7403,17 +7413,13 @@ function loop(now) {
     // 注意方向：lobbyCover 为真是「大厅在遮挡」，那时**要**音乐，所以直接传它，别取反。
     sfx.setMusic(lobbyCover);
     sfx.setAmbience(state==='playing' && !lobbyCover && !mapLoading && !matchPaused && !gameMenuOpen() && !document.hidden);
-    if (!lobbyCover && !mapLoading && !dead) {
+    if (!lobbyCover && !mapLoading && !dead && !scoped) {
       renderer.clearDepth();
-      vmSun.castShadow = !!harborView?.root.visible;
-      if (vmSun.castShadow) {
-        vmSun.shadow.needsUpdate = true;
-        renderer.shadowMap.needsUpdate = true;
-      }
-      if(!scoped)editions?.capture(renderer);
-      renderer.render(vmScene, vmCamera);
+      editions?.capture(renderer);
+      film.render(camera,fieldViews[vizId()]?.gun.material,rawDt,matchPaused,scene,mapData?.outdoor,renderBudget.scale);
       vmFrames++;
-    }
+    } else if(lobbyCover)film.releaseTargets();
+    else film.reset();
     const nextRatio=renderBudget.sample(rawDt*1000,now,
       state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused,
       mapData?.source==='ruins'&&camera.position.y> -4.05,!!mapData?.outdoor);
@@ -7441,7 +7447,7 @@ function syncVmLighting() {
   // 转到相机局部。**同样不能写 camera.quaternion.invert()** —— 那是原地改相机本身，
   // 每帧翻一次，画面会抖成一片。
   _sunDir.applyQuaternion(_qc.copy(camera.quaternion).invert());
-  vmSun.position.copy(_sunDir.multiplyScalar(50));
+  vmSun.position.copy(_sunDir.multiplyScalar(50)).add(vmSun.target.position);
   // 半球光的天地方向也得跟着世界走，否则「从天上来」会变成「从屏幕上方来」。
   // _up 每帧都要 set 回去 —— applyQuaternion 是原地变换，不重置的话它会被逐帧旋转。
   vmHemi.position.copy(_up.set(0, 1, 0).applyQuaternion(_qc));
@@ -7536,6 +7542,9 @@ async function init() {
     impactVfx.markSurface.ready,
     ...originalWeaponIds.map(id=>trackAsset(Promise.resolve().then(()=>{
       const view=createOriginalView(id);
+      // Only held parts cast into the moving near shadow. Shared gallery
+      // models and dropped weapons never enter the world's static sun map.
+      for(const part of view.parts)part.castShadow=part.receiveShadow=true;
       fieldViews[id]=view;vmScene.add(view.root);view.root.visible=false;
       if(id==='ak')classicView=view;
       else if(id==='knife')axeView=view;
@@ -8410,6 +8419,7 @@ async function init() {
                  rx: g.rotation.x, ry: g.rotation.y, rz: g.rotation.z };
       },
       // ---- 视模通道 / 第一人称手臂 ----
+      filmState:()=>film.stats(),
       vmScene, vmCamera, viewArms, fieldViews, muzzleShot, muzzleLight,
       lookInertiaDebug: () => {
         const root = lookInertiaVisualRoot(vizId());

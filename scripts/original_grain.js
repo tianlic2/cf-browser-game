@@ -154,14 +154,11 @@ export function machineFinish(hi,precision=false,satin=false){
     const mat=new ServiceFinish().copy(machineFinish(true));
     mat.defines={...mat.defines,STAINLESS:satin?1:0};
     mat.envMapIntensity=satin?.76:.72;
-    mat.bumpScale=.000058;
-    if(!hi)mat.bumpMap=null;
     return mat;
   }
   if(!hi){
     const base=machineFinish(true);
-    const ordinary=new T.MeshStandardMaterial().copy(base);
-    ordinary.bumpMap=null;return ordinary;
+    return new T.MeshStandardMaterial().copy(base);
   }
   if(shared)return shared.clone();
   const w=1024,h=1024,hues=new Uint8Array(w*h*4),orm=new Uint8Array(w*h*4);
@@ -176,13 +173,14 @@ export function machineFinish(hi,precision=false,satin=false){
     for(let x=0;x<w;x++){
       const index=4*(x+w*y),dust=rng()-.5;
       const trace=grain[((y&1023)<<6)+(x>>4)];
-      let amp=.905+line*.056+trace*.055+dust*.102,relief=.52+dust*.14+trace*.045;
-      let rough=.433+trace*.089+dust*.12,metal=.78;
+      let amp=.905+line*.056+trace*.055+dust*.102,relief=.52+dust*.075+trace*.042+line*.072;
+      let rough=.433+trace*.087+dust*.086+line*.072,metal=.78;
       if(y>=320&&y<544){
         const f=y+6.5*sa[x]+2*sa[x*4&1023]+1.1*sa[(x*9+5*y)&1023];
         const burl=sin(.1*f+2.2*sa[(x*2+y)&1023]),fibres=cos(f*1.13+2.1*burl)+.54*sin(f*2.66);
-        amp=.63+.17*burl+.116*fibres+.14*dust+.08*trace;
-        relief=.51+.03*fibres+.1*dust;rough=.47-.03*fibres+.08*dust;metal=.025;
+        const pore=Math.max(0,-fibres-.93)*(.4+trace);
+        amp=.66+.147*burl+.085*fibres+.084*dust+.07*trace-.26*pore;
+        relief=.51+.046*fibres-.18*pore+.044*dust;rough=.41-.04*fibres+.08*dust+.21*pore;metal=0;
       }else if(y>=544&&y<816){
         const cut=Math.max(0,1-Math.min(abs((x+y)%10-5),abs((x+1024-y)%10-5))*.64);
         amp=.94-.32*cut+.16*dust;relief=.62-.27*cut+.18*dust;rough=.63+.09*cut+.17*dust;metal=.06;
@@ -221,13 +219,31 @@ export function machineFinish(hi,precision=false,satin=false){
       const t=(1-d/(r*r))*rng(),v=hues[n]/255;
       hues[n]=byte(v*(1-t*(pitted?.33:.097)));
       hues[n+1]=hues[n+2]=byte(v*(1-t*(pitted?.45:.134)));
+      if(pitted)orm[n]=byte(orm[n]/255-.18*t);
       orm[n+1]=byte((orm[n+1]/255)*(1+t*(pitted?.39:-.31)));
+    }
+  }
+  // Different tool pitches across and along the cut. Never sample the
+  // adjacent material band when taking a derivative at a chart boundary.
+  const normals=new Uint8Array(w*h*4);
+  for(const [low,high,sx,sy] of [[0,320,.42,.82],[320,544,.57,1.06],
+      [544,816,1.56,1.56],[816,996,.58,.58],[996,h,0,0]]){
+    for(let y=low;y<high;y++){
+      const up=4*w*Math.min(y+1,high-1),down=4*w*Math.max(y-1,low);
+      for(let x=0;x<w;x++){
+        const k=4*(x+y*w);
+        const dx=(orm[4*(y*w+((x-1)&1023))]-orm[4*(y*w+((x+1)&1023))])*sx/255;
+        const dy=(orm[down+4*x]-orm[up+4*x])*sy/255;
+        const z=1/Math.sqrt(dx*dx+dy*dy+1);
+        normals[k]=byte(.5+.5*dx*z);normals[k+1]=byte(.5+.5*dy*z);
+        normals[k+2]=byte(.5+.5*z);normals[k+3]=255;
+      }
     }
   }
   const finish=atlas(orm,'forge-profile');
   shared=new BurnishedSteel({name:'workshop',vertexColors:true,
     map:atlas(hues,'forge-brush'),roughness:1,metalness:1,envMapIntensity:1.24,
-    metalnessMap:finish,roughnessMap:finish,bumpMap:finish,bumpScale:.000105});
+    metalnessMap:finish,roughnessMap:finish,normalMap:atlas(normals,'forge-tangent'),normalScale:new T.Vector2(.84,.84)});
   return shared.clone();
 }
 
@@ -242,7 +258,7 @@ class MilledReceiver extends T.MeshStandardMaterial {
     this.defines={...source.defines};
     return this;
   }
-  customProgramCacheKey(){return 'receiver-lap-v2-'+this.defines.FINISH}
+  customProgramCacheKey(){return 'receiver-lap-v3-'+this.defines.FINISH}
   onBeforeCompile(shader){
     shader.uniforms.handPad=this.padCenters;
     shader.vertexShader='attribute vec3 forgeProfile; varying vec3 stock; varying vec3 forgeAlloy;\n'+shader.vertexShader
@@ -292,10 +308,10 @@ class MilledReceiver extends T.MeshStandardMaterial {
         occlusion-=.42*exp(-abs(Y-.053)*380.)*(1.-mag);
         float satin=smoothstep(.34,.65,forgeAlloy.r)*(1.-mag);
         vec3 base=mix(vColor.rgb,vColor.rgb*vec3(.94,.97,1.03),satin);
-        base*=1.-.31*satin;
+        base*=1.-.085*satin;
       #else
         float satin=0.;
-        vec3 base=vColor.rgb*vec3(.88,.873,.848);
+        vec3 base=vColor.rgb*vec3(1.10,1.064,1.015);
         #if FINISH == 2
           occlusion-=.35*exp(-abs(Y-.073)*260.)*(1.-mag);
           base*=mix(vec3(.82,.89,.94),vec3(1.),grade);
@@ -307,8 +323,11 @@ class MilledReceiver extends T.MeshStandardMaterial {
       #endif
       // Dark oxide and anodised flats retain highlights only at glancing
       // angles. The rubbed shoulder shows a small amount of bare steel.
-      float bright=clamp(.37*lip+.12*scratch*edgeWear,0.,.48);
-      base*=.93+.39*millGrain+.44*(rub.g-.433);
+      float bright=clamp(.49*lip+.12*scratch*edgeWear,0.,.48);
+      // Keep a measurable dielectric return on phosphated flats. Bare
+      // metal facets reflect more energy than the darker oxide layer.
+      base*=.98+.41*millGrain+.37*(rub.g-.433);
+      base+=vec3(.012,.014,.016)*smoothstep(.12,.47,forgeAlloy.r);
       base*=1.-.16*mag;
       // A pressed, parkerised magazine has a coarser, darker finish
       // than the milled receiver. Keep the brass cartridge heads bright.
@@ -316,48 +335,27 @@ class MilledReceiver extends T.MeshStandardMaterial {
       base=mix(base,vec3(.51,.535,.55),bright*(.31+.69*grade));
       diffuseColor.rgb=mix(diffuseColor.rgb,base,metal);
       float timber=(1.-metal)*step(.318,vMapUv.y)*(1.-step(.53,vMapUv.y));
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.55,.49),timber);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.49,.53),timber);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.006,.018,.028),coatedGlass);
     `);
     append('roughnessmap_fragment',`
-      float oxide=.48-.143*grade+.074*mag-.036*slide;
-      float fine=mix(oxide,.315,satin)+.21*millGrain+.48*(rub.g-.433)-.134*lip-.075*scratch;
+      float oxide=.425-.126*grade+.071*mag-.034*slide;
+      float fine=mix(oxide,.292,satin)+.13*millGrain+.34*(rub.g-.433)+.36*(roughnessFactor-.433)-.134*lip-.075*scratch;
       roughnessFactor=mix(roughnessFactor,clamp(fine,.19,.58),metal);
       roughnessFactor=mix(roughnessFactor,.134,coatedGlass);
     `);
     append('metalnessmap_fragment',`
-      metalnessFactor=mix(metalnessFactor,clamp(.69+.207*grade+.11*lip+.07*satin,0.,.97),metal);
+      metalnessFactor=mix(metalnessFactor,clamp(.65+.29*grade+.14*lip+.08*satin,0.,.98),metal);
     `);
-    // The view scene has sky radiance but no nearby floor or wall reflectors.
-    // Shape the reflected hemisphere in the physical specular term. Neither
-    // the black oxide nor a shadowed channel should act as a light source.
+    // The environment is prefiltered by roughness. Apply contact to
+    // indirect light only. The moving fingers cast their own direct shadows.
     append('lights_fragment_end',`
       vec3 look=normalize(vViewPosition);
-      vec3 ray=reflect(-look,normal);
       float edge=pow(1.-clamp(dot(look,normal),0.,1.),4.);
-      float horizon=dot(ray,vec3(.21,.946,-.246))+.42*stock.y;
-      float blur=roughnessFactor*roughnessFactor;
-      float sky=smoothstep(-.06-blur,.06+blur,horizon);
-      float wall=1.-smoothstep(.018,.07+blur*1.5,abs(horizon-.37));
-      float opening=1.-smoothstep(.008,.029+blur*.77,abs(horizon+.19));
-      vec3 bounce=mix(vec3(.32,.248,.192),vec3(.94,1.,1.074),sky);
-      bounce+=wall*vec3(.64,.68,.76)+opening*vec3(.99,.83,.63);
-      vec3 spec=reflectedLight.indirectSpecular;
-      float returnLevel=(.57+.59*grade+.19*lip+.11*edge)*occlusion;
-      reflectedLight.indirectSpecular=mix(spec,spec*bounce*returnLevel,metal);
-      reflectedLight.directSpecular*=mix(1.,occlusion*(.69+.31*grade),metal);
-      reflectedLight.indirectDiffuse*=mix(1.,occlusion,metal);
-      // Limit the broad sun return on a flat face before exposure.
-      // Retain a narrow glint on the rolled edge, and keep the hue.
-      vec3 energy=reflectedLight.directSpecular+reflectedLight.indirectSpecular;
-      float hot=max(0.,dot(energy,vec3(.213,.715,.072))-.38);
-      float shoulder=1./(1.+hot*(1.04-.78*exposed)*metal);
-      float contact=(1.-.54*shade)*shoulder;
-      reflectedLight.directDiffuse*=1.-.54*shade;
-      reflectedLight.indirectDiffuse*=1.-.54*shade;
-      reflectedLight.directSpecular*=contact;
-      reflectedLight.indirectSpecular*=contact;
-      totalEmissiveRadiance+=coatedGlass*(vec3(.005,.018,.026)+wall*vec3(.025,.094,.12)+edge*vec3(.13,.041,.116));
+      float contact=clamp(occlusion*(1.-.42*shade),.16,1.);
+      reflectedLight.indirectDiffuse*=contact;
+      reflectedLight.indirectSpecular*=mix(contact,1.,edge*.42);
+      totalEmissiveRadiance+=coatedGlass*(vec3(.004,.011,.014)+edge*vec3(.078,.038,.115));
     `);
   }
 }
@@ -365,7 +363,6 @@ export function viewFinish(id){
   const mat=new MilledReceiver().copy(machineFinish(true));
   const key={cfv_deagle:1,ak:2,barrett:3,cfv_m4a1:4}[id];
   mat.defines={...mat.defines,FINISH:key};
-  mat.envMapIntensity=key===1?.96:1.35;
-  mat.bumpScale=.000066;
+  mat.envMapIntensity=key===1?1.51:1.77;
   return mat;
 }

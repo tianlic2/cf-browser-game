@@ -9,6 +9,8 @@ import {renderCard} from './render_public_edition_cards.mjs';
 // assembled site to check the delivered images and all gameplay states.
 const baking=process.env.CF_RENDER_CARDS==='1';
 assert(!baking||!process.env.CF_LIVE);
+const fx=Number(process.env.CF_EDITION_FX??2);
+assert([0,1,2].includes(fx));
 const root=resolve(process.env.CF_PUBLIC_ROOT||'/private/tmp/cf-public-release');
 const out=resolve(process.env.CF_EDITION_OUT||'artifacts/public-editions');
 await mkdir(out,{recursive:true});
@@ -21,7 +23,7 @@ try{
  p.on('request',r=>{if(/assets\/local\/|kukri_dragon|m4_ironbeast|\/models\/skins\//.test(r.url()))errors.push(r.url())});
  // Exercise the existing Lv.5 collection and the unpainted comparison rifle.
  const fixture=createProgress({getItem:()=>JSON.stringify({
-   version:1,xp:{ak:7000,cfv_m4a1:7000,barrett:7000,cfv_deagle:7000},looks:{'cfv_m4a1/stock':1},fx:2
+   version:1,xp:{ak:7000,cfv_m4a1:7000,barrett:7000,cfv_deagle:7000},looks:{'cfv_m4a1/stock':1},fx
  })});
  const save=JSON.parse(fixture.exportSave());
  for(const c of axeCards)save.owned[c.key]={star:0,cores:0,combat:0};
@@ -52,6 +54,7 @@ try{
  const strip=[0,34];
  const spawn=await p.evaluate(()=>__tactical.player.pos.toArray());
  const names=['classic','stock','stock','imperial','eclipse','aurora','thunder','imperial'];
+ const axeAwards={imperial:'imperial-moon-award',eclipse:'eclipse-award',aurora:'aurora-award',thunder:'thunder-strike'};
  const primaries=['ak','cfv_m4a1','barrett','cfv_m4a1','ak','cfv_m4a1','cfv_m4a1','barrett'];
  const kit=n=>[primaries[n-1],'cfv_deagle','knife'];
  const cards=new Set(),finishes=new Set();
@@ -118,12 +121,12 @@ try{
  async function playFrames(){
    // Use the production pass for the weapon FOV, view lighting and (for
    // Aurora) the scene colour copied between the world and first-person pass.
-   await p.evaluate(async()=>{
+   await p.evaluate(async fx=>{
      const t=__tactical;
      t.resume();
      for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);
      t.pause();
-     if(t.skinState().cur==='aurora'){
+     if(fx&&t.skinState().cur==='aurora'){
        let captured=false;
        t.vmScene.traverseVisible(o=>{
          const u=o.material?.print;
@@ -131,7 +134,7 @@ try{
        });
        if(!captured)throw Error('No current scene texture on crystal finish');
      }
-   });
+   },fx);
  }
  async function fireReload(n,k){
    const current=()=>p.evaluate(()=>({...__tactical.getAmmo(),reloading:__tactical.isReloading()}));
@@ -159,14 +162,16 @@ try{
      const mats=[];
      root?.traverseVisible(o=>{
        if(o.material?.name?.includes('-atelier-')&&o.geometry.attributes.atelierPos?.count===o.geometry.attributes.position.count)
-         mats.push(o.material.name);
+         mats.push([o.name,o.material.name,!!o.material.normalMap,!!o.material.roughnessMap]);
      });
      t.player.pitch=-.82;
      return {item,mats};
    });
    checks.drop=dropped;
    assert.equal(dropped.item.id,'cfv_m4a1');assert.equal(dropped.item.skin,'imperial');
-   assert.deepEqual(dropped.mats,['imperial-atelier-cfv_m4a1']);
+   // The dropped workshop model preserves each independently moving part.
+   assert.deepEqual(dropped.mats.sort(),['action','magazine','receiver'].map(
+     part=>[part,'imperial-atelier-cfv_m4a1',true,true]));
    await tick(4);await frame('4-dropped',4,2);
    await p.keyboard.down('w');await tick(9);await p.keyboard.up('w');await tick(55);
    const picked=await p.evaluate(()=>{
@@ -209,8 +214,8 @@ try{
      }
      if(n===4&&k===1)await dropAndRecover();
      if(k<3&&(n!==8||k===1))await fireReload(n,k);
-     if(n!==2 && k===3){
-       await p.evaluate(([x,z])=>{
+     if(k===3){
+       const before=await p.evaluate(([x,z])=>{
          const t=__tactical;let e;
          t.scene.traverse(o=>{if(o.userData.enemy&&!o.userData.enemy.dead)e=o.userData.enemy});
          t.player.pos.set(x,.0254,z);t.player.yaw=Math.PI;t.player.pitch=-.081;
@@ -220,12 +225,34 @@ try{
          t.camera.position.copy(t.player.pos);t.camera.position.y+=t.player.eyeH;
          e.group.position.set(x,.0254,z+1.25);e.group.rotation.y=Math.PI;e.group.updateMatrixWorld(true);
          e.health=1;window.actor=e;t.simulationStep(.025);t.camera.updateMatrixWorld(true);
+         return t.weaponProgress();
        },strip);
-       await p.mouse.down();await tick(2);await p.mouse.up();await tick(6);
+       // Pack 8 repeats the imperial skin. Cover a heavy strike as well as
+       // light attacks and use pack 2 as the stock axe negative control.
+       const heavy=n===8,button=heavy?'right':'left';
+       await p.mouse.down({button});await tick(2);await p.mouse.up({button});await tick(heavy?17:6);
        const hit=await frame(n+'-hit',n,k);
        assert(await p.evaluate(()=>actor.dead));
-       assert(hit.mats.includes('thunder-sweep'));
-       assert.equal(hit.awards.length,1);
+       const expected=fx&&axeAwards[hit.skin];
+       assert.equal(hit.mats.includes('thunder-sweep'),!!expected);
+       assert.deepEqual(hit.awards,expected?[expected]:[]);
+       if(expected){
+         const image=await p.evaluate(async name=>{
+           const t=__tactical,feet=actor.group.position.clone();
+           // Let the badge open and the body fall. Capture the actual composite,
+           // including the first-person pass, separately from the swing trail.
+           for(let i=0;i<10;i++)t.simulationStep(.025);
+           t.resume();await new Promise(requestAnimationFrame);t.pause();
+           let at;
+           t.scene.traverseVisible(o=>{if(o.name===name)at=o.position});
+           if(!at||Math.hypot(at.x-feet.x,at.z-feet.z)>.01)throw Error('Misplaced '+name);
+           return t.renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1];
+         },expected);
+         await writeFile(resolve(out,n+'-award.jpg'),Buffer.from(image,'base64'));
+       }
+       const progress=await p.evaluate(()=>__tactical.weaponProgress());
+       assert.deepEqual(progress.xp,before.xp);
+       assert.equal(progress.stage,before.stage);
        await tick(54);
        const after=await frame(n+'-clear',n,k);
        assert(!after.awards.length&&!after.mats.includes('thunder-sweep'));

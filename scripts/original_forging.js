@@ -120,12 +120,35 @@ function build(id,hi,splitMagazine) {
     const g=new T.CylinderGeometry(r,r,w,n);
     g.rotateZ(Math.PI*.5);g.translate(x,h,-a);emit(g,col);
   }
+  // Counterbored socket heads. A narrow turned shoulder leads to a
+  // hexagonal drive with six real inner faces, down to the black seat.
   function screws(w,list,r=3){
     for(const [a,h] of list){
-      pin(black,r+1.1,a,h,0,w);
-      if(hi){
-        pin(edge,r,a,h,0,w+1.3);
-        pin(deep,r*.60,a,h,0,w+1.5,6);
+      pin(black,r+1.1,a,h,0,w,firearm?9:hi?14:6);
+      if(!hi)continue;
+      if(!firearm){
+        pin(edge,r,a,h,0,w+1.3);pin(deep,r*.60,a,h,0,w+1.5,6);continue;
+      }
+      const shoulder=[],face=[],socket=[];
+      for(const sign of [-1,1]){
+        function point(i,depth,rad){
+          const phi=sign*(i*Math.PI/6+.07*(a+h));
+          return [sign*(w*.5+depth),h+rad*Math.cos(phi),-a+rad*Math.sin(phi)];
+        }
+        const rim=i=>point(i,.87,r*.84),hole=i=>point(i,.87,r*.49);
+        for(let i=0;i<12;i++){
+          const p=point(i,-.08,r),q=point(i+1,-.08,r);
+          shoulder.push(...p,...q,...rim(i),...rim(i),...q,...rim(i+1));
+          if(i%2)continue;
+          const u=hole(i),v=hole(i+2),s=point(i,-.04,r*.49),t=point(i+2,-.04,r*.49);
+          face.push(...rim(i),...rim(i+1),...u,...u,...rim(i+1),...v,...v,...rim(i+1),...rim(i+2));
+          socket.push(...u,...v,...s,...s,...v,...t);
+        }
+      }
+      for(const [points,tone] of [[shoulder,edge],[face,steel],[socket,black]]){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.computeVertexNormals();
+        emit(g,tone);
       }
     }
   }

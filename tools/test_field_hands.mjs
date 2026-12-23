@@ -66,6 +66,14 @@ const sleeve=hands.armL.sleeve;
 const wrist=new T.Vector3(-.12,-.16,-.47);
 const atlas=sleeve.mesh.material.map;
 assert.equal(atlas,hands.armR.sleeve.mesh.material.map);
+const glove=hands.armL.grp.children[0];
+assert.equal(glove.material.length,4);
+for(const m of [...glove.material,sleeve.mesh.material]){
+  assert(m.isMeshStandardMaterial&&m.normalMap?.isDataTexture&&m.roughnessMap?.isDataTexture);
+  assert.equal(m.map.image.width,m.normalMap.image.width);
+  assert.equal(m.map.image.width,m.roughnessMap.image.width);
+}
+assert.notEqual(sleeve.mesh.material.normalMap,glove.material[0].normalMap);
 const vertex=sleeve.mesh.geometry.attributes.position;
 const rot=new T.Quaternion();
 sleeve.update(wrist,rot);

@@ -412,7 +412,7 @@ class Inlay extends T.MeshStandardMaterial{
 export function makeFinish(id,skin,stock,uniforms=null,lv=5){
   const m=new Inlay({name:skin+'-atelier-'+id,vertexColors:stock.vertexColors,map:stock.map,side:T.DoubleSide,
     roughnessMap:stock.roughnessMap,metalnessMap:stock.metalnessMap,
-    bumpMap:stock.bumpMap,bumpScale:stock.bumpScale,metalness:1,roughness:1,envMapIntensity:.86});
+    normalMap:stock.normalMap,normalScale:stock.normalScale.clone(),metalness:1,roughness:1,envMapIntensity:.86});
   if(skin==='aurora'){
     m.defines.PRISM=1;
     if(uniforms?.crystalFrame)m.defines.SCENE_GLASS=1;

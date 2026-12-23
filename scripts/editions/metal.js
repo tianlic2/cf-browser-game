@@ -6,7 +6,7 @@ const sky=T.ShaderChunk.envmap_physical_pars_fragment
   .replace('envMap, worldNormal,','envMap, finishFrame * worldNormal,')
   .replace('envMap, reflectVec,','envMap, finishFrame * reflectVec,');
 export function orientSky(shader,frame){
-  if(!frame)return;
+  if(!frame||!shader.fragmentShader.includes("#include <envmap_physical_pars_fragment>"))return;
   shader.uniforms.finishFrame=frame;
   shader.fragmentShader='#define FIELD_FINISH\nuniform mat3 finishFrame;\n'+shader.fragmentShader
     .replace('#include <envmap_physical_pars_fragment>',sky);

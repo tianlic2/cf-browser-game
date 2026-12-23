@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫团队竞技，黑色城镇爆破模式，可选 0 至 4 名队友。" />
+    <meta name="description" content="暗潮行动 UNDERTOW · 霜林遗宫与烟雨水巷团队竞技，水巷可选 0 至 7 名队友。黑色城镇爆破模式可选 0 至 4 名队友。" />
     <meta name="application-name" content="暗潮行动" />
     <title>暗潮行动 · UNDERTOW</title>
     <link rel="icon" type="image/svg+xml" href="./assets/ui/field/ops-mark.svg" />
@@ -25,8 +25,8 @@
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-e2974ba8bbb2" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-ebbc45077fdd" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-40de3dbc6daf" />
-    <link rel="stylesheet" href="./styles/demolition.css?v=undertow-d669b3317720" />
-    <script defer src="./scripts/operations.js?v=undertow-406f0f8ead33"></script>
+    <link rel="stylesheet" href="./styles/demolition.css?v=undertow-06e93daf1035" />
+    <script defer src="./scripts/operations.js?v=undertow-8c72cef71230"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -428,7 +428,8 @@
             <div class="lobby-pane" data-pane="play">
               <div class="ops-play">
                 <div class="ops-mission">
-                  <button data-battle="ruins" aria-pressed="true">团队竞技</button>
+                  <button data-battle="ruins" aria-pressed="true">团队竞技 · 霜林遗宫</button>
+                  <button data-battle="canal" aria-pressed="false">团队竞技 · 烟雨水巷</button>
                   <button data-battle="quarter" aria-pressed="false">爆破模式 · 黑色城镇</button>
                   <span id="battleCode">TEAM DEATHMATCH</span>
                 </div>
@@ -645,7 +646,7 @@
           "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
           "./scripts/field_acoustics.js": "./scripts/field_acoustics.js?build=undertow-c2e99bd5e43f",
           "./scripts/ruins_events.js?v=palace-2": "./scripts/ruins_events.js?v=palace-2&build=undertow-3cc4348f07c4",
-          "./scripts/field_ambience.js": "./scripts/field_ambience.js?build=undertow-f46cc544afa6",
+          "./scripts/field_ambience.js": "./scripts/field_ambience.js?build=undertow-e9577bf3f88d",
           "./scripts/original_audio_bank.js": "./scripts/original_audio_bank.js?build=undertow-fdbfc8efeb7a",
           "./scripts/public_weapons.js": "./scripts/public_weapons.js?build=undertow-0c44edaf9d5c",
           "./scripts/skins.js?v=editions-1": "./scripts/skins.js?v=editions-1&build=undertow-52fb761219b3",
@@ -674,11 +675,19 @@
           "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4",
           "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-994fdf47a583",
           "./scripts/goldsrc_surface.js": "./scripts/goldsrc_surface.js?build=undertow-0c3f17839d3b",
+          "./scripts/canal_film.js": "./scripts/canal_film.js?build=undertow-a1498293c95f",
+          "./scripts/canal_map.js": "./scripts/canal_map.js?build=undertow-f4207c6a69b7",
+          "./scripts/canal_market.js": "./scripts/canal_market.js?build=undertow-0c4037436baf",
+          "./scripts/canal_plan.js": "./scripts/canal_plan.js?build=undertow-93c2c9d21122",
+          "./scripts/canal_surfaces.js": "./scripts/canal_surfaces.js?build=undertow-697c1732ab52",
+          "./scripts/canal_teams.js": "./scripts/canal_teams.js?build=undertow-3eeecbb17229",
+          "./scripts/canal_town.js": "./scripts/canal_town.js?build=undertow-0cacd6b26e2a",
+          "./scripts/canal_weather.js": "./scripts/canal_weather.js?build=undertow-23ccc35c6f69",
           "./scripts/old_quarter.js": "./scripts/old_quarter.js?build=undertow-6184b8f72c6b",
           "./scripts/quarter_finishes.js": "./scripts/quarter_finishes.js?build=undertow-7b501266858a",
           "./scripts/quarter_masonry.js": "./scripts/quarter_masonry.js?build=undertow-5813cfb901c6",
           "./scripts/quarter_joinery.js": "./scripts/quarter_joinery.js?build=undertow-877a3477e38f",
-          "./scripts/minimap.js": "./scripts/minimap.js?build=undertow-f331ea9d04cc",
+          "./scripts/minimap.js": "./scripts/minimap.js?build=undertow-44b1651774f0",
           "./scripts/foundry_kit.js": "./scripts/foundry_kit.js?build=undertow-1f82883e5f25",
           "./scripts/editions/relief.js": "./scripts/editions/relief.js?build=undertow-5f8529d995a3",
           "./scripts/editions/crest.js": "./scripts/editions/crest.js?build=undertow-b034ada45978",
@@ -698,6 +707,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-cc848053b994"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-b0f0f40c83c5"></script>
   </body>
 </html>

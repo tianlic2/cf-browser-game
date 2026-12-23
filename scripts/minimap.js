@@ -398,7 +398,7 @@ export class Minimap {
     const below=!!this._vault&&lowerLevel(this._underground,f.x,v.py??0,f.z);
     if(below!==this._underground)this._visT=0;
     this._underground=below;
-    const area=placeName(this._hasVault,below,f.x,f.z);
+    const area=this.placeName?.(f.x,f.z)??placeName(this._hasVault,below,f.x,f.z);
     if(this._area!==area){
       this._area=area;
       if(this._caption)this._caption.textContent=area;

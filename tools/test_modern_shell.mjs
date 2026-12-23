@@ -29,7 +29,7 @@ assert.match(html, /id="mapLoadScreen"[\s\S]*id="mapLoadName"[\s\S]*id="mapLoadP
   'selected map gets its own loading screen');
 assert.match(html, /data-battle="quarter"[^>]*>爆破模式 · 黑色城镇/);
 assert.doesNotMatch(html, /id="fieldFile"/);
-assert.deepEqual([...html.matchAll(/<button data-battle="([^"]+)"/g)].map(m=>m[1]).sort(),['quarter','ruins']);
+assert.deepEqual([...html.matchAll(/<button data-battle="([^"]+)"/g)].map(m=>m[1]).sort(),['canal','quarter','ruins']);
 assert.match(main, /let MAP_ID = 'ruins'/);
 assert.match(main, /name: '霜林遗宫', poster: '\.\/assets\/map-posters\/ruins\.jpg\?v=palace-1'/);
 assert.match(main, /await import\('\.\/ruins_map\.js/);
@@ -95,4 +95,4 @@ assert.match(audio, /setMuted\(muted\)[\s\S]*setTargetAtTime/,
 assert.match(lobby, /play: "大厅"[\s\S]*arsenal: "武器图鉴"[\s\S]*storage: "仓库"/,
   'navigation labels match the modern lobby');
 
-console.log('PASS: Frostfall Palace team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');
+console.log('PASS: Frostfall Palace and Canal team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');

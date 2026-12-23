@@ -13,7 +13,7 @@ assert.match(main,/const PUBLIC_DEPLOY = true;/);
 assert.match(main,/const PRIMARY_IDS = PUBLIC_DEPLOY\s*\? \["ak", "cfv_m4a1", "barrett"\]/);
 const release=JSON.parse(source('public-release.json'));
 assert.equal(release.edition,'field-studio');
-assert.deepEqual(release.retainedMaps,['ruins','quarter']);
+assert.deepEqual(release.retainedMaps,['ruins','canal','quarter']);
 assert.deepEqual(release.modes,['tdm','demolition']);
 assert.match(main,/let MAP_ID\s*=\s*['"]ruins['"]/);
 assert.match(main,/await import\('\.\/old_quarter\.js'\)/);
@@ -67,4 +67,4 @@ visit();
 for(const mod of ['field_gloves','field_hands','original_armory','original_grain','original_forging','sentinel_uniform','enemy_model','fox_soldier','npc_gait','original_audio_bank']){
   assert.doesNotMatch(source('scripts/'+mod+'.js'),/\b(?:FBXLoader|GLTFLoader|TextureLoader|AudioLoader|fetch)\s*\(|assets\/(?:local|classic|bio)\//,mod);
 }
-console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Palace team deathmatch, Black Town demolition.');
+console.log('PASS',Object.keys(media).length,'media and records,',sounds,'original cues,',cards,'cards. Palace and Canal team deathmatch, Black Town demolition.');

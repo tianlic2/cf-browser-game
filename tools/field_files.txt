@@ -57,6 +57,8 @@ assets/transport-materials/sky/py.webp
 assets/transport-materials/sky/pz.webp
 assets/ui/field/armory-hangar.webp
 assets/ui/field/brigadier-general.svg
+assets/ui/field/canal-joinery.webp
+assets/ui/field/canal-rain.webp
 assets/ui/field/captain.svg
 assets/ui/field/colonel.svg
 assets/ui/field/field-studio.webp
@@ -302,6 +304,14 @@ scripts/batch.js
 scripts/blobshadow.js
 scripts/browser_shortcuts.js
 scripts/brush_collision.js
+scripts/canal_film.js
+scripts/canal_map.js
+scripts/canal_market.js
+scripts/canal_plan.js
+scripts/canal_surfaces.js
+scripts/canal_teams.js
+scripts/canal_town.js
+scripts/canal_weather.js
 scripts/cf_vanilla_catalog.js
 scripts/chat.js
 scripts/chunked_asset.js
@@ -531,6 +541,7 @@ tools/test_barrett_penetration.mjs
 tools/test_barrett_view.mjs
 tools/test_battlefield_bullets.mjs
 tools/test_browser_shortcuts.mjs
+tools/test_canal_browser.mjs
 tools/test_combat_queries.mjs
 tools/test_crosshair_settings.mjs
 tools/test_deagle_festa.mjs

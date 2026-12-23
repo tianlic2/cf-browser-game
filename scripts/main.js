@@ -1,3 +1,4 @@
+import {canalTeams} from './canal_teams.js';
 import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
 import {isZeus} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
@@ -455,6 +456,8 @@ scene.add(sun);
 let gameReady = false;
 let mapData = null;
 let MAP_ID = 'ruins';
+const canalMode=()=>MAP_ID==='canal';
+const canalMeta={name:'烟雨水巷',poster:'./assets/ui/field/canal-rain.webp'};
 const bombMode=()=>MAP_ID==='quarter';
 const quarterMeta={name:'黑色城镇',poster:'./assets/ui/field/quarter-dawn.jpg?v=quarter-2'};
 const maps=new Map();
@@ -518,13 +521,16 @@ async function ensureMapLoaded(onProgress) {
   const beforeMap = new Set(scene.children);
   const { background, environment, fog } = scene;
   try {
-    if(MAP_ID==='quarter'){
+    if(canalMode()){
+      const {buildCanal}=await import('./canal_map.js');
+      cachedMap=await buildCanal(scene,f=>onProgress(.12+f*.83));
+    }else if(MAP_ID==='quarter'){
       const {buildQuarter}=await import('./old_quarter.js');
       cachedMap=await buildQuarter(scene,f=>onProgress(.12+f*.83));
     }else{
-    const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
-    onProgress(.12);
-    cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
+      const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
+      onProgress(.12);
+      cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
     }
     maps.set(MAP_ID,cachedMap);
     onProgress(1);
@@ -1829,6 +1835,7 @@ function bindRoster(e) {
   e.roster = slot;
   e.name = slot.name; // 击杀信息条也用名册里的固定代号
   e.rank = slot.rank;
+  if(canalMode())canalSquad.assign(e,roster.indexOf(slot));
   return slot;
 }
 // 敌人阵亡：先记名册，再走原有的击杀结算。
@@ -1868,11 +1875,11 @@ function renderScoreboard() {
     '<span class="sb-k">' + k + "</span>" +
     '<span class="sb-d">' + d + "</span></div>";
   const playerScore = kills;
-  document.getElementById("sbBlueScore").textContent = bombMode()?bomb.score[0]:playerScore;
+  document.getElementById("sbBlueScore").textContent = bombMode()?bomb.score[0]:blueScore();
   document.getElementById("sbRedScore").textContent = bombMode()?bomb.score[1]:enemyScore;
   document.getElementById("sbLimit").textContent = bombMode()?bombRules.win:TDM_LIMIT;
   document.getElementById("sbBlueRows").innerHTML =
-    row(PLAYER_NAME, playerScore, playerDeaths, true)+(bombMode()?bomb.allies.map(a=>row(a.name,a.kills,a.deaths,false)).join(""):"");
+    row(PLAYER_NAME, playerScore, playerDeaths, true)+activeAllies().map(a=>row(a.name,a.kills,a.deaths,false)).join("");
   // 红队按击杀降序（和 CF 一样）。Array.sort 自 ES2019 起保证稳定，
   // 所以同为 0 杀时会保持名册原有次序，不会莫名其妙按拼音重排。
   const sorted = roster.slice().sort((a, b) => b.kills - a.kills);
@@ -1900,13 +1907,13 @@ function resultRows(entries, winning) {
 }
 
 function renderGameover(result) {
-  const [mine,foe]=bombMode()?bomb.score:[kills,enemyScore];
+  const [mine,foe]=bombMode()?bomb.score:[blueScore(),enemyScore];
   const playerResult = result === "win" ? "WIN" : result === "lose" ? "LOSE" : "DRAW";
   const opponentResult = result === "win" ? "LOSE" : result === "lose" ? "WIN" : "DRAW";
   const blueName = bombMode()?"我方":"保卫者", redName = bombMode()?"对方":"潜伏者";
   const blueCode = bombMode()?"BLUE":"GLOBAL RISK", redCode = bombMode()?"RED":"BLACK LIST";
   const playerEntry = { name: PLAYER_NAME, kills: kills, deaths: playerDeaths, me: true };
-  const blueEntries = [playerEntry,...(bombMode()?bomb.allies:[])].sort((a,b)=>b.kills-a.kills);
+  const blueEntries = [playerEntry,...activeAllies()].sort((a,b)=>b.kills-a.kills);
   const redEntries = roster.slice().sort((a, b) => b.kills - a.kills)
     .map((entry) => ({ name: entry.name, kills: entry.kills, deaths: entry.deaths, me: false }));
   const blueResult = playerResult, redResult = opponentResult;
@@ -2739,10 +2746,10 @@ function updateMinimap(dt) {
   mmView.yaw=watching?watching.rotation.y+Math.PI:player.yaw;
   mmView.observing=!!watching;
   mmView.time = time;
-  mmView.colliders = colliders;
+  mmView.colliders = mapData?.physical??colliders;
   mmView.smokeBlocks = smokeBlocks;
   mmView.dead=dead;
-  mmView.squad=bombMode()?bomb.snapshot():null;
+  mmView.squad=canalMode()?canalSquad.snapshot():bombMode()?bomb.snapshot():null;
   if(dead)mmView.enemies.length=0;
   else mmFeedEnemies();
   minimap.update(dt, mmView);
@@ -3462,29 +3469,32 @@ function enemyWeaponName(e) {
 let palaceOpponents=8;
 const squadKey='undertow.demolition.allies';
 function syncSquad(){
-  const n=bomb.allies.length;
+  const n=activeAllies().length;
   document.getElementById('allyCount').value=String(n);
   document.getElementById('squadSize').textContent=(n+1)+' 对 '+enemyTarget;
   document.getElementById('allyMinus').disabled=n===0||state!=='menu';
-  document.getElementById('allyPlus').disabled=n===4||state!=='menu';
+  document.getElementById('allyPlus').disabled=n===(canalMode()?7:4)||state!=='menu';
 }
 function changeSquad(delta){
-  if(!bombMode()||state!=='menu'||mapLoading)return;
+  if(state!=='menu'||mapLoading)return;
+  if(canalMode()){canalSquad.change(delta);sfx.ui('click');syncSquad();lobby?.refresh();return}
+  if(!bombMode())return;
   bomb.setAllies(bomb.allies.length+delta);
   try{localStorage.setItem(squadKey,String(bomb.allies.length))}catch{}
   sfx.ui('click');syncSquad();lobby?.refresh();
 }
 function selectBattle(id){
-  if(id!=='quarter'&&id!=='ruins')return;
+  if(!['quarter','ruins','canal'].includes(id))return;
   if(state!=='menu'||mapLoading||MAP_ID===id)return;
   if(!bombMode())palaceOpponents=enemyTarget;
-  MAP_ID=id;MAP_META=id==='quarter'?quarterMeta:palaceMeta;
+  MAP_ID=id;MAP_META=id==='quarter'?quarterMeta:canalMode()?canalMeta:palaceMeta;
   cachedMap=maps.get(MAP_ID)||null;
   enemyTarget=bombMode()?5:palaceOpponents;
   sfx.ui('switch');updateMatchUi();buildMenuMatch();lobby?.refresh();
 }
 document.querySelectorAll('button[data-battle]').forEach(b=>b.onclick=()=>selectBattle(b.dataset.battle));
 function buildMenuMatch() {
+  if(canalMode())syncSquad();
   const val = document.getElementById("enemyCountVal");
   if (val) val.textContent = String(enemyTarget);
   // 大厅顶栏那个「8 人 · 普通」徽章。挂在这里是因为 `buildMenuMatch()` 是
@@ -3521,11 +3531,12 @@ function updateMatchUi() {
   const chip = document.getElementById("lobbyMapChip");
   const modeLabel = bombMode()?'爆破模式':'团队竞技';
   menu.dataset.battle=MAP_ID;
+  document.querySelector('#enemyMinus').closest('.ml-row').querySelector('.ml-label').textContent=canalMode()?'敌方人数':'电脑人数';
   document.querySelectorAll('[data-battle]:is(button)').forEach(b=>b.setAttribute('aria-pressed',String(MAP_ID===b.dataset.battle)));
-  document.getElementById('opsCallsign').textContent=MAP_ID==='quarter'?'BLACK TOWN':'FROSTFALL PALACE';
+  document.getElementById('opsCallsign').textContent=MAP_ID==='quarter'?'BLACK TOWN':canalMode()?'MISTY CANALS':'FROSTFALL PALACE';
   document.getElementById('battleCode').textContent=bombMode()?'BOMB DEFUSAL':'TEAM DEATHMATCH';
-  document.getElementById('squadFormat').hidden=!bombMode();
-  if(bombMode())syncSquad();
+  document.getElementById('squadFormat').hidden=!bombMode()&&!canalMode();
+  if(bombMode()||canalMode())syncSquad();
   document.getElementById('lobbyGoal').innerHTML=bombMode()?'先赢 4 回合':'<b id="lobbyLimit">40</b> 杀';
   document.getElementById('lobbyTime').textContent=bombMode()?'01:45':'10:00';
   document.querySelector('.sb-target').firstChild.textContent=bombMode()?'目标回合 ':'目标击杀 ';
@@ -3534,6 +3545,7 @@ function updateMatchUi() {
   mapLoadScreen.setAttribute('aria-label',name+'加载中');
   document.querySelector('.ops-tactics p').innerHTML=bombMode()?
     '长按 E 安装或拆除装置，第 4 回合换边。<br>队友设为 0 可单人挑战 5 名对手。':
+    canalMode()?'石拱桥能俯瞰两岸，桥顶也容易暴露。<br>北走风雨廊桥，南走木桥，可绕到对岸。':
     '穿过庭院时，留意两侧的回廊。<br>沿西侧钟楼的石阶下行，可进入地宫。';
   if (chip) chip.textContent = name + ' · ' + modeLabel;
   const poster = document.getElementById('lobbyMapPoster');
@@ -3582,7 +3594,7 @@ function activateMap(selected) {
     renderer.shadowMap.needsUpdate = true;
   }
   mapData.outdoor?.prepareSun(renderer,sun.shadow);
-  Object.assign(shadowCamera, MAP_ID==='quarter'?{left:-91,right:91,top:81,bottom:-78}:
+  Object.assign(shadowCamera, canalMode()?{left:-60,right:60,top:54,bottom:-54}:MAP_ID==='quarter'?{left:-91,right:91,top:81,bottom:-78}:
     {left:-50,right:50,top:48,bottom:-38});
   shadowCamera.updateProjectionMatrix();
   // Quarter's thin sills and crate cleats need less separation from
@@ -3602,7 +3614,7 @@ function activateMap(selected) {
   // Filtering creates a new array, so it cannot use the NPC grid keyed
   // by the original list. Index each fixed map independently.
   if (mapData.source) indexStaticBrushes(playerColliders, mapData.bounds);
-  sfx.setField(mapData,playerColliders);
+  sfx.setField(mapData,mapData.physical??playerColliders);
   playerSkills.bindColliders(colliders);
   obstacleMeshes = mapData.obstacles;
   obstacleFlat = [];
@@ -3624,6 +3636,7 @@ function activateMap(selected) {
   enemyManager.navigation = mapData.navigation || null;
   if (minimap) {
     minimap.setSourceOverview(mapData.radarOverview || null);
+    minimap.placeName=mapData.placeName;
     minimap.setLayout(mapData.topdown, bounds, mapData.navigation, mapData.sites, MAP_ID);
   }
   updateMatchUi();
@@ -3742,7 +3755,7 @@ function lobbyData() {
           status: state === "playing" ? "对局中" : "准备",
         };
       }),
-      players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" },...(bombMode()?bomb.allies.map(a=>({name:a.name,role:"队友",status:"准备"})):[])],
+      players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" },...activeAllies().map(a=>({name:a.name,role:"队友",status:"准备"}))],
     },
     ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · "+(bomb.allies.length+1)+" 对 "+enemyTarget+" · 长按 E 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
@@ -4031,7 +4044,7 @@ function detonateFlash(p) {
 function updateGrenades(dt) {
   for (let i = grenadePool.length - 1; i >= 0; i--) {
     const g = grenadePool[i];
-    advanceGrenade(g,Math.max(0,dt-(g.firstDelay||0)),colliders,(p,speed)=>sfx.grenadeBounce(p,speed),mapData?.floorY??0);g.firstDelay=0;
+    advanceGrenade(g,Math.max(0,dt-(g.firstDelay||0)),mapData?.physical??colliders,(p,speed)=>sfx.grenadeBounce(p,speed),mapData?.floorY??0);g.firstDelay=0;
     grenadeVfx.sample(g);
     if (g.t < g.fuse) continue;
 
@@ -4102,7 +4115,7 @@ function throwGrenade() {
   // Launch from the hand side, but sweep the offset so a close wall cannot
   // spawn the projectile behind cover.
   const offset=new THREE.Vector3(.16,-.13,-.24).applyEuler(camera.rotation);
-  const proposed=origin.clone().add(offset),blocked=sweepGrenade(origin,proposed,colliders,GRENADE.radius,mapData?.floorY??0);
+  const proposed=origin.clone().add(offset),blocked=sweepGrenade(origin,proposed,mapData?.physical??colliders,GRENADE.radius,mapData?.floorY??0);
   if(blocked)origin.lerp(proposed,Math.max(0,blocked.t-.02));else origin.copy(proposed);
   mesh.position.copy(origin);
   mesh.rotation.set(0,player.yaw,0);
@@ -4666,11 +4679,12 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
                !!headshot, false, currentId, activeSkinId(currentId));
   if (streakCount >= 2) showStreak(streakCount);
   updateScoreHud();
-  if (!bombMode() && state === "playing" && kills >= TDM_LIMIT) endTDM("win");
+  if (!bombMode() && state === "playing" && blueScore() >= TDM_LIMIT) endTDM("win");
 }
 
 function refillEnemies() {
   if (state !== "playing") return;
+  if(canalMode())canalSquad.refill();
   const alive = enemyManager.aliveCount();
   if (alive >= enemyTarget) return;
   const before = enemyManager.enemies.length;
@@ -4933,6 +4947,7 @@ function squadShot(a,b,actors){
     delta.addScaledVector(line,-t);
     if(Math.abs(delta.y)<.92&&Math.hypot(delta.x,delta.z)<.39)return;
   }
+  if(canalMode()&&(enemyScore>=TDM_LIMIT||blueScore()>=TDM_LIMIT))return;
   if(!a.onShot())return;
   a.combatAt=time;
   a.recoil();
@@ -4952,10 +4967,14 @@ function squadShot(a,b,actors){
   if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir))return;
   sfx.enemyDeath(q.x,q.z,false,q.y);
   a.roster.kills++;b.roster.deaths++;b.roster.enemy=null;
+  if(canalMode()){if(!a.objective.friendly)enemyScore++;updateScoreHud()}
   pushKillFeed(a.name,a.weaponName,b.name,false,!a.objective.friendly,a.gunId,a.gunSkin);
   dropEnemyGun(b);
 }
 const friends=new EnemyManager(scene,60);
+const canalSquad=canalTeams({red:enemyManager,blue:friends,player,clear:grenadeExposure,smoke:smokeBlocks,fire:squadShot});
+function activeAllies(){return canalMode()?canalSquad.allies:bombMode()?bomb.allies:[]}
+function blueScore(){return canalMode()?canalSquad.allies.reduce((sum,a)=>sum+a.kills,kills):kills}
 const bomb=demolition({scene,player,red:enemyManager,blue:friends,sfx,clear:grenadeExposure,
   smoke:smokeBlocks,fire:squadShot,notify:matchNotice,blast:p=>{
     const center=p.clone();center.y+=.4;
@@ -5445,7 +5464,9 @@ function syncRenderArea(resize){
   setRenderArea(renderer,innerWidth,innerHeight,presentedScale);
 }
 function applyEstateQuality(resize){
-  const here=mapData?.source==='ruins';
+  const canal=mapData?.source==='canal';
+  const here=mapData?.source==='ruins'||canal;
+  document.getElementById('estateQualityTitle').textContent=(canal?'烟雨水巷':'霜林遗宫')+' · 光影画质';
   estateMenu.hidden=!here;
   if(resize){
     const fast=here&&(estatePreference===0||graphicsRecoveryBoot);
@@ -5462,9 +5483,9 @@ function applyEstateQuality(resize){
   if(!here)return;
   const scale=renderBudget.scale;
   const level=Math.min(estatePreference,graphicsRecoveryBoot||scale<.78?0:scale<.93?1:2);
-  mapData.setQuality(level);
+  mapData.setQuality(level,graphicsRecoveryBoot);
   qualityOptions.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===estatePreference)));
-  const hint=['保留烘焙光照，关闭地宫实时倒影','精细接触阴影与自适应地面反射','细化近景阴影，提高倒影清晰度与刷新率'];
+  const hint=canal?['缩小反射分辨率，保留接触阴影与抗锯齿','开启远景景深、动态模糊和柔光','提升河面倒影清晰度与刷新率，增加远景柔光采样']:['保留烘焙光照，关闭地宫实时倒影','精细接触阴影与自适应地面反射','细化近景阴影，提高倒影清晰度与刷新率'];
   document.getElementById('estateHint').textContent=level<estatePreference?
     '当前自动降至'+qualityOptions[level].textContent+'，优先保证流畅度':hint[level];
 }
@@ -5545,6 +5566,7 @@ function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
   state = "menu";
   if(bombMode())bomb.clear();
+  if(canalMode()){canalSquad.close();mapData?.film?.release()}
   document.body.classList.remove("bomb-match");
   resetSupply();
   mapData?.siteEvents?.reset();
@@ -6009,6 +6031,7 @@ function gameStart(nextRound=false) {
   enemyManager.wave = 0;
   enemyManager.resetNamePool();
   if(!nextRound)initRoster();
+  if(canalMode())canalSquad.begin(mapData);
   if(bombMode()){bomb.deploy(roster);timeLeft=bomb.time;rememberPlayerSpawn(0);updateMinimap(0)}
   refreshEnemyCountUi();
   showScoreboard(false);
@@ -6030,7 +6053,7 @@ function endTDM(result) {
   sfx.cancelCombatVoices(); sfx.cancelFlybys();
   if (result === true) result = "win";
   if (result === false) result = "lose";
-  if (result === "draw" && kills !== enemyScore) result = kills > enemyScore ? "win" : "lose";
+  if (result === "draw" && blueScore() !== enemyScore) result = blueScore() > enemyScore ? "win" : "lose";
   state = "over";
   resetSupply();
   mapData?.siteEvents?.reset();
@@ -6054,7 +6077,7 @@ function endTDM(result) {
   chat.clear();
   // 结算和击杀分别入账，避免重复发放。
   renderGameover(result);
-  const topScorer=!bombMode()||bomb.allies.every(a=>a.kills<=kills);
+  const topScorer=activeAllies().every(a=>a.kills<=kills);
   showRewards(progress.finish(result==='win',equippedPrimary(),topScorer),sfx);
   gameover.classList.remove("hidden");
   hud.classList.add("hidden");
@@ -6109,7 +6132,7 @@ function updateAmmoHud() {
   updateScoreHud();
 }
 function updateScoreHud() {
-  updateTeamScore(teamScoreVal, bombMode()?bomb.score?.[0]||0:kills);
+  updateTeamScore(teamScoreVal, bombMode()?bomb.score?.[0]||0:blueScore());
   updateTeamScore(enemyScoreVal, bombMode()?bomb.score?.[1]||0:enemyScore);
   aceBadge.classList.toggle("active", kills > 0 && kills >= Math.max(0, ...roster.map(r => r.kills)));
 }
@@ -6169,7 +6192,7 @@ function depenetratePlayerFromBrushes(stepHeight = 0) {
 
 function liveActorBodies() {
   const actors = enemyManager.enemies.filter(e => !e.dead);
-  if(bombMode())actors.push(...friends.enemies.filter(e=>!e.dead));
+  if(bombMode()||canalMode())actors.push(...friends.enemies.filter(e=>!e.dead));
   return actors;
 }
 
@@ -6239,6 +6262,7 @@ function supportAt(x, z, feetY, stepHeight = mapData?.stepHeight ?? STEP_H) {
     return Number.isFinite(top) ? top : (mapData?.floorY ?? 0);
   }
   for (const c of brushCandidates(playerColliders,x,z,PLAYER_RADIUS)) {
+    if(c.actorOnly)continue;
     const surface=brushSupport(c,x,z,mapData?.footSupportRadius??0,playerColliders);
     if (surface > feetY + stepHeight) continue;
     // 悬空物（y0 > 脚底 + 一个台阶）不可能被站在上面 —— 人在它下面，顶面够不着。
@@ -7152,7 +7176,7 @@ function update(dt, rawDt) {
   if (timeLeft <= 0) {
     timeLeft = 0;
     updateTimerHud();
-    endTDM(kills === enemyScore ? "draw" : kills > enemyScore ? "win" : "lose");
+    endTDM(blueScore() === enemyScore ? "draw" : blueScore() > enemyScore ? "win" : "lose");
     return;
   }
   updateTimerHud();
@@ -7270,7 +7294,10 @@ function update(dt, rawDt) {
 
   // bounds 与 colliders 一起灌给敌人：敌人现在走的是和玩家同一套分轴碰撞解算
   // （见 scripts/enemies.js 的 blockedAt / moveBy），少了边界这一项它会被绕行逻辑推出界外。
-  enemyManager.update(dt, player, colliders, bounds, !dead, enemySeesPlayer);
+  if(canalMode()){
+    canalSquad.tick(dt,dead);
+    if(blueScore()>=TDM_LIMIT||enemyScore>=TDM_LIMIT){endTDM(blueScore()>=TDM_LIMIT?'win':'lose');return}
+  }else enemyManager.update(dt, player, colliders, bounds, !dead, enemySeesPlayer);
   sfx.updateListener(listenerEye(),player.yaw);
   enemiesShoot();
 }
@@ -7373,6 +7400,8 @@ function loop(now) {
           if(observed)sfx.updateListener(camera.position,camera.rotation.y);
         }
         camera.updateMatrixWorld();bomb.project(camera);
+      }else if(canalMode()&&state==="playing"){
+        camera.updateMatrixWorld();canalSquad.project(camera);
       }
       // Commit the viewport and CSS transform together on a fresh frame.
       if(mapData?.outdoor&&presentedScale!==renderBudget.scale){
@@ -7386,7 +7415,8 @@ function loop(now) {
       try{
         outdoor?.begin(renderer,camera,enemyManager.enemies,scene);
         if(observed)observed.visible=false;
-        renderer.render(scene,camera);
+        if(mapData?.film)mapData.film.render(renderer,scene,camera,rawDt,matchPaused,enemyManager,friends,groundItems,grenadePool);
+        else renderer.render(scene,camera);
       }finally{
         outdoor?.restore();
         if(observed)observed.visible=true;
@@ -7423,7 +7453,7 @@ function loop(now) {
     else film.reset();
     const nextRatio=renderBudget.sample(rawDt*1000,now,
       state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused,
-      mapData?.source==='ruins'&&camera.position.y> -4.05,!!mapData?.outdoor);
+      !!mapData?.film||mapData?.source==='ruins'&&camera.position.y> -4.05,!!mapData?.outdoor);
     if(nextRatio!==null){
       if(!mapData?.outdoor)renderer.setPixelRatio(nextRatio);
       applyEstateQuality(false);
@@ -7665,9 +7695,10 @@ async function init() {
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
       demolitionState:()=>bombMode()?bomb.result():null,
+      canalState:()=>canalMode()&&mapData?.source==='canal'?{map:mapData,red:enemyManager,blue:friends,nav:mapData.navigation}:null,
       demolitionActors:()=>bombMode()?{blue:friends.enemies,red:enemyManager.enemies,sites:mapData.sites,nav:mapData.navigation}:null,
       mapState: () => ({ id: MAP_ID, name: MAP_META.name, mode: bombMode()?'demolition':'tdm',
-        available: ["ruins","quarter"], loaded: [...maps.keys()], bounds: { ...bounds },
+        available: ["ruins","canal","quarter"], loaded: [...maps.keys()], bounds: { ...bounds },
         colliders: colliders.length, obstacles: obstacleFlat.length,
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),
@@ -7760,7 +7791,7 @@ async function init() {
       // 这是「小地图不是透视挂」那条的核心测点，用它可以精确摆位置与掩体。
       minimapProbe: (x, z, combatAt) => {
         if (!minimap) return null;
-        mmView.colliders = colliders;
+        mmView.colliders = mapData?.physical??colliders;
         mmView.smokeBlocks = smokeBlocks;
         return mmVisible({ x, z, combatAt: combatAt === undefined ? -Infinity : combatAt },
                          { px: player.pos.x, py: player.pos.y, pz: player.pos.z, yaw: player.yaw, time,
@@ -8670,6 +8701,7 @@ async function init() {
     };
   }
   if (debugParams.get('debugAutoStart') === '1') {
+    if(debugParams.get('debugMap')==='canal')selectBattle('canal');
     await prepareMap();
     viewport.style.visibility = 'visible';
     // Local visual QA can inspect authored rooms without NPCs replacing the

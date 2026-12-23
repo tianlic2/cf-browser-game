@@ -1,6 +1,6 @@
 #menu.ops .ops-mission button{font:inherit;letter-spacing:.09em;color:#bbc9d2;border:1px solid #f1f5f833;background:#09172294;padding:.7em 1.26em;cursor:pointer}
 #menu.ops .ops-mission button:is(:hover,[aria-pressed=true]){color:#ffdaae;background:#321d13db;border-color:#ffa967;box-shadow:inset 0 -2px #f89747}
-#menu.ops:not([data-battle=ruins]) .menu-setup .ml-row:has(#enemyMinus){display:none}
+#menu.ops[data-battle=quarter] .menu-setup .ml-row:has(#enemyMinus){display:none}
 #menu.ops #squadSize{color:#ffce91;letter-spacing:.035em;margin-left:.5em;font-variant-numeric:tabular-nums}
 #menu.ops #allyCount{display:grid;place-items:center;flex:1;min-width:2.5em;color:#fff;font:700 1.25em/1 var(--ops-mono)}
 #menu.ops #squadFormat button:disabled{opacity:.34;cursor:default;background:none}
@@ -27,3 +27,11 @@ body.bomb-match #spectator{display:block!important;position:absolute;bottom:13%;
 @media(max-width:950px){#menu.ops .ops-mission #battleCode{display:none}}
 
 @media(max-width:780px){#menu.ops .ops-mission{gap:.35em;font-size:11px}#menu.ops .ops-mission button{padding:.6em .55em}}
+
+#menu.ops[data-battle=canal]:before,#mapLoadScreen[data-map=canal] .boot-grid{background-image:url('../assets/ui/field/canal-rain.webp');background-position:center;background-size:cover}
+#menu.ops .ops-mission button{white-space:nowrap;letter-spacing:.04em;padding:.69em .94em}
+#menu.ops[data-battle=canal] .menu-setup{gap:1.1em}
+#menu.ops[data-battle=canal] #squadFormat{min-width:8.3em}
+@media(max-width:1240px){#menu.ops .ops-mission #battleCode{display:none}}
+@media(max-width:930px){#menu.ops .ops-mission button{padding:.6em .46em;font-size:12px}#menu.ops[data-battle=canal] .menu-setup{flex-wrap:wrap}}
+@media(max-width:540px){#menu.ops .ops-mission{flex-wrap:wrap;width:100%}#menu.ops .ops-mission button{font-size:10px}}

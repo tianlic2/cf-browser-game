@@ -1,5 +1,26 @@
 import {FIELD_LOOPS} from './original_audio_bank.js';
 
+// Seamless stereo rain bed with short, differently pitched drips on tiled eaves.
+function canalRain(ctx){
+  const rate=24000,n=rate*9,b=ctx.createBuffer(2,n,rate);
+  let seed=581;
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  for(let c=0;c<2;c++){
+    const a=b.getChannelData(c);
+    let mid=0,slow=0;
+    for(let i=0;i<n;i++){
+      const x=rand()-.5;
+      mid+=.39*(x-mid);slow+=.028*(mid-slow);
+      a[i]=(.29*x+.61*mid+.78*slow)*(.87+.11*Math.sin(i*Math.PI*4/n));
+    }
+    for(let j=0;j<264;j++){
+      const start=Math.floor(rand()*n),k=.17+rand()*.75,amp=.07+rand()*.22;
+      for(let i=0;i<910;i++)a[(start+i)%n]+=amp*Math.sin(k*i*(1+i*.00035))*Math.exp(-i*.006)*Math.min(1,i*.061);
+    }
+  }
+  return b;
+}
+
 // Ambient sounds are local to the selected field, never part of boot.
 // Stereo stays diffuse. Only nearby emitters use HRTF and the combat pool.
 export class FieldAmbience {
@@ -13,6 +34,7 @@ export class FieldAmbience {
   }
 
   async load(name){
+    if(name==='rain'&&!this.buffers.has(name))this.buffers.set(name,canalRain(this.ctx));
     if(!this.buffers.has(name)){
       const file=FIELD_LOOPS[name].file;
       const job=fetch('./audio/original/'+file+'?v=estate-1').then(async res=>{
@@ -36,14 +58,15 @@ export class FieldAmbience {
     if(!buffer || this.live.get(name)!==item)return;
     const c=this.ctx,src=c.createBufferSource(),gain=c.createGain(),filter=c.createBiquadFilter();
     src.buffer=buffer;
-    src.loop=true;src.loopStart=.25;src.loopEnd=.25+FIELD_LOOPS[name].seconds;
+    const seconds=FIELD_LOOPS[name]?.seconds??buffer.duration;
+    src.loop=true;src.loopStart=name==='rain'?0:.25;src.loopEnd=src.loopStart+seconds;
     filter.type='lowpass';filter.Q.value=.4;filter.frequency.value=item.cut;
     gain.gain.value=0;
     gain.gain.setTargetAtTime(item.level,c.currentTime,.34);
     src.connect(filter).connect(gain).connect(this.out);
     src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()};
     Object.assign(item,{src,filter,gain});
-    src.start(0,src.loopStart+c.currentTime%FIELD_LOOPS[name].seconds);
+    src.start(0,src.loopStart+c.currentTime%seconds);
   }
 
   layer(name,level,cut){
@@ -68,7 +91,10 @@ export class FieldAmbience {
   }
 
   update({x,y,z},room){
-    if(this.source==='quarter'){
+    if(this.source==='canal'){
+      this.layer('rain',.067*(1-.55*room),9800-7100*room);
+      this.layer('grotto',.078*Math.max(0,1-Math.abs(x)/19),4700);
+    }else if(this.source==='quarter'){
       this.layer('district',.067*(1-.78*room),10600-8800*room);
     }else if(this.source==='ruins'){
       const depth=Math.min(1,Math.max(0,(-y-1.85)/4.4));

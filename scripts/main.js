@@ -5425,11 +5425,12 @@ try{
 let presentedScale=1;
 function syncRenderArea(resize){
   renderBudget.setViewport(innerWidth,innerHeight,devicePixelRatio);
-  const estate=!!mapData?.outdoor;
-  const ratio=estate?renderBudget.base:renderBudget.ratio;
+  // Both static maps keep the MSAA buffer across resolution changes.
+  const viewport=!!mapData?.outdoor;
+  const ratio=viewport?renderBudget.base:renderBudget.ratio;
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio);
   if(resize)renderer.setSize(innerWidth,innerHeight);
-  presentedScale=estate?renderBudget.scale:1;
+  presentedScale=viewport?renderBudget.scale:1;
   setRenderArea(renderer,innerWidth,innerHeight,presentedScale);
 }
 function applyEstateQuality(resize){
@@ -7415,7 +7416,7 @@ function loop(now) {
     }
     const nextRatio=renderBudget.sample(rawDt*1000,now,
       state==='playing'&&!mapLoading&&!lobbyCover&&!document.hidden&&!matchPaused,
-      !!mapData?.outdoor&&camera.position.y> -4.05);
+      mapData?.source==='ruins'&&camera.position.y> -4.05,!!mapData?.outdoor);
     if(nextRatio!==null){
       if(!mapData?.outdoor)renderer.setPixelRatio(nextRatio);
       applyEstateQuality(false);

@@ -95,3 +95,45 @@ export function archStones(kit,at,loops,inside,lo){
   }
   return stones;
 }
+
+// Derive solid rectangles from a single triangulated facade, never from
+// collision hulls. Cancel shared edges. Between successive vertex heights
+// each boundary is linear, so intersecting the spans at both ends leaves
+// a solid strip even beside arches, stairs and through-windows.
+export function facadePanels({axis,N,vertices,triangles},out){
+  if(axis===1||N[1]!==0||N[2-axis]!==0||!triangles.length)return;
+  const u=2-axis,edges=new Map(),levels=new Set(),pieces=[];
+  for(const face of triangles){
+    for(let i=0;i<3;i++){
+      const a=face[i],b=face[(i+1)%3],v=vertices[a],w=vertices[b];
+      levels.add(v[1]);
+      if(v[1]===w[1])continue;
+      const key=Math.min(a,b)*vertices.length+Math.max(a,b);
+      if(!edges.delete(key))edges.set(key,v[1]<w[1]?[v,w]:[w,v]);
+    }
+  }
+  const heights=Array.from(levels).sort((a,b)=>a-b);
+  for(let i=1;i<heights.length;i++){
+    const bottom=heights[i-1],top=heights[i],cuts=[];
+    for(const [a,b] of edges.values()){
+      if(a[1]>bottom||b[1]<top)continue;
+      const k=(b[u]-a[u])/(b[1]-a[1]);
+      const x=a[u]+(bottom-a[1])*k,y=a[u]+(top-a[1])*k;
+      cuts.push({l:Math.min(x,y),r:Math.max(x,y)});
+    }
+    if(cuts.length%2)continue;
+    cuts.sort((a,b)=>a.l-b.l);
+    if(cuts.some((c,j)=>j&&c.l<cuts[j-1].r))continue;
+    for(let j=1;j<cuts.length;j+=2){
+      const l=cuts[j-1].r,r=cuts[j].l;
+      if(r-l<1.35)continue;
+      const prev=pieces.find(p=>p.top===bottom&&
+        Math.min(p.r,r)-Math.max(p.l,l)>.7*Math.max(p.r-p.l,r-l));
+      if(prev){
+        prev.top=top;prev.l=Math.max(l,prev.l);prev.r=Math.min(r,prev.r);
+      }else pieces.push({plane:axis?'z':'x',span:axis?'x':'z',d:vertices[0][axis],l,r,bottom,top});
+    }
+  }
+  // Narrow ledges are unlikely to cover a whole detail cell.
+  for(const p of pieces)if(p.top-p.bottom>1.3&&(p.r-p.l)*(p.top-p.bottom)>6)out.push(p);
+}

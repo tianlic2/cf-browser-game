@@ -10,7 +10,7 @@ export class RenderBudget {
     this.ratio=this.target();this.samples.length=0;return this.ratio;
   }
   target(){return this.base*this.scale;}
-  sample(ms,now,active,exterior=false) {
+  sample(ms,now,active,exterior=false,viewport=exterior) {
     if(this.exterior!==exterior){
       this.samples.length=0;this.fastSince=null;this.exterior=exterior;
     }
@@ -51,7 +51,7 @@ export class RenderBudget {
     const previous=this.scale;this.scale=next;const ratio=this.target();
     // On high-DPI displays even a small device-ratio change can cover a
     // large number of pixels. Only suppress it on the canvas resize path.
-    if(!exterior&&Math.abs(ratio-this.ratio)<.035){this.scale=previous;return null;}
+    if(!viewport&&Math.abs(ratio-this.ratio)<.035){this.scale=previous;return null;}
     this.ratio=ratio;this.lastChange=now;this.samples.length=0;this.fastSince=null;return ratio;
   }
   stats(){return {pixelRatio:+this.ratio.toFixed(3),nativeBudget:+this.base.toFixed(3),scale:+this.scale.toFixed(2),maxPixels:this.maxPixels};}

@@ -100,3 +100,15 @@ const trough=ultra.scale;
 assert(trough<1);
 for(let i=0;i<900;i++)ultra.sample(16.67,elapsed+=16.67,true,true);
 assert(ultra.scale>trough,'small ratio increments must still restore 4K viewport quality');
+
+// Town keeps the slower cadence policy but adjusts an already allocated
+// viewport. A 4K recovery step can be much smaller than a .035 DPR change.
+const town=new RenderBudget();
+town.setViewport(3840,2160,2);
+let now=0;
+for(let i=0;i<250;i++)town.sample(34,now+=34,true,false,true);
+const low=town.scale;
+assert(low<1);
+for(let i=0;i<2200;i++)town.sample(16.67,now+=16.67,true,false,true);
+assert.equal(town.scale,1,'town returns to its full 4K pixel budget');
+console.log('Town viewport restored at 4K without changing the cadence policy');

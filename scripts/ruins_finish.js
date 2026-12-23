@@ -3,7 +3,7 @@ import * as T from 'three';
 // Both maps share the same UVs, dimensions and repeat sampling. Keep the
 // original RGB normals and store linear roughness in the unused alpha lane.
 // Use unassociated RGBA bytes: a visible canvas would premultiply the normals.
-async function packDetails(materials){
+export async function packDetails(materials){
   if(!T.ShaderChunk.normal_fragment_maps.includes('texture2D( normalMap, vNormalMapUv ).xyz'))return;
   const done=new Map();
   for(const {normalMap,roughnessMap} of Object.values(materials)){
@@ -30,7 +30,7 @@ async function packDetails(materials){
       const bytes=pixels(n),rough=pixels(r);
       for(let i=3;i<bytes.length;i+=4)bytes[i]=rough[i-2];
       const t=new T.DataTexture(new Uint8Array(bytes.buffer),c.width,c.height);
-      for(const key of ['wrapS','wrapT','flipY','magFilter','minFilter','generateMipmaps','channel'])t[key]=normalMap[key];
+      for(const key of ['wrapS','wrapT','flipY','magFilter','minFilter','generateMipmaps','channel','anisotropy'])t[key]=normalMap[key];
       t.offset.copy(normalMap.offset);
       t.repeat.copy(normalMap.repeat);
       t.center.copy(normalMap.center);
@@ -53,13 +53,15 @@ async function packDetails(materials){
     }
   }
 }
-const normalFragment=T.ShaderChunk.normal_fragment_maps.replaceAll(
-  'texture2D( normalMap, vNormalMapUv ).xyz','estateGrain.xyz');
+export const packedDetail={
+  normal:T.ShaderChunk.normal_fragment_maps.replaceAll(
+    'texture2D( normalMap, vNormalMapUv ).xyz','estateGrain.xyz'),
+  roughness:'vec4 estateGrain=texture2D(normalMap,vNormalMapUv);\nfloat roughnessFactor=roughness*estateGrain.a;'
+};
 export function samplePackedDetail(shader){
   shader.fragmentShader=shader.fragmentShader
-    .replace('#include <roughnessmap_fragment>',
-      'vec4 estateGrain=texture2D(normalMap,vNormalMapUv);\nfloat roughnessFactor=roughness*estateGrain.a;')
-    .replace('#include <normal_fragment_maps>',normalFragment);
+    .replace('#include <roughnessmap_fragment>',packedDetail.roughness)
+    .replace('#include <normal_fragment_maps>',packedDetail.normal);
 }
 
 export async function estateFinish(){

@@ -2,14 +2,15 @@ import * as T from 'three';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
 import {makeKit} from './foundry_kit.js';
 import {streetLight,districtShader} from './quarter_finishes.js';
-import {archStones} from './quarter_masonry.js';
+import {archStones,facadePanels} from './quarter_masonry.js';
 import {cargoJoinery,closeCrateEdges} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
+import {outdoorBatches} from './ruins_outdoors.js';
 import {dawn} from './ruins_dawn.js?v=palace-3';
 import {indexStaticBrushes} from './brush_collision.js?v=ruins-1';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
 
-import {grainMap} from './ruins_finish.js?v=quarter-1';
+import {grainMap,packDetails} from './ruins_finish.js?v=palace-3';
 import {ivyAtlas} from './ruins_ivy.js?v=quarter-1';
 
 const sun=[-73,49,38],pi=Math.PI;
@@ -84,8 +85,12 @@ async function finishes(){
     mat('lamp',0xffefb6,null,0,{emissive:0xff9b49,emissiveIntensity:1.5}),
     mat('water',0x396166,null,0,{roughness:.37,transparent:true,opacity:.72,depthWrite:false})
   ]);
+  await packDetails(materials);
   const apply=districtShader(contact,light,grain,materials.brick);
-  for(const m of Object.values(materials))m.onBeforeCompile=apply;
+  for(const m of Object.values(materials)){
+    if(m.userData.packedGrain)m.defines.STREET_DETAIL=1;
+    m.onBeforeCompile=apply;
+  }
   return {materials,layout,width,height};
 }
 
@@ -413,7 +418,7 @@ export async function buildQuarter(scene,report=()=>{}){
   const root=new T.Group(),obstacles=[],walk=[],kit=makeKit(root,mats,[],obstacles,[]);
   root.name='old-quarter';dawn(root,sun,sky);report(.29);
   const vines=[],shell=data.profiles.map(section);
-  const charts=new Map(),reveals=new Map();
+  const charts=new Map(),reveals=new Map(),facades=new Map();
   for(const [id,s] of shell.entries()){
     if(['grid','water'].includes(s.kind))continue;
     const material=surface(s),key=Array.isArray(material)?material[0]:material;
@@ -421,6 +426,7 @@ export async function buildQuarter(scene,report=()=>{}){
     const reveal=reveals.get(key),ys=s.vertices.map(p=>p[1]);
     const vertical=Math.abs(s.N[1])<.3,lo=Math.min(...ys),hi=Math.max(...ys);
     const uv=charts.get(key),[ox,oy,turn,rate,lowU,lowV]=layout[id];
+    const first=footings.length;
     for(const f of s.triangles){
       const tri=f.map(i=>s.vertices[i]);
       if(!kit.face(tri,material))continue;
@@ -432,9 +438,14 @@ export async function buildQuarter(scene,report=()=>{}){
       walk.push(...tri[0],...tri[1],...tri[2]);
       footings.push(materialType(key));
     }
+    if(footings.length-first===s.triangles.length&&['lime','brick','concrete'].includes(key)){
+      if(!facades.has(key))facades.set(key,[]);
+      facadePanels(s,facades.get(key));
+    }
   }
   const {surfaceAt,surfacesAt,blockerAt,footMaterialAt}=buildWalkSurfaces(walk,footings);
   const district=kit.flush('district',true,(geo,key)=>{
+    if(facades.has(key))geo.userData.facades=facades.get(key);
     const uv=charts.get(key);
     if(uv.length!==geo.attributes.position.count*2)throw Error('Invalid light chart '+key);
     geo.setAttribute('contactUV',new T.Float32BufferAttribute(uv,2));
@@ -478,7 +489,7 @@ export async function buildQuarter(scene,report=()=>{}){
   // crates. Side faces, balconies and roofs are not ground-level cover.
   const topdown=shell.filter(s=>s.kind==='case'&&s.N[1]>.98)
     .map(s=>({kind:'crate',rings:s.paths.map(path=>path.map(v=>[v.x,v.y]))}));
-  return {name:'黑色城镇',source:'quarter',visuals:[root],colliders,bounds,obstacles,topdown,
+  return {name:'黑色城镇',source:'quarter',outdoor:outdoorBatches(root),visuals:[root],colliders,bounds,obstacles,topdown,
     south:starts,north:ends,headings:[south,north].map(b=>b.map(p=>p.yaw)),inside,sites,
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,

@@ -51,3 +51,60 @@ for(const {geometry:g} of meshes){
   triangles+=position.count/3;
 }
 console.log({light:[width,height,depth],bands,charts:layout.filter(Boolean).length,triangles,batches:meshes.length});
+
+// An indexed trim batch can be clipped during the world draw. The
+// non-indexed shell, openings, transparent surfaces and ray data survive.
+const {outdoorBatches}=await import('../scripts/ruins_outdoors.js');
+const {indexMasonry}=await import('../scripts/ruins_geometry.js?v=palace-2');
+const {facadePanels}=await import('../scripts/quarter_masonry.js');
+const root=new T.Group(),walls=new T.Group(),street=new T.Group();
+root.name='old-quarter';walls.name='foundry-district';street.name='foundry-streets';
+root.add(walls,street);
+const ring=[[-6,0],[-1,0],[-1,2.4],[0,3],[1,2.4],[1,0],[6,0],[6,5],[-6,5]];
+const vertices=ring.map(([x,y])=>[x,y,-2]);
+const faces=T.ShapeUtils.triangulateShape(ring.map(p=>new T.Vector2(...p)),[]);
+const shell=new T.BufferGeometry().setFromPoints(faces.flatMap(f=>f.map(i=>new T.Vector3(...vertices[i]))));
+const panels=shell.userData.facades=[];
+facadePanels({axis:2,N:[0,0,1],vertices,triangles:faces},panels);
+assert(panels.length>=2);
+for(const p of panels)assert(p.r<=-1||p.l>=1||p.bottom>=2.4,'solid bands cannot span an opening');
+const wall=new T.Mesh(shell,new T.MeshStandardMaterial({side:T.DoubleSide}));
+wall.name='district-lime';walls.add(wall);
+function marker(x,name,transparent=false){
+  const mesh=new T.Mesh(new T.PlaneGeometry(.25,.25).translate(x,1.6,-9),
+    new T.MeshBasicMaterial({transparent}));
+  mesh.name='streets-'+name;street.add(mesh);
+  return mesh;
+}
+const covered=marker(-10,'trim'),door=marker(0,'jamb'),water=marker(-10,'water',true);
+const steel=meshes.find(m=>m.name==='detail-steel');
+indexMasonry(steel.geometry);
+steel.name='streets-steel';street.add(steel);
+const original=steel.geometry,mat=steel.material;
+root.updateMatrixWorld(true);
+const pass=outdoorBatches(root),cam=new T.PerspectiveCamera(80,2,.05,150),renderer={shadowMap:{}};
+cam.position.set(0,1.6,0);
+let clipped=0,stable;
+for(let i=0;i<24;i++){
+  cam.rotation.y=i*Math.PI/12;
+  pass.begin(renderer,cam,[]);
+  try{
+    if(!i)assert(!covered.visible&&door.visible&&water.visible);
+    assert.equal(wall.geometry,shell);
+    if(!steel.visible)continue;
+    const g=steel.geometry;
+    stable??=g.index;
+    assert.equal(g.index,stable);
+    assert.equal(g.index.version,0);
+    assert.equal(g.attributes.position,original.attributes.position);
+    if(g.drawRange.count<original.index.count)clipped++;
+  }finally{pass.restore();}
+  assert(covered.visible&&door.visible&&steel.visible);
+  assert.equal(steel.geometry,original);assert.equal(steel.material,mat);
+}
+assert(clipped>0);
+cam.rotation.y=0;wall.visible=false;
+pass.begin(renderer,cam);assert(covered.visible);pass.restore();
+wall.visible=true;renderer.shadowMap.needsUpdate=true;
+pass.begin(renderer,cam);assert(covered.visible&&steel.geometry===original);pass.restore();
+console.log('Quarter apertures, immutable street ranges and full shadow geometry passed',clipped);

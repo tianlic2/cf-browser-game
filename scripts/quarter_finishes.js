@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {packedDetail} from './ruins_finish.js?v=palace-3';
 
 // The survey is in X, Z, elevation order. Build a single trilinear sampler
 // for the coarse sky field and one-bounce lighting. Static scene only.
@@ -38,7 +39,11 @@ const surface=`
     // three maps together. Gradually remove parallax at grazing angles.
     vec2 slope=vec2(V.x,-V.z)/max(.32,abs(V.y));
     float relief=(1.-smoothstep(4.,13.,length(vViewPosition)))*smoothstep(.075,.27,abs(V.y));
-    float depth=smoothstep(.55,.79,texture2D(roughnessMap,vMapUv).g);
+    #ifdef STREET_DETAIL
+      float depth=smoothstep(.55,.79,texture2D(normalMap,vMapUv).a);
+    #else
+      float depth=smoothstep(.55,.79,texture2D(roughnessMap,vMapUv).g);
+    #endif
     vec2 stoneUV=vMapUv-.0039*relief*slope*depth;
   #endif
   #include <map_fragment>
@@ -177,7 +182,13 @@ export function districtShader(contact,light,grain,masonry){
     s.vertexShader=shared+'attribute vec2 contactUV,reveal;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n shadeUV=contactUV;wallSpan=reveal;streetP=position;streetN=normal;');
     const align=(chunk,uv)=>s.defines.COBBLES?chunk.replaceAll(uv,'stoneUV'):chunk;
-    let normal=align(T.ShaderChunk.normal_fragment_maps,'vNormalMapUv');
+    // The initial relief lookup is unshifted. The colour, normal and
+    // roughness then use the same displaced flagstone coordinate.
+    const packed=s.defines.STREET_DETAIL;
+    const lookup=packed?align(packedDetail.roughness,'vNormalMapUv'):
+      align(T.ShaderChunk.roughnessmap_fragment,'vRoughnessMapUv');
+    const finish=packed?roughness.replaceAll('texelRoughness.g','estateGrain.a'):roughness;
+    let normal=packed?packedDetail.normal:align(T.ShaderChunk.normal_fragment_maps,'vNormalMapUv');
     if(s.defines.WHITEWASH)normal=normal.replace('mapN.xy *= normalScale;',`
       mapN=mix(mapN,texture2D(normalMap,patchUV).xyz*2.-1.,repairWeight);
       mapN=mix(mapN,texture2D(bondNormal,bondUV).xyz*2.-1.,spall);
@@ -185,7 +196,7 @@ export function districtShader(contact,light,grain,masonry){
     if(s.defines.ASHLAR)normal=normal.replace('mapN.xy *= normalScale;', 'mapN.xy=mapN.xy*normalScale+bevel;');
     s.fragmentShader=shared+'uniform sampler2D shadowChart,wear,bond,bondNormal;uniform highp sampler3D air;\n'+s.fragmentShader
       .replace('#include <map_fragment>',surface.replace('#include <map_fragment>',align(T.ShaderChunk.map_fragment,'vMapUv')))
-      .replace('#include <roughnessmap_fragment>',roughness.replace('#include <roughnessmap_fragment>',align(T.ShaderChunk.roughnessmap_fragment,'vRoughnessMapUv')))
+      .replace('#include <roughnessmap_fragment>',finish.replace('#include <roughnessmap_fragment>',lookup))
       .replace('#include <normal_fragment_maps>',normal)
       .replace('#include <aomap_fragment>',response);
   };

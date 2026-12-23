@@ -95,6 +95,10 @@ function partition(source, pitch, margin) {
 function wallPanels(items){
   const panels=[];
   for(const {mesh,source,material} of items){
+    if(source.userData.facades&&mesh.parent?.name==='foundry-district'){
+      for(const p of source.userData.facades)panels.push({...p});
+      continue;
+    }
     if(!/^(walls|sanctum|gate|library|cloister|memorial)-/.test(mesh.name)||
        !['brick','plaster','stone','wood'].includes(material.name)||
        material.side!==T.DoubleSide||material.alphaTest||!material.depthWrite||
@@ -153,11 +157,14 @@ function coveredCells(batches,root){
   function upper(s,d){return s/(s<0?d-guard:d+guard);}
   function behind({min,max}){
     for(const p of planes){
-      const a=(p.sign>0?min[p.plane]-p.d:p.d-max[p.plane]);
+      // Avoid dynamic property lookups in the cell-by-panel inner loop.
+      const alongX=p.plane==='x';
+      const lo=alongX?min.x:min.z,hi=alongX?max.x:max.z;
+      const a=p.sign>0?lo-p.d:p.d-hi;
       if(a<edge)continue;
-      const b=p.sign>0?max[p.plane]-p.d:p.d-min[p.plane];
+      const b=p.sign>0?hi-p.d:p.d-lo;
       if(min.y>p.bottom+Math.max(a*p.lo,b*p.lo)&&max.y<p.top+Math.min(a*p.hi,b*p.hi)&&
-         min[p.span]>p.l+Math.max(a*p.left,b*p.left)&&max[p.span]<p.r+Math.min(a*p.right,b*p.right))return true;
+         (alongX?min.z:min.x)>p.l+Math.max(a*p.left,b*p.left)&&(alongX?max.z:max.x)<p.r+Math.min(a*p.right,b*p.right))return true;
     }
     return false;
   }
@@ -347,11 +354,18 @@ function sunReceivers(batches){
 }
 
 export function outdoorBatches(root){
+  const quarter=root.name==='old-quarter';
   const batches=[],byMaterial=new Map(),frustum=new T.Frustum(),clip=new T.Matrix4();
   root.traverse(mesh=>{
     if(!mesh.isMesh||mesh.isInstancedMesh||mesh.isSkinnedMesh||!mesh.matrixWorld.equals(identity))return;
     const natural=landscape.has(mesh.name);
-    if(!natural&&!buildings.has(mesh.name.split('-')[0]))return;
+    if(quarter){
+      // Only the two world-space Foundry groups. Never touch a decal,
+      // the ivy, site markings, water or a squad's equipment.
+      const area=mesh.name.split('-')[0];
+      if((area!=='district'&&area!=='streets')||mesh.parent?.name!=='foundry-'+area||
+         mesh.parent.parent!==root)return;
+    }else if(!natural&&!buildings.has(mesh.name.split('-')[0]))return;
     const source=mesh.geometry,position=source.attributes.position;
     if(!position||position.itemSize!==3||position.isInterleavedBufferAttribute||
        mesh.material.transparent||Array.isArray(mesh.material)||source.groups.length)return;
@@ -359,10 +373,10 @@ export function outdoorBatches(root){
     // overlapping leaf card costs far more than on the open courtyard.
     const material=mesh.material;
     if(natural&&material.map)material.map.userData.estateFilter=4;
-    if(material.normalMap)material.normalMap.userData.estateFilter=8;
-    if(material.roughnessMap)material.roughnessMap.userData.estateFilter=4;
+    if(!quarter&&material.normalMap)material.normalMap.userData.estateFilter=8;
+    if(!quarter&&material.roughnessMap)material.roughnessMap.userData.estateFilter=4;
     const item={mesh,source,material,parent:mesh.parent};
-    const kit=!natural&&mesh.parent.name==='ruins-'+mesh.name.split('-')[0]&&
+    const kit=!quarter&&!natural&&mesh.parent.name==='ruins-'+mesh.name.split('-')[0]&&
       mesh.receiveShadow&&mesh.renderOrder===0&&mesh.layers.mask===1&&
       source.drawRange.start===0&&source.drawRange.count===Infinity&&
       Object.keys(source.attributes).length===4&&
@@ -384,7 +398,11 @@ export function outdoorBatches(root){
     const box=source.boundingBox.clone().expandByScalar(margin);
     const big=source.index?.count>=9000&&source.drawRange.start===0&&source.drawRange.count===Infinity;
     const masked=natural&&items[0].material.alphaTest>0;
-    const part=big?partition(source,masked?3:natural?5:4,margin):null;
+    // Quarter's charted collision shell stays non-indexed. Only the
+    // already welded street trim needs a second, spatial index.
+    const pitch=quarter?6:masked?3:natural?5:4;
+    const part=big?partition(source,pitch,margin):null;
+    if(quarter&&part)part.minGap=5400;
     const material=items[0].material;
     batches.push({items,box,part,draw:part?part.draw:source,material,groupMaterial:[material]});
   }
@@ -433,7 +451,7 @@ export function outdoorBatches(root){
         changed.push(item);
       }
     }
-    if(!enemies)return;
+    if(quarter||!enemies)return;
     const magnification=camera.projectionMatrix.elements[5];
     for(const enemy of enemies){
       if(!enemy.group.visible||!enemy.rig)continue;

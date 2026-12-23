@@ -65,6 +65,9 @@ try{
  });
  assert.deepEqual(edge,[false,'fov',true,-1]);
  for(const [name,x,y,z,yaw,pitch] of [
+   ['bywater',7.24,0,17.92,.68,.11],['alley',-30.28,0,-8.6,-1.58,.069],
+   ['arcade',8.78,0,16.61,.16,-.19],['quayside',7.91,0,10.27,.23,-.16],
+   ['market',-33.35,0,-8.66,-1.74,-.27],['porch',7.31,0,16.33,.05,.22],
    ['dock',7.44,0,16.73,.58,.045],['corner',9.52,0,11.35,.31,-.14],
    ['tea',7.68,0,-4.12,1.92,.073],['towpath',-7.35,0,15.83,-.42,-.05],['bankside',7.33,0,9.55,.39,-.075],['puddles',8.19,0,12.88,.21,-.43],
    ['plaster',-30.9,0,-8.54,-1.29,.12],['gallery',-5.1,1.3,.4,-2.39,.18],
@@ -78,6 +81,18 @@ try{
  }
  const surfaces=await p.evaluate(()=>{
    const {map}=__tactical.canalState(),root=map.visuals[0],ret={};
+   const paving=root.getObjectByName('canal-banks-paving').material;
+   const probe={uniforms:{},vertexShader:'',fragmentShader:'#include <opaque_fragment>'};
+   paving.onBeforeCompile(probe);
+   const {uniforms:u}=probe;
+   if(Object.keys(u).some(key=>/^road|mirror|reflect/i.test(key))||paving.envMapIntensity!==0)
+     throw Error('Ground reflection capture present');
+   if(!u.lampGrid?.value?.isDataTexture||!probe.fragmentShader.includes('cameraPosition-cPos'))
+     throw Error('Missing per-view lantern lighting');
+   const wet=u.laneway.value.image.data;
+   const at=(x,z,c)=>wet[4*(Math.floor((z+33)*12)*1200+Math.floor((x+50)*12))+c];
+   if(at(9.32,11,3)>5||at(7.05,11,3)<250)throw Error('Arcade not sheltered');
+   if(!root.getObjectByName('canal-homes-1-13-silk'))throw Error('Missing silk merchant');
    const leaves=root.getObjectByName('canal-willow');
    if(!leaves.geometry.getAttribute('sway')||leaves.material.map.image.width<1024)throw Error('Garden missing');
    root.traverse(o=>{
@@ -142,9 +157,7 @@ try{
  assert.deepEqual(metrics.roster,[8,7]);
  assert.equal(metrics.gl,0);assert.ok(metrics.target);
  assert.equal(metrics.start.hdr,!recovery);
- assert.equal(metrics.start.streetReflections>0,!recovery);
- assert.equal(metrics.timings[0].streetReflections,metrics.start.streetReflections);
- if(!recovery)assert.ok(metrics.timings.at(-1).streetReflections>metrics.start.streetReflections);
+ for(const frame of [metrics.start,...metrics.timings])assert.ok(!('streetReflections' in frame));
  assert.ok(metrics.audio?.layers.some(l=>l.name==='rain'&&l.playing));
  assert.ok(recovery||metrics.start.age>1&&metrics.start.moving>0&&metrics.start.reflections>0);
  await p.evaluate(()=>{__tactical.pause();document.querySelector('#viewport').requestPointerLock()});

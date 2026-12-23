@@ -119,9 +119,8 @@ export function weather(root,lamps,clock,rand){
   return {glow,drops};
 }
 
-// Both planes use the projection from their own last capture. Stagger
-// refreshes so only one extra scene pass is submitted in a frame.
-export function canalWater(root,sky,clock,quality,wet,drops){
+// The river is the only surface that captures the scene.
+export function canalWater(root,sky,clock,quality,drops){
   const rt=new T.WebGLRenderTarget(576,324),mirror=new T.PerspectiveCamera();
   const projection=new T.Matrix4(),dir=new T.Vector3(),up=new T.Vector3(0,1,0);
   const ready={value:0},water=new T.Mesh(new T.PlaneGeometry(12.1,142),new T.ShaderMaterial({
@@ -163,32 +162,19 @@ export function canalWater(root,sky,clock,quality,wet,drops){
   const bank=new T.Box3(new T.Vector3(-6.1,-.79,-43),new T.Vector3(6.1,-.41,43)),frustum=new T.Frustum();
   const plane=new T.Plane(),clip=new T.Vector4(),corner=new T.Vector4();
   const oldView=new T.Vector4(),oldScissor=new T.Vector4();
-  const road=new T.WebGLRenderTarget(512,288),pavers=[];
-  wet.roadLight.value=road.texture;
-  root.traverse(o=>{if(o.material?.name==='paving')pavers.push(o)});
-  const surface=(target,proj,active,height)=>({target,proj,active,height,
-    eye:new T.Vector3(),rotation:new T.Quaternion(),last:-Infinity,fov:0});
-  const river=surface(rt,projection,ready,-.59),street=surface(road,wet.roadVP.value,wet.roadReady,0);
-  quality.streetReflections=0;
+  const s={eye:new T.Vector3(),rotation:new T.Quaternion(),last:-Infinity,fov:0};
+  const height=water.position.y;
   function reflect(renderer,scene,camera,force,ms){
     const now=performance.now(),eye=camera.position;
     camera.updateMatrixWorld();camera.getWorldDirection(dir);
     projectionTemp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     const riverVisible=eye.y>0&&Math.abs(eye.x)<27&&frustum.setFromProjectionMatrix(projectionTemp).intersectsBox(bank);
-    const groundVisible=eye.y>0&&dir.y<.42&&quality.hdr&&quality.level>0;
-    if(!riverVisible)ready.value=0;
-    if(!groundVisible)wet.roadReady.value=0;
-    function priority(s,interval){
-      if(!s.active.value||eye.distanceToSquared(s.eye)>4||Math.abs(camera.quaternion.dot(s.rotation))<.96||s.fov!==camera.fov)return Infinity;
-      const still=eye.distanceToSquared(s.eye)<.001&&Math.abs(camera.quaternion.dot(s.rotation))>.99996;
-      return (now-s.last)/(still?330:ms>30?180:interval);
-    }
-    const a=riverVisible?priority(river,[145,76,48][quality.level]):0;
-    const b=groundVisible?priority(street,quality.level===2?64:96):0;
-    if(Math.max(a,b)<1)return;
-    const ground=b>a,s=ground?street:river;
-    const {target:rt,proj:projection,active:readyFlag,height}=s;
-    const w=ground?(quality.level===2?704:512):[384,576,832][quality.level];
+    if(!riverVisible){ready.value=0;return}
+    const dist=eye.distanceToSquared(s.eye),alignment=Math.abs(camera.quaternion.dot(s.rotation));
+    const still=dist<.001&&alignment>.99996;
+    const interval=still?330:ms>30?180:[145,76,48][quality.level];
+    if(!force&&ready.value&&dist<4&&alignment>.96&&s.fov===camera.fov&&now-s.last<interval)return;
+    const w=[384,576,832][quality.level];
     if(rt.width!==w||rt.texture.type!==quality.type){
       if(rt.width===w)rt.dispose();
       rt.texture.type=quality.type;rt.setSize(w,w*9/16);
@@ -211,20 +197,17 @@ export function canalWater(root,sky,clock,quality,wet,drops){
     const prev=renderer.getRenderTarget(),test=renderer.getScissorTest(),auto=renderer.autoClear;
     renderer.getViewport(oldView);renderer.getScissor(oldScissor);
     const shadow=renderer.shadowMap.needsUpdate,show=water.visible,rain=drops.visible;
-    const hidden=ground?pavers.filter(m=>m.visible):[];
     try{
-      for(const m of hidden)m.visible=false;
       drops.visible=water.visible=false;renderer.autoClear=false;renderer.shadowMap.needsUpdate=false;
       renderer.setRenderTarget(rt);renderer.setScissorTest(false);
-      renderer.clear();renderer.render(scene,mirror);if(ground)quality.streetReflections++;else quality.reflections++;
-      s.eye.copy(eye);s.rotation.copy(camera.quaternion);s.last=now;s.fov=camera.fov;readyFlag.value=1;
+      renderer.clear();renderer.render(scene,mirror);quality.reflections++;
+      s.eye.copy(eye);s.rotation.copy(camera.quaternion);s.last=now;s.fov=camera.fov;ready.value=1;
     }finally{
-      for(const m of hidden)m.visible=true;
       drops.visible=rain;water.visible=show;renderer.autoClear=auto;renderer.shadowMap.needsUpdate=shadow;
       renderer.setRenderTarget(prev);renderer.setViewport(oldView);renderer.setScissor(oldScissor);renderer.setScissorTest(test);
     }
   }
-  reflect.release=()=>{rt.dispose();road.dispose();ready.value=wet.roadReady.value=0};
+  reflect.release=()=>{rt.dispose();ready.value=0};
   return reflect;
 }
 const projectionTemp=new T.Matrix4();

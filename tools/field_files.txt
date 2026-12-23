@@ -322,6 +322,7 @@ scripts/browser_shortcuts.js
 scripts/brush_collision.js
 scripts/canal_craft.js
 scripts/canal_film.js
+scripts/canal_lighting.js
 scripts/canal_map.js
 scripts/canal_market.js
 scripts/canal_plan.js

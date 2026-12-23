@@ -1,9 +1,9 @@
-import {gallery,bracket,horsehead} from './canal_craft.js';
+import {gallery,bracket,horsehead,sweptEave,spandrel,silkRack} from './canal_craft.js';
 import {crateHeight} from './canal_market.js';
 import {shutter} from './canal_surfaces.js';
 import {banks,berths} from './canal_plan.js';
 const PI=Math.PI,black=['dark',0x998e83],cap=['stone',0xd7d2c5],timber=['wood',0x987157];
-const swatches=[0x944333,0x33475a,0x7e6239,0x3d6460];
+const swatches=[0x923832,0x395677,0xa77c5c,0x335659];
 
 export function town(k,finish,lamps,rand){
   const {box,solid,hit,face,pipe,beam,ring,sign}=k;
@@ -23,7 +23,14 @@ export function town(k,finish,lamps,rand){
       pipe(pos(.234,-.214),pos(.234,.214),.009,timber,5);
       pipe(pos(.234,.214),pos(.159,.335),.009,timber,5);
     }
-    post(x,y-.59,z,.2,.034,'red');
+    for(const offset of [-.298,.295]){
+      post(x,y+offset,z,.012,.192,'dark');
+      post(x,y+offset+.014,z,.009,.194,'brass');
+    }
+    post(x,y-.461,z,.081,.042,'brass');
+    for(let i=-2;i<=2;i++){
+      pipe([x,y-.447,z],[x+.019*i,y-.716+.011*Math.abs(i),z+.018*Math.sin(i*2)],.008,'red',5,.012);
+    }
   }
   // A stepped, capped gable on each end and a shallow curved tiled roof.
   function roof(x,z,w,d,h,over=.68,white=true){
@@ -89,14 +96,13 @@ export function town(k,finish,lamps,rand){
             trim(r,3.33,.96,.106,.168,2.1,'wood');
             trim(r,3.28,1.94,.118,.12,.16,'brass');
           }
-          for(const r of [-half+.65,half-.66]){
-            trim(r,2.02,.22,.84,.116,.28,'wood');
-            for(let f=0;f<4;f++){
-              const front=.34+.024*Math.sin(f*1.57);
-              const mat=['bale',swatches[(f+i)%4]];
-              trim(r+(f-1.5)*.19,1.45,front,.203,1.21,.055,mat);
-              trim(r+(f-1.5)*.19,.98,front+.033,.2,.033,.015,'brass');
-              trim(r+(f-1.5)*.19,1.066,front+.033,.2,.012,.015,'brass');
+          for(const r of [-half+.65,half-.66])silkRack(k,at,r,swatches,i+(r>0?1:0));
+          for(let b=0;b<bays;b++){
+            const mid=-half+bw*(b+.5);
+            for(const [height,out] of [[3.14,1.88],[6.49,1.88]])spandrel(k,at,trim,mid,height,out,bw);
+            for(let a=-2;a<=2;a++){
+              const l=mid+a*bw/5;
+              trim(l,3.313,1,.029,.038,1.85,'dark');
             }
           }
           hit(...at(0,3.49,1.03),2.05,.25,u);
@@ -109,26 +115,27 @@ export function town(k,finish,lamps,rand){
           for(let j=0;j<=bays;j++){
             const offset=(j===0?.12:j===bays?-.12:0),l=-half+bw*j+offset;
             const [px,,pz]=at(l,0,1.88);
-            post(px,0,pz,6.98,.137,'red');post(px,0,pz,.32,.205,'stone');post(px,.298,pz,.088,.178,'brass');
+            post(px,0,pz,6.98,.137,'red');post(px,0,pz,.28,.205,'stone');
+            post(px,.038,pz,.06,.225,cap);post(px,.224,pz,.055,.219,cap);
+            pipe([px,.28,pz],[px,.358,pz],.205,'stone',12,.157);
+            post(px,.358,pz,.025,.151,'brass');
             hit(px,1.69,pz,.3,3.38,.3).walkable=false;
             bracket(k,at,trim,l,3.23,1.88);
             bracket(k,at,trim,l,6.57,1.88);
             for(const s of [-1,1])beam(at(l,2.72,1.88),at(l+s*.47,3.28,1.88),.11,.12,'wood');
             beam(at(l,6.19,1.88),at(l,7.16,.42),.145,.16,'wood');
           }
-          face([at(-half,h,.12),at(half,h,.12),at(half,h-.55,2.46),at(-half,h-.55,2.46)],'roof');
-          trim(0,h-.64,2.4,u+.12,.22,.15,black);
-          trim(0,h-.763,2.4,u+.18,.038,.17,'wood');
-          for(let n=0;n<50;n++){
-            const l=(n-24.5)*u/50;
-            pipe(at(l,h+.04,.12),at(l,h-.522,2.53),.074,'roof',7);
-            trim(l,h-.727,2.22,.102,.103,.45,timber);
-          }
+          sweptEave(k,at,trim,half,h);
           for(const l of [-bw,bw]){
             trim(l,6.52,1.53,.046,.32,.048,'dark');
             lamp(...at(l,5.97,1.53));
           }
         }else{
+          for(let n=0;n<Math.floor(u/.24);n++){
+            const l=-half+.12+n*.24;
+            pipe(at(l,3.887,.03),at(l,3.542,e+.18),.066,'roof',6);
+            trim(l,3.42,e+.015,.086,.113,.184,'wood');
+          }
           face([at(-half,3.86,.03),at(half,3.86,.03),at(half,3.53,e+.12),at(-half,3.53,e+.12)],'roof');
         }
       }
@@ -138,10 +145,35 @@ export function town(k,finish,lamps,rand){
         if(shop||b===0||b===bays)trim(l,h*.5,.016,.133,h,.17,'dark');
         if(b===bays)break;
         const a=l+bw*.5;
+        if(!shop&&b!==door&&(b+i+j)%2===0){
+          // Recessed octagonal garden light with a dark reveal in the white wall.
+          const center=2.11,edge=Math.min(.64,bw*.34);
+          const pt=(n,r,d)=>at(a+r*Math.cos((n+.5)*PI/4),center+r*Math.sin((n+.5)*PI/4),d);
+          for(let v=0;v<8;v++){
+            face([at(a,center,.016),pt(v,edge,.016),pt(v+1,edge,.016)],'dark');
+            beam(pt(v,edge,.065),pt(v+1,edge,.065),.133,.097,'stone');
+            beam(pt(v,edge-.105,.091),pt(v+1,edge-.105,.091),.034,.042,'wood');
+          }
+          for(let n=-2;n<=2;n++){
+            const length=edge*(n===0?.84:Math.abs(n)===1?.81:.62);
+            trim(a+n*edge*.28,center,.055,.034,length*2,.039,'wood');
+            trim(a,center+n*edge*.28,.056,length*2,.032,.038,'wood');
+          }
+          trim(a,center-edge-.02,.089,edge*1.43,.083,.237,'stone');
+        }
         if(shop||b===door){
           const isDoor=b===door||!shop,lit=arcade||rand()>.52;
           const bottom=isDoor?.13:1.04,top=3.12;
           shutter(k,...at(a,(bottom+top)/2,.063),bw-.22,top-bottom,j*PI/2,(lit?0:2)+(isDoor?0:1),lit?0xeae0d2:0xcacdd4);
+          if(shop){
+            trim(a,2.834,.104,bw-.24,.072,.105,'dark');
+            trim(a,2.793,.153,bw-.24,.014,.019,'brass');
+            for(let q=-3;q<=3;q++)trim(a+q*(bw-.25)/8,3,.106,.036,.248,.042,'wood');
+            if(!isDoor){
+              for(let q=-2;q<=2;q++)trim(a+q*(bw-.31)/5,.51,.099,.048,.67,.052,timber);
+              for(const y of [.254,.781])trim(a,y,.119,bw-.19,.051,.061,'wood');
+            }
+          }
           // Deep jambs, lacquered transom and projecting rails catch the lamps.
           for(const s of [-1,1]){
             trim(a+s*(bw*.5-.127),(top+bottom)/2,.095,.077,top-bottom,.109,'wood');
@@ -164,9 +196,13 @@ export function town(k,finish,lamps,rand){
             trim(a,h-.68,.088,bw-.19,.065,.15,'wood');
             trim(a,3.91,.099,bw,.11,.23,'dark');
           }
-          if((arcade&&b%2===0)||b===door&&shop&&u>=5){
+          if(arcade||b===door&&shop&&u>=5){
             const [lx,ly,lz]=at(a,2.7,arcade?1.55:.48);
             lamp(lx,ly,lz);
+            if(!arcade){
+              trim(a,3.186,.337,.088,.082,.713,'wood');
+              beam(at(a,2.917,.105),at(a,3.181,.403),.042,.05,'brass');
+            }
           }
           if(b===door&&shop&&u>4){
             const label=merchant?(side===1?'望江楼':'锦绣坊'):['茶行','米铺','酒坊','春和','漕运','清溪'][i%6];
@@ -264,13 +300,18 @@ export function town(k,finish,lamps,rand){
   function arch(){
     // Actual treads and deck are the support shapes, including the top landing.
     const top=1.8;
-    solid(0,top-.21,0,6.4,.42,6.4,'stone');
+    solid(0,top-.21,0,6.4,.42,6.4,'paving');
     for(const s of [-1,1]){
       for(let j=0;j<10;j++){
         const x=s*(8.71-.58*j),y=(j+1)*.18;
         hit(x,y/2-.06,0,.58,y+.12,6.4);
         const depth=Math.abs(x)>5.9?y+.16:.215;
-        box(x,y-depth/2,0,.58,depth,6.4,['stone',j%2?0xf0f2ee:0xe1e3dc]);
+        for(let n=0;n<5;n++){
+          const a=n===0?-3.2:(n-2.5)*1.28+(j%2?.29:-.29);
+          const b=n===4?3.2:(n-1.5)*1.28+(j%2?.29:-.29);
+          box(x,y-depth/2,(a+b)/2,.58,depth,b-a-.008,['stone',(j+n)%2?0xf0f2ee:0xe1e3dc]);
+        }
+        box(x,y-depth/2-.013,0,.573,depth,6.4,'brick');
         box(x+s*.276,y-.028,0,.075,.055,6.38,cap);
         for(const side of [-1,1]){
           box(x,y-.075,3.176*side,.583,.246,.095,cap);
@@ -287,7 +328,13 @@ export function town(k,finish,lamps,rand){
         const z=s*3.19;
         const outer=t=>[5.8*Math.cos(t),Math.min(1.798,(9-5.8*Math.abs(Math.cos(t)))*.31+.031),z];
         face([pt(a,z,1),pt(b,z,1),outer(b),outer(a)],'brick');
-        face([pt(a,z+s*.025,1),pt(b,z+s*.025,1),pt(b,z+s*.025,1.12),pt(a,z+s*.025,1.12)],['stone',j%2?0xc3c9c6:0xe3e3d8]);
+        // Keyed voussoirs project beyond the spandrel. Recess the mortar joints.
+        const p=(t,r)=>pt(t,z+s*.066,r);
+        const l=a+.002,r=b-.002;
+        face([p(l,1),p(r,1),p(r,1.154),p(l,1.154)],['stone',j%2?0xc3c9c6:0xe3e3d8]);
+        face([pt(a,z,1),pt(b,z,1),p(r,1),p(l,1)],'stone');
+        for(const t of [l,r])face([p(t,1),p(t,1.154),pt(t,z,1.154),pt(t,z,1)],'brick');
+        beam(p(a,1.16),p(b,1.16),.065,.06,cap);
       }
       face([pt(a,-3.19,1),pt(b,-3.19,1),pt(b,3.19,1),pt(a,3.19,1)],'brick');
     }
@@ -297,9 +344,12 @@ export function town(k,finish,lamps,rand){
         const x=-8.84+j*17.68/12,h=Math.min(top,(9-Math.abs(x))*.31);
         box(x,h+.52,z,.34,1.31,.34,'stone');box(x,h+1.13,z,.4,.135,.4,cap);
         box(x,h+1.26,z,.285,.14,.285,'stone');
+        box(x,h+.966,z,.372,.056,.371,'brick');
+        pipe([x,h+1.329,z],[x,h+1.414,z],.165,cap,8,.087);
         if(!j)continue;
         const u=x-17.68/12,b=Math.min(top,(9-Math.abs(u))*.31);
         const slope=t=>[u+(x-u)*t,b+(h-b)*t-.036,z];
+        beam([u,b+1.039,z],[x,h+1.039,z],.327,.051,'stone');
         beam(slope(-.015),slope(1.015),.347,.298,cap);
         for(const [off,thick,mat] of [[.49,.78,'stone'],[.94,.14,cap],[.14,.155,cap]]){
           beam([u,b+off,z],[x,h+off,z],thick===.78?.225:.32,thick,mat);
@@ -335,6 +385,10 @@ export function town(k,finish,lamps,rand){
         if(north){
           if(j%2===0)lamp(x,2.75,lane-s*.4);
           box(x,3.36,z,.184,.2,4.51,'wood');
+          const at=(u,y,d)=>[x+u,y,lane+s*d];
+          const trim=(u,y,d,w,h,b,mat)=>box(...at(u,y,d),w,h,b,mat);
+          bracket(k,at,trim,0,3.284,0);
+          if(j!==8)spandrel(k,at,trim,.98,3.19,0,1.96);
           for(const m of [-1,1])beam([x,2.76,lane],[x+.64*m,3.37,lane],.132,.118,'red');
         }else if(j%2===1)post(x,-1,lane,1.3,.18,'dark');
       }

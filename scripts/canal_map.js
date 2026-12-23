@@ -15,17 +15,34 @@ export async function buildCanal(scene,report){
   root.name='canal-town';
   let seed=75352;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  const [{materials,lamps,bake,clock,wet,garden,puddle},sky]=await Promise.all([canalSurfaces(),new T.CubeTextureLoader().loadAsync(
+  const [{materials,lamps,bake,clock,garden,puddle},sky]=await Promise.all([canalSurfaces(),new T.CubeTextureLoader().loadAsync(
     ['px','nx','py','ny','pz','nz'].map(s=>new URL('../assets/transport-materials/sky/'+s+'.webp',import.meta.url).href))]);
   report(.25);
   sky.colorSpace=T.SRGBColorSpace;
   const k=makeKit(root,materials,colliders,obstacles,topdown);
+  // Align grain with long rails and beams before indexing. Upright posts keep
+  // their vertical grain, with no changes to the shared kit or other maps.
+  function prepareMillwork(geo,key){
+    if(['wood','red','dark'].includes(key)){
+      const {position:p,uv}=geo.attributes;
+      for(let i=0;i<p.count;i+=3){
+        const a=i*3,v=p.array;
+        const dx=Math.max(v[a],v[a+3],v[a+6])-Math.min(v[a],v[a+3],v[a+6]);
+        const dy=Math.max(v[a+1],v[a+4],v[a+7])-Math.min(v[a+1],v[a+4],v[a+7]);
+        const dz=Math.max(v[a+2],v[a+5],v[a+8])-Math.min(v[a+2],v[a+5],v[a+8]);
+        if(dx>Math.max(dz,dy)*1.75||(dz>dy*1.75&&dy>.001)){
+          for(let j=i;j<i+3;j++)uv.setXY(j,uv.getY(j),-uv.getX(j));
+        }
+      }
+    }
+    indexMasonry(geo);
+  }
   function finish(name){
-    const part=k.flush('canal-'+name,true,indexMasonry);
+    const part=k.flush('canal-'+name,true,prepareMillwork);
     for(const m of part.children){
       const id=m.material.name;
-      m.userData.impactSurface=/wood|dark|red|panel|bale/.test(id)?'wood':id==='brass'?'metal':'stone';
-      if(id==='paving')m.castShadow=false;
+      m.userData.impactSurface=/wood|dark|red|panel|bale|silk/.test(id)?'wood':id==='brass'?'metal':'stone';
+      if(id==='paving'&&name==='banks')m.castShadow=false;
     }
   }
   town(k,finish,lamps,rand);report(.58);
@@ -82,7 +99,7 @@ export async function buildCanal(scene,report){
   bake(colliders);report(.8);
   const sunPosition=[-32,59,-38];dawn(root,sunPosition,sky);
   const dome=root.getObjectByName('ruins-morning-sky');
-  dome.material.fragmentShader=dome.material.fragmentShader.replace('sky+=vec3(1.,.68,.36)','sky=sky*.69+vec3(.04,.075,.138); sky+=vec3(.06,.074,.1)');
+  dome.material.fragmentShader=dome.material.fragmentShader.replace('sky+=vec3(1.,.68,.36)','sky=sky*.83+vec3(.041,.108,.225); sky+=vec3(.06,.074,.1)');
   const signs=root.getObjectByName('mill-stencils');
   signs.material.normalMap=materials.wood.normalMap;
   signs.material.normalScale.setScalar(.11);
@@ -90,7 +107,7 @@ export async function buildCanal(scene,report){
   const quality={level:1,type:T.UnsignedByteType,reflections:0};
   const film=canalFilm(quality);
   const {drops}=weather(root,lamps,clock,rand);
-  const beforeRender=canalWater(root,sky,clock,quality,wet,drops);
+  const beforeRender=canalWater(root,sky,clock,quality,drops);
   // The navigation layer already contains all twenty treads. Do not
   // draw them a second time as shoulder-high obstacles on the radar.
   for(let j=topdown.length-1;j>=0;j--){
@@ -113,7 +130,7 @@ export async function buildCanal(scene,report){
     setActive(active){if(!active){film.release();beforeRender.release()}},
     footMaterialAt:(x,y,z)=>canalFoot(x,y,z,puddle),placeName:canalName,beforeRender,
     siteEvents,update(t){clock.value=t;siteEvents.update(t)},
-    background:sky,environment:sky,fog:new T.FogExp2(0x829aaf,.0184),
-    renderLook:{sunPosition,sunIntensity:1.76,sunColor:0xc4ddff,exposure:1.08,
-      hemiIntensity:1.76,hemiSky:0xb7d4fa,hemiGround:0x887e77}};
+    background:sky,environment:sky,fog:new T.FogExp2(0x799ab1,.0167),
+    renderLook:{sunPosition,sunIntensity:2.12,sunColor:0xc5defc,exposure:1.14,
+      hemiIntensity:1.53,hemiSky:0xc0deff,hemiGround:0x817269}};
 }

@@ -224,19 +224,39 @@
       "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotMagnum_0.flac",
       "sha256": "483f65c85490cc116543ece72c5f4cb644e62a80dc0de7a756cc712a92fe3a1b"
     },
-    "shotAmr_0": {
-      "author": "ajhartman42295",
-      "title": "50 cal shot.wav",
-      "source": "https://freesound.org/s/668071/",
-      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotAmr_0.flac",
-      "sha256": "96725f53bff3ac08b720afd49a565e4eadffdee5e926dae9f2073e3fbf8394ea"
-    },
-    "shotSniper_0": {
+    "855592": {
       "author": "qubodup",
-      "title": "Sniper Shot in Field 3 (M2010 Enhanced Sniper Rifle ESR)",
-      "source": "https://freesound.org/s/855608/",
-      "download": "https://raw.githubusercontent.com/Bassman8K/cordite/fabba7cfb1af8825e5c6127999bcce943b14a465/public/audio/shotSniper_0.flac",
-      "sha256": "b7bccfe54e8d6a29169ccb5626d16f8d6b562b36255ec75c91cbc0c8204da3fd"
+      "title": "Barrett M82A1 Sniper Shot from Wooden Platform Hanging from Metal Chains 1",
+      "source": "https://freesound.org/people/qubodup/sounds/855592/",
+      "download": "https://cdn.freesound.org/previews/855/855592_71257-hq.mp3",
+      "sha256": "d6e812db73b3b80d8aabf82c0c6697be9d54bafc1b3babacfd9deec1450cb140",
+      "field_credit": "Spc. Stephen Wright, National Guard Marksmanship Training Center, 2019-03-31",
+      "field_source": "https://www.dvidshub.net/video/669100/snipers-fire-48th-winston-p-wilson-and-28th-armed-forces-skill-arms-meeting-sniper-championships"
+    },
+    "855594": {
+      "author": "qubodup",
+      "title": "Barrett M82A1 Sniper Shot from Wooden Platform Hanging from Metal Chains 3",
+      "source": "https://freesound.org/people/qubodup/sounds/855594/",
+      "download": "https://cdn.freesound.org/previews/855/855594_71257-hq.mp3",
+      "sha256": "e6f21bdb96ae15343073b80f92d1a0767210d46fc18cc034e6b18aea93f47d1f",
+      "field_credit": "Spc. Stephen Wright, National Guard Marksmanship Training Center, 2019-03-31",
+      "field_source": "https://www.dvidshub.net/video/669100/snipers-fire-48th-winston-p-wilson-and-28th-armed-forces-skill-arms-meeting-sniper-championships"
+    },
+    "855596": {
+      "author": "qubodup",
+      "title": "Barrett M82A1 Sniper Shot from Wooden Platform Hanging from Metal Chains 5",
+      "source": "https://freesound.org/people/qubodup/sounds/855596/",
+      "download": "https://cdn.freesound.org/previews/855/855596_71257-hq.mp3",
+      "sha256": "0c7ec240bd89537a8927e85b7a693687992521e70b87985093e1110a0a153d2f",
+      "field_credit": "Spc. Stephen Wright, National Guard Marksmanship Training Center, 2019-03-31",
+      "field_source": "https://www.dvidshub.net/video/669100/snipers-fire-48th-winston-p-wilson-and-28th-armed-forces-skill-arms-meeting-sniper-championships"
+    },
+    "182435": {
+      "author": "qubodup",
+      "title": "Sniper Shots [DOD 56706 & DOD 146324]",
+      "source": "https://freesound.org/people/qubodup/sounds/182435/",
+      "download": "https://cdn.freesound.org/previews/182/182435_71257-hq.mp3",
+      "sha256": "352485ecd408bef1876088b4486eacf20eccd3d26a6e840fc07613f8f451b6d6"
     },
     "magOut_0": {
       "author": "qubodup",

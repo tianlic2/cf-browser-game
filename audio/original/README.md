@@ -12,7 +12,17 @@
 
 新增素材采用 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)。[来源清单](../../tools/field_recordings.json) 逐条列出作者、作品、原始页面、采用的中间文件、压缩包内路径和摘要，包含 Freesound、OpenGameArt 与 CORDITE 整理的剪辑。枪械操作中也有拟音和气动道具录音。每条成品的 takes 与 dry 字段分别指向本次素材和底版输入。底版采用项目方文件时，原切点保留在 original_take。底版和成品各组成部分沿用各自许可。
 
-[混音脚本](../../tools/mix_field_audio.py) 合成 115 条成品，替换底版 71 条并新增 44 条。枪口冲击按前 160 毫秒能量匹配。每个装卸动作有两个独立剪辑，最后的机械止点与手部动作共用时标。石地、木板、松散地表、金属和浅水的脚步由鞋跟、前掌、地面接触和衣料层混合。斧头挥动、碰撞、投掷及受击同样保留原动作时长，补入布料、石材与金属的录音。游戏在本地解码，另行计算空间方位、遮挡及房间回响。
+[混音脚本](../../tools/mix_field_audio.py) 合成 115 条成品，替换底版 71 条并新增 44 条。步枪与手枪的枪口冲击按前 160 毫秒能量匹配。每个装卸动作有两个独立剪辑，最后的机械止点与手部动作共用时标。石地、木板、松散地表、金属和浅水的脚步由鞋跟、前掌、地面接触和衣料层混合。斧头挥动、碰撞、投掷及受击同样保留原动作时长，补入布料、石材与金属的录音。游戏在本地解码，另行计算空间方位、遮挡及房间回响。
+
+### 巴雷特开火
+
+三次单发分别来自 qubodup 在 Freesound 发布的 [M82A1 录音 1](https://freesound.org/people/qubodup/sounds/855592/)、[录音 3](https://freesound.org/people/qubodup/sounds/855594/) 和 [录音 5](https://freesound.org/people/qubodup/sounds/855596/)。作者注明剪辑自 Stephen Wright 拍摄的[靶场影像](https://www.dvidshub.net/video/669100/snipers-fire-48th-winston-p-wilson-and-28th-armed-forces-skill-arms-meeting-sniper-championships)。另取同一作者的 [Sniper Shots](https://freesound.org/people/qubodup/sounds/182435/) 中约 1006、5854 和 10592 毫秒处的三个起音，补充中高频。这份合集包含多种步枪。四个源文件的作品页均标注 [CC0](https://creativecommons.org/publicdomain/zero/1.0/)，文件地址和校验值见来源清单。
+
+三条成品保留各自单发的原速起音与自然衰减，低频冲击来自同一发录音的分频降调层。压低平台和链条碰撞声，为射后拉栓留出空间。枪机、弹壳及场景反射仍由游戏单独播放。重建单发音效只需上述四个源文件，输出到独立目录。
+
+```sh
+python3 tools/mix_field_audio.py --barrett-only --base audio/original --sources ../field-sources --download --out ../barrett-rebuilt
+```
 
 ## 底版录音署名与改编
 

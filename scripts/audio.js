@@ -168,7 +168,8 @@ export class SFX {
   }
 
   async _loadOne(dec, id, file) {
-    const version = file.startsWith('impacts/brass_') ? '?v=contact-2' :
+    const version = id==='barrett_fire' ? '?v=m82a1-range-1' :
+      file.startsWith('impacts/brass_') ? '?v=contact-2' :
       file.startsWith('impacts/wake_') ? '?v=rush-2' :
       file.endsWith('.wav') ? '?v=field-mix-1' : '';
     const url = './audio/original/' + file + version;
@@ -645,7 +646,7 @@ export class SFX {
     if (!this.ready() || id!=='barrett') return;
     const delay = Number.isFinite(options.delay) ? options.delay : .416;
     this._playMapped('bolt', {
-      id:'barrett_bolt', delay, vol:1, wet:0, rate:1, rateJitter:0, volJitter:0, schedule:'bolt',
+      id:'barrett_bolt', delay, vol:.68, wet:0, rate:1, rateJitter:0, volJitter:0, schedule:'bolt',
     });
   }
 

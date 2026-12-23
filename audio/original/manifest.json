@@ -486,45 +486,39 @@
     ]
   },
   "arms/heavy_shot_1.wav": {
-    "bytes": 153644,
+    "bytes": 168044,
     "channels": 1,
-    "dry": {
-      "arms/heavy_shot_1.wav": "feb7dad9b664bef8ee2255edda5e3f8be78055ce9b0667db21d52b21eb263edf"
-    },
-    "duration": 1.6,
+    "dry": {},
+    "duration": 1.75,
     "recipe": "field_mix",
-    "sha256": "8bab922c42f7e5b0b6c2eea98490675cbb7345a8301d0b3dea494383ba870df4",
+    "sha256": "0f65d9dd68171467131c3ff077eaeed18fd518fc18ea93143a9719c21138ef63",
     "takes": [
-      "shotAmr_0",
-      "shotSniper_0"
+      "182435",
+      "855592"
     ]
   },
   "arms/heavy_shot_2.wav": {
-    "bytes": 153644,
+    "bytes": 168044,
     "channels": 1,
-    "dry": {
-      "arms/heavy_shot_2.wav": "43daeca1da3d8cbfe0020723acc4a68a16c3e04740d5f3a284637559a9551688"
-    },
-    "duration": 1.6,
+    "dry": {},
+    "duration": 1.75,
     "recipe": "field_mix",
-    "sha256": "91a9bfe29b6a39ee78ee14b39f2006dee8997377f8de02d76734ae7d87d4a5a9",
+    "sha256": "579363adb48ab6256644ae6b439cb51e49be2a6585dbf44f68ff4a3d8173a682",
     "takes": [
-      "shotAmr_0",
-      "shotSniper_0"
+      "182435",
+      "855594"
     ]
   },
   "arms/heavy_shot_3.wav": {
-    "bytes": 153644,
+    "bytes": 168044,
     "channels": 1,
-    "dry": {
-      "arms/heavy_shot_3.wav": "416f39ea0dab87709c9ed4a8385092861481fe514a398754f5469e74f2624a9f"
-    },
-    "duration": 1.6,
+    "dry": {},
+    "duration": 1.75,
     "recipe": "field_mix",
-    "sha256": "aad3086cc6d3a0e1009656fdd41c80266f42383ffcdb51e6a29c4783c427bf6a",
+    "sha256": "8efb565740b34f8bdc970716a8ea9508446e88bfda5880058d65c9774be0c51e",
     "takes": [
-      "shotAmr_0",
-      "shotSniper_0"
+      "182435",
+      "855596"
     ]
   },
   "arms/m4_rack.wav": {

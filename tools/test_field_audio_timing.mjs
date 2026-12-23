@@ -17,7 +17,7 @@ function near(actual, expected, what, tolerance=1e-8) {
   assert.ok(Math.abs(actual-expected)<=tolerance,what+' '+actual+' vs '+expected);
 }
 
-function impulse(file) {
+function pcm(file) {
   const bytes=readFileSync(new URL('../audio/original/'+file,import.meta.url));
   assert.equal(bytes.toString('ascii',0,4),'RIFF');
   assert.equal(bytes.toString('ascii',8,12),'WAVE');
@@ -30,6 +30,34 @@ function impulse(file) {
   assert.ok(start>=44);
   const length=bytes.readUInt32LE(start-4)/2;
   const sample=i=>bytes.readInt16LE(start+i*2)/32768;
+  return {sampleRate,length,sample};
+}
+
+// Check the final PCM in the same window for each take. A short crack
+// can be just as loud as a heavy report. Check its spectral balance too.
+assert.equal(SAMPLES.barrett_fire.length,3);
+for (const file of SAMPLES.barrett_fire) {
+  const {sampleRate,length,sample}=pcm(file);
+  const gain=1-Math.exp(-2*Math.PI*210/sampleRate);
+  let lp=0,body=0,attack=0,lead=0,peak=0,tail=0;
+  for(let i=0;i<length;i++){
+    const x=sample(i),t=i/sampleRate;
+    peak=Math.max(peak,Math.abs(x));
+    if(t<.002)lead=Math.max(lead,Math.abs(x));
+    if(t<.16){
+      lp+=gain*(x-lp);
+      body+=lp*lp;
+      attack+=x*x;
+    }
+    if(t>=.416&&t<.75)tail+=x*x;
+  }
+  assert(lead>.04&&peak<.95,file+' onset and peak headroom');
+  assert(body/attack>.42&&body/attack<.8,file+' bass and crack balance');
+  assert(tail>0&&tail/attack<.16,file+' decay under the action sound');
+}
+
+function impulse(file) {
+  const {sampleRate,length,sample}=pcm(file);
   let onset=0;
   while(onset<length && Math.abs(sample(onset))<.015) onset++;
   assert.ok(onset/sampleRate<.0002,file+' leading silence');
@@ -116,7 +144,10 @@ for(take=0;take<2;take++)for(const [id,[family,drawDuration,out,seat,rack,select
   }
 }
 s.bolt('barrett',{delay:.407});
-assert.equal(getCalls()[0].delay,.407);
+const [bolt]=getCalls();
+assert.equal(bolt.delay,.407);
+assert.equal(bolt.id,'barrett_bolt');
+assert.equal(bolt.vol,.68);
 const cancelled=[];
 s._scheduled=new Set(['reload','bolt','deploy'].map(method=>({
   method, at:s.ctx.currentTime+.003,

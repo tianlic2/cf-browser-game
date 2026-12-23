@@ -129,6 +129,52 @@ def write(name,x,level=0.86,tail=25,stop=None,contact=None):
     dry_inputs.clear()
 
 
+# Primary M82A1 takes, plus three distinct onset offsets (ms) into
+# qubodup's mixed rifle reel. Do not layer the synthesized dry bank.
+BARRETT_TAKES = [('855592',1005.6),('855594',5853.7),('855596',10592.0)]
+
+
+def barrett_reports():
+    length=ms(1750)
+    t=np.arange(length)/RATE
+
+    def match(x,level,window=115):
+        # Match the attack, independent of the duration of the outdoor tail.
+        return x*(level/np.sqrt(np.mean(x[:ms(window)]**2)))
+
+    for i,(key,edge_at) in enumerate(BARRETT_TAKES,1):
+        raw=cut(key)
+        onset=np.flatnonzero(abs(raw)>.07)[0]
+        shot=raw[max(0,onset-ms(.7)):][:length]
+        assert len(shot)==length
+        # Keep the original crack and outdoor reflections. Pull down the
+        # metallic platform slap before the bolt plays on its own timeline.
+        direct=match(band(shot,80,15700),.156)
+        direct*=.36+.64*np.exp(-np.maximum(t-.049,0)/.062)
+        edge=band(cut('182435',edge_at,edge_at+1060),388,15900)
+        edge=match(edge,.245,25)
+        edge=fade(edge,.26,205)*(.21+.79*np.exp(-t[:len(edge)]/.074))
+        # Recover impact below the range mic's rolloff with a slowed copy
+        # of the same shot's body. Leave both full-band recordings at 1x.
+        chest=match(band(shot,101,337),.151)
+        chest*=np.exp(-np.maximum(t-.091,0)/.183)
+        low=signal.resample_poly(band(shot,98,192),2,1)
+        low=band(low,36,102)[ms(53):ms(53)+length]
+        low=match(low,.218)*np.exp(-np.maximum(t-.086,0)/.185)
+        low=fade(low,4,0)
+        # Suppress the short platform knock without ducking the rumble.
+        knock=np.exp(-((t-.192)/.104)**2)
+        x=direct*(1-.89*knock)+chest*(1-.42*knock)+low
+        x[:len(edge)]+=edge
+        # Roll off the platform chain and loose clicks late in the return.
+        cutoff=np.clip((t-.38)/.23,0,1)
+        cutoff=cutoff**2*(3-2*cutoff)
+        x+=cutoff*(signal.sosfilt(signal.butter(2,1300,fs=RATE,output='sos'),x)-x)
+        x=fade(x,.22,0)
+        x=np.tanh(x*1.23)
+        write('arms/heavy_shot_'+str(i),x,.884,240)
+
+
 def reports():
     # Different close microphones feed a common body for each family.
     # Keep the stretch of reflected gunfire out of the automatic burst.
@@ -136,12 +182,10 @@ def reports():
         'm4':(['shotAr_0','shotAr_1','shotAr_4'],128,770,.95),
         'ak':(['shotAk_0','shotAk_2','shotAk_1'],103,704,.92),
         'side':(['shotMagnum_0']*5,139,735,.94),
-        'heavy':(['shotAmr_0','shotSniper_0','shotAmr_0'],80,1600,.98),
     }
     for family,(shots,body,length,level) in groups.items():
         for i,mic in enumerate(shots):
             name=f'arms/{family}_shot_{i+1}'
-            heavy=family=='heavy'
             x=silence(length)
             own=old(name)
             report=cut(mic)
@@ -149,26 +193,22 @@ def reports():
             close=band(report,40,17100)
             start=np.flatnonzero(abs(close)>.078*abs(close).max())[0]
             close=close[max(0,start-ms(1)):]
-            place(x,band(own,52),0,.48 if heavy else .86)
-            place(x,close,.8,.98 if heavy else .74)
-            place(x,band(close,body*.53,body*1.84),2,.56 if heavy else .37)
+            place(x,band(own,52),0,.86)
+            place(x,close,.8,.74)
+            place(x,band(close,body*.53,body*1.84),2,.37)
             if family=='m4':
                 place(x,band(cut('shotAr_'+str(2+i%2),0,105),1250,14100),.5,.29)
-            if heavy:
-                place(x,band(cut('shotAmr_0'),47,1280),6,.51,.86+.026*i)
-                place(x,band(cut('shotSniper_0'),800,11800),14,.39)
             # A short, quiet mechanical return is audible through the muzzle blast.
-            if not heavy:
-                key,part={'m4':('bolt_1',381),'ak':('bolt_2',343),'side':('bolt_0',199)}[family]
-                place(x,band(cut(key,part-12,part+58),750,13500),48+i*2,.084 if family!='side' else .126)
+            key,part={'m4':('bolt_1',381),'ak':('bolt_2',343),'side':('bolt_0',199)}[family]
+            place(x,band(cut(key,part-12,part+58),750,13500),48+i*2,.084 if family!='side' else .126)
             t=np.arange(len(x))/RATE
-            x*=.42+.58*np.exp(-np.maximum(0,t-.089)/(.65 if heavy else .245))
+            x*=.42+.58*np.exp(-np.maximum(0,t-.089)/.245)
             # Match the blast, not the duration of the reverb tail. Only
             # attenuate loud takes, always respecting the peak ceiling.
             direct=normal(np.tanh(normal(band(x,32,18800))*1.32))[:ms(160)]
-            target={'m4':.229,'ak':.227,'side':.221,'heavy':.309}[family]
+            target={'m4':.229,'ak':.227,'side':.221}[family]
             gain=min(level,target/np.sqrt(np.mean(direct**2)))
-            write(name,x,gain,135 if heavy else 88)
+            write(name,x,gain,88)
 
 
 # The release and insertion sound have different mechanical stops. Place the
@@ -390,21 +430,29 @@ if __name__=='__main__':
     parser.add_argument('--base',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--download',action='store_true')
+    parser.add_argument('--barrett-only',action='store_true',
+                        help='Replace the three reports in a copy of an existing bank. Requires only four CC0 files.')
     args=parser.parse_args()
     out,base=args.out,args.base
     dry_bank=json.loads((base/'manifest.json').read_text())
-    if any(v.get('recipe')=='field_mix' for v in dry_bank.values()):
+    if args.barrett_only:
+        # The report mix takes no audio from the old bank.
+        takes={key:takes[key] for key in ['182435',*(k for k,_ in BARRETT_TAKES)]}
+    elif any(v.get('recipe')=='field_mix' for v in dry_bank.values()):
         parser.error('Use the unprocessed bank to avoid double mixing')
-    if out.resolve()==base.resolve():parser.error('Please choose a separate output directory')
+    if out.resolve()==base.resolve() or base.resolve() in out.resolve().parents:
+        parser.error('Please choose a separate output directory')
     decode(args.sources,args.ffmpeg,args.download)
     bank=dry_bank.copy()
     shutil.copytree(base,out,dirs_exist_ok=True,ignore=shutil.ignore_patterns('README.md'))
-    reports()
-    mechanisms()
-    steps()
-    impacts()
-    equipment()
-    feedback()
-    assert set(takes)==set().union(*(v.get('takes',[]) for v in bank.values()))
+    barrett_reports()
+    if not args.barrett_only:
+        reports()
+        mechanisms()
+        steps()
+        impacts()
+        equipment()
+        feedback()
+        assert set(takes)==set().union(*(v.get('takes',[]) for v in bank.values()))
     (out/'manifest.json').write_text(json.dumps(bank,sort_keys=True,indent=2)+'\n')
     print(len(bank),'files,',sum(v['recipe']=='field_mix' for v in bank.values()),'field mixes')

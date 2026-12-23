@@ -448,6 +448,7 @@ function build(id,hi,splitMagazine) {
   function carbine(){
     handle(); fingerBow(12,68,39,4);
     // Telescoping stock, hollow sling loop, release lever and heel pad.
+    zone='furniture';
     ring(iron,17,-220,-15);
     surface=zoneId.rear;
     tube(lacquer,25,-226,85,-77,85,0,23,hi?36:10);
@@ -473,6 +474,7 @@ function build(id,hi,splitMagazine) {
       pin(black,5,-128,45,0,44);pin(steel,2.6,-128,45,0,45);
       mark('M4A1',-117,80,-25.2,4.4,0x787a77);
     }
+    zone='receiver';
     collar(-57,14,20);collar(-43,12,23);
     // Forged lower, flared mag well and stepped upper.
     surface=zoneId.frame;
@@ -525,6 +527,7 @@ function build(id,hi,splitMagazine) {
     }
     // Carry handle with true tunnel, drum sight and two protective ears.
     block(black,38,64,111,189,9,1.7);
+    zone='furniture';
     surface=zoneId.cover;
     pierced(iron,30,[-32,110,-32,148,-17,158,133,150,146,146,152,137,152,110],
       [[78,126,128,23,7]],1);
@@ -565,13 +568,9 @@ function build(id,hi,splitMagazine) {
         ring(black,2.2,-37.8,-32,151,x);
         ring(0xadb5a8,1.3,-38,-37.8,151,x);
       }
-      for(let i=0;i<6;i++)block(black,29,8+17*i,111,10,6,.52);
-      for(const x of [-1,1]){
-        surface=zoneId.cover;
-        plate(steel,2,[7,149,133,143,135,145,7,153],.38,x*15.3);
-        surface=zoneId.bare;
-        plate(black,2,[-26,98,3,98,6,103,-26,103],.43,x*21);
-      }
+      surface=zoneId.cover;
+      for(const x of [-1,1])plate(steel,2,[7,149,133,143,135,145,7,153],.38,x*15.3);
+      surface=zoneId.bare;
     }
     pin(steel,12,-12,128,0,34);
     pin(black,10,-12,128,0,37);
@@ -584,6 +583,11 @@ function build(id,hi,splitMagazine) {
         pin(j===0?brass:edge,.76,-12+8.25*Math.sin(t),128+8.25*Math.cos(t),-18.6,.85,6);
       }
       mark('3',-12,134,-19.62,2.55);
+    }
+    zone='receiver';
+    if(hi){
+      for(let i=0;i<6;i++)block(black,29,8+17*i,111,10,6,.52);
+      for(const x of [-1,1])plate(black,2,[-26,98,3,98,6,103,-26,103],.43,x*21);
       mark('M4A1',110,44,26.39,5.5,0x999b93);
       mark('41-8356',110,36,26.39,3.8,0x8d9190);
       mark('S',2,55,21.65,4.8,0x9e9d93);
@@ -1267,10 +1271,21 @@ function build(id,hi,splitMagazine) {
   else if(id==='cfv_deagle')pistol();
   else if(id==='knife')axe();
   else ordnance();
+  // Batch the factory stock and carry handle last. A flat-top variant
+  // can replace both without rebuilding buffers or adding a draw to a
+  // standard M4. The charging handle and the sight rail remain independent.
+  let flatTopCount;
+  if(batches.has('furniture')){
+    const carrier=batches.get('receiver');
+    flatTopCount=carrier.reduce((n,g)=>n+g.attributes.position.count,0);
+    carrier.push(...batches.get('furniture'));
+    batches.delete('furniture');
+  }
   for(const [name,list] of batches){
     const geo=mergeGeometries(list);
     const mesh=new T.Mesh(geo,firearm?viewFinish(id):machineFinish(hi,precision,satin));
     mesh.name=name;mesh.userData.matName=id+'-forge';
+    if(name==='receiver'&&flatTopCount)mesh.userData.flatTopCount=flatTopCount;
     if(name==='magazine'&&hi&&emptyCount)mesh.userData.emptyCount=emptyCount;
     if(hi)mesh.frustumCulled=false;
     mesh.userData.keepMap=true;

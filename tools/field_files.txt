@@ -575,6 +575,7 @@ tools/test_kn57_preview_browser.mjs
 tools/test_kn57_tuner_browser.mjs
 tools/test_kukri_dragon.mjs
 tools/test_local_radar.mjs
+tools/test_m4_profiles.mjs
 tools/test_m4c_view.mjs
 tools/test_map_material_warmup.mjs
 tools/test_match_result.mjs

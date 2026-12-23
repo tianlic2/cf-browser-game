@@ -79,13 +79,14 @@ export function createOriginalView(id) {
   const timing=FIELD_TIMING[id], rightAction=ak||heavy;
   const lever=short?.046:ak?.084:heavy?.113:.066;
   const tool=new T.Vector3(),other=new T.Vector3(),free=new T.Vector3(),inv=new T.Quaternion();
-  // Keep a private draw range for the rounds at the top of an extracted mag.
-  // Vertex buffers stay shared with the stock geometry and the card renderer.
-  if(magazine?.userData.emptyCount){
-    const shared=magazine.geometry,local=new T.BufferGeometry();
+  // A thumbnail, a preview and a held rifle can show different furniture
+  // or rounds simultaneously. Only draw ranges are private to each view.
+  for(const part of parts){
+    if(!part.userData.emptyCount&&!part.userData.flatTopCount)continue;
+    const shared=part.geometry,local=new T.BufferGeometry();
     for(const [key,a] of Object.entries(shared.attributes))local.setAttribute(key,a);
     local.setIndex(shared.index);
-    magazine.geometry=local;
+    part.geometry=local;
   }
   const setAction=distance=>{
     bolt.position.z=distance*lever;

@@ -58,9 +58,14 @@ export function evolutionRig(view,frame){
   const id=view.id;
   if(!fittings[id])return null;
   const stock=view.parts.map(m=>m.material),cache=new Map();
+  const receiver=view.gun;
   let active;
   return (skin,lv,time,stage,fx)=>{
     const key=skin+'-'+lv;
+    if(receiver?.userData?.flatTopCount){
+      const count=lv===7&&skin==='aurora'?receiver.userData.flatTopCount:Infinity;
+      if(receiver.geometry.drawRange.count!==count)receiver.geometry.setDrawRange(0,count);
+    }
     if(active){active.group.visible=active.badge.visible=false}
     if(lv===1||lv===5){
       if(lv===1)view.parts.forEach((m,i)=>m.material=stock[i]);

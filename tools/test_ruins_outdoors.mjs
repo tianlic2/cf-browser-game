@@ -166,3 +166,52 @@ console.log('Outdoor rendering passed:',{checked,reduced,angles:18});
   }
   console.log('Depth filtering weights, fallback and target reuse passed');
 }
+
+// Large solid rectangles can hide a whole grove patch. A walk proxy
+// spanning a hole, an edge of a bay or a single triangle cannot.
+{
+  const roots=new T.Group();
+  const wall=new T.MeshStandardMaterial({name:'brick',side:T.DoubleSide});
+  function panel(x,w){
+    const g=new T.PlaneGeometry(w,4).translate(x,2,-2);
+    const mesh=new T.Mesh(g,wall),bay=new T.Group();
+    mesh.name='walls-brick';bay.name='ruins-walls';
+    bay.add(mesh);roots.add(bay);
+    return mesh;
+  }
+  function plant(x,y){
+    const m=new T.Mesh(new T.PlaneGeometry(.35,.4).translate(x,y,-9),new T.MeshLambertMaterial());
+    m.name='ruins-understorey';roots.add(m);return m;
+  }
+  const left=panel(-3.5,5),right=panel(3.5,5);
+  const hidden=plant(-7,1.2),opening=plant(0,1),edge=plant(-4.4,1),high=plant(-7,13);
+  roots.updateMatrixWorld(true);
+  const test=outdoorBatches(roots),eye=new T.PerspectiveCamera(115,2,.05,110);
+  const gpu={shadowMap:{}};
+  eye.position.set(0,1.6,0);
+  function check(culled){
+    test.begin(gpu,eye);
+    try{
+      assert.equal(hidden.visible,!culled);
+      assert(opening.visible&&edge.visible&&high.visible,'keep openings, wind margins and crowns');
+    }finally{test.restore();}
+    assert(hidden.visible);
+  }
+  check(true);
+  // Reuse only within the conservative eye box, including a rapid flick.
+  eye.position.set(.12,1.49,-.12);eye.rotation.y=.23;check(true);
+  eye.rotation.y=0;eye.position.set(0,1.6,0);
+  left.parent.visible=false;check(false);left.parent.visible=true;check(true);
+  roots.remove(left.parent);check(false);roots.add(left.parent);check(true);
+  wall.transparent=true;check(false);wall.transparent=false;check(true);
+  gpu.clippingPlanes=[new T.Plane()];check(false);gpu.clippingPlanes=[];check(true);
+  gpu.shadowMap.needsUpdate=true;check(false);gpu.shadowMap.needsUpdate=false;check(true);
+  eye.position.set(1.65,1.6,0);check(false);
+  eye.position.set(0,1.6,0);check(true);
+  // A pair with the same four corners but a shared side leaves a hole.
+  left.geometry.setIndex([0,1,2,0,1,3]);
+  const bad=outdoorBatches(roots);
+  bad.begin(gpu,eye);
+  try{assert(hidden.visible);}finally{bad.restore();}
+  console.log('PASS exact wall faces, opening, disconnected wall, view margins and conservative eye reuse');
+}

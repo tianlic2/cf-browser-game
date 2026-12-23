@@ -95,7 +95,11 @@ function dustyAir(root,uniforms){
       varying vec3 point,local;
       void main(){
         vec3 q=local/vec3(6.4,3.28,5.89);
-        float density=1.-smoothstep(.26,1.,dot(q,q));
+        // The view-aligned discs enclose a much flatter ellipsoid.
+        // Its empty caps have zero opacity at every quality level.
+        float shell=dot(q,q);
+        if(shell>=1.){gl_FragColor=vec4(0.);return;}
+        float density=1.-smoothstep(.26,1.,shell);
         vec3 ray=point-cameraPosition;
         float d=length(ray);
         vec3 direction=ray/max(.01,d);

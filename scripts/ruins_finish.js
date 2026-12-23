@@ -1,5 +1,67 @@
 import * as T from 'three';
 
+// Both maps share the same UVs, dimensions and repeat sampling. Keep the
+// original RGB normals and store linear roughness in the unused alpha lane.
+// Use unassociated RGBA bytes: a visible canvas would premultiply the normals.
+async function packDetails(materials){
+  if(!T.ShaderChunk.normal_fragment_maps.includes('texture2D( normalMap, vNormalMapUv ).xyz'))return;
+  const done=new Map();
+  for(const {normalMap,roughnessMap} of Object.values(materials)){
+    if(!normalMap||!roughnessMap||normalMap.isDataTexture||done.has(normalMap))continue;
+    const n=normalMap.image,r=roughnessMap.image;
+    normalMap.updateMatrix();roughnessMap.updateMatrix();
+    if(!normalMap.matrix.equals(roughnessMap.matrix)||
+       normalMap.wrapS!==roughnessMap.wrapS||normalMap.wrapT!==roughnessMap.wrapT)continue;
+    if(n.width!==r.width||n.height!==r.height||normalMap.channel!==roughnessMap.channel||
+       normalMap.flipY!==roughnessMap.flipY||normalMap.colorSpace!==T.NoColorSpace||
+       roughnessMap.colorSpace!==T.NoColorSpace)continue;
+    // Yield only during asset preparation. Keep the match loop free of
+    // canvas readbacks, even when a second material uses the same pair.
+    await new Promise(resolve=>setTimeout(resolve,0));
+    try{
+      const c=document.createElement('canvas');c.width=n.width;c.height=n.height;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      if(!ctx)break;
+      function pixels(image){
+        ctx.globalCompositeOperation='copy';
+        ctx.drawImage(image,0,0);
+        return ctx.getImageData(0,0,c.width,c.height).data;
+      }
+      const bytes=pixels(n),rough=pixels(r);
+      for(let i=3;i<bytes.length;i+=4)bytes[i]=rough[i-2];
+      const t=new T.DataTexture(new Uint8Array(bytes.buffer),c.width,c.height);
+      for(const key of ['wrapS','wrapT','flipY','magFilter','minFilter','generateMipmaps','channel'])t[key]=normalMap[key];
+      t.offset.copy(normalMap.offset);
+      t.repeat.copy(normalMap.repeat);
+      t.center.copy(normalMap.center);
+      t.rotation=normalMap.rotation;
+      t.name='estate-detail-'+done.size;
+      t.needsUpdate=true;
+      done.set(normalMap,{t,roughnessMap});
+      c.width=c.height=0;
+    }catch{
+      // Browser pixel access can be restricted. Keep the original maps.
+      break;
+    }
+  }
+  for(const m of Object.values(materials)){
+    const a=done.get(m.normalMap);
+    if(a&&a.roughnessMap===m.roughnessMap){
+      m.normalMap=a.t;
+      m.roughnessMap=null;
+      m.userData.packedGrain=true;
+    }
+  }
+}
+const normalFragment=T.ShaderChunk.normal_fragment_maps.replaceAll(
+  'texture2D( normalMap, vNormalMapUv ).xyz','estateGrain.xyz');
+export function samplePackedDetail(shader){
+  shader.fragmentShader=shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>',
+      'vec4 estateGrain=texture2D(normalMap,vNormalMapUv);\nfloat roughnessFactor=roughness*estateGrain.a;')
+    .replace('#include <normal_fragment_maps>',normalFragment);
+}
+
 export async function estateFinish(){
   const loader=new T.TextureLoader(),cache=new Map(),materials={};
   const base=new URL('../assets/lingyin/temple-textures/',import.meta.url);
@@ -32,9 +94,13 @@ export async function estateFinish(){
       normalScale:new T.Vector2(strength,strength)});
     materials[id]=m;m.name=id;
   }));
-  const maps={field,quality,wear:{value:wear},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
+  await packDetails(materials);
+  const maps={field,quality,wear:{value:wear},court:{value:null},contact:{value:null},earth:{value:materials.soil.map},earthNormal:{value:materials.soil.normalMap}};
   for(const [id,mat] of Object.entries(materials))ageMaterial(mat,id,maps);
-  return {materials,field,quality,bake(brushes){maps.contact.value=groundMap(brushes);}};
+  return {materials,field,quality,
+    bake(brushes){maps.court.value=maps.contact.value=groundMap(brushes);},
+    prepareRender(renderer){bakeCourtSky(renderer,maps);}
+  };
 }
 
 // The walls, posts and floors share an octave texture. Channels contain
@@ -98,6 +164,54 @@ function castFinish(wear){
   return [tile(tone,true),tile(slope,false),wear];
 }
 
+// The upper side of every court face is horizontal at y=0. Its view-
+// independent sky access only changes when the masonry is rebuilt. Store
+// both quality levels beside the original contact and footpath channels.
+// Glints, wet normals, direct shadows and muzzle flashes stay per pixel.
+function bakeCourtSky(renderer,maps){
+  if(!renderer.capabilities.isWebGL2||maps.court.value!==maps.contact.value)return;
+  const {width,height}=maps.contact.value.image;
+  const target=new T.WebGLRenderTarget(width,height,{depthBuffer:false});
+  target.texture.name='ruins-court-daylight';
+  const material=new T.ShaderMaterial({
+    depthTest:false,depthWrite:false,toneMapped:false,blending:T.NoBlending,
+    uniforms:{courtMask:maps.contact,estateShell:maps.field},
+    vertexShader:`
+      varying vec2 coord;
+      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+      uniform highp sampler3D estateShell;
+      uniform sampler2D courtMask;
+      varying vec2 coord;
+      void main(){
+        vec2 loc=(coord-.5)*vec2(60.,80.);
+        vec3 cell=vec3(loc.x,0.,loc.y)*3.+vec3(90.,12.,120.);
+        vec3 unitCell=1./vec3(textureSize(estateShell,0));
+        float wall=textureLod(estateShell,(cell+vec3(0.,2.15,0.))*unitCell,1.59).r;
+        float roof=textureLod(estateShell,(cell+vec3(0.,8.4,0.))*unitCell,3.2).r;
+        float joint=textureLod(estateShell,(cell+vec3(0.,1.57,0.))*unitCell,1.04).r;
+        float access=.45+.55*exp(-wall*2.38-roof*3.86);
+        vec4 cover=texture2D(courtMask,coord);
+        gl_FragColor=vec4(cover.r,access,cover.b,access*(1.-.26*joint));
+      }`
+  });
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),material);
+  quad.frustumCulled=false;
+  const previous=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),mip=renderer.getActiveMipmapLevel();
+  const dirty=renderer.shadowMap.needsUpdate;
+  try{
+    renderer.shadowMap.needsUpdate=false;
+    renderer.setRenderTarget(target);
+    renderer.render(quad,new T.OrthographicCamera(-1,1,1,-1,0,1));
+    maps.court.value=target.texture;
+  }finally{
+    renderer.setRenderTarget(previous,face,mip);
+    renderer.shadowMap.needsUpdate=dirty;
+    quad.geometry.dispose();material.dispose();
+    if(maps.court.value!==target.texture)target.dispose();
+  }
+}
+
 // R and G are contact terms for the lower court and raised stone floor.
 // B encodes foot traffic from the palace gates, crossings and cloisters.
 // It controls the boundary between the flags and exposed woodland soil.
@@ -140,9 +254,9 @@ function ageMaterial(m,id,maps){
   const ground=id==='court',floor=id==='paving',alloy=id==='bronze'||id==='gold';
   const lime=id==='plaster'||id==='brick';
   const kind=alloy?'alloy':id==='ridge'||id==='stone'?id:timber||floor||ground||lime||id==='roof'||id==='rock'?id:'mineral';
-  m.customProgramCacheKey=()=> 'ruins-autumn-'+kind;
+  m.customProgramCacheKey=()=> 'ruins-autumn-'+kind+(m.userData.packedGrain?'-packed':'');
   m.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:maps.contact,estateShell:maps.field,estateQuality:maps.quality,
+    Object.assign(shader.uniforms,{grainPattern:maps.wear,courtMask:ground?maps.court:maps.contact,estateShell:maps.field,estateQuality:maps.quality,
       earthColor:maps.earth,earthDetail:maps.earthNormal});
     shader.vertexShader='varying vec3 vGarden;\n'+shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nvGarden=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -211,7 +325,7 @@ function ageMaterial(m,id,maps){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.068,.081,.028)*(.52+grit.a),lichen*.67);
       `:''}
       ${ground||floor?`
-        vec3 cover=texture2D(courtMask,loc.xz/vec2(60.,80.)+.5).rgb;
+        vec4 cover=texture2D(courtMask,loc.xz/vec2(60.,80.)+.5);
         float shade=${ground?'cover.r':'mix(1.,cover.g,smoothstep(1.23,1.28,loc.y))'};
         ${ground?`
         float paving=smoothstep(.24,.66,cover.b+1.24*(roughPatch-.5)+.5*(seep.g-.5)-.29*(1.-shade));
@@ -244,7 +358,7 @@ function ageMaterial(m,id,maps){
       ${ground||floor?`
       float polished=smoothstep(.42,.74,grit.r*.71+grit.g*.29);
       roughnessFactor=mix(max(roughnessFactor,.79),.59-.21*polished,damp);
-      float grout=1.-smoothstep(.023,.145,texture2D(map,vMapUv).g);
+      float grout=1.-smoothstep(.023,.145,sampledDiffuseColor.g);
       roughnessFactor=mix(roughnessFactor,.93,grout);
       damp*=1.-grout;
       `:''}`)
@@ -314,14 +428,19 @@ function ageMaterial(m,id,maps){
       vec3 worldN=inverseTransformDirection(nonPerturbedNormal,viewMatrix);
       float skyAccess=1.;
       if(estateQuality>.5 && abs(loc.x)<29. && abs(loc.z)<39. && loc.y<14.){
-        vec3 cell=loc*3.+vec3(90.,12.,120.);
-        vec3 unitCell=1./vec3(textureSize(estateShell,0));
-        float wall=textureLod(estateShell,(cell+worldN*2.15)*unitCell,1.59).r;
-        float roof=textureLod(estateShell,(cell+worldN*2.4+vec3(0.,6.,0.))*unitCell,3.2).r;
-        skyAccess=.45+.55*exp(-wall*2.38-roof*3.86);
-        if(estateQuality>1.5){
-          float joint=textureLod(estateShell,(cell+worldN*1.57)*unitCell,1.04).r;
-          skyAccess*=1.-.26*joint;
+        ${ground&&maps.court.value!==maps.contact.value?`
+        if(worldN.y>.999 && abs(loc.y)<.001){
+          skyAccess=estateQuality>1.5?cover.a:cover.g;
+        }else`:''}{
+          vec3 cell=loc*3.+vec3(90.,12.,120.);
+          vec3 unitCell=1./vec3(textureSize(estateShell,0));
+          float wall=textureLod(estateShell,(cell+worldN*2.15)*unitCell,1.59).r;
+          float roof=textureLod(estateShell,(cell+worldN*2.4+vec3(0.,6.,0.))*unitCell,3.2).r;
+          skyAccess=.45+.55*exp(-wall*2.38-roof*3.86);
+          if(estateQuality>1.5){
+            float joint=textureLod(estateShell,(cell+worldN*1.57)*unitCell,1.04).r;
+            skyAccess*=1.-.26*joint;
+          }
         }
       }
       reflectedLight.indirectDiffuse*=skyAccess*vec3(.93,.975,1.046);
@@ -361,6 +480,7 @@ function ageMaterial(m,id,maps){
         reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.072,.125,.181)*shade*skyAccess*openPath;
       `:''}
     `);
+    if(m.userData.packedGrain)samplePackedDetail(shader);
   };
 }
 

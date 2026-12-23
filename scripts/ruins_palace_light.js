@@ -1,3 +1,4 @@
+import {samplePackedDetail} from './ruins_finish.js?v=palace-3';
 // The surface sun and its cubemap don't penetrate the rock. Bake the
 // lamps into a low-frequency field once, in metres, and keep the normal
 // maps, view-dependent glints and shallow paving relief at pixel scale.
@@ -577,13 +578,14 @@ export function palaceLight(materials,metalwork,quality={value:1}){
     if(key==='paving'){m.defines.FLAGS=1;m.normalScale.setScalar(.129);m.roughness=.51;}
     if(key==='stone'){m.defines.MARBLE=1;m.normalScale.setScalar(.29);}
     if(key==='red'){m.defines.LACQUER=1;m.color.setRGB(1.09,1.34,1.19);}
-    m.customProgramCacheKey=()=> 'ruins-lamplit-8';
+    m.customProgramCacheKey=()=> 'ruins-lamplit-8'+(m.userData.packedGrain?'-packed':'');
     m.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
       s.vertexShader='varying vec3 palacePosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\npalacePosition=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader='varying vec3 palacePosition; uniform highp sampler3D litVault,occluded; uniform float palaceTime,estateQuality; uniform highp sampler3D structure; uniform sampler2D instrumentShade,pierGrain,wornNormal,floorMap,bronzeCast; uniform mat4 floorProjection; uniform float floorGain;\n'+
         s.fragmentShader.replace('#include <aomap_fragment>',stoneLight);
+      if(m.userData.packedGrain)samplePackedDetail(s);
     };
     palette[key]=m;
   }

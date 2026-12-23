@@ -35,7 +35,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   const root=new T.Group();root.name='ruins-grounds';world.add(root);
   const colliders=[],obstacles=[],topdown=[];
   const skyURL=new URL('../assets/transport-materials/sky/',import.meta.url);
-  const [{materials,bake,field,quality},sheets,sky]=await Promise.all([estateFinish(),
+  const [{materials,bake,field,quality,prepareRender},sheets,sky]=await Promise.all([estateFinish(),
     reliefMaps(),
     new T.CubeTextureLoader()
     .loadAsync(['px','nx','py','ny','pz','nz'].map(face=>new URL(face+'.webp',skyURL).href))]);
@@ -133,7 +133,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
       root.getObjectByName('ruins-lit-air').visible=level>0;
       root.getObjectByName('ruins-sunlit-dust').visible=level>0;
     },
-    beforeRender:updatePalace.beforeRender,
+    prepareRender,beforeRender:updatePalace.beforeRender,
     outdoor:outdoorBatches(root),
     update(t,dt,camera){
       // Both arms turn before this depth. Neither has line of sight

@@ -87,7 +87,114 @@ function partition(source, pitch, margin) {
   for(const [key,attr] of Object.entries(source.attributes))draw.setAttribute(key,attr);
   draw.setIndex(new T.BufferAttribute(ids,1));
   draw.boundingBox=source.boundingBox;draw.boundingSphere=source.boundingSphere;
-  return {cells,draw,ranges};
+  return {cells,draw,ranges,minGap:pitch<=3?4500:13500};
+}
+
+// Only occlude with real rectangular faces from the opaque kit. Collision
+// proxies can bridge openings between slats or above the broken wall.
+function wallPanels(items){
+  const panels=[];
+  for(const {mesh,source,material} of items){
+    if(!/^(walls|sanctum|gate|library|cloister|memorial)-/.test(mesh.name)||
+       !['brick','plaster','stone','wood'].includes(material.name)||
+       material.side!==T.DoubleSide||material.alphaTest||!material.depthWrite||
+       source.drawRange.start!==0||source.drawRange.count!==Infinity)continue;
+    const p=source.attributes.position.array,id=source.index?.array;
+    const count=id?id.length:p.length/3;
+    const at=i=>3*(id?id[i]:i);
+    // Consecutive box-face triangle pairs, after vertex welding.
+    for(let j=0;j+5<count;j+=6){
+      const a=at(j),b=at(j+1),c=at(j+2);
+      const axis=p[a]===p[b]&&p[a]===p[c]?0:p[a+2]===p[b+2]&&p[a+2]===p[c+2]?2:-1;
+      if(axis<0)continue;
+      const u=2-axis,d=p[a+axis];
+      const l=Math.min(p[a+u],p[b+u],p[c+u]),r=Math.max(p[a+u],p[b+u],p[c+u]);
+      const bottom=Math.min(p[a+1],p[b+1],p[c+1]),top=Math.max(p[a+1],p[b+1],p[c+1]);
+      if(r-l<1.35||top-bottom<.91)continue;
+      // The two triangles must share the diagonal, not just an edge.
+      let first=0,second=0;
+      for(let k=0;k<6;k++){
+        const i=at(j+k),x=p[i+u],y=p[i+1];
+        if(p[i+axis]!==d||(x!==l&&x!==r)||(y!==bottom&&y!==top)){first=0;break;}
+        const bit=1<<((x===r?1:0)+(y===top?2:0));
+        if(k<3)first|=bit;else second|=bit;
+      }
+      const common=first&second;
+      if((first|second)!==15||(common!==6&&common!==9))continue;
+      // Join only abutting faces of this same mesh. Intersect their
+      // heights so a missing coping or a gate always remains open.
+      const plane=axis?'z':'x',span=axis?'x':'z';
+      const prev=panels.find(v=>v.plane===plane&&v.d===d&&
+        (v.r===l||v.l===r)&&Math.min(v.top,top)-Math.max(v.bottom,bottom)>.9);
+      if(prev){
+        prev.l=Math.min(l,prev.l);prev.r=Math.max(r,prev.r);
+        prev.bottom=Math.max(bottom,prev.bottom);prev.top=Math.min(top,prev.top);
+      }else panels.push({plane,span,d,l,r,bottom,top});
+    }
+  }
+  return panels;
+}
+
+// At distance t behind the wall, each edge of the hidden region is
+// edge + t * (edge - eye) / eyeDistance. Use the most restrictive slope
+// over a small box of eye positions, and test the entire padded cell.
+// Rotation alone never invalidates this, including a 180 degree flick.
+function coveredCells(batches,root){
+  const groups=[],position=new T.Vector3(Infinity,Infinity,Infinity),planes=[];
+  const guard=.25,edge=.035;
+  for(const {items} of batches){
+    const panels=wallPanels(items);
+    if(panels.length)groups.push({items,panels,valid:false});
+  }
+  if(!groups.length)return null;
+  let lastNear=0;
+  const eye=new T.Vector3();
+  function lower(s,d){return s/(s>0?d-guard:d+guard);}
+  function upper(s,d){return s/(s<0?d-guard:d+guard);}
+  function behind({min,max}){
+    for(const p of planes){
+      const a=(p.sign>0?min[p.plane]-p.d:p.d-max[p.plane]);
+      if(a<edge)continue;
+      const b=p.sign>0?max[p.plane]-p.d:p.d-min[p.plane];
+      if(min.y>p.bottom+Math.max(a*p.lo,b*p.lo)&&max.y<p.top+Math.min(a*p.hi,b*p.hi)&&
+         min[p.span]>p.l+Math.max(a*p.left,b*p.left)&&max[p.span]<p.r+Math.min(a*p.right,b*p.right))return true;
+    }
+    return false;
+  }
+  return function update(camera,renderer){
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    const proj=camera.projectionMatrix.elements;
+    // The whole panel used for a sightline must be past the near plane.
+    const near=camera.near*Math.hypot(1,(1+Math.abs(proj[8]))/proj[0],(1+Math.abs(proj[9]))/proj[5]);
+    let dirty=near!==lastNear||Math.abs(eye.x-position.x)>guard||
+      Math.abs(eye.z-position.z)>guard||Math.abs(eye.y-position.y)>guard;
+    for(const g of groups){
+      let ok=!renderer.clippingPlanes?.length;
+      for(const {mesh,parent,material,source} of g.items){
+        if(!mesh.visible||mesh.parent!==parent||!parent?.visible||parent.parent!==root||mesh.geometry!==source||
+           mesh.material!==material||!mesh.matrixWorld.equals(identity)||!mesh.layers.test(camera.layers)||
+           source.drawRange.start!==0||source.drawRange.count!==Infinity||!material.visible||
+           !material.colorWrite||!material.depthTest||material.wireframe||material.transparent||material.alphaTest||
+           !material.depthWrite||material.clippingPlanes?.length||material.side!==T.DoubleSide){ok=false;break;}
+      }
+      if(ok!==g.valid){dirty=true;g.valid=ok;}
+    }
+    if(!dirty)return;
+    position.copy(eye);lastNear=near;
+    planes.length=0;
+    for(const {valid,panels} of groups)if(valid)for(const p of panels){
+      const s=p.d-eye[p.plane],d=Math.abs(s),x=eye[p.span];
+      if(d<=near+guard+edge||d>14||x<p.l-1.6*d||x>p.r+1.6*d||eye.y>p.top+d||eye.y<p.bottom-d)continue;
+      p.sign=Math.sign(s);
+      p.left=lower(p.l+edge-x+guard,d);p.right=upper(p.r-edge-x-guard,d);
+      p.lo=lower(p.bottom+edge-eye.y+guard,d);p.hi=upper(p.top-edge-eye.y-guard,d);
+      planes.push(p);
+    }
+    for(const batch of batches){
+      batch.hidden=behind(batch.box);
+      if(batch.part&&!batch.hidden)for(const cell of batch.part.cells)cell.hidden=behind(cell.bounds);
+    }
+  };
 }
 
 // Order the large patches by spatial neighbourhood. A single range from
@@ -106,21 +213,21 @@ function cluster(cells){
 
 // At most three extra draws per large material. Reuse the existing buffer,
 // group records and material, including on rapid 180 degree turns.
-function select({cells,draw,ranges},frustum){
+function select({cells,draw,ranges,minGap},frustum){
   let first=0,last=cells.length-1;
-  while(first<=last&&!frustum.intersectsBox(cells[first].bounds))first++;
+  while(first<=last&&(cells[first].hidden||!frustum.intersectsBox(cells[first].bounds)))first++;
   draw.groups.length=0;
   if(first>last){draw.setDrawRange(0,0);return;}
-  while(last>first&&!frustum.intersectsBox(cells[last].bounds))last--;
+  while(last>first&&(cells[last].hidden||!frustum.intersectsBox(cells[last].bounds)))last--;
   const start=cells[first].start;
   draw.setDrawRange(start,cells[last].end-start);
   if(!ranges||draw.drawRange.count<18000)return;
   let end=cells[first].end,n=0;
   for(let i=first+1;i<=last;i++){
     const cell=cells[i];
-    if(i!==last&&!frustum.intersectsBox(cell.bounds))continue;
+    if(i!==last&&(cell.hidden||!frustum.intersectsBox(cell.bounds)))continue;
     const gap=cell.start-end;
-    if(gap>=13500){
+    if(gap>=minGap){
       // Retain the three largest invisible intervals in submission order.
       let slot=n;
       if(n===3){
@@ -176,7 +283,24 @@ const compareSun=`
 `;
 const packedSun='getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
 const lights=T.ShaderChunk.lights_fragment_begin;
-const filteredLights=lights.replace(packedSun,
+// Keep the stable sun/sky and the short-range muzzle flash in the same
+// program. Skip the point-light BRDF when every channel is dark or when
+// the fragment lies beyond the Three distance cutoff. Shadows and other
+// light types still use the bundled lighting chunks.
+function gateFlash(chunk){
+  const start=chunk.indexOf('getPointLightInfo( pointLight,');
+  const end=chunk.indexOf('#pragma unroll_loop_end',start);
+  const close=chunk.lastIndexOf('}',end);
+  if(start<0||close<start||!chunk.slice(start,close).includes('RE_Direct('))return chunk;
+  return chunk.slice(0,start)+'if(any(notEqual(pointLight.color,vec3(0.)))){\n'+
+    chunk.slice(start,close).replace('RE_Direct(', 'if(directLight.visible) RE_Direct(')+'\n}\n'+chunk.slice(close);
+}
+// Back-facing diffuse / standard surfaces have zero solar contribution.
+// Keep the per-pixel PCF for every directly illuminated pixel.
+const localLights=gateFlash(lights).replace('getDirectionalLightInfo( directionalLight, directLight );',
+  '$&\n directLight.visible = dot(geometryNormal, directLight.direction) > 0.0;');
+
+const filteredLights=localLights.replace(packedSun,
   'filteredSun( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] )');
 function sunReceivers(batches){
   const depth={value:null};
@@ -204,7 +328,7 @@ function sunReceivers(batches){
   }
   return (renderer,shadow)=>{
     if(!renderer.capabilities.isWebGL2||renderer.shadowMap.type!==T.PCFSoftShadowMap||
-       filteredLights===lights)return;
+       filteredLights===localLights)return;
     const {x:w,y:h}=shadow.mapSize;
     if(!shadow.map?.depthTexture||shadow.map.depthTexture.compareFunction!==T.LessEqualCompare){
       // Only replace a conventional renderbuffer on estate entry. Leave
@@ -259,11 +383,13 @@ export function outdoorBatches(root){
     const margin=natural ? .28 : .025;
     const box=source.boundingBox.clone().expandByScalar(margin);
     const big=source.index?.count>=9000&&source.drawRange.start===0&&source.drawRange.count===Infinity;
-    const part=big?partition(source,natural?5:4,margin):null;
+    const masked=natural&&items[0].material.alphaTest>0;
+    const part=big?partition(source,masked?3:natural?5:4,margin):null;
     const material=items[0].material;
     batches.push({items,box,part,draw:part?part.draw:source,material,groupMaterial:[material]});
   }
 
+  const occlusion=coveredCells(batches,root);
   const changed=[],actors=[],originals=new WeakMap(),distant=new WeakSet();
   const dome=root.getObjectByName('ruins-morning-sky');
   let skyScene=null,sky=null;
@@ -288,14 +414,15 @@ export function outdoorBatches(root){
     }
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    occlusion?.(camera,renderer);
     // If an object is removed or its visibility changes, fall back to its
     // unmodified group instead of drawing the missing piece in the union.
-    batch:for(const {items,box,part,draw,material,groupMaterial} of batches){
+    batch:for(const {items,box,part,draw,material,groupMaterial,hidden} of batches){
       for(const {mesh,source,parent} of items){
         if(!mesh.visible||mesh.parent!==parent||!parent?.visible||mesh.geometry!==source||
            mesh.material!==material||!mesh.matrixWorld.equals(identity))continue batch;
       }
-      const inView=frustum.intersectsBox(box);
+      const inView=!hidden&&frustum.intersectsBox(box);
       if(inView&&part)select(part,frustum);
       if(inView&&!part&&items.length===1)continue;
       for(const item of items){

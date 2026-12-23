@@ -646,6 +646,7 @@ function fallingLeaves(root,fall,material){
       pos.setXYZ(i*4+3,x-dx+ax,y+ay,z-dz+az);
     }
     pos.needsUpdate=true;
+    windShape(leaves.geometry);
   };
 }
 
@@ -695,6 +696,29 @@ function hallLitter(litter,colliders){
   }
 }
 
+// Separate the time-dependent terms in sin(time + phase) from the
+// fixed canopy shape. Signed 16-bit coefficients preserve sub-mm motion.
+// Only drifting leaves change their rest positions during the match.
+function windShape(geometry){
+  const p=geometry.attributes.position;
+  let shape=geometry.attributes.windShape;
+  if(!shape){
+    shape=new T.BufferAttribute(new Int16Array(p.count*4),4,true);
+    if(p.usage===T.DynamicDrawUsage)shape.setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute('windShape',shape);
+  }
+  const out=shape.array,smooth=T.MathUtils.smoothstep;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),phase=p.getX(i)*.58+p.getZ(i)*.51;
+    const size=32767*smooth(y,.065,.85)*(.025+.066*smooth(y,1.5,8))/.091;
+    out[4*i]=Math.round(size*Math.sin(phase));
+    out[4*i+1]=Math.round(size*Math.cos(phase));
+    out[4*i+2]=Math.round(size*Math.sin(phase*1.67));
+    out[4*i+3]=Math.round(size*Math.cos(phase*1.67));
+  }
+  shape.needsUpdate=true;
+}
+
 export async function plantForest(root,colliders){
   const map=await sprays();
   const woodland=new T.Group();woodland.name='ruins-forest';root.add(woodland);
@@ -715,17 +739,19 @@ export async function plantForest(root,colliders){
   // card is visible. Preserve a little transmitted light under the canopy.
   // The breeze peaks with the falling leaves and the archive banners.
   // No drift at ground contact, and only the leaf tips flex at the eaves.
-  const wind={value:0};
+  const sway={value:new T.Vector4()},drift={value:new T.Vector2()};
   leaf.onBeforeCompile=shader=>{
-    shader.uniforms.gardenClock=wind;
-    shader.vertexShader='varying vec3 autumnPos; uniform float gardenClock;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    Object.assign(shader.uniforms,{groveSway:sway,groveDrift:drift});
+    shader.vertexShader=`
+      varying vec3 autumnPos;
+      attribute vec4 windShape;
+      uniform vec4 groveSway;
+      uniform vec2 groveDrift;
+    `+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       autumnPos=(modelMatrix*vec4(position,1.)).xyz;
-      float t=gardenClock,phase=dot(position.xz,vec2(.58,.51));
-      float pulse=.64+.36*sin(t*.94);
-      float size=smoothstep(.065,.85,position.y)*(.025+.066*smoothstep(1.5,8.,position.y));
-      transformed.x+=size*pulse*(sin(t*2.17+phase)+.33*sin(4.17*t+1.67*phase));
-      transformed.z+=size*pulse*.57*cos(t*1.6+phase);
+      transformed.x+=dot(windShape,groveSway);
+      transformed.z+=dot(windShape.xy,groveDrift);
     `);
     shader.fragmentShader='varying vec3 autumnPos;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;')
@@ -740,15 +766,31 @@ export async function plantForest(root,colliders){
         #include <opaque_fragment>`);
   };
   leaf.customProgramCacheKey=()=> 'ruins-foliage';
-  crown.attach(woodland,leaf,'canopy',true);
-  distant.attach(woodland,leaf,'distant-forest',false,false);
-  shrubs.attach(woodland,leaf,'understorey',true);
+  // Cutouts use depth writes. Let opaque walls and the nearer canopy
+  // establish depth before the overlapping silhouettes on the far slopes.
+  crown.attach(woodland,leaf,'canopy',true).renderOrder=2;
+  distant.attach(woodland,leaf,'distant-forest',false,false).renderOrder=3;
+  shrubs.attach(woodland,leaf,'understorey',true).renderOrder=1;
   const straw=new T.MeshLambertMaterial({...options});
   straw.onBeforeCompile=leaf.onBeforeCompile;
   straw.customProgramCacheKey=()=> 'ruins-grass-blades';
   blades.attach(woodland,straw,'meadow');
-  litter.attach(woodland,leaf,'leaf-drifts');
-  contact.attach(woodland,new T.MeshBasicMaterial({...options,map,transparent:true,depthWrite:false,opacity:.57}),'root-contact',false,false);
-  const update=fallingLeaves(woodland,fall,leaf);update(0);
-  return {trunks,update(t){wind.value=t;update(t);}};
+  litter.attach(woodland,leaf,'leaf-drifts').renderOrder=1;
+  // Flat horizontal contact cards have one visible side at any fragment.
+  // Preserve visibility from below, without submitting the entire patch twice.
+  const shadow=new T.MeshBasicMaterial({...options,map,transparent:true,depthWrite:false,opacity:.57});
+  shadow.forceSinglePass=true;
+  contact.attach(woodland,shadow,'root-contact',false,false);
+  for(const mesh of woodland.children){
+    if(mesh.material===leaf||mesh.material===straw)windShape(mesh.geometry);
+  }
+  const fallUpdate=fallingLeaves(woodland,fall,leaf);
+  function update(t){
+    const a=.091*(.64+.36*Math.sin(t*.94));
+    sway.value.set(Math.cos(t*2.17),Math.sin(t*2.17),.33*Math.cos(t*4.17),.33*Math.sin(t*4.17)).multiplyScalar(a);
+    drift.value.set(-Math.sin(t*1.6),Math.cos(t*1.6)).multiplyScalar(a*.57);
+    fallUpdate(t);
+  }
+  update(0);
+  return {trunks,update};
 }

@@ -146,7 +146,7 @@ function studio(canvas,sfx,tent){
       id=next;skin=path;lv=rank;intensity=amount;
       if(reframe)home();
       const showing=canvas.closest('[data-page="reveal"]');
-      scene.environment=lv>=5||showing||id!=='ak'?tent:null;
+      scene.environment=lv>=2||showing||id!=='ak'?tent:null;
       renderer.toneMapping=lv>=2?T.ACESFilmicToneMapping:T.NoToneMapping;
       renderer.toneMappingExposure=showing?.91:1.08;
       action='';wake=false;effects.clear();pivot.clear();

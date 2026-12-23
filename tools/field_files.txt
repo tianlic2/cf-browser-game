@@ -329,6 +329,9 @@ scripts/editions/public.js
 scripts/editions/regalia.js
 scripts/editions/relief.js
 scripts/editions/series.js
+scripts/editions/service.js
+scripts/editions/service_art.js
+scripts/editions/service_fittings.js
 scripts/editions/storm.js
 scripts/editions/sweep.js
 scripts/editions/thunder_arcs.js
@@ -611,6 +614,7 @@ tools/test_scope_visual_browser.mjs
 tools/test_sentinel_magazine.mjs
 tools/test_sentinel_picking.mjs
 tools/test_sentinel_rig.mjs
+tools/test_service_finishes.mjs
 tools/test_shot_impact_feedback.mjs
 tools/test_soldier_retarget.mjs
 tools/test_source_action_audio.mjs

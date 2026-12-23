@@ -87,8 +87,8 @@ export function fieldAcoustics(map,solids){
       const other=hits.find(h=>h.wall!==first.wall && h.x*first.x+h.z*first.z<.25);
       return other?[first,other]:[first];
     },
-    blocked(ear,x,y,z,distance){
-      if(!ear||distance<1.2||distance>85)return false;
+    blocked(ear,x,y,z,distance,minDistance=1.2){
+      if(!ear||distance<minDistance||distance>85)return false;
       const dx=ear.x-x,dy=ear.y-y,dz=ear.z-z;
       const count=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))));
       // Midpoints at <=1 m intervals cover the grid's 0.5 m padding.
@@ -130,4 +130,66 @@ export function roomResponse(ctx){
     for(let i=0;i<n;i++)pcm[i]/=energy;
   }
   return impulse;
+}
+
+// Preserve the attack of each recorded impact. Build its close perspective
+// once at decode time so rapid fire still needs only one source and panner.
+export function closeImpact(ctx,take,slot,variant=1){
+  const metal=slot==='impact_metal',wood=slot==='impact_wood';
+  const sr=take.sampleRate,src=take.getChannelData(0);
+  const out=ctx.createBuffer(1,Math.ceil(sr*(metal ? .47 : wood ? .377 : .43)),sr);
+  const pcm=out.getChannelData(0);
+  let seed=1137+variant*341;
+  function rand(){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+    return seed/4294967296;
+  }
+  // Let the contact breathe after the first few milliseconds. The grain,
+  // timber fibres and plate onset come from the matching recording.
+  for(let i=0;i<src.length && i<pcm.length;i++){
+    const lift=Math.min(1,i/(sr*.055));
+    pcm[i]=src[i]*(1+lift*(wood ? .62 : metal ? 1.65 : 2.5));
+  }
+  if(metal){
+    // Inharmonic modes, with faster decay at the top. Rescale the whole
+    // set together between takes so the size of the struck plate changes.
+    const scale=.83+.4*rand();
+    for(const [hz,level,decay] of [[453,.095,.076],[916,.10,.097],[1483,.079,.135],
+        [2536,.087,.078],[3963,.056,.067],[5820,.048,.047],[7190,.032,.032]]){
+      const w=2*Math.PI*hz*scale/sr,r=Math.exp(-1/(sr*decay));
+      const a=2*r*Math.cos(w),b=r*r;
+      let u=level*Math.sin(w),v=0;
+      for(let i=Math.round(sr*.003);i<pcm.length;i++){
+        pcm[i]+=u;
+        const next=a*u-b*v;v=u;u=next;
+      }
+    }
+  }else{
+    // Split timber in a short cluster, then let a few broken pieces drop.
+    // Masonry throws many smaller chips with widening gaps between contacts.
+    const count=wood?9:19;
+    const coeff=1-Math.exp(-2*Math.PI*(wood?690:1870)/sr);
+    let time=wood ? .039 : .036;
+    for(let k=0;k<count;k++){
+      const u=k/count;
+      time+=wood ? (k===4 ? .053 : .007)+rand()*.013 : (.006+.009*rand())*(1+1.65*u);
+      const start=Math.floor(time*sr),pitch=(wood ? .56 : 1.16)+rand()*(wood ? .64 : .79);
+      const n=Math.ceil((wood ? .029 : .014)*sr*(.55+rand()*.67));
+      const level=(wood ? .62 : .49)*(.65+.6*rand())*(1-u*(wood ? .55 : .73));
+      let low=0;
+      for(let j=0;j<n && start+j<pcm.length;j++){
+        const pos=j*pitch,index=Math.floor(pos);
+        if(index+1>=src.length)break;
+        const x=src[index]+(src[index+1]-src[index])*(pos-index);
+        low+=(x-low)*coeff;
+        const fade=1-j/n;
+        pcm[start+j]+=level*(x-low)*fade*fade;
+      }
+    }
+  }
+  let peak=.01;
+  for(let i=0;i<pcm.length;i++)peak=Math.max(peak,Math.abs(pcm[i]));
+  const gain=Math.min(1.24,.91/peak);
+  for(let i=0;i<pcm.length;i++)pcm[i]*=gain*Math.min(1,(pcm.length-i-1)/(.018*sr));
+  return out;
 }

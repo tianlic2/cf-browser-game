@@ -124,6 +124,35 @@ try {
       stereo.push(energy);
       test(energy[Number(x>0)]>1.15*energy[Number(x<0)],'direction '+x+' '+energy);
     }
+    const contacts={};
+    for(const kind of ['stone','wood','metal']){
+      const id=kind==='stone'?'impact_wall':'impact_'+kind;
+      const takes=s._buffers.get(id);
+      for(const take of takes){
+        const close=s._incomingTakes.get(take);
+        test(close && close!==take && close.duration<.5,id+' close variant');
+        const pcm=close.getChannelData(0);
+        test(pcm.every(v=>Math.abs(v)<.95),id+' peak');
+        test(pcm.slice(close.sampleRate*.12).some(v=>Math.abs(v)>.015),id+' debris or ring');
+      }
+      contacts[kind]=[];
+      for(const x of [-2,2]){
+        const ctx=new OfflineAudioContext(2,28800,48000);
+        const pass=Object.assign(Object.create(SFX.prototype),{
+          enabled:true,ctx,master:ctx.destination,_voices:0,maxVoices:64,_variantIdx:{},
+          _scheduled:new Set(),_lpos:{x:0,y:0,z:0},_incomingTakes:s._incomingTakes,
+          _buffers:new Map([[id,[takes[0]]]]),
+        });
+        pass.impact({x,y:0,z:0},kind,null,true);
+        const [hit]=pass._scheduled;
+        test(pass._voices===1 && hit.src.buffer===s._incomingTakes.get(takes[0]),'one contact');
+        test(hit.panner.panningModel==='HRTF' && hit.delay===2/343,'impact position and propagation');
+        const b=await ctx.startRendering();
+        const energy=[0,1].map(ch=>b.getChannelData(ch).reduce((a,v)=>a+v*v,0));
+        test(energy[Number(x>0)]>1.15*energy[Number(x<0)],kind+' side '+x);
+        contacts[kind].push(energy);
+      }
+    }
     // Same recording and direct path. Vary only the listener's room.
     const AC=window.AudioContext;
     const returns=[];
@@ -149,7 +178,7 @@ try {
     test(returns.every(o=>o.peak<1 && o.direct>.001 && o.tail>0),'invalid room levels');
     test(Math.abs(returns[1].direct/returns[0].direct-1)<.01,'room changed muzzle onset');
     test(returns[1].tail>returns[0].tail*4,'missing room return');
-    return {returns,loaded:state.loadedStems,slots:state.loaded.length,
+    return {returns,contacts,loaded:state.loadedStems,slots:state.loaded.length,
       peakRange:[Math.min(...peaks),Math.max(...peaks)],stereo};
   },bank);
   await page.getByRole('button').click();

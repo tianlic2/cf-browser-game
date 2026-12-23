@@ -89,6 +89,38 @@ for(const surface of ['metal','wood','stone']){
   assert.equal(events[0].id,surface==='stone'?'impact_wall':'impact_'+surface);
 }
 
+// A round may stop at cover without passing the listener. No flyby required.
+for(const kind of ['stone','wood','metal']){
+  events.length=0;
+  const point={x:3,y:1.6,z:0};
+  s.impact(point,kind,null,true);
+  assert.equal(events.length,1,'one close strike without a second ricochet');
+  const [hit]=events;
+  assert.equal(hit.id,kind==='stone'?'impact_wall':'impact_'+kind);
+  assert(hit.hrtf && hit.incoming && hit.schedule==='contact');
+  assert.deepEqual([hit.x,hit.y,hit.z],[3,1.6,0]);
+  assert.equal(hit.delay,2/343);
+  s.impact(point,kind);
+  const own=events[1];
+  assert(!own.incoming && !own.hrtf && own.vol===.75 && own.vol<hit.vol);
+}
+events.length=0;
+s._lpos={x:2,y:1.6,z:0};
+wall.active=true;
+s.impact({x:1.1,y:1.6,z:0},'stone',null,true);
+s.impact({x:1.57,y:1.6,z:0},'stone',null,true);
+assert(events[0].vol<events[1].vol*.4 && events[0].lowpass<2000);
+s._lpos=ear;wall.active=false;
+s.impact({x:25,y:1.6,z:0},'stone',null,true);
+assert(!events[2].incoming && !events[2].hrtf);
+s._voices=55;
+s.impact({x:25,y:1.6,z:0},'stone',null,true);
+assert.equal(events.length,3,'leave capacity for nearby hits');
+s.impact({x:4,y:1.6,z:0},'stone',null,true);
+assert.equal(events.length,4);
+assert(events[3].incoming && !events[3].hrtf);
+s._voices=0;
+
 events.length=0;
 s.enemyReload('ak','release',-2,1,0);
 s.enemyReload('ak','seat',-2,1,0);

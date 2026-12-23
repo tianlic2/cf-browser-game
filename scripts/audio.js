@@ -1,5 +1,5 @@
 import {FieldAmbience} from './field_ambience.js';
-import {fieldAcoustics, roomResponse} from './field_acoustics.js';
+import {closeImpact, fieldAcoustics, roomResponse} from './field_acoustics.js';
 import {isZeus} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
 import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
@@ -60,6 +60,7 @@ export class SFX {
     this.maxVoices = MAX_VOICES;
     this._voices = 0;
     this._buffers = new Map();   // 槽位 id → AudioBuffer[]
+    this._incomingTakes = new WeakMap();
     this._variantIdx = {};       // 槽位 id → 变体抽取顺序和剩余数量
     this._loaded = [];           // 成功解码的 "stem.ext"
     this._failed = [];           // { id, url, err }
@@ -177,6 +178,10 @@ export class SFX {
       const res = await fetch(url);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const buf = await decode(dec, await res.arrayBuffer());
+      if(id==='impact_wall'||id==='impact_wood'||id==='impact_metal'){
+        const variant=Number(file.match(/_(\d+)\.wav$/)?.[1]||1);
+        this._incomingTakes.set(buf,closeImpact(dec,buf,id,variant));
+      }
       if (!this._buffers.has(id)) this._buffers.set(id, []);
       this._buffers.get(id).push(buf);
       this._loaded.push(file);
@@ -240,8 +245,9 @@ export class SFX {
    */
   _sample(id, o = {}) {
     if (!this.ready()) return null;
-    const buf = this._pick(id);
-    if (!buf) return null;
+    const dry = this._pick(id);
+    if (!dry) return null;
+    const buf = o.incoming ? (this._incomingTakes?.get(dry) ?? dry) : dry;
     const c = this.ctx;
     const t = (o.emittedAt ?? c.currentTime) + (o.delay || 0);
     const src = c.createBufferSource();
@@ -288,6 +294,8 @@ export class SFX {
       const pn = this.panner(o.x, o.y == null ? 0 : o.y, o.z);
       spatial=pn;cleanupNodes.push(pn);
       if(o.hrtf)pn.panningModel='HRTF';
+      // A hit by the listener should stand out from one across the lane.
+      if(o.incoming){pn.refDistance=1.7;pn.rolloffFactor=.30;}
       if(o.foot){pn.refDistance=3.4;pn.rolloffFactor=1.35;}
       if(o.nearField){pn.refDistance=1;pn.rolloffFactor=o.motion ? .10 : .35;}
       if(o.motion && pn.positionX){
@@ -830,10 +838,10 @@ export class SFX {
     if(dur>0){this.tinnitus(dur,.075);this.muffle(dur*.9);}
   }
 
-  // 子弹打在掩体或人身上。`p` 给 { x, y, z }（THREE.Vector3 也行）。
-  // kind: "wall"（30% 跳弹）/ "flesh" / "metal"（跳弹）/ "knife_wall" / "knife_flesh"
-  impact(p, kind = "wall", meleeSkin = null) {
-    if (!this.ready()) return;
+  // Incoming rounds use the same material and variant selection as local hits.
+  // One contact per actual strike, even if a flyby was suppressed by cover.
+  impact(p, kind = "wall", meleeSkin = null, incoming = false) {
+    if (!this.ready() || (incoming && this.muted)) return;
     const x = p ? p.x : undefined, y = p ? p.y : 0, z = p ? p.z : undefined;
     let slot = "impact_wall", vol = 0.75;
     if (kind === "flesh") slot = "impact_flesh";
@@ -844,14 +852,22 @@ export class SFX {
     if(kind==='cloth')vol=.36;
     if (kind === "flesh" || kind === "knife_flesh") vol = 0.9;
     const dist=this._dist3(x,y,z);
-    const muffled=p && this._field?.blocked(this._lpos,x,y,z,dist);
+    if(incoming && dist>10 && this._voices>=this.maxVoices-10)return;
+    // A barrier can be between the ear and the hit even at arm's length.
+    const muffled=p && this._field?.blocked(this._lpos,x,y,z,dist,incoming ? .2 : undefined);
+    const close=incoming && dist<13 && kind!=='cloth';
+    const presence=close ? Math.min(1,(13-dist)/9) : 0;
+    vol+=presence*(kind==='wood' ? .26 : .43);
+    if(muffled)vol*=close ? .34 : .46;
     this._playMapped("impact", {
-      id:slot, kind, x,y,z, vol:vol*(muffled?.46:1),
+      id:slot, kind, x,y,z, vol, incoming:close, hrtf:close && this._voices<30,
+      volJitter:close ? .065 : undefined,
       delay:p?dist/343:0, schedule:'contact',
-      lowpass:muffled?1580:kind==='cloth'?2400:this._absorb(dist), wet: meleeSkin === "dragon" ? 0 : 0.35,
-      rateJitter: meleeSkin === "dragon" ? 0 : 0.05,
+      lowpass:muffled ? 1580 : kind==='cloth' ? 2400 : this._absorb(dist),
+      wet:meleeSkin==="dragon" ? 0 : .35+.18*presence,
+      rate:close && kind==='wood' ? .92 : 1, rateJitter:meleeSkin==="dragon" ? 0 : .05,
     }, () => this._impactSynth(kind));
-    if(!muffled && kind==='metal' && this.ctx.currentTime-(this._lastRicochet??-Infinity)>.36 &&
+    if(!close && !muffled && kind==='metal' && this.ctx.currentTime-(this._lastRicochet??-Infinity)>.36 &&
         this._voices<this.maxVoices-15 && Math.random()<.26){
       this._lastRicochet=this.ctx.currentTime;
       this._playMapped('ricochet',{id:'ricochet',quiet:true,vol:.24,wet:.4,x,y,z,delay:dist/343,schedule:'contact'});

@@ -4882,13 +4882,14 @@ function emitEnemyRound(start,end,weaponId,{hit=false}={}){
   if(sfx.bulletFlyby(pass))enemyFlybyPlayed++;
   return tracer;
 }
-function queueEnemyImpact(hit,direction,tracer){
+function queueEnemyImpact(hit,direction,tracer,hostile=true){
   // The analytical surface has no triangle face, so surfaceAtArrival
   // schedules the reaction without stamping a decal or scattering chips.
   impactVfx.surfaceAtArrival(hit,true,direction,tracer?.arrivalTime ?? 0,
     contact=>{
       mapData?.siteEvents?.hit(hit,time);
-      sfx.impact(hit.point,contact);
+      if(state!=='playing'||dead||matchPaused||gameMenuOpen())return;
+      sfx.impact(hit.point,contact,null,hostile);
     });
 }
 
@@ -4944,7 +4945,7 @@ function squadShot(a,b,actors){
   const wall=raycaster.intersectObjects(obstacleFlat,false)[0];
   const end=wall?.point||(hit?aim:from.clone().addScaledVector(dir,100));
   const tr=emitEnemyRound(from,end,a.gunId,{hit:hit&&!wall});
-  if(wall){queueEnemyImpact(wall,dir,tr);return}
+  if(wall){queueEnemyImpact(wall,dir,tr,!a.objective.friendly);return}
   if(!hit)return;
   if(b===player){damagePlayer(a.damage,true,a);return}
   sfx.impact(aim,'flesh');

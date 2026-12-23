@@ -364,7 +364,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 const graphicsStorage=(()=>{try{return window.localStorage;}catch{return null;}})();
 const graphicsRecoveryBoot=consumeGraphicsRecovery(graphicsStorage);
 const mouseSensitivity=createMouseSensitivity(graphicsStorage);
-const renderBudget=new RenderBudget(graphicsRecoveryBoot?{maxPixels:1800000,maxDpr:1}:{});
+// iPadOS may advertise a desktop UA. Keep fine-pointer desktop and hybrid PCs on mouse input.
+const touchDevice=navigator.maxTouchPoints>0 && (matchMedia('(pointer: coarse)').matches ||
+  /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
+  (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1));
+let touch=null;
+const renderBudget=new RenderBudget(touchDevice?{maxPixels:1320000,maxDpr:1.6}:
+  graphicsRecoveryBoot?{maxPixels:1800000,maxDpr:1}:{});
 renderer.setPixelRatio(renderBudget.setViewport(window.innerWidth,window.innerHeight,window.devicePixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -496,7 +502,7 @@ function mapLoadProgress(fraction, status, detail = '') {
   mapLoadDetail.textContent = detail;
 }
 function finishPreparedMapStart() {
-  if (!pendingMapStart || !mapPreparedForStart || document.pointerLockElement !== viewport) return false;
+  if (!pendingMapStart || !mapPreparedForStart || (!touch && document.pointerLockElement !== viewport)) return false;
   pendingMapStart = false;
   mapPreparedForStart = false;
   if (mapLoadEnter) mapLoadEnter.hidden = true;
@@ -2763,6 +2769,7 @@ function updateMinimap(dt) {
 // 否则 debug 钩子 switchWeapon("m4") 这类调用会悄悄改掉玩家的背包。
 function switchWeapon(id, force, opts) {
   if (!owned[id] || (id === currentId && !force)) return;
+  if(touch)touch.focus=false;
   kn57InspectT = null;
   // The outgoing weapon's authored draw/select clip ends here. Cancel only
   // deploy sounds whose event frame has not been reached; an event that already
@@ -2985,6 +2992,7 @@ let previewBp = 0;
 let backpackUnlockPending = false;
 let backpackResumePending = false;
 function clearBackpackInput() {
+  touch?.reset();
   player.jumpBuf = 0;
   for (const k in keys) keys[k] = false;
   fireEnabled = false;
@@ -2992,14 +3000,14 @@ function clearBackpackInput() {
 }
 function toggleBackpack() {
   if (closeBackpack(true)) { showToast(""); return; }
-  if (state !== "playing" || dead || !locked) return;
+  if (state !== "playing" || dead || (!locked && !touch)) return;
   previewBp = curBp;
   document.getElementById("backpack").classList.remove("hidden");
   clearBackpackInput();
   sfx.ui("open");
   updateBackpack();
-  showToast(canSwapBackpack() ? (PUBLIC_DEPLOY ? "悬停编号预览 · 点击或按 1–8 确认" : "悬停编号预览 · 点击或按对应快捷键确认") : "");
-  backpackUnlockPending = true;
+  showToast(canSwapBackpack() ? (touch ? "轻触编号切换背包" : PUBLIC_DEPLOY ? "悬停编号预览 · 点击或按 1–8 确认" : "悬停编号预览 · 点击或按对应快捷键确认") : "");
+  backpackUnlockPending = !touch;
   releasePointerLock('backpack');
 }
 // System cleanup never requests a new pointer lock. Only a user confirmation
@@ -3189,7 +3197,8 @@ function updateBpHint() {
     return box;
   };
 
-  if (canBp) keysLine.appendChild(item(BACKPACKS.map((_, i) => String((i + 1) % 10)),
+  if (canBp && touchDevice) keysLine.appendChild(item([], "轻触编号更换背包"));
+  else if (canBp) keysLine.appendChild(item(BACKPACKS.map((_, i) => String((i + 1) % 10)),
     " 或点击编号确认 · 悬停预览"));
   else keysLine.appendChild(item([], swapBlockReason(), true));
 
@@ -3544,7 +3553,7 @@ function updateMatchUi() {
   locationArt.src=posterUrl;locationArt.alt=name;
   mapLoadScreen.setAttribute('aria-label',name+'加载中');
   document.querySelector('.ops-tactics p').innerHTML=bombMode()?
-    '长按 E 安装或拆除装置，第 4 回合换边。<br>队友设为 0 可单人挑战 5 名对手。':
+    (touchDevice?'长按交互键':'长按 E')+' 安装或拆除装置，第 4 回合换边。<br>队友设为 0 可单人挑战 5 名对手。':
     canalMode()?'石拱桥能俯瞰两岸，桥顶也容易暴露。<br>北走风雨廊桥，南走木桥，可绕到对岸。':
     '穿过庭院时，留意两侧的回廊。<br>沿西侧钟楼的石阶下行，可进入地宫。';
   if (chip) chip.textContent = name + ' · ' + modeLabel;
@@ -3586,7 +3595,10 @@ function activateMap(selected) {
   scene.fog = mapData.fog || null;
   const renderLook = mapData.renderLook;
   const shadowCamera = sun.shadow.camera;
-  const shadowSize = Math.min(4096, renderer.capabilities.maxTextureSize);
+  // The large directional shadow is allocated on map entry. Keep nearby
+  // weapon shadows sharp and avoid reallocating the map atlas mid-fight.
+  const atlasSize=touchDevice?(graphicsRecoveryBoot||Math.min(innerWidth,innerHeight)<600?2048:3072):4096;
+  const shadowSize = Math.min(atlasSize, renderer.capabilities.maxTextureSize);
   if (sun.shadow.mapSize.x !== shadowSize) {
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
@@ -3757,7 +3769,7 @@ function lobbyData() {
       }),
       players: [{ name: PLAYER_NAME, role: "房主", status: state === "playing" ? "对局中" : "准备" },...activeAllies().map(a=>({name:a.name,role:"队友",status:"准备"}))],
     },
-    ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · "+(bomb.allies.length+1)+" 对 "+enemyTarget+" · 长按 E 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
+    ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · "+(bomb.allies.length+1)+" 对 "+enemyTarget+(touchDevice?" · 长按交互键":" · 长按 E")+" 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
     arsenal: lobbyArsenalRows(),
     storage: lobbyStorageRows(),
@@ -4753,6 +4765,7 @@ function rackHarborRifle() {
 }
 
 function startReload() {
+  if(touch)touch.focus=false;
   if (playerSkills.combatProfile().infiniteAmmo || ironbeastMeleeState || WEAPON_STATE.reloading || WEAPON_STATE.mag === WEAPON_STATE.magSize ||
       (WEAPON_STATE.reserve <= 0)) return;
   if (switchState && currentId==='hbr7') return;
@@ -5104,6 +5117,7 @@ function normAngle(a) {
 
 // 进入死亡视角：**不再当帧瞬移**。先把镜头交给击杀者，DEATH_DELAY 秒后才真正复活。
 function beginDeath(killer, byEnemy = true) {
+  touch?.reset();
   progress.death();discharge.reset();supply.inspect=0;supply.overdrive=0;supply.charged=false;
   sfx.cancelFlybys();
   kn57InspectT = null;
@@ -5454,6 +5468,13 @@ try{
 }catch{}
 let presentedScale=1;
 function syncRenderArea(resize){
+  // Cap the scene buffer, not CSS or the input surface. Keep dynamic scaling and
+  // the per-map shader tiers active so sustained pressure can still back off.
+  if(touchDevice){
+    const phone=Math.min(innerWidth,innerHeight)<600, tier=graphicsRecoveryBoot?0:estatePreference;
+    renderBudget.maxPixels=(phone?[620000,940000,1320000]:[960000,1450000,2100000])[tier];
+    renderBudget.maxDpr=graphicsRecoveryBoot?1:(phone?[1.5,1.9,2.4]:[1.1,1.4,1.8])[tier];
+  }
   renderBudget.setViewport(innerWidth,innerHeight,devicePixelRatio);
   // Both static maps keep the MSAA buffer across resolution changes.
   const viewport=!!mapData?.outdoor;
@@ -5467,14 +5488,19 @@ function applyEstateQuality(resize){
   const canal=mapData?.source==='canal';
   const here=mapData?.source==='ruins'||canal;
   document.getElementById('estateQualityTitle').textContent=(canal?'烟雨水巷':'霜林遗宫')+' · 光影画质';
-  estateMenu.hidden=!here;
+  estateMenu.hidden=!here&&!touchDevice;
+  if(!here&&touchDevice){
+    document.getElementById('estateQualityTitle').textContent='画面清晰度';
+    document.getElementById('estateHint').textContent='画面按负载动态调节，界面与准心始终保持清晰';
+    qualityOptions.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===estatePreference)));
+  }
   if(resize){
     const fast=here&&(estatePreference===0||graphicsRecoveryBoot);
     // Bound the allocated multisampled surface as well as the live viewport.
     // The browser resolves and composites this whole surface on every turn.
     const limit=here ? [1080000,1680000,3000000][fast?0:estatePreference] :
       (graphicsRecoveryBoot?1800000:3000000);
-    if(renderBudget.maxPixels!==limit){
+    if(!touchDevice && renderBudget.maxPixels!==limit){
       renderBudget.maxPixels=limit;
       renderBudget.maxDpr=graphicsRecoveryBoot?1:fast?1.1:1.75;
     }
@@ -5497,7 +5523,7 @@ for(const b of qualityOptions)b.addEventListener('click',()=>{
 function showGameMenuSettings() {
   document.getElementById("gameMenuHome").classList.add("hidden");
   document.getElementById("gameMenuSettings").classList.remove("hidden");
-  document.getElementById("mouseSensitivityNormal").focus();
+  document.getElementById(touch?"touchLook":"mouseSensitivityNormal").focus({preventScroll:!!touch});
 }
 function showGameMenuHome() {
   document.getElementById("gameMenuSettings").classList.add("hidden");
@@ -5613,6 +5639,17 @@ function failPointerRecovery() {
   if (!locked && !backpackOpen()) showUnlockedMenu();
 }
 function requestLock() {
+  if (touch) {
+    if (pendingMapStart) return;
+    if (state !== 'playing') gameStart();
+    else {
+      matchPaused=false;
+      closeGameMenu(); closeBackpack();
+      hud.classList.remove('hidden');
+      viewport.classList.add('active');
+    }
+    return;
+  }
   lockRequestCancelled = false;
   const protection=fullscreenKeyboard.prepare();
   if(protection){protection.then(()=>{if(!lockRequestCancelled)requestLockDirect();});return;}
@@ -5641,6 +5678,7 @@ function requestLockDirect() {
 }
 // A denied re-lock leaves the battle dialog available for another click.
 document.addEventListener("pointerlockerror", () => {
+  if(touch)return;
   if (pendingMapStart) {
     if (mapPreparedForStart) waitForMapEntryLock();
     return;
@@ -5650,7 +5688,7 @@ document.addEventListener("pointerlockerror", () => {
 });
 document.getElementById("startBtn").addEventListener("click", async () => {
   sfx.ensure(); sfx.ui("click");
-  await fullscreenKeyboard.prepare();
+  if(!touch)await fullscreenKeyboard.prepare();
   if (mapData && mapData === cachedMap) {
     viewport.style.visibility = 'visible';
     requestLock();
@@ -5726,6 +5764,7 @@ function showUnlockedMenu() {
 }
 
 document.addEventListener("pointerlockchange", () => {
+  if(touch)return;
   locked = document.pointerLockElement === viewport;
   if (locked && lockRequestCancelled) { releasePointerLock('stale-lock'); return; }
   if (locked) {
@@ -5878,6 +5917,7 @@ document.addEventListener("mousedown", (e) => {
   if (e.button === 0) { knifeHeavyHeld=false;primaryFireFromInput(); }
 });
 document.addEventListener("mouseup", (e) => {
+  if(touch)return;
   if (e.button === 0 || e.which === 1) {fireEnabled = false;releaseGrenade();}
   if (e.button === 2) knifeHeavyHeld=false;
 });
@@ -5909,6 +5949,11 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- 开始 / 结束 ----------
 function gameStart(nextRound=false) {
+  if(touch){
+    touch.reset();
+    viewport.classList.add('active');
+    lobby?.setResume(false);
+  }
   if(bombMode()){
     if(!nextRound)bomb.begin(mapData);
     clearBackpackInput();cancelGrenade();cancelMelee();
@@ -6049,6 +6094,7 @@ function gameStart(nextRound=false) {
 
 // result: "win" | "lose" | "draw"
 function endTDM(result) {
+  touch?.reset();
   if(state==="over")return;
   sfx.cancelCombatVoices(); sfx.cancelFlybys();
   if (result === true) result = "win";
@@ -6492,6 +6538,7 @@ function movePlayer(dt) {
     if (keys["KeyD"]) move.add(right);
     if (keys["KeyA"]) move.sub(right);
     if (move.lengthSq() > 0) move.normalize();
+    if (touch) move.addScaledVector(fwd,touch.forward).addScaledVector(right,touch.strafe).clampLength(0,1);
 
     const wantsCrouch = !flying && !!keys[IS_CROUCH];
     if(mapData?.airDuck&&!flying){
@@ -6538,8 +6585,9 @@ function movePlayer(dt) {
   }
   if(flying){
     const flight=playerSkills.flight,r=PLAYER_SKILL_RULES.flight;
-    if(canAct && locked){
-      flightMotion(_skillFlightVelocity,keys,player.yaw,player.pitch,r.speed,r.fastSpeed);
+    if(canAct && (locked || touch)){
+      flightMotion(_skillFlightVelocity,keys,player.yaw,player.pitch,r.speed,r.fastSpeed,
+        touch?.forward,touch?.strafe);
       player.vel.lerp(_skillFlightVelocity,1-Math.exp(-dt*9));
       if(flight.takeoffRemaining>0){
         if(keys.ControlLeft||keys.ControlRight)flight.takeoffRemaining=0;
@@ -7133,6 +7181,12 @@ let reloadHoldP = null;
 
 // ---------- 主循环 ----------
 function update(dt, rawDt) {
+  if(touch){
+    const def=WEAPON_DEFS[currentId];
+    touch.frame(touchPlaying(),dead,bombMode(),playerSkillsRuntimeEnabled(),playerSkills.flight.active,
+      def?.type==='melee'?'knife':def?.type==='grenade'?'nade':def?.slot,scoped,!!keys[IS_CROUCH],
+      WEAPON_STATE?.reloading);
+  }
   if (state === "playing" && matchPaused) return;
   time += dt;
   cross.classList.toggle("hit", time < crosshairHitUntil);
@@ -7159,7 +7213,7 @@ function update(dt, rawDt) {
   if (state !== "playing") return;
 
   if(bombMode()){
-    const canUse=keys.KeyE&&!dead&&locked&&!chat.isTyping()&&!backpackOpen()&&!gameMenuOpen()&&
+    const canUse=keys.KeyE&&!dead&&(locked||touch)&&!touch?.moving&&!chat.isTyping()&&!backpackOpen()&&!gameMenuOpen()&&
       !keys.KeyW&&!keys.KeyS&&!keys.KeyA&&!keys.KeyD&&!keys.Space&&!fireEnabled&&!knifeHeavyHeld&&
       !WEAPON_STATE.reloading&&!switchBlocking()&&!grenadeAction&&player.onGround;
     const step=bomb.tick(dt,canUse,enemyManager.frozen);
@@ -7231,7 +7285,7 @@ function update(dt, rawDt) {
   // Interpolate the displayed FOV. The firing cone is projected using this frame's camera.
   const skillCamera = playerSkills.cameraProfile(player.yaw);
   const baseTargetFov = scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
-    : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : BASE_FOV;
+    : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : touch?.focus ? 57 : BASE_FOV;
   const targetFov = baseTargetFov + (scoped ? 0 : skillCamera.fovBoost);
   curFov += (targetFov - curFov) * Math.min(1, 12 * dt);
   camera.fov = curFov;
@@ -7409,7 +7463,7 @@ function loop(now) {
         setRenderArea(renderer,innerWidth,innerHeight,presentedScale);
       }
       mapData?.beforeRender?.(renderer, scene, camera, false,
-        state === 'playing' && locked && !matchPaused && !document.hidden ? rawDt * 1000 : undefined);
+        state === 'playing' && (locked || touch) && !matchPaused && !document.hidden ? rawDt * 1000 : undefined);
       renderer.clear();
       const outdoor=mapData?.outdoor;
       try{
@@ -7485,7 +7539,83 @@ function syncVmLighting() {
 }
 
 // ---------- 初始化 ----------
+function touchPlaying(){
+  return state==='playing' && !matchPaused && !gameMenuOpen() && !backpackOpen() && !document.hidden;
+}
+function pauseTouchMatch(){
+  if(state!=='playing'||matchPaused)return;
+  openGameMenu();
+  toggleMatchPause();
+}
+// Invoke the same game actions as the keyboard, without synthesizing keys or
+// emulating a browser mouse lock. Only the input surface and look curve differ.
+function touchAction(action,down,cancelled){
+  if(!down){
+    switch(action){
+      case 'fire': fireEnabled=false; if(cancelled)cancelGrenade();else releaseGrenade();break;
+      case 'aim': knifeHeavyHeld=false;break;
+      case 'score':showScoreboard(false);break;
+      case 'jump':keys.Space=false;break;
+      case 'duck':keys.ControlLeft=false;break;
+      case 'use':keys.KeyE=false;break;
+      case 'cover':if(cancelled)cancelFoldingCoverPreview();else releaseFoldingCoverPreview();break;
+      case 'cage':if(cancelled)cancelSkyCagePreview();else releaseSkyCagePreview();break;
+    }
+    return;
+  }
+  if(!touchPlaying())return;
+  if(action==='menu')return pauseTouchMatch();
+  if(action==='score')return showScoreboard(true);
+  if(dead){if(action==='next'&&bombMode())bomb.cycle();return;}
+  switch(action){
+    case 'fire':knifeHeavyHeld=false;primaryFireFromInput();break;
+    case 'aim':{
+      const def=WEAPON_DEFS[currentId];
+      if(def.type==='melee'){knifeHeavyHeld=true;fireEnabled=false;meleeAttack(true);}
+      else if(def.stats?.zoom)cycleScope();
+      else if(def.type!=='grenade'&&!WEAPON_STATE.reloading&&!switchBlocking())touch.focus=!touch.focus;
+      break;
+    }
+    case 'jump':keys.Space=true;if(!playerSkills.flight.active)player.jumpBuf=JUMP_BUFFER;break;
+    case 'duck':
+      if(playerSkills.flight.active)keys.ControlLeft=true;
+      else keys[IS_CROUCH]=!keys[IS_CROUCH];
+      break;
+    case 'reload':startReload();break;
+    case 'primary':switchToPrimary();break;
+    case 'secondary':switchToSecondary();break;
+    case 'knife':switchWeapon('knife');break;
+    case 'nade':switchNade();break;
+    case 'bag':toggleBackpack();break;
+    case 'drop':dropWeapon();break;
+    case 'use':keys.KeyE=true;break;
+    case 'flight':keys[IS_CROUCH]=false;togglePlayerFlight();break;
+    case 'cover':beginFoldingCoverPreview();break;
+    case 'cage':beginSkyCagePreview();break;
+  }
+}
+function touchLook(dx,dy){
+  if(!touchPlaying()||dead)return;
+  // Radians, normalized by the touch surface rather than the GPU buffer.
+  const gain=scoped?(scopeStage===2?SCOPE_FOV2:currentId==='scar'?SCAR_SCOPE_FOV:SCOPE_FOV)/BASE_FOV:
+    touch.focus ? .72 : 1;
+  player.yaw-=dx*gain;
+  player.pitch=THREE.MathUtils.clamp(player.pitch-dy*gain,-Math.PI/2+.05,Math.PI/2-.05);
+  if(!scoped)pushLookInertia(viewmodelLookInertia,dx*320,dy*320);
+}
 async function init() {
+  if(touchDevice){
+    const {createTouchControls}=await import('./touch_controls.js');
+    touch=createTouchControls({
+      action:touchAction,look:touchLook,pause:pauseTouchMatch,closeBag:toggleBackpack,
+      clear:()=>{
+        keys.Space=keys.ControlLeft=keys.KeyE=keys[IS_CROUCH]=false;
+        player.jumpBuf=0;fireEnabled=knifeHeavyHeld=false;
+        cancelGrenade();cancelAllSkillPreviews();showScoreboard(false);
+      },
+    });
+    syncRenderArea(true);
+  }
   // 大厅只预装共用人物、武器与音效；地图在玩家点击进入后才请求。
   // preload() 幂等且永不 reject；切枪/换弹/近战动作素材失败时静音，其余音效按各自策略降级。
   bootPhase("actors", "正在部署人物与武器", "地图将在进入对局时加载");

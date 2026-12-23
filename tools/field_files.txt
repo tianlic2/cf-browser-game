@@ -472,6 +472,7 @@ scripts/shot_spread.js
 scripts/skinned_clone.js
 scripts/skins.js
 scripts/texturekit.js
+scripts/touch_controls.js
 scripts/tracer_muzzle.js
 scripts/transport_geometry_index.js
 scripts/ultimate.js
@@ -495,6 +496,7 @@ styles/operations.css
 styles/ops-armory.css
 styles/ops-match.css
 styles/room.css
+styles/touch.css
 styles/workshop.css
 tools/bake_combat_silhouettes.mjs
 tools/bake_impact_marks.mjs
@@ -652,6 +654,7 @@ tools/test_squad_minimap_browser.mjs
 tools/test_streak_icon_priority_browser.mjs
 tools/test_switch_deploy_only.mjs
 tools/test_team_tactics_browser.mjs
+tools/test_touch_controls_browser.mjs
 tools/test_tracer_muzzle_preview.mjs
 tools/test_tracer_muzzle_runtime.mjs
 tools/test_ultimate.mjs

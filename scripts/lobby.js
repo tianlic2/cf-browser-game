@@ -316,7 +316,24 @@ export class Lobby {
       )
     );
     const grid = el("div", "lv-keys");
-    for (const k of KEYBINDS) {
+    const touch=document.documentElement.classList.contains('is-touch');
+    const controls=touch?[
+      ['左摇杆','轻推慢走，推到底快跑。也可以在左侧空白处起步'],
+      ['右侧滑动','拖动视角。瞄准时可以单独调节灵敏度'],
+      ['左开火','保持右手自由瞄准，左手按住持续射击'],
+      ['右开火','按住射击，同时拖动压枪或追踪目标'],
+      ['准镜','轻点精瞄。狙击枪依次切换两级倍率与裸眼'],
+      ['跳跃 / 下蹲','轻点跳跃或切换蹲姿，飞行时按住升降'],
+      ['循环箭头','更换弹匣'],
+      ['底部武器栏','轻点切换武器，持近战武器时瞄准键变为重击'],
+      ['投掷物','重复点按切换，按住开火瞄准，松手投掷'],
+      ['手形键','站在目标区域内，长按安装或拆除装置'],
+      ['背包','在复活点、首次开火前点击编号切换配装'],
+      ['向下箭头','丢弃当前武器，靠近地面武器拾取'],
+      ['柱形图','按住查看战绩'],
+      ['右上菜单','暂停、调整触控布局、灵敏度与画质']
+    ].map(([key,label])=>({keys:[key],label})):KEYBINDS;
+    for (const k of controls) {
       const row = el("div", "lv-key-row");
       const caps = el("div", "lv-key-cap");
       k.keys.forEach((key, i) => {
@@ -329,7 +346,8 @@ export class Lobby {
     frag.append(grid);
 
     const hint = el("div", "lv-hint");
-    hint.append(
+    if(touch)hint.textContent="开启技能后，轻点飞行，按住掩体或禁闭笼进行预览，松手部署。";
+    else hint.append(
       el("div", null, "· 在复活点换弹后仍可按 B 更换背包，开火后会锁定配装。"),
       el("div", null, "· 打开背包面板后，数字键用来选择背包编号。"),
       el("div", null, "· 输入消息时无法移动或射击，对局仍会继续。")

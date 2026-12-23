@@ -45,7 +45,7 @@
     if (loading.classList.contains('is-error')) el('mapLoadRetry').focus({preventScroll:true});
     text('opsBrief', [el('lobbyMode').textContent,el('lobbyGoal').textContent,el('lobbyTime').textContent]
       .join('　 /　 '));
-    text('opsTip',demolition?'按住 E 安装或拆除装置。持包者阵亡后，靠近装置即可拾取。':canal?'水巷不可涉水。沿岸小巷可以转向另外两座桥，注意木桥上的脚步声。':'穿过钟楼下方的沉水石窟，在岔路口向西走，可经秘库绕到地宫侧翼。');
+    text('opsTip',demolition?(document.documentElement.classList.contains('is-touch')?'按住手形键':'按住 E')+' 安装或拆除装置。持包者阵亡后，靠近装置即可拾取。':canal?'水巷不可涉水。沿岸小巷可以转向另外两座桥，注意木桥上的脚步声。':'穿过钟楼下方的沉水石窟，在岔路口向西走，可经秘库绕到地宫侧翼。');
   },{attributes:true,attributeFilter:['class','data-map']});
   // Keep the lobby out of the tab order while another screen owns the page.
   const syncFocus = () => {

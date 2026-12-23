@@ -201,7 +201,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     const prompt=alive(player)&&(carrier===player&&inside?'安装':!attacking&&planted&&reachable(player,planted,1.68)?'拆除':'');
     tip.hidden=!prompt;
     if(prompt){
-      id('bombPrompt').textContent=operator&&operator!==player?'队友正在拆除':'长按 E　'+prompt+'装置';
+      id('bombPrompt').textContent=operator&&operator!==player?'队友正在拆除':(document.documentElement.classList.contains('is-touch')?'长按手形键　':'长按 E　')+prompt+'装置';
       id('bombProgress').style.width=(operator?Math.min(100,work/(planted?rules.defuse:rules.plant)*100):0)+'%';
     }
   }

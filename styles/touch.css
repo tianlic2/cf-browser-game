@@ -1,0 +1,153 @@
+/* Loaded exclusively by the touch controller. Keep the optical centre and all reticles clear. */
+.is-touch body{overscroll-behavior:none;-webkit-touch-callout:none}
+.is-touch button{touch-action:manipulation}
+#touchPad,#tcRotate{position:fixed;inset:0;z-index:11;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+#tcBounds{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);pointer-events:none}
+#touchPad[hidden],#tcEditBar[hidden],#tcRotate,#touchPad .tc-key[hidden],.is-touch #hud>#hudUtility,.is-touch #hudSession,.is-touch #skillHud,.is-touch .mouse-sensitivity-settings{display:none!important}
+#touchPad .tc-key{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;width:var(--size);height:var(--size);min-width:0;min-height:0;padding:0;touch-action:none;
+  color:#f7f7ef;border:1.2px solid #fff9;border-radius:50%;background:radial-gradient(ellipse at 50% 34%,#14263245,#0613209c);box-shadow:0 1px 6px #0004,inset 0 0 0 3px #0812243b;opacity:var(--tc-opacity);outline:0}
+#touchPad svg{width:56%;height:56%;pointer-events:none;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #0009)}
+#touchPad .tc-key:after{content:"";position:absolute;inset:4px;border:1.5px solid transparent;border-top-color:#fffa;border-bottom-color:#fff6;border-radius:inherit;pointer-events:none}
+#touchPad :is([data-control=fire],[data-control=left]){color:#ffedc3;background:radial-gradient(#6d432b44,#36190095);border-color:#ffdc99}
+#touchPad :is([data-control=fire],[data-control=left]):after{border-top-color:#ffe0a8;border-bottom-color:#ffcf7c}
+#touchPad .tc-key.selected{background:#10373dbf;color:#b6fff4;border-color:#84f9ee}
+#touchPad .tc-key.down{opacity:1;background:#ad6e249c;border-color:#ffebaa;color:white}
+#touchPad .tc-slot{width:calc(var(--size)*1.11);border:1px solid #ffffff70;border-radius:8px;height:calc(var(--size)*.87);background:#031520a6}
+#touchPad .tc-slot svg{width:85%;height:76%;stroke-width:1.6;fill:currentColor}
+#touchPad .tc-slot:after{inset:auto 18% 0;border:0;border-bottom:3px solid #ffffff4d}
+#touchPad .tc-slot.selected:after{border-color:#75f9ef}
+#touchPad [data-control=stick]{border:1px dashed #fff9;background:#0a182832;box-shadow:inset 0 0 0 6px #04122435}
+#touchPad [data-control=stick] i{display:block;width:46%;height:46%;border:2px solid #fff9;box-shadow:inset 0 0 0 4px #1821275e,0 1px 6px #0006;border-radius:50%;background:radial-gradient(#e3eeeec7,#abbbc68e);pointer-events:none}
+#touchPad [data-control=stick] svg{position:absolute;top:-25%;width:29%;height:29%}
+#touchPad [data-control=stick].full svg{color:#89fff1}
+#touchPad [data-control=stick].full i{background:#80ffedd9}
+.is-touch #gameMenu .game-menu-panel{max-height:92dvh;overflow-y:auto;overscroll-behavior:contain}
+.is-touch #gameMenuSettings #tcSettings{display:grid;gap:6px;color:#e2eef4;background:#071520a6;padding:12px;border:1px solid #7893a34f}
+#tcSettings label{display:grid;grid-template-columns:7.5em 1fr 3.5em;align-items:center;gap:6px;font-size:14px}
+#tcSettings input{min-width:0;width:100%;height:30px;accent-color:#83eade;touch-action:pan-y}
+#tcSettings output{text-align:right;color:#ffda98;font-variant-numeric:tabular-nums}
+#tcSettings>div,#tcEditBar{display:flex;gap:8px;align-items:center;justify-content:center}
+#gameMenu #tcSettings button,#tcEditBar button,#tcCloseBag{min-height:39px;background:#132b3d;color:#f1f7ff;border:1px solid #d6eeff70;padding:6px 12px;font:600 14px system-ui;white-space:nowrap}
+#gameMenu #tcSettings button{flex:1;justify-content:center}
+#tcSettings p{font-size:12px;line-height:1.5;color:#b1c8d7;margin:0}
+.tc-editing #gameMenu{visibility:hidden}
+.tc-editing #touchPad [data-control=menu]{opacity:.34}
+.tc-editing #touchPad{z-index:110;background:#01152755}
+.tc-editing #touchPad .tc-key[hidden]{display:grid!important}
+.tc-editing #touchPad [data-control=next][hidden]{display:none!important}
+#tcEditBar{position:absolute;z-index:2;top:4%;left:50%;transform:translateX(-50%);background:#07192bf5;padding:7px;color:white;font:14px system-ui;white-space:nowrap}
+#tcEditBar #tcSave{color:#0b1f2c;background:#a0f3df}
+@media(orientation:portrait){
+  .is-touch #tcRotate{display:grid!important;place-content:center;gap:14px;text-align:center;background:radial-gradient(at 50% 18%,#254258,#08121d);color:#e8f5ff;z-index:99999;font:16px system-ui}
+  #tcRotate b{font-size:24px}
+  #tcRotate:before{content:"";margin:0 auto 22px;width:78px;height:41px;box-shadow:inset -6px 0 #ffdda1;border:3px solid #ffdda1;border-radius:9px}
+}
+.is-touch #gameMenu #tcSettings{margin-bottom:12px;break-inside:avoid}
+.is-touch #hud #killfeed{top:calc(10vh + env(safe-area-inset-top))}
+.is-touch #backpack .bp-list .bp-item{min-height:40px}
+.is-touch #hud .h-health,.is-touch #hud .h-ammo{bottom:calc(env(safe-area-inset-bottom) + 2.2vh)}
+@media (orientation:landscape) and (max-height:599px){
+  .is-touch #hud #minimap{transform-origin:top left;--mm-w:clamp(76px,23vh,116px);top:calc(env(safe-area-inset-top) + 7px);left:calc(env(safe-area-inset-left) + 10px)}
+  .is-touch #hud .h-compass{display:none}
+  .is-touch #hud .match-strip{top:5px;transform:translateX(-50%) scale(.86);transform-origin:top center}
+  .is-touch #hud #matchNotice{top:25%;padding:4px 18px;scale:.82}
+  .is-touch #hud #killfeed{top:calc(14vh + env(safe-area-inset-top));scale:.76;transform-origin:top right}
+  .is-touch #hud .h-health{scale:.72;transform-origin:bottom left;left:calc(env(safe-area-inset-left) + 12px)}
+  .is-touch #hud .h-ammo{scale:.74;transform-origin:bottom right;right:calc(env(safe-area-inset-right) + 12px)}
+  .is-touch #hud #hudWeaponIcon,.is-touch #hud .h-weapon{display:none}
+  .is-touch #gameMenu{padding:6px calc(10px + env(safe-area-inset-right)) 6px calc(10px + env(safe-area-inset-left))}
+  .is-touch #gameMenu .game-menu-panel{max-height:calc(100dvh - 16px);padding:12px 16px}
+  .is-touch #gameMenu .game-menu-panel>header,.is-touch #gameMenu .game-menu-tip{display:none}
+  .is-touch #gameMenu #gameMenuStatus{margin:4px 0 8px}
+  .is-touch #gameMenu .game-menu-actions button{height:41px;min-height:41px;padding:6px 12px}
+  .is-touch #gameMenu .game-menu-panel:has(#gameMenuSettings:not(.hidden)){width:min(740px,100%);margin:auto}
+  .is-touch #gameMenu #gameMenuSettings:not(.hidden){columns:2;column-gap:18px}
+  .is-touch #gameMenu #tcSettings{padding:7px;gap:3px}
+  .is-touch #tcSettings label{font-size:12px}
+  .is-touch #gameMenu #tcSettings button{font-size:12px;padding-inline:6px}
+  .is-touch #gameMenu:has(#gameMenuSettings:not(.hidden)) #hudUtility{display:none}
+  .is-touch #tcEditBar{top:1%;gap:4px;padding:4px}
+  .is-touch #tcEditBar b{display:none}
+  .is-touch #backpack.backpack{max-height:96dvh;overflow-y:auto;width:min(710px,100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+  .is-touch #backpack .bp-heading{display:none}
+  .is-touch #backpack .bp-footer{min-height:45px;padding:3px 10px}
+  .is-touch #backpack .bp-hint{padding-block:2px}
+  .is-touch #backpack .bp-loadout{height:50vh;grid-template-rows:1.15fr 1fr;gap:4px}
+  .is-touch #backpack.backpack .bp-loadout .bp-weapon-card{height:auto;min-height:0}
+  .is-touch #backpack.backpack .bp-loadout .bp-weapon-card .bp-slot-label{display:none}
+  .is-touch #backpack.backpack .bp-loadout .bp-weapon-card .bp-weapon-picture{inset:18px 8px 10px}
+  .is-touch #backpack.backpack .bp-loadout .bp-weapon-card .bp-weapon-name{font-size:11px;top:4px}
+}
+.is-touch .hud-utility-hint{display:none!important}
+.is-touch #menu .lobby-top,.is-touch #menu .ops-footer{padding-left:max(3vw,env(safe-area-inset-left));padding-right:max(3vw,env(safe-area-inset-right))}
+.is-touch #menu .lv-key-cap kbd{white-space:nowrap;min-width:6.5em}
+.is-touch #nicknameInput,.is-touch #roomChatInput{font-size:16px}
+@media (orientation:landscape) and (max-height:599px){
+  .is-touch #hud #ammoPanel{display:grid;grid-template-columns:1fr;white-space:nowrap;--number:36px;row-gap:4px;min-width:116px}
+  .is-touch #hud #ammoVal{grid-area:1 / 1;white-space:nowrap}
+  .is-touch #hud #ammoPanel .h-pips{grid-area:2 / 1}
+  .is-touch #gameMenu:has(#gameMenuSettings:not(.hidden)){padding:5px max(env(safe-area-inset-right),10px) 5px max(env(safe-area-inset-left),10px)}
+  .is-touch #gameMenu .game-menu-panel:has(#gameMenuSettings:not(.hidden)){padding:10px 14px;max-height:calc(100dvh - 10px)}
+  .is-touch #gameMenu:has(#gameMenuSettings:not(.hidden)) #gameMenuStatus{display:none}
+  .is-touch #gameMenuSettings .game-menu-settings-actions{margin:5px 0}
+  .is-touch #gameMenuSettings #gameMenuSettingsBack{height:42px;min-height:42px}
+  .is-touch #gameMenuSettings #tcGuide{display:none}
+  .is-touch #menu .lv-keys{grid-template-columns:1fr}
+  .is-touch #menu .ops-play{margin-left:max(0px,env(safe-area-inset-left) - 3vw);margin-right:max(0px,env(safe-area-inset-right) - 3vw)}
+}
+/* Keep navigation and the deploy action visible above short browser toolbars. */
+@media (orientation:landscape) and (max-height:599px){
+  .is-touch #menu.lobby.room-refined.ops{--op-ui:13px;--op-card:clamp(58px,18vh,76px);--op-action:clamp(38px,11vh,48px)}
+  .is-touch #menu.ops .lobby-top{min-height:0;flex:0 0 45px;flex-flow:row nowrap;align-items:center;gap:2.6vw}
+  .is-touch #menu.ops .lobby-id{height:42px}
+  .is-touch #menu.ops .lobby-id b{display:none}
+  .is-touch #menu.ops #lobbyTabs{order:0;flex:1 1 auto;justify-content:start;height:44px;gap:2.3vw}
+  .is-touch #menu.ops #lobbyNickname{max-width:12vw}
+  .is-touch #menu.ops .lobby-tab{font-size:clamp(11px,1.8vw,14px);white-space:nowrap;padding-inline:0}
+  .is-touch #menu.ops .ops-play{gap:4px;padding-block:1.6vh 2vh}
+  .is-touch #menu.ops .ops-mission button{min-height:32px}
+  .is-touch #menu.ops #lobbyMapName{font-size:clamp(24px,8.8vh,44px);margin-block:.12em .16em}
+  .is-touch #menu.ops .menu-setup{flex-wrap:nowrap;gap:15px;margin-top:2vh}
+  .is-touch #menu.ops .ml-row{gap:.24em}
+  .is-touch #menu.ops :is(.ml-step-btn,#mlDiff button,#enemyCountVal){height:32px}
+  .is-touch #menu.ops .ops-dock{grid-template-columns:minmax(0,1fr) minmax(160px,24vw);gap:3vw}
+  .is-touch #menu.ops .ops-deploy,.is-touch #menu.ops .room-actions{gap:3px}
+  .is-touch #menu.ops .ops-loadout{min-height:23px}
+  .is-touch #menu.ops .ops-footer{flex-basis:34px}
+  .is-touch #gameover.gameover-screen{padding:8px max(14px,env(safe-area-inset-right)) calc(66px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .is-touch #gameover .go-shell{max-height:100%;overflow:auto}
+  .is-touch #gameover .go-actions{display:flex;position:fixed;bottom:env(safe-area-inset-bottom);left:0;right:0;gap:10px;background:#0b1924;padding:8px 10vw;z-index:6}
+  .is-touch #gameover .go-actions button{flex:1;height:42px;min-height:42px}
+  .is-touch #forge{--head:44px;--pad:max(2.4vw,env(safe-area-inset-left),env(safe-area-inset-right));font-size:11px}
+  .is-touch #forge .va-head{min-width:0;gap:1.8vw}
+  .is-touch #forge #vaMain{min-width:0;min-height:0}
+  .is-touch #forge :is(.va-hero,.va-wish){top:4%}
+  .is-touch #forge .va-head :is(#fwClose,#vaSettings){min-width:36px;height:40px}
+  .is-touch #forge .va-hero h1{font-size:23px;margin:1px 0 9px!important}
+  .is-touch #forge .va-hero nav{width:clamp(142px,22vw,210px);gap:4px}
+  .is-touch #forge [data-pool]{padding:5px 8px;min-height:40px}
+  .is-touch #forge .va-text{margin-top:6px}
+  .is-touch #forge .va-dock{bottom:max(env(safe-area-inset-bottom),2%);padding-top:6px}
+  .is-touch #forge .va-buy,.is-touch #forge #fwEquip{min-width:132px;min-height:37px;padding:5px 10px}
+  .is-touch #forge .va-pay>div{margin-top:4px}
+  .is-touch #forge .va-book,.is-touch #forge .va-results,.is-touch #forge #fwInfo{overflow-y:auto}
+}
+@media (orientation:landscape) and (max-height:350px){
+  .is-touch #menu.ops .ops-locations,.is-touch #menu.ops .ops-kicker,.is-touch #menu.ops .ops-loadout{display:none}
+  .is-touch #menu.ops .ops-dock{display:flex;justify-content:flex-end}
+  .is-touch #menu.ops .ops-deploy{width:200px}
+  .is-touch #menu.ops .ops-intel{padding:0}
+  .is-touch #menu.ops .ops-play{align-content:center}
+  .is-touch #forge .va-hero>small,.is-touch #forge [data-pool] small{display:none}
+}
+@media (orientation:landscape) and (max-width:730px) and (min-height:351px){
+  .is-touch #forge .va-head h2,.is-touch #menu.ops .ops-locations img{display:none}
+  .is-touch #menu.ops .ops-locations{display:flex;min-height:0;align-items:center}
+  .is-touch #menu.ops .ops-tactics{margin:0;padding:5px 12px}
+}
+/* The touch menu pauses immediately, so its normal return action already resumes. */
+.is-touch #gameMenu:has(#hudPauseBtn[aria-pressed=true]) #gameMenuPause{display:none}
+@media(orientation:landscape) and (max-height:599px){
+  .is-touch #menu.ops .room-actions #startBtn{white-space:nowrap;font-size:clamp(16px,2.25vw,19px);padding:0 1em}
+  .is-touch #gameMenu:not(:has(#gameMenuSettings:not(.hidden))){place-items:center start}
+}

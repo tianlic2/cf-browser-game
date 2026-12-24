@@ -4,6 +4,7 @@ const {chromium}=await import(process.env.CF_PLAYWRIGHT||'playwright-core');
 import {mkdir} from 'node:fs/promises';
 import {resolve,extname} from 'node:path';
 import assert from 'node:assert/strict';
+import {createProgress,key} from '../scripts/progression.js';
 const root=resolve(process.argv[2]||'.');
 const out=resolve(process.argv[3]||'artifacts/scope-check');
 await mkdir(out,{recursive:true});
@@ -25,10 +26,35 @@ try{
  try{await r.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})}catch{await r.fulfill({status:404,body:'missing'})}
  });
 
- await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugNoEnemies=1&debugPlayer=0,0,23,0,0.04&debugMap=ruins&debugMode=tdm',{waitUntil:'domcontentloaded'});
+ const progress=createProgress({getItem:()=>null,setItem:()=>{}});
+ progress.importSave(JSON.stringify({version:1,xp:{ak:20000,cfv_m4a1:20000,cfv_deagle:0,barrett:0}}));
+ assert(progress.choose('ak','eclipse',8)&&progress.choose('cfv_m4a1','thunder',7));
+ await p.addInitScript(([k,v])=>localStorage.setItem(k,v),[key,progress.exportSave()]);
+ await p.goto('http://127.0.0.1:8050/?publicDeploy&debug&debugAutoStart=1&debugNoEnemies=1&debugMap=ruins&debugMode=tdm',{waitUntil:'domcontentloaded'});
  await p.waitForFunction(()=>window.__tactical?.mapState().id==='ruins'&&__tactical.gameMenuState().state==='playing',null,{polling:180,timeout:50000});
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);document.getElementById('viewport').requestPointerLock();});
  await p.waitForTimeout(600);
+ // Check world magnification independently of viewmodel centring.
+ const right=()=>p.mouse.click(720,450,{button:'right'});
+ const reset=()=>p.waitForFunction(()=>!__tactical.scopeStage()&&Math.abs(__tactical.fov()-75)<.05);
+ for(const [pack,id,look] of [[4,'ak',8],[6,'cfv_m4a1',7]]){
+   const equip=await p.evaluate(i=>{
+     const t=__tactical;t.switchBackpack(i);t.clearSwitch();
+     return [t.curId(),t.weaponProgress().look];
+   },pack);
+   assert.deepEqual(equip,[id,look]);
+   await reset();
+   await right();
+   await p.waitForFunction(()=>__tactical.scopeStage()===1&&Math.abs(__tactical.fov()-__tactical.scopeCombatProfile().fov)<.01);
+   const info=await p.evaluate(()=>{
+     const t=__tactical,f=t.fov(),profile=t.scopeCombatProfile();
+     return [Math.tan(75*Math.PI/360)/Math.tan(f*Math.PI/360),profile.singleStage,profile.fov,f];
+   });
+   console.log(id,'zoom',info);
+   assert(Math.abs(info[0]-1.65)<.005&&info[1]&&Math.abs(info[2]-info[3])<.08);
+   await p.screenshot({path:out+'/'+id+'-optic.jpg',quality:96});
+   await right();await reset();
+ }
  await p.evaluate(async()=>{const t=__tactical;t.sfx.ensure();await t.sfx.preload(); t.switchWeapon('barrett',true);t.clearSwitch()});
  await p.waitForTimeout(420);
  await p.evaluate(()=>{

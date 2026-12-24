@@ -340,6 +340,12 @@ const COYOTE_TIME = 0.1;
 const JUMP_BUFFER = 0.12;
 
 const BASE_FOV = 75;
+// Magnification is the ratio of focal lengths at a fixed viewport height.
+// Only the world projection changes. Both forged optics keep their bore axis.
+const PRISM_ZOOM = 1.65;
+const PRISM_FOV = THREE.MathUtils.radToDeg(2*Math.atan(
+  Math.tan(THREE.MathUtils.degToRad(BASE_FOV)*.5)/PRISM_ZOOM
+));
 // 两级变倍照抄 CS 的 AWP（`WeaponDefs.js` 的 `zoom: [30.5, 7.5]`，2.75× / 11.4×）。
 const SCOPE_FOV = 30.5; // 一级镜
 const SCOPE_FOV2 = 7.5; // 二级镜
@@ -3795,6 +3801,12 @@ let zeusAds=false;
 function hasPrism(){
   return isForged(currentId,activeSkinId(currentId),appearance(currentId,activeSkinId(currentId)));
 }
+function scopeFov(){
+  if(zeusAds)return PRISM_FOV;
+  if(!scoped)return BASE_FOV;
+  if(currentId==='scar')return SCAR_SCOPE_FOV;
+  return scopeStage===2?SCOPE_FOV2:SCOPE_FOV;
+}
 function applyScope(stage, audioWeaponId = currentId) {
   const def = WEAPON_DEFS[currentId];
   const prism=stage>0&&hasPrism();
@@ -5909,7 +5921,7 @@ document.addEventListener("mousemove", (e) => {
   const moveY = Math.max(-160, Math.min(160, rawY));
   // 开镜灵敏度照抄 CS 的 `zoomSens: [40/90, 10/90]`（CS 的 zoom_sensitivity_ratio = 1），
   // 即按 FOV 等比缩放：一级 0.444、二级 0.111（原值 0.35 / 0.22 是拍脑袋定的）。
-  const zoomScale = zeusAds?1:scopeStage === 2 ? 10 / 90
+  const zoomScale = zeusAds?1/PRISM_ZOOM:scopeStage === 2 ? 10 / 90
     : scoped && currentId === 'scar' ? SCAR_SCOPE_FOV / BASE_FOV
     : scoped ? 40 / 90 : 1;
   const sens = mouseSensitivity.radiansPerPixel(scoped && WEAPON_DEFS[currentId]?.type==='sniper',zoomScale);
@@ -7188,8 +7200,7 @@ function animateWeapon(dt) {
   const forged=isForged(vid,activeSkinId(vid),appearance(vid,activeSkinId(vid)));
   if(vid==='cfv_m4a1'||vid==='ak'){
     const optic=vid==='ak'?dragonOptic:zeusOptic;
-    // A true 1x optical axis. Aim with the glass on the actual weapon,
-    // retaining projectile direction, recoil, movement and world FOV.
+    // Keep the glass centred on the shot axis independently of world zoom.
     v.zeusAim=forged&&!reloading&&!deploy&&!lowering?
       THREE.MathUtils.damp(v.zeusAim||0,zeusAds?1:0,25,dt):0;
     if(v.zeusAim>.001){
@@ -7372,8 +7383,7 @@ function update(dt, rawDt) {
 
   // Interpolate the displayed FOV. The firing cone is projected using this frame's camera.
   const skillCamera = playerSkills.cameraProfile(player.yaw);
-  const baseTargetFov = zeusAds?BASE_FOV:scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
-    : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : touch?.focus ? 57 : BASE_FOV;
+  const baseTargetFov = !scoped && touch?.focus ? 57 : scopeFov();
   const targetFov = baseTargetFov + (scoped ? 0 : skillCamera.fovBoost);
   curFov += (targetFov - curFov) * Math.min(1, 12 * dt);
   camera.fov = curFov;
@@ -7685,7 +7695,7 @@ function touchAction(action,down,cancelled){
 function touchLook(dx,dy){
   if(!touchPlaying()||dead)return;
   // Radians, normalized by the touch surface rather than the GPU buffer.
-  const gain=zeusAds?1:scoped?(scopeStage===2?SCOPE_FOV2:currentId==='scar'?SCAR_SCOPE_FOV:SCOPE_FOV)/BASE_FOV:
+  const gain=zeusAds?1/PRISM_ZOOM:scoped?(scopeStage===2?SCOPE_FOV2:currentId==='scar'?SCAR_SCOPE_FOV:SCOPE_FOV)/BASE_FOV:
     touch.focus ? .72 : 1;
   player.yaw-=dx*gain;
   player.pitch=THREE.MathUtils.clamp(player.pitch-dy*gain,-Math.PI/2+.05,Math.PI/2-.05);
@@ -8407,11 +8417,10 @@ async function init() {
       scopeStage: () => scopeStage,
       scopeCombatProfile: () => ({
         weapon: currentId,
-        fov: scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
-          : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : BASE_FOV,
+        fov: scopeFov(),
         recoilScale: scoped && currentId === 'scar' ? SCAR_SCOPE_RECOIL_SCALE : 1,
         spreadScale: scoped && currentId === 'scar' ? SCAR_SCOPE_SPREAD_SCALE : 1,
-        singleStage: currentId === 'scar',
+        singleStage: currentId === 'scar' || hasPrism(),
         transition: scarScopeBlend,
         viewmodelFireScale: scoped && currentId === 'scar' ? SCAR_SCOPE_FIRE_ANIM_SCALE : 1,
         viewmodelScale: scoped && currentId === 'scar' ? SCAR_SCOPE_VIEW_SCALE : 1,

@@ -78,16 +78,136 @@ body:has(#scoreboard:not(.hidden)) .fx-layer .hitmark { visibility:hidden; }
 .fx-layer .hitmark.kill,.fx-layer .hitmark.gold { border:0; box-shadow:none; color:#ff5a40; }
 .fx-layer .hitmark::before,.fx-layer .hitmark::after { background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%); }
 
-/* Single short enamel award below the reticle. No legacy screen shake. */
-#hud .killicon { width:clamp(80px,13vh,124px);height:auto;aspect-ratio:336/244;top:68%; }
-#hud .killicon.show { animation:field-award .96s ease-out forwards; }
-#hud.dead-state .killicon { display:none; }
-@keyframes field-award {
-  0% {opacity:0;transform:translate(-50%,12%) scale(.8)}
-  13%,63% {opacity:1;transform:translate(-50%,0)}
-  100% {opacity:0;transform:translate(-50%,-9%)}
+/* A single replaceable medal below the reticle. All motion is local to
+   this element and independent of camera, aim, and weapon recoil. */
+#hud .killicon {
+  width:clamp(122px,min(27vh,36vw),284px);height:auto;aspect-ratio:2;
+  top:65%;opacity:0;transform:translateX(-50%);animation:none;filter:none;
 }
-@media (prefers-reduced-motion:reduce) {#hud .killicon.show {animation:killIconFade .6s linear forwards}}
+#hud .killicon.show {opacity:1;animation:none}
+#hud.dead-state .killicon {display:none}
+.ki-impact,.ki-impact > span,.ki-sheen {display:block;position:absolute;inset:0}
+.ki-impact {
+  color:var(--glint);isolation:isolate;
+  animation:ki-life var(--life) linear 18ms both;
+}
+.ki-impact .ki-glow {
+  inset:-17% -12%;
+  background:radial-gradient(ellipse at 50% 50%,currentColor 0%,transparent 64%);
+  animation:ki-aura var(--life) ease-out both;
+}
+.ki-impact .ki-shell {filter:drop-shadow(0 2px 2px #000c);animation:ki-spread 360ms both}
+.ki-shell .ki-new-medal {width:100%;height:100%;display:block}
+.ki-fallback .ki-medal {width:44%;margin:auto}
+.ki-sheen {
+  opacity:.29;
+  mask:var(--crest) center/contain no-repeat;
+  -webkit-mask:var(--crest) center/contain no-repeat;
+  overflow:hidden;
+}
+.ki-sheen::after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(111deg,transparent 39%,#fff4 45%,#fffe 49%,#fffa 51%,transparent 58%);
+  animation:ki-polish 482ms 148ms ease-in-out both;
+}
+.ki-count {
+  position:absolute;left:50%;width:20%;height:39%;translate:-50% -50%;
+  filter:drop-shadow(0 2px 0 #090b0f) drop-shadow(0 0 4px #000);
+  transform:skewX(-7deg);animation:ki-count 265ms both;
+}
+.ki-pierced .ki-shell::before {
+  content:"";position:absolute;inset:50% 12% auto;height:2px;
+  background:linear-gradient(90deg,transparent,var(--glint) 20%,white 75%,transparent);
+  transform:rotate(-22deg);box-shadow:0 0 4px var(--glint)
+}
+.ki-fallback img {object-fit:contain}
+.ki-impact .ki-title {
+  top:103%;bottom:auto;left:6%;right:6%;
+  font:900 clamp(11px,1.58vh,17px)/1.64 var(--text,Arial,sans-serif);
+  text-align:center;white-space:nowrap;letter-spacing:.16em;text-indent:.16em;
+  color:#fff9ea;text-shadow:0 1px 3px black;
+  background:linear-gradient(90deg,transparent,#070c16ed 25% 75%,transparent);
+  animation:ki-reveal 215ms 67ms cubic-bezier(.16,.88,.36,1) both;
+}
+.ki-title::before,.ki-title::after {
+  content:"";display:inline-block;vertical-align:middle;
+  width:.95em;height:2px;margin:0 .5em;background:var(--glint);box-shadow:0 0 5px var(--glint)
+}
+#hud #killIcon .va-badge {top:calc(102% + 1.96em);font-size:clamp(10px,1.4vh,14px)}
+.ki-impact .ki-wave {
+  inset:1% 26%;border-radius:50%;box-shadow:inset 0 0 0 1.5px #fff,inset 0 0 10px currentColor,0 0 5px currentColor;
+  animation:ki-wave 435ms cubic-bezier(.17,.82,.29,1) both;
+}
+.ki-elite .ki-wave::after {
+  content:"";position:absolute;inset:-13%;border:2px dashed currentColor;
+  border-radius:50%;opacity:.7;
+}
+.ki-elite .ki-shell::after,.ki-elite:not(.ki-pierced) .ki-shell::before {
+  content:"";position:absolute;top:21%;left:9%;width:9%;aspect-ratio:1;
+  background:linear-gradient(white,white);
+  clip-path:polygon(50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%,0 50%,43% 42%);
+  animation:ki-star 410ms 235ms both;
+}
+.ki-elite .ki-shell::after {left:82%;animation-delay:440ms}
+.ki-impact .ki-beam {
+  inset:49% -24% auto;height:2%;
+  background:linear-gradient(90deg,transparent,currentColor 24%,white 40% 60%,currentColor 76%,transparent);
+  box-shadow:0 0 10px -1px currentColor;animation:ki-beam 450ms ease-out both;
+}
+.ki-impact .ki-flare {
+  inset:2% 46% 82%;
+  background:radial-gradient(white 0% 10%,currentColor 19%,transparent 66%);
+  animation:ki-star 645ms 152ms both;
+}
+.ki-flare::after,.ki-flare::before {
+  content:"";position:absolute;inset:47% -94%;
+  background:linear-gradient(90deg,transparent,white,transparent);
+}
+.ki-flare::after {transform:rotate(90deg) scaleX(.5)}
+.ki-trails i {
+  position:absolute;top:50%;left:50%;width:50%;height:1.6%;
+  transform-origin:0 50%;transform:rotate(var(--angle));
+}
+.ki-trails i::after {
+  content:"";position:absolute;left:var(--reach);width:21%;height:110%;
+  background:linear-gradient(90deg,transparent,currentColor 45%,white);
+  clip-path:polygon(0 50%,86% 0,100% 50%,86% 100%);
+  animation:ki-spark calc(var(--life)*.56) var(--lag) cubic-bezier(.15,.62,.33,1) both;
+}
+@keyframes ki-life {0%{opacity:0} 3%,68%{opacity:1} 100%{opacity:0}}
+@keyframes ki-aura {0%{opacity:0;transform:scale(.28)} 9%{opacity:.97;transform:scale(1.2)} 42%{opacity:.42} 100%{opacity:0;transform:scale(.85)}}
+@keyframes ki-spread {
+  0%{transform:scale(.64,1.22)}
+  16%{transform:scale(.89,.91)}
+  38%{transform:scale(1.1,1.05)}
+  66%{transform:scale(1)}
+  100%{transform:scale(1)}
+}
+@keyframes ki-count {
+  0%{transform:scale(1.85) skewX(-7deg)}
+  26%{transform:scale(.85) skewX(-7deg)}
+  56%{transform:scale(1.12) skewX(-7deg)}
+  100%{transform:scale(1) skewX(-7deg)}
+}
+@keyframes ki-wave {0%{opacity:0;transform:scale(.4)}14%{opacity:.9}100%{opacity:0;transform:scale(1.54)}}
+@keyframes ki-beam {0%{opacity:0;transform:scale(.25,4)}16%{opacity:1;transform:scale(1,1.2)}100%{opacity:0;transform:scale(.75,.3)}}
+@keyframes ki-polish {0%{transform:translateX(-72%)}100%{transform:translateX(80%)}}
+@keyframes ki-spark {0%{opacity:0;transform:translateX(-350%) scaleX(2)}22%{opacity:1}100%{opacity:0;transform:translateX(220%) scaleX(.15)}}
+@keyframes ki-star {0%,100%{opacity:0;transform:scale(.25)}23%{opacity:1;transform:scale(1.22)}}
+@keyframes ki-reveal {from{opacity:0;transform:translateY(-38%)}to{opacity:1;transform:translateY(0)}}
+@media (max-height:560px),(max-width:680px) {
+  #hud .killicon {top:64%;width:clamp(102px,min(29vh,32vw),150px)}
+
+  .ki-impact .ki-title {font-size:10px;letter-spacing:.06em;left:-8%;right:-8%}
+  .ki-title::before,.ki-title::after {width:.45em;margin:0 .2em}
+  .ki-trails i:nth-child(n+11),#hud #killIcon .va-badge {display:none}
+}
+@media (prefers-reduced-motion:reduce) {
+  .ki-impact .ki-shell,.ki-impact .ki-count,.ki-impact .ki-title {animation:none}
+  .ki-elite .ki-shell::before,.ki-elite .ki-shell::after,
+  .ki-impact :is(.ki-trails,.ki-glow,.ki-wave,.ki-beam,.ki-sheen,.ki-flare) {display:none}
+}
+
 /* Heading-up radar. Keep the dial and the location strip clear of input. */
 #hud #minimap{display:block;--mm-w:clamp(154px,min(17vw,25vh),250px);--mm-h:var(--mm-w);
   top:calc(var(--sat) + 1.55vh);left:var(--gl);width:var(--mm-w);height:var(--mm-h);

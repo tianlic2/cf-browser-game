@@ -801,6 +801,14 @@ export class SFX {
       () => this._hitSynth());
   }
 
+  // Use the decoded release, even when the player has muted feedback.
+  killCueDuration(count) {
+    const chain = count >= 2 && count <= 8;
+    const key = chain ? 'cf_streak_' + count : 'kill_confirm';
+    const seconds = this._buffers.get(key)?.[0]?.duration;
+    return seconds ? Math.round(seconds * 1000) : chain ? 1050 + 70 * (count - 2) : 960;
+  }
+
   // Keep each impact, even when rapid kills replace the resonance below.
   kill(headshot = false, streak = false) {
     if (!this.ready()) return;

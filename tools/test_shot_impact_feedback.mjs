@@ -54,6 +54,9 @@ assert.match(css, /translateX\(calc\(-50% \+ 12px\)\)/,
   "kill medal must use a clearly visible shake amplitude");
 
 const hud = readFileSync(new URL("../styles/match-hud.css", import.meta.url), "utf8");
-assert.match(hud, /#hud \.killicon \{ width:clamp\(80px,13vh,124px\)/);
-assert.match(hud, /#hud \.killicon\.show \{ animation:field-award/);
+assert.match(hud, /#hud \.killicon \{\s*width:clamp\(122px,min\(27vh,36vw\),284px\)/);
+assert.match(hud, /animation:ki-life var\(--life\) linear 18ms both/);
+assert.match(hud, /prefers-reduced-motion:reduce/);
+assert.match(main, /sfx\.killCueDuration\(count\)/);
+assert.match(main, /data-tier="' \+ count/);
 console.log("PASS visual-only shake, capped full-auto impulse, base and responsive medals");

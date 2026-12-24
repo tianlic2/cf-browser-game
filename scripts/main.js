@@ -1665,6 +1665,7 @@ const feedback=createKillFeedback(graphicsStorage,name=>{
     editions?.clearVisuals();
     hideStreakCallout();
     killIconEl?.classList.remove('show');
+    killIconEl?.replaceChildren();
     fxLayer.querySelectorAll('.hitmark.kill').forEach(el=>el.remove());
   }else{
     clearSignatures(sfx);
@@ -2039,12 +2040,9 @@ function streakLabel(n) {
 function showStreak(n) {
   if (n < 2) return;
   const label = streakLabel(n);
-  // className 整条重写会把上一发的 `show` 一起抹掉，正好用来重触发动画；
-  // 顺序不能反 —— 先摆好类名、强制一次回流，再加 `show`。
   // Long English callouts use the smaller type size, keeping the medal group compact.
   streakEl.className = "streak" + (label.length > 10 ? " long" : "");
   streakEl.textContent = label;
-  void streakEl.offsetWidth;
   streakEl.classList.add("show");
 }
 function hideStreakCallout() {
@@ -2074,37 +2072,114 @@ function updateStreakHud() {
   // 快断了（1.2s 内）就转红闪一下，提示「再不杀就断了」。单杀不给提示（还没成串）。
   streakTimerEl.classList.toggle("low", remain <= 1.2 && streakCount >= 2);
 }
-// 准星下方的击杀章：计数徽章、穿透和爆头使用不同的矢量刻纹。
+// Original cut-metal numerals. Keep the live count independent of the
+// eight medal frames. Their sockets sit at different heights in the art.
+const socketY = [0, 1.4, 6.8, 5.8, 2, 1.5, 4, 6];
+const dies = [
+  'M12 0H48L60 12V76L48 88H12L0 76V12ZM20 17V71H40V17Z',
+  'M6 14L28 0H44V71H57V88H5V71H23V22L6 30Z',
+  'M0 12L12 0H48L60 12V38L20 65V71H60V88H0V56L40 29V17H20V28H0Z',
+  'M0 0H60V33L49 43L60 53V76L48 88H11L0 77V64H20V71H40V53H16V36H34L40 30V17H0Z',
+  'M26 0H47L19 53H35V32H54V53H62V69H54V88H35V69H0V51Z',
+  'M2 0H59V17H20V32H48L60 44V76L48 88H11L0 77V64H20V71H40V49H2Z',
+  'M12 0H58V17H20V33H48L60 45V76L48 88H12L0 76V12ZM20 49V71H40V49Z',
+  'M0 0H61V18L28 88H6L41 17H18V29H0Z',
+  'M12 0H48L59 11V35L50 43L60 52V76L48 88H12L0 76V52L10 43L1 35V11ZM20 16V35H40V16ZM20 51V72H40V51Z',
+  'M12 0H48L60 12V76L48 88H2V71H40V55H12L0 43V12ZM20 17V39H40V17Z'
+];
+function tallyFace(count,tier) {
+  const digits=String(count);
+  const width=digits.length*70-10;
+  const paths=Array.from(digits,(d,i)=>'<path transform="translate('+i*70+')" d="'+dies[d]+'"/>').join('');
+  return `<svg class="ki-count" data-value="${count}" viewBox="-6 -6 ${width+12} 102" style="top:${50+socketY[tier-1]}%">
+    <defs><linearGradient id="ki-bevel" x1=".24" y1="0" x2=".47" y2="1">
+      <stop stop-color="#fff"/><stop offset=".24" stop-color="#fffce1"/>
+      <stop offset=".46" stop-color="currentColor"/><stop offset=".48" stop-color="${tier<5?'#465162':'#945424'}"/>
+      <stop offset=".52" stop-color="#fff"/><stop offset=".74" stop-color="${tier<5?'#c2dfed':'#ffdc92'}"/>
+      <stop offset="1" stop-color="${tier<5?'#7896ae':'#d68026'}"/>
+    </linearGradient>
+    <g id="ki-die" fill-rule="evenodd">${paths}</g></defs>
+    <g stroke-linejoin="round">
+      <use href="#ki-die" y="3" fill="#1c1513" stroke="#100a07" stroke-width="6"/>
+      <use href="#ki-die" y="2" fill="currentColor" stroke="currentColor" stroke-width="3"/>
+      <use href="#ki-die" fill="url(#ki-bevel)" stroke="#fff8dc" stroke-width="2"/>
+    </g>
+  </svg>`;
+}
+
+// The strike starts with kill_confirm. Its ring follows the actual clip
+// duration when decoded. Muted clients retain the same timing and artwork.
+const medalArt = name => './assets/ui/field/medals/' + name + '.webp';
+const medalColors = ['#7ceeff','#54d9ff','#5aaaff','#d58bff','#ffd46c','#ff9438','#ff435d','#ffad33'];
+const soloMarks = ['head','gold-head','grenade','wall-kill'];
+
 function showKillIcon(headshot, golden, details = {}) {
   if (!killIconEl) return;
-  // 连杀徽章优先于爆头、穿箱和手雷；单杀才使用特殊击杀徽章。
-  const isStreak = streakCount >= 2;
-  const special = isStreak ? null : details.grenade ? 'grenade' : details.penetratedWood
+  const count = streakCount, tier = Math.min(count, 8);
+  const solo = count === 1;
+  const special = !solo ? null : details.grenade ? 'grenade' : details.penetratedWood
     ? (headshot ? (golden ? 'wall-gold-head' : 'wall-head') : 'wall-kill')
     : headshot ? (golden ? 'gold-head' : 'head') : null;
-  const soloHeadshot = headshot && streakCount === 1 && !details.penetratedWood;
-  const highStreakEagle = streakCount > 6;
-  const kind = isStreak || !headshot ? "hit" : golden ? "gold" : "head";
-  killIconEl.className = "killicon " + kind
-    + (soloHeadshot ? " solo-headshot" : "")
-    + (highStreakEagle ? " high-streak-eagle" : "");
-  killIconEl.innerHTML = special
-    ? '<img class="ki-new-medal" src="./assets/ui/field/' + special + '.svg" alt="" aria-hidden="true">'
-    : highStreakEagle
-    ? '<img class="ki-high-streak-eagle" src="./assets/ui/field/streak-7.svg" alt="" aria-hidden="true">'
-    : '<img class="ki-new-medal ki-streak-medal" data-tier="' + streakCount
-      + '" src="./assets/ui/field/streak-' + streakCount + '.svg" alt="" aria-hidden="true">';
+  const gold = golden && headshot && solo;
+  const kind = solo && headshot ? (gold ? 'gold' : 'head') : 'hit';
+  const face = solo && headshot ? (gold ? 'gold-head' : 'head') : special || 'streak-' + tier;
+  const tint = gold ? 5 : special ? 6 : tier;
+  const label = !solo ? (count>8 ? count+' KILLS' : streakLabel(count)) : details.grenade ? '爆破击杀' :
+    details.penetratedWood ? (headshot ? '穿透爆头' : '穿透击杀') :
+    headshot ? (golden ? '黄金爆头' : '爆头') : '击杀';
+  const span = document.createElement('span');
+  span.className = 'ki-impact' + (tier>=5 || gold ? ' ki-elite' : '');
+  span.style.setProperty('--glint', solo && headshot && !gold ? '#ff4832' : medalColors[tint - 1]);
+  if (solo && headshot && details.penetratedWood) span.classList.add('ki-pierced');
+  span.style.setProperty('--life', sfx.killCueDuration(count) + 'ms');
+  span.style.setProperty('--crest', 'url("' + new URL(medalArt(face),document.baseURI).href + '")');
+  span.setAttribute('aria-hidden','true');
+  const sparks = 6 + tier * 2;
+  let motes = '';
+  for (let i=0;i<sparks;i++){
+    const angle = (i%2 ? 180 : 0) + ((Math.floor(i/2)*43)%98) - 49;
+    motes += '<i style="--angle:' + angle + 'deg;--reach:' + (63+i*23%48) +
+      '%;--lag:' + (i*37%99) + 'ms"></i>';
+  }
+  // Replacing this one subtree restarts all tracks without reading layout.
+  span.innerHTML = '<span class="ki-glow"></span><span class="ki-wave"></span>' +
+    '<span class="ki-trails">' + motes + '</span><span class="ki-beam"></span>' +
+    '<span class="ki-shell"><img alt="" class="ki-new-medal' +
+    (special ? '' : ' ki-streak-medal') + (tier>=7 ? ' ki-high-streak-eagle' : '') +
+    '" data-tier="' + count + '"><span class="ki-sheen"></span></span>' +
+    (solo ? '' : tallyFace(count,tier)) +
+    '<span class="ki-flare"></span><span class="ki-title"></span>';
+  span.querySelector('.ki-title').textContent = label;
+  const medal = span.querySelector('img');
+  medal.addEventListener('error', () => {
+    if (!killIconEl.contains(medal)) return;
+    const shell = medal.parentElement;
+    shell.classList.add('ki-fallback');
+    const fallback = './assets/ui/field/' + (special || 'streak-' + Math.min(count, 7)) + '.svg';
+    if(count<=7) {
+      span.querySelector('.ki-count')?.remove();
+      medal.src=fallback;
+    } else {
+      shell.innerHTML=killMedalSvg(tier,false,false);
+    }
+  }, {once:true});
+  medal.src = medalArt(face);
   if(progress.vault.collections.includes(details.sourceId)){
     const badge=document.createElement('span');badge.className='va-badge';
-    badge.textContent='✦ '+tracks[details.sourceId].name+' 典藏大师 ✦';killIconEl.append(badge);
+    badge.textContent='✦ '+tracks[details.sourceId].name+' 典藏大师 ✦';span.append(badge);
   }
-  const medal = killIconEl.querySelector(".ki-streak-medal");
-  medal?.addEventListener("error", () => {
-    if (killIconEl.contains(medal)) killIconEl.innerHTML = killMedalSvg(streakCount, isStreak ? false : headshot, isStreak ? false : golden);
-  }, { once: true });
-  void killIconEl.offsetWidth;
-  killIconEl.classList.add("show");
+  killIconEl.className = 'killicon show ' + kind +
+    (solo && headshot && !details.penetratedWood ? ' solo-headshot' : '') +
+    (tier>=7 ? ' high-streak-eagle' : '');
+  span.addEventListener('animationend', event => {
+    if(event.target === span && span.parentElement === killIconEl) {
+      killIconEl.classList.remove('show');
+      span.remove();
+    }
+  });
+  killIconEl.replaceChildren(span);
 }
+
 
 // ---------- 死亡界面 ----------
 // 被击杀后显示击杀者信息 + 复活倒计时，3 秒后由 respawnPlayer() 收起。
@@ -7854,8 +7929,8 @@ async function init() {
   await audioLoad;
   bootPart("audio", 1);
   // 首页队伍徽章及对局 HUD 图标一并完成解码，避免遮罩退场后才跳出图片。
-  const hudImages = ["./assets/ui/field/head.svg", "./assets/ui/field/streak-7.svg",
-    ...Array.from({ length: 6 }, (_, i) => `./assets/ui/field/streak-${i + 1}.svg`)].map(async src => {
+  const hudImages = [...soloMarks, ...Array.from({length:8},(_,i)=>'streak-'+(i+1))].map(async name => {
+    const src = medalArt(name);
     const img = new Image();
     img.src = src;
     await img.decode().catch(() => {});

@@ -432,19 +432,19 @@ def kill_feedback():
                body*3.8 + band(body,390,4800)*1.95 + resonance(.96,.55)*1.94)
     export('interface/precision.wav',impact(4,.54,1.04,1700)*4.65)
 
-    # The upper strike brightens across tiers. The lower ring arrives later
-    # and opens out, so the top tiers still carry after the first transient.
+    # Carry the upper metal strike through the decay. A second slowed
+    # layer used to drift down in pitch and mask it at higher streaks.
     for count,index in enumerate((1,2,3,4,2,4,5),2):
         tier = count-2
         length = 1.05 + .07*tier
         punch = impact(index,length,1,65,13000)
         rim = band(punch,1300,9700)
         metal = resonance(length,.65+.06*tier)
-        bed = resonance(length,.5-.02*tier)
-        t = np.arange(len(bed))/SR
-        bed *= np.clip((t-.092)/.16,0,1)
+        t = np.arange(len(metal))/SR
+        sustain = np.interp(t,[0,.092,.31,.62,length],[1,1,1.15,1.31+.043*tier,1.6+.24*tier])
         export(f'radio/{count}.wav',punch*3.4 + rim*1.65 +
-               metal*(2.89+.092*tier) + bed*(1.58+.202*tier))
+               metal*(2.89+.092*tier)*sustain)
+
 
 def strike_mix(path, dry):
     """Layer recorded impacts in the existing mono slots. No additional voices."""

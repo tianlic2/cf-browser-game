@@ -111,63 +111,79 @@ function hitResponse(x,y,dir=incoming){
 assert.ok(hitResponse(.18,1.32).turn*hitResponse(-.18,1.32).turn<0);
 assert.ok(hitResponse(0,.6).sink>hitResponse(0,1.2).sink*2);
 assert.ok(hitResponse(0,1.3,{x:1,z:0}).roll<0);
-for(const fps of [30,60,144]){
-  for(const [head,sniper,travel] of [[true,false,1.1],[false,true,2.72],[true,true,2.98]]){
-    poseForShot();
-    assert.ok(actor.takeDamage(160,head,incoming,{sniper}));
-    let landAt=0,sounds=0,floorTravel=0;
-    actor.onFallContact=e=>{landAt=e.corpseT;sounds++};
-    for(let i=1;i<=Math.ceil(1.39*fps);i++){
-      actor.updateCorpse(1/fps);
-      if(i===Math.round(fps*.30)){
-        const rig=actor.rig;
-        actor.group.updateMatrixWorld(true);
-        let low=Infinity;
-        for(const m of rig.meshes)if(m.visible){
-          for(let j=0;j<m.geometry.attributes.position.count;j++)low=Math.min(low,m.getVertexPosition(j,a).y);
-        }
-        assert.ok(low>.04&&low<.60,'visible, bounded separation from the floor');
-      }
-      if(i===Math.ceil(fps*.54))floorTravel=-actor.group.position.z;
+const floor={x:0,z:0,hx:14,hz:14,y0:-3,h:0};
+function clearance(surface){
+  let low=Infinity;
+  actor.group.updateMatrixWorld(true);
+  for(const m of actor.rig.meshes)if(m.visible){
+    for(let j=0;j<m.geometry.attributes.position.count;j++){
+      m.getVertexPosition(j,a).applyMatrix4(m.matrixWorld);
+      low=Math.min(low,surface(a));
     }
-    assert.equal(sounds,1);
-    assert.ok(Math.abs(landAt-.38)<1/fps+1e-6);
-    assert.ok(Math.abs(actor.group.position.z+travel)<1e-5);
-    if(sniper)assert.ok(travel-floorTravel>.72);
-    assert.equal(actor.rig.deathTime,.7);
-    assert.equal(actor.corpseDone,false);
   }
+  return low;
 }
+function fall({head=false,sniper=false,solids=[floor],fps=60,y=0,dir=incoming,count=1}={}){
+  poseForShot();
+  actor.colliders=solids;
+  actor.navigation={floorY:-3,heightAt:()=>y};
+  actor.group.position.y=y;
+  actor.group.updateMatrixWorld(true);
+  const initial=actor.rig.head.getWorldPosition(new T.Vector3());
+  assert.ok(actor.takeDamage(160,head,dir,{sniper}));
+  const r=actor.ragdoll;
+  assert.equal(r.parts.length,15);
+  assert.equal(r.parts.filter(b=>b.parent).length,14);
+  assert.ok(!r.asleep&&!r.landed);
+  if(head)assert.ok(r.head.vel.dot(a.set(dir.x,0,dir.z))>r.hips.vel.dot(a)+3);
+  actor.updateCorpse(0);
+  assert.ok(actor.rig.head.getWorldPosition(a).distanceTo(initial)<.008,'pose handoff');
+  let sounds=0,landAt=0,slideStart=0;
+  actor.onFallContact=e=>{landAt=e.corpseT;sounds++;slideStart=-e.group.position.z};
+  for(let i=1;i<=Math.round(fps*1.5);i++){
+    actor.updateCorpse(1/fps,count);
+    for(const b of r.parts)assert.ok(Number.isFinite(b.p.lengthSq())&&Math.abs(b.q.lengthSq()-1)<1e-5);
+  }
+  assert.equal(sounds,1);
+  assert.ok(landAt>.14&&landAt<1.36);
+  assert.equal(actor.rig.deathTime,.7);
+  assert.equal(actor.corpseDone,false);
+  const {x,z}=actor.group.position;
+  return {travel:-z,x,slide:-z-slideStart,land:r.firstContact,wall:r.wall,dy:r.hips.p.y-r.head.p.y,
+    min:clearance(v=>v.y),asleep:r.asleep};
+}
+const cache=actor.ragdoll;
+const standard=fall(),head=fall({head:true}),heavy=fall({sniper:true});
+console.log({standard,head,heavy});
+assert.ok(standard.travel>.12&&head.travel>standard.travel&&heavy.travel>head.travel+.6);
+assert.ok(heavy.slide>.18&&heavy.travel<3.8);
+assert.ok(heavy.asleep||standard.asleep);
+for(const options of [{head:true},{sniper:true},{head:true,sniper:true}]){
+  const slow=fall({...options,fps:30}),fast=fall({...options,fps:144});
+  assert.ok(Math.abs(slow.travel-fast.travel)<.002&&slow.land===fast.land);
+  assert.ok(slow.min>-.05&&slow.min<.035);
+}
+for(const z of [-.63,-2.57]){
+  const hit=fall({head:true,sniper:true,solids:[floor,{x:0,z,hx:3,hz:.025,h:3}]});
+  const gap=clearance(p=>p.z-z-.025);
+  console.log('wall',z,hit,gap);
+  assert.ok(hit.wall&&gap>-.065&&hit.travel<-z);
+}
+const steps=Array.from({length:6},(_,i)=>({x:0,z:-i*.39,hx:4,hz:.195,h:.16*(6-i)}));
+const stairs=fall({solids:[floor,...steps],y:.96,head:true});
+console.log('stairs',stairs);
+assert.ok(stairs.dy>.09&&stairs.min>-.05);
+const k=.26,n=1/Math.hypot(1,k);
+const incline={...floor,h:3,planes:[[0,n,-k*n,0],[0,-1,0,3],[0,0,1,9],[0,0,-1,9],[1,0,0,14],[-1,0,0,14]]};
+const ramp=fall({solids:[incline],count:8});
+const gap=clearance(p=>(p.y-k*p.z)*n);
+console.log('incline',ramp,gap);
+assert.ok(gap>-.065&&gap<.045&&ramp.dy>.075);
+const side=fall({sniper:true,dir:{x:.6,z:-.8}});
+assert.ok(side.travel>1&&side.x>.8);
+assert.equal(actor.ragdoll,cache);
 poseForShot();
-actor.takeDamage(130,true,incoming,{sniper:true});
-actor.updateCorpse(.04);
-assert.equal(actor.group.position.z,0);
-assert.ok(actor.rig.neck.rotation.x<-.07,'neck leads hips');
-actor.updateCorpse(.08);
-assert.ok(actor.group.position.z<-.2);
-poseForShot();
-actor.colliders=[{x:0,z:-2.57,hx:3,hz:.025,h:3}];
-actor.takeDamage(160,false,incoming,{sniper:true});
-actor.updateCorpse(1.31);
-assert.ok(actor.headshotPushBlocked&&actor.group.position.z>-1.21&&actor.group.position.z<-.7);
-poseForShot();
-actor.colliders=[{x:0,z:-.63,hx:3,hz:.025,h:3}];
-actor.takeDamage(160,true,incoming,{sniper:true});
-actor.updateCorpse(.85);
-assert.ok(actor.fallCramped&&['left','right'].includes(actor.deathDirection));
-assert.ok(actor.group.position.z>-.16);
-poseForShot();
-actor.navigation={heightAt:(x,z)=>z< -2?-8:0};
-actor.takeDamage(160,false,incoming,{sniper:true});
-actor.updateCorpse(1.2);
-assert.ok(actor.headshotPushBlocked&&actor.group.position.y===0);
-poseForShot(Math.PI/2);
-actor.takeDamage(160,false,{x:.6,z:-.8},{sniper:true});
-actor.updateCorpse(1.25);
-assert.ok(Math.abs(actor.group.position.x-1.632)<1e-5&&Math.abs(actor.group.position.z+2.176)<1e-5);
-poseForShot();
-assert.equal(actor.deathProfile,null);
 assert.equal(actor.helmetDrop,null);
 assert.equal(actor.onFallContact,null);
 assert.ok(!actor.rig.dying&&actor.rig.mount.visible);
-console.log('PASS: entry direction, leg response, neck lead, ground contact, slide at 30/60/144 Hz, wall, drop, diagonal, reuse.');
+console.log('PASS: physical falls, direction, contact, stairs, ramp, walls, reuse and 30/60/144 Hz invariance.');

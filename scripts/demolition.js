@@ -298,7 +298,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       for(const a of manager.enemies)if(a.dead)manager.corpses.push(a);
       manager.enemies=manager.enemies.filter(alive);
       manager.corpses=manager.corpses.filter(a=>{
-        a.updateCorpse(dt);if(!a.corpseDone)return true;
+        a.updateCorpse(dt,manager.corpses.length);if(!a.corpseDone)return true;
         manager.release(a);return false;
       });
     }

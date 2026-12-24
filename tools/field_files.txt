@@ -498,6 +498,7 @@ scripts/ruins_sanctum.js
 scripts/ruins_wreckage.js
 scripts/scar_light.js
 scripts/sentinel_picking.js
+scripts/sentinel_ragdoll.js
 scripts/sentinel_uniform.js
 scripts/serve.ps1
 scripts/shot_feedback.js

@@ -110,7 +110,7 @@ export function canalTeams({red,blue,player,clear,smoke,fire}){
       for(const a of manager.enemies)if(a.dead)manager.corpses.push(a);
       manager.enemies=manager.enemies.filter(a=>!a.dead);
       manager.corpses=manager.corpses.filter(a=>{
-        a.updateCorpse(dt);if(!a.corpseDone)return true;
+        a.updateCorpse(dt,manager.corpses.length);if(!a.corpseDone)return true;
         a.objective=null;a.roster=null;manager.release(a);return false;
       });
     }

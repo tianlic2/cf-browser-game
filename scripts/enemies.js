@@ -1,3 +1,4 @@
+import { SentinelRagdoll } from './sentinel_ragdoll.js';
 import { FIELD_TIMING } from './field_timing.js';
 // ===== 敌人系统（巡卫骨架动作 + 点射走位 AI + 倒地尸体 + 对象池）=====
 import * as THREE from "three";
@@ -24,15 +25,8 @@ export const ENEMY_TUNING = { dmg: 1, acc: 1, speed: 1, pause: 1, aggro: 1 };
 const ENGAGE_NEAR = 7;    // 比这更近就后撤
 const ENGAGE_FAR = 16;    // 比这更远就压上
 const CORPSE_GROUND_HOLD = 1.0; // 死亡动作落地后平躺约 1 秒，再瞬间回收
-const CORPSE_FALL = 0.4;  // 普通击杀前扑用时
-const NATIVE_DEATH_FALL = 0.70; // Fox 原生死亡片段在 fox_soldier.js 中固定为 .70s
-// Displacements in metres, timed against the rig's first ground contact.
-// The second segment starts with residual speed and stops under friction.
-const headFall = {flight:.94, slide:.16, stop:.25, lift:.395};
-const heavyFall = {flight:1.86, slide:.86, stop:.58, lift:.295};
-const heavyHeadFall = {flight:2.04, slide:.94, stop:.62, lift:.45};
-const HEADSHOT_FALL = 0.40; // 后仰腾空到仰面落地，一条连续动作
-const HEADSHOT_LIFT = 0.80;
+// Keep the existing recycling budget independent of the time of contact.
+const NATIVE_DEATH_FALL = 0.70;
 
 // ---- 朝向 / 移动的平滑参数 ----
 const BODY_PIVOT = 1.15;   // 倒地前扑的转轴高度（腰）。绕脚转会让整个人像块板子一样倒
@@ -175,13 +169,9 @@ export class Enemy {
     this.deathPushX = 0;
     this.deathPushZ = -1;
     this.corpseT = 0;
-    this.deathProfile = null;
-    this.deathStartHeight = 0;
+    this.deathSniper = false;
+    this.hitTorque = 0;
     this.onFallContact = null;
-    this.fallCramped = false;
-    this.headshotPushCurve = 0;
-    this.headshotPushDistance = 0;
-    this.headshotPushBlocked = false;
     this.blindT = 0;
     // 最近一次「暴露自己」的时刻（开火 / 被玩家命中），由 main.js 写入（见 enemiesShoot
     // 与命中处理）。小地图用它做「交火中显形」，见 scripts/minimap.js 的 mmVisible。
@@ -1049,7 +1039,7 @@ export class Enemy {
       // 地上的掉落枪由 onEnemyDeath 单独生成；尸体不再保留胸前的持枪模型。
       this.rig.mount.visible = false;
       this.deathHeadshot = !!headshot;
-      this.deathProfile = shot?.sniper ? (headshot ? heavyHeadFall : heavyFall) : headshot ? headFall : null;
+      this.deathSniper = !!shot?.sniper;
 
       const yaw = this.group.rotation.y;
       this.deathDirection = selectFoxDeathDirection(impactDir, yaw);
@@ -1063,6 +1053,10 @@ export class Enemy {
       this.flashAmt = 0;
       this.applyFlash(0); // 清掉受击闪红，尸体不该继续发光
       if (this.deathHeadshot) this.launchHelmet();
+      const p=this.group.position;
+      if(shot?.point)this.hitTorque=(shot.point.z-p.z)*this.deathPushX-(shot.point.x-p.x)*this.deathPushZ;
+      this.ragdoll??=new SentinelRagdoll(this.rig);
+      this.ragdoll.start(this);
       return true;
     }
     if(shot && impactDir){
@@ -1146,147 +1140,22 @@ export class Enemy {
     this.helmetDrop = null;
   }
 
-  // If there is no room behind the head, collapse along the wall instead
-  // of completing the extension through it. Keep the bullet vector intact.
-  selectFallSpace(){
-    const pos=this.group.position, yaw=this.group.rotation.y;
-    const c=Math.cos(yaw),s=Math.sin(yaw);
-    const clear=(x,z)=>this.fallClear(pos.x+x*.94,pos.z+z*.94,pos.y);
-    const lateral=this.deathDirection==='left'||this.deathDirection==='right';
-    const sign=this.deathDirection==='right'||this.deathDirection==='back'?-1:1;
-    if(lateral ? clear(sign*c,-sign*s) : clear(sign*s,sign*c))return;
-    this.fallCramped=true;
-    const side=this.rig.seed<.5?1:-1;
-    for(const k of [side,-side]){
-      if(lateral ? clear(k*s,k*c) : clear(k*c,-k*s)){
-        this.deathDirection=lateral ? (k>0?'forward':'back') : (k>0?'left':'right');
-        return;
-      }
-    }
-    this.deathDirection=lateral ? (sign>0?'right':'left') : (sign>0?'back':'forward');
-  }
-
-  fallClear(x,z,y){
-    const bounds=this.bounds;
-    if(bounds && (Math.abs(x)>bounds.hw-.45 || Math.abs(z)>bounds.hl-.45))return false;
-    const floor=this.navigation?.heightAt?.(x,z,y)??y;
-    return Number.isFinite(floor) && Math.abs(floor-y)<=.21 && !this.blockedAt(x,z,y,.21,false);
-  }
-
-  sweepFall(delta) {
-    const pos=this.group.position, ax=this.deathPushX, az=this.deathPushZ;
-    const count=Math.ceil(delta/.065), distance=delta/count;
-    // Reserve room for the shoulders in front of the travelling root. Do
-    // not step onto a crate, slip through a thin wall or snap between floors.
-    const yaw=this.group.rotation.y;
-    const side=this.deathDirection==='left'?1:this.deathDirection==='right'?-1:0;
-    const fwd=side?0:this.deathDirection==='forward'?1:-1;
-    const sx=.94*(side*Math.cos(yaw)+fwd*Math.sin(yaw));
-    const sz=.94*(fwd*Math.cos(yaw)-side*Math.sin(yaw));
-    for(let i=0;i<count;i++){
-      const x=pos.x+ax*distance, z=pos.z+az*distance;
-      const floor=this.navigation?.heightAt?.(x,z,pos.y)??pos.y;
-      if(!Number.isFinite(floor) || Math.abs(floor-pos.y)>.21 ||
-         this.blockedAt(x,z,pos.y,.21,false) ||
-         !this.fallClear(x+sx,z+sz,floor)){
-        this.headshotPushBlocked=true;
-        break;
-      }
-      const x0=pos.x,z0=pos.z;
-      this.moveBy(ax*distance,az*distance);
-      if(Math.hypot(pos.x-x,pos.z-z)>1e-4){
-        pos.x=x0;pos.z=z0;
-        this.headshotPushBlocked=true;
-        break;
-      }
-      pos.y=floor;
-      this.headshotPushDistance+=distance;
-    }
-  }
-
-  get corpseFallDuration() {
-    if (this.rig.nativeDeath === true) return NATIVE_DEATH_FALL;
-    return this.deathHeadshot ? HEADSHOT_FALL : CORPSE_FALL;
-  }
+  get corpseFallDuration() { return NATIVE_DEATH_FALL; }
 
   get corpseLifetime() {
     return this.corpseFallDuration + CORPSE_GROUND_HOLD;
   }
 
-  // 倒地 → 在地面停留约 1 秒 → 瞬间回收（主程序据此回收进对象池）
-  updateCorpse(dt) {
-    this.corpseT += dt;
+  updateCorpse(dt, count=1) {
+    this.corpseT+=dt;
     this.updateHelmetDrop(dt);
-    if(this.airborne){
-      if(this.navigation?.heightAt){
-        const p=this.group.position, floor=this.navigation.heightAt(p.x,p.z,p.y);
-        if(Number.isFinite(floor) && floor<p.y){
-          this.deathStartHeight=p.y-floor;
-          p.y=floor;
-        }
-      }
-      this.airborne=false;
-    }
-    const profile=this.deathProfile;
-    if(profile && this.corpseT===dt)this.selectFallSpace();
-    if(profile && !this.headshotPushBlocked){
-      // The neck takes load before the centre of mass on a head hit.
-      const delay=this.deathHeadshot ? .041 : .012;
-      const air=Math.min(Math.max(0,this.corpseT-delay)/(SoldierRig.fallContact-delay),1);
-      const skid=Math.max(0,Math.min((this.corpseT-SoldierRig.fallContact)/profile.stop,1));
-      const target=profile.flight*air*(1.22-.22*air)+profile.slide*skid*(2-skid);
-      const delta=target-this.headshotPushCurve;
-      this.headshotPushCurve=target;
-      if(delta>0)this.sweepFall(delta);
-    }
-    if(this.onFallContact && this.corpseT>=SoldierRig.fallContact-.16){
+    this.rig.deathTime=Math.min(.7,this.corpseT);
+    this.blob.visible=false;
+    this.ragdoll.advance(dt,this,count>3?3:5);
+    if(this.onFallContact && this.ragdoll.landed){
       this.onFallContact(this);
       this.onFallContact=null;
     }
-    const nativeDeath=this.rig.nativeDeath===true;
-    const restHeight=nativeDeath?0:((this.deathHeadshot ? this.rig.corpseHeightBack : this.rig.corpseHeight) || .26);
-    let fallEase;
-    if(nativeDeath){
-      // The imported clip already contains a fully articulated fall. Applying
-      // the old 90° whole-body tilt on top would make the native body fold or
-      // spin twice. Keep the actor foot origin on the floor and only preserve
-      // the existing gameplay knockback above.
-      fallEase=Math.min(this.corpseT/.55,1);
-      this.tilt.rotation.set(0,0,0);this.tilt.position.y=BODY_PIVOT;
-      const side=this.deathDirection==='left'?1:this.deathDirection==='right'?-1:0;
-      const front=side?0:this.deathDirection==='forward'?1:-1;
-      this.blob.rotation.y=side*Math.PI*.5;
-      this.blob.position.x=side*.33*fallEase;
-      this.blob.position.z=front*.33*fallEase;
-      this.blob.scale.set(BLOB_W*(1-.10*fallEase),1,BLOB_D*(1+.73*fallEase));
-    } else if (this.deathHeadshot) {
-      const p = Math.min(this.corpseT / HEADSHOT_FALL, 1);
-      const airborne = Math.sin(Math.PI * p);
-      fallEase = p * (2 - p);
-      // 受击后向后腾起，双腿随身体上扬，再顺势仰面落地。
-      // 只转到 -90°：一整圈会让角色在空中重新站直，显得像多翻了一圈。
-      // 角度、高度和影子共用同一个 p，起跳与落地之间没有停顿或姿势跳变。
-      this.tilt.rotation.x = -Math.PI * 0.5 * fallEase;
-      this.tilt.position.y = BODY_PIVOT * (1 - fallEase) + restHeight * fallEase
-        + HEADSHOT_LIFT * airborne;
-      this.blob.scale.set(BLOB_W * (1 - 0.14 * fallEase) * (1 - 0.18 * airborne), 1,
-        BLOB_D * (1 + 0.85 * fallEase) * (1 - 0.18 * airborne));
-    } else {
-      const p = Math.min(this.corpseT / CORPSE_FALL, 1);
-      fallEase = 1 - Math.pow(1 - p, 3);
-      this.tilt.rotation.x = fallEase * Math.PI * 0.5;
-      this.tilt.position.y = BODY_PIVOT * (1 - fallEase) + restHeight * fallEase;
-      this.blob.scale.set(BLOB_W * (1 - 0.14 * fallEase), 1, BLOB_D * (1 + 0.85 * fallEase));
-    }
-    this.tilt.rotation.z = 0;
-    // 假影留在甲板；只有落地时才随尸体拉长。每帧从基准尺寸重设，避免帧率漂移。
-    if(!nativeDeath)this.blob.position.z = (this.deathHeadshot ? -0.30 : 0.30) * fallEase;
-    // 骨架同步进入瘫倒姿势：膝盖跪折、上身塌下、双手松开
-    // （所以尸体是「瘫下去」的，而不是一整块板子拍在甲板上）
-    const headSnap = this.deathHeadshot ? Math.max(0, 1 - this.corpseT / 0.18) : 0;
-    this.rig.animate(dt, { moved: 0, speed: 0, aim: 0, aimPitch: 0, blind: 0,
-      flinch: headSnap, dead: true, deathDirection: this.deathDirection,
-      headshot:this.deathHeadshot, variation:Math.sin(this.seed), lift:this.fallCramped ? .16 : (profile?.lift||0), startHeight:this.deathStartHeight });
   }
 
   get corpseDone() {
@@ -1347,9 +1216,11 @@ export class EnemyManager {
     if (!e) {
       e = new Enemy(this.scene, x, z, load || {});
       e.onFootstep = this.onFootstep;
-      e.colliders = this._colliders || null;
-      e.bounds = this._bounds || null;
     }
+    // A fatal hit can occur before the first AI tick of a new wave.
+    e.colliders = this._colliders || null;
+    e.bounds = this._bounds || null;
+    e.navigation = this.navigation;
     e.reset(x, z, Object.assign({ name: this.nextName() }, load || {}));
     e.onReloadContact = this.onReloadContact;
     const tacticalSlot = this.tacticalSerial++;
@@ -1373,6 +1244,7 @@ export class EnemyManager {
   // 团队竞技：从敌方基地（-z 端）补充到指定存活数量
   spawnGroup(count, bounds, player = null, colliders = this._colliders) {
     this.wave++;
+    this._bounds = bounds || null;
     this._colliders = colliders || null;
     const hw = bounds ? bounds.hw : 26;
     const hl = bounds ? bounds.hl : 68;
@@ -1414,6 +1286,12 @@ export class EnemyManager {
 
   release(e) {
     this.scene.remove(e.group);
+    e.onFallContact=null;
+    e.clearHelmetDrop();
+    if(e.ragdoll){
+      const world=e.ragdoll.world;
+      world.nav=world.solids=world.bounds=null;
+    }
     this.free.push(e);
   }
 
@@ -1495,7 +1373,7 @@ export class EnemyManager {
     // 先推进尸身。本帧刚死的下一帧才开始倒地，避免同一帧被推进两次
     for (let i = this.corpses.length - 1; i >= 0; i--) {
       const c = this.corpses[i];
-      c.updateCorpse(dt);
+      c.updateCorpse(dt,this.corpses.length);
       if (c.corpseDone) {
         this.corpses.splice(i, 1);
         this.release(c);

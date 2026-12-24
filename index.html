@@ -23,7 +23,7 @@
     <link rel="preload" as="image" href="./assets/ui/field/palace-load.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-aab9cf6b0fb9" />
-    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-faaadf9e3eb1" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-11b15d1a16e7" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-dbf1f819c226" />
     <link rel="stylesheet" href="./styles/demolition.css?v=undertow-06e93daf1035" />
     <script defer src="./scripts/operations.js?v=undertow-88a484abd1c6"></script>
@@ -521,80 +521,62 @@
     </div>
 
     <!-- 结算画面 -->
-    <div id="gameover" class="menu gameover-screen hidden" data-result="win">
-      <div class="go-shell" role="dialog" aria-modal="true" aria-labelledby="goTitle">
-        <main class="go-board">
-          <header class="go-result-banner">
-            <img class="go-team-mark" src="./assets/ui/room-gr.svg" alt="" />
-            <div class="go-result-copy">
-              <span id="goFaction">保卫者</span>
-              <h1 id="goTitle">WIN</h1>
-              <p id="goSub">TEAM VICTORY</p>
-            </div>
-            <div class="go-final-score" aria-label="最终比分">
-              <b id="goMine">0</b><i>:</i><b id="goEnemy">0</b>
-            </div>
-          </header>
-
-          <div class="go-match-strip">
-            <span><small>地图</small><b id="goMap">霜林遗宫</b></span>
-            <span><small>模式</small><b id="goMode">团队竞技</b></span>
-            <span><small>用时</small><b id="goDuration">00:00</b></span>
-            <span><small>目标</small><b id="goLimit">40</b></span>
+    <div id="gameover" class="menu debrief hidden" data-result="win" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+      <div class="db-scenery" aria-hidden="true"></div>
+      <div class="db-frame">
+        <div class="db-meta">
+          <img src="./assets/ui/field/ops-mark.svg" alt="暗潮行动"><b id="goMap"></b><span id="goMode"></span>
+          <span class="db-rule">目标 <b id="goLimit"></b></span><time id="goDuration"></time>
+        </div>
+        <header class="db-hero" aria-live="polite">
+          <div class="db-score"><b id="goMine"></b><span id="goFaction"></span></div>
+          <div class="db-award">
+            <svg class="db-crest" viewBox="-128 -21 256 62" fill="currentColor" aria-hidden="true">
+              <defs>
+                <linearGradient id="dbAlloy" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".46" stop-color="currentColor"/><stop offset=".48" stop-color="currentColor" stop-opacity=".64"/><stop offset="1" stop-color="#fff"/></linearGradient>
+                <path id="dbFin" d="M18 1 113 -8 98 1 20 6ZM20 9 87 5 73 12 18 14ZM16 17 62 16 51 21 12 22ZM10 25 41 25 29 29 5 30Z"/>
+              </defs>
+              <g fill="url(#dbAlloy)"><use href="#dbFin"/><use href="#dbFin" transform="scale(-1,1)"/>
+                <path d="M0-18 5-2 19-4 7 6 0 23-7 6-19-4-5-2Z"/><path d="M-15 10 0 29 15 10 0 38Z"/></g>
+              <path d="M0-10 0 13 4 4Z" fill="#523014" opacity=".7"/>
+            </svg>
+            <h1 id="goTitle"></h1><p id="goSub"></p>
           </div>
-
-          <section class="go-team go-team-blue" aria-label="保卫者战绩">
-            <div class="go-team-head">
-              <span class="go-team-name"><b id="goBlueName">保卫者</b><small id="goBlueCode">GLOBAL RISK</small></span>
-              <span class="go-team-result" id="goBlueResult">WIN</span>
-            </div>
-            <div class="go-table-head"><span>顺位</span><span>昵称</span><span>击杀 / 死亡</span><span>战绩分</span><span>评价</span></div>
-            <div class="go-rows" id="goBlueRows"></div>
-          </section>
-
-          <section class="go-team go-team-red" aria-label="潜伏者战绩">
-            <div class="go-team-head">
-              <span class="go-team-name"><b id="goRedName">潜伏者</b><small id="goRedCode">BLACK LIST</small></span>
-              <span class="go-team-result" id="goRedResult">LOSE</span>
-            </div>
-            <div class="go-table-head"><span>顺位</span><span>昵称</span><span>击杀 / 死亡</span><span>战绩分</span><span>评价</span></div>
-            <div class="go-rows" id="goRedRows"></div>
-          </section>
-        </main>
-
-        <aside class="go-profile">
-          <div class="go-profile-mode"><span id="goProfileMode">团队竞技</span><small id="goProfileMap">霜林遗宫</small></div>
-          <div class="go-operative" aria-hidden="true">
-            <span class="go-operative-scan"></span>
-            <span class="go-operative-head"></span>
-            <span class="go-operative-body"></span>
-            <span class="go-operative-arm arm-left"></span>
-            <span class="go-operative-arm arm-right"></span>
-            <span class="go-operative-weapon" id="goWeaponIcon"></span>
+          <div class="db-score"><b id="goEnemy"></b><span id="goOpponent"></span></div>
+        </header>
+        <div class="db-board">
+          <div class="db-lineups">
+            <section class="db-team go-team-blue" aria-labelledby="goBlueName">
+              <header><b id="goBlueName"></b><small id="goBlueCode"></small><strong id="goBlueResult"></strong></header>
+              <div class="db-grid db-cols"><span>排名</span><span>队员</span><span>击杀 / 死亡</span><span>战绩分</span><span>净胜</span></div>
+              <div id="goBlueRows" class="db-rows"></div>
+            </section>
+            <section class="db-team go-team-red" aria-labelledby="goRedName">
+              <header><b id="goRedName"></b><small id="goRedCode"></small><strong id="goRedResult"></strong></header>
+              <div class="db-grid db-cols"><span>排名</span><span>队员</span><span>击杀 / 死亡</span><span>战绩分</span><span>净胜</span></div>
+              <div id="goRedRows" class="db-rows"></div>
+            </section>
           </div>
-          <section id="forgeRewards" hidden></section>
-          <div class="go-player-card">
-            <span class="go-rank-badge">ACE</span>
-            <div><small>本局玩家</small><strong>你</strong></div>
+          <div class="db-recap">
+            <div class="db-gear"><span id="goWeaponIcon"></span><b id="goWeaponName"></b></div>
+            <div class="db-personal"><span>个人击杀 / 死亡<b id="goPlayerKD"></b></span><span>战绩分<b id="goPlayerScore"></b></span></div>
+            <section id="forgeRewards" hidden></section>
           </div>
-          <dl class="go-profile-stats">
-            <div><dt>击杀 / 死亡</dt><dd id="goPlayerKD">0 / 0</dd></div>
-            <div><dt>战绩分</dt><dd id="goPlayerScore">0</dd></div>
-            <div><dt>当前武器</dt><dd id="goWeaponName">—</dd></div>
-          </dl>
-          <div class="go-actions">
-            <button class="go-btn go-btn-secondary" id="goLobbyBtn" type="button">返回房间</button>
-            <button class="go-btn go-btn-primary" id="restartBtn" type="button">再来一局</button>
-          </div>
-        </aside>
+        </div>
+        <footer class="db-actions">
+          <span>UNDERTOW <i></i> AFTER ACTION REPORT</span>
+          <button id="goLobbyBtn" type="button">返回房间</button>
+          <button id="restartBtn" type="button">再来一局 <span aria-hidden="true">❯</span></button>
+        </footer>
       </div>
+      <button type="button" id="goSkip">查看战报　›</button>
     </div>
 
     <dialog id="forge" aria-labelledby="forgeTitle"></dialog>
     <script type="importmap">
       {
         "imports": {
-          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-89c3dbf3f641",
+          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-203c5099f07a",
           "./scripts/chat.js": "./scripts/chat.js?build=undertow-60f914effa1c",
           "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=undertow-c0b666062e12",
           "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=undertow-c0b666062e12",
@@ -621,7 +603,8 @@
           "./scripts/render_budget.js?v=edge-stability-1": "./scripts/render_budget.js?v=edge-stability-1&build=undertow-f550f0c73636",
           "./scripts/ruins_outdoors.js": "./scripts/ruins_outdoors.js?build=undertow-a69916c4a1eb",
           "./scripts/sentinel_picking.js": "./scripts/sentinel_picking.js?build=undertow-a98359580c16",
-          "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-de605ff0c113",
+          "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-bd9f59bd5377",
+          "./scripts/sentinel_ragdoll.js": "./scripts/sentinel_ragdoll.js?build=undertow-0b089fb869cd",
           "./scripts/sentinel_uniform.js": "./scripts/sentinel_uniform.js?build=undertow-ac7aef4bdc37",
           "./scripts/enemy_model.js": "./scripts/enemy_model.js?build=undertow-05269b73147e",
           "./scripts/fox_idle.js": "./scripts/fox_idle.js?build=undertow-d98918aebb87",
@@ -683,14 +666,14 @@
           "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-7047341512df",
           "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
           "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-bd777cae6dc8",
-          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-469b5e679369",
+          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-d49077305c92",
           "./scripts/goldsrc_surface.js": "./scripts/goldsrc_surface.js?build=undertow-0c3f17839d3b",
           "./scripts/canal_film.js": "./scripts/canal_film.js?build=undertow-a1498293c95f",
           "./scripts/canal_map.js": "./scripts/canal_map.js?build=undertow-64d4dca85c1b",
           "./scripts/canal_market.js": "./scripts/canal_market.js?build=undertow-27b2aae7a93a",
           "./scripts/canal_plan.js": "./scripts/canal_plan.js?build=undertow-c8585adde5bb",
           "./scripts/canal_surfaces.js": "./scripts/canal_surfaces.js?build=undertow-67ec44a35870",
-          "./scripts/canal_teams.js": "./scripts/canal_teams.js?build=undertow-3eeecbb17229",
+          "./scripts/canal_teams.js": "./scripts/canal_teams.js?build=undertow-579d461d5385",
           "./scripts/canal_town.js": "./scripts/canal_town.js?build=undertow-8fe5aa8922de",
           "./scripts/canal_weather.js": "./scripts/canal_weather.js?build=undertow-7705b70cb49a",
           "./scripts/canal_craft.js": "./scripts/canal_craft.js?build=undertow-3beacc6844be",
@@ -719,6 +702,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-ad5158bc082d"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-1f846410c5a2"></script>
   </body>
 </html>

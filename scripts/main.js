@@ -1883,7 +1883,7 @@ function bindRoster(e) {
 // 必须**当场解开绑定**：敌人对象是池化的，下一条命会复用同一个对象，
 // 若旧条目还攥着它，就会出现两个条目指向同一具身体、战绩串号。
 function playFallContact(enemy) {
-  const p=enemy.group.position;
+  const p=enemy.ragdoll.impact;
   sfx.enemyDeath(p.x,p.z,enemy.deathHeadshot,p.y,0);
 }
 function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
@@ -1904,10 +1904,7 @@ function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   // 掉枪挂在这里：它是三条伤害路径（手雷 / 近战 / 子弹）唯一的汇合点，
   // 也正是「一次阵亡只记一次」的那个函数 —— 挂别处会走漏其中一条路径。
   dropEnemyGun(enemy);
-  // Bodyfall has ~160 ms of gear movement before its main transient.
-  if(enemy.deathProfile)enemy.onFallContact=playFallContact;
-  else
-    sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot, enemy.group.position.y);
+  enemy.onFallContact=playFallContact;
   onKill(headshot, enemy.name, weaponName, golden, killDetails);
 }
 
@@ -1942,13 +1939,14 @@ const resultPoints = (killsValue, deathsValue) =>
 function resultRows(entries, winning) {
   return entries.map((entry, index) => {
     const isMvp = winning && index === 0;
-    const grade = isMvp ? "MVP" : entry.kills > entry.deaths ? "优秀" : entry.kills ? "作战" : "待命";
-    return '<div class="go-row' + (entry.me ? " is-player" : "") + '">' +
-      '<span class="go-rank">' + String(index + 1).padStart(2, "0") + '</span>' +
-      '<span class="go-name">' + resultText(entry.name) + '</span>' +
-      '<span class="go-kd"><b>' + entry.kills + '</b><i>/</i>' + entry.deaths + '</span>' +
-      '<span class="go-points">' + resultPoints(entry.kills, entry.deaths) + '</span>' +
-      '<span class="go-grade' + (isMvp ? " mvp" : "") + '">' + grade + '</span></div>';
+    const net=entry.kills-entry.deaths;
+    const grade=(net>0?"+":"")+net;
+    return '<div class="db-grid db-row' + (entry.me ? " is-player" : "") + '">' +
+      '<span class="db-rank">' + String(index + 1).padStart(2, "0") + '</span>' +
+      '<span class="db-name">' + resultText(entry.name) + (isMvp ? '<em>MVP</em>' : '') + '</span>' +
+      '<span class="db-kd"><b>' + entry.kills + '</b><i>/</i>' + entry.deaths + '</span>' +
+      '<span class="db-points">' + resultPoints(entry.kills, entry.deaths) + '</span>' +
+      '<span class="db-grade">' + grade + '</span></div>';
   }).join("");
 }
 
@@ -1974,10 +1972,11 @@ function renderGameover(result) {
 
   gameover.dataset.result = result;
   document.getElementById("goFaction").textContent = blueName;
-  document.getElementById("goTitle").textContent = playerResult;
+  document.getElementById("goTitle").textContent = {win:"胜利",lose:"落败",draw:"平局"}[result];
   document.getElementById("goSub").textContent = subtitle;
-  document.querySelector("#gameover .go-team-mark").src =
-    "./assets/ui/room-gr.svg";
+  document.getElementById("goOpponent").textContent = redName;
+  gameover.style.setProperty("--db-map",'url("'+new URL(MAP_META.poster,location.href).href+'")');
+  gameover.classList.toggle("db-solo",blueEntries.length===1);
   document.getElementById("goMine").textContent = mine;
   document.getElementById("goEnemy").textContent = foe;
   document.getElementById("goMap").textContent = mapName;
@@ -1992,8 +1991,6 @@ function renderGameover(result) {
   document.getElementById("goRedResult").textContent = redResult;
   document.getElementById("goBlueRows").innerHTML = resultRows(blueEntries, blueWon);
   document.getElementById("goRedRows").innerHTML = resultRows(redEntries, redWon);
-  document.getElementById("goProfileMode").textContent = modeName;
-  document.getElementById("goProfileMap").textContent = mapName;
   document.getElementById("goPlayerKD").textContent = playerEntry.kills + " / " + playerEntry.deaths;
   document.getElementById("goPlayerScore").textContent = resultPoints(playerEntry.kills, playerEntry.deaths);
   const weaponName = gunDisplayName(currentId);
@@ -5074,8 +5071,7 @@ function squadShot(a,b,actors){
   if(b===player){damagePlayer(a.damage,true,a);return}
   sfx.impact(aim,'flesh');
   if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir,{point:aim,sniper:!!a.sniperCadence}))return;
-  if(b.deathProfile)b.onFallContact=playFallContact;
-  else sfx.enemyDeath(q.x,q.z,false,q.y);
+  b.onFallContact=playFallContact;
   a.roster.kills++;b.roster.deaths++;b.roster.enemy=null;
   if(canalMode()){if(!a.objective.friendly)enemyScore++;updateScoreHud()}
   pushKillFeed(a.name,a.weaponName,b.name,false,!a.objective.friendly,a.gunId,a.gunSkin);
@@ -5685,6 +5681,7 @@ function refreshPlayerPosition() {
 }
 function quitMatchToLobby() {
   if (state !== "playing" && state !== "over") return;
+  clearDebrief();
   state = "menu";
   if(bombMode())bomb.clear();
   if(canalMode()){canalSquad.close();mapData?.film?.release()}
@@ -5853,7 +5850,8 @@ function showUnlockedMenu() {
   viewport.classList.remove("active");
   if (state === "playing") openGameMenu();
   else {
-    hud.classList.add("hidden");
+    // The match outro fades the final kill HUD after releasing the pointer.
+    if(!closing)hud.classList.add("hidden");
     if (state === 'menu' && !mapLoading) viewport.style.visibility = 'hidden';
   }
 }
@@ -6044,6 +6042,7 @@ document.addEventListener("keydown", (e) => {
 
 // ---------- 开始 / 结束 ----------
 function gameStart(nextRound=false) {
+  clearDebrief();
   if(touch){
     touch.reset();
     viewport.classList.add('active');
@@ -6187,11 +6186,70 @@ function gameStart(nextRound=false) {
   if(!bombMode())refillEnemies();
 }
 
+// The result and rewards commit once. Only the visual handoff can be skipped.
+let closing=null;
+function clearDebrief(){
+  closing=null;
+  hud.classList.remove("db-fade");
+  gameover.classList.remove("db-open","db-live","db-still");
+}
+function revealDebrief(){
+  if(!closing)return;
+  const rewards=closing.rewards;
+  closing=null;
+  sfx.cancelCombatVoices();
+  hud.classList.add("hidden");
+  hud.classList.remove("db-fade");
+  gameover.classList.remove("hidden","db-live");
+  gameover.classList.add("db-open");
+  showRewards(rewards,sfx);
+  gameover.querySelector(".db-board").scrollTop=0;
+  document.getElementById("goLobbyBtn").focus({preventScroll:true});
+}
+function advanceDebrief(dt,rawDt){
+  const outro=closing;
+  curFov+=(BASE_FOV-curFov)*Math.min(1,dt*7);
+  camera.fov=curFov;
+  outro.elapsed+=Number.isFinite(rawDt)?Math.max(0,rawDt):dt;
+  // A kill may end the match before the manager moves this actor to corpses.
+  // Advance the visible victims only. Combat, spawning and timers are frozen.
+  for(const e of outro.fallen)if(!e.corpseDone)e.updateCorpse(dt,outro.fallen.length);
+  if(outro.elapsed>=outro.hold&&!gameover.classList.contains('db-live')){
+    hud.classList.add("db-fade");
+    gameover.classList.add("db-live");
+    gameover.classList.remove("hidden");
+  }
+  if(outro.elapsed>=outro.hold+1.42)revealDebrief();
+}
+document.getElementById("goSkip").addEventListener("click",revealDebrief);
+document.addEventListener("keydown",event=>{
+  if(closing&&!event.repeat&&(event.code==="Enter"||event.code==="Space")){
+    event.preventDefault();
+    revealDebrief();
+  }
+});
+
+function presentDebrief(rewards){
+  clearFlash();
+  const still=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  gameover.querySelectorAll(".db-rows").forEach(rows=>rows.scrollTop=0);
+  const fallen=new Set();
+  if(!bombMode())for(const team of canalMode()?[enemyManager,friends]:[enemyManager]){
+    for(const list of [team.enemies,team.corpses]){
+      for(const e of list)if(e.dead&&e.ragdoll)fallen.add(e);
+    }
+  }
+  closing={rewards,elapsed:0,hold:fallen.size ? .68 : .34,fallen:[...fallen]};
+  gameover.classList.toggle("db-still",still);
+  if(bombMode()||still)revealDebrief();
+}
+
+
 // result: "win" | "lose" | "draw"
 function endTDM(result) {
   touch?.reset();
   if(state==="over")return;
-  sfx.cancelCombatVoices(); sfx.cancelFlybys();
+  sfx.cancelFlybys();
   if (result === true) result = "win";
   if (result === false) result = "lose";
   if (result === "draw" && blueScore() !== enemyScore) result = blueScore() > enemyScore ? "win" : "lose";
@@ -6219,9 +6277,7 @@ function endTDM(result) {
   // 结算和击杀分别入账，避免重复发放。
   renderGameover(result);
   const topScorer=activeAllies().every(a=>a.kills<=kills);
-  showRewards(progress.finish(result==='win',equippedPrimary(),topScorer),sfx);
-  gameover.classList.remove("hidden");
-  hud.classList.add("hidden");
+  presentDebrief(progress.finish(result==='win',equippedPrimary(),topScorer));
   releasePointerLock('match-end');
 }
 
@@ -7364,6 +7420,7 @@ function update(dt, rawDt) {
   // 切枪时间线。放在 `state !== "playing"` 的 return **之前**：结算/菜单画面上也要能走完
   // （否则中途结束的一局会把枪永远钉在半收起的位置）。暂停（pause 只停 RAF）期间它自然冻住。
   updateSwitch(dt);
+  if(closing)advanceDebrief(dt,rawDt);
   if (state !== "playing") return;
 
   if(bombMode()){
@@ -7466,11 +7523,13 @@ function update(dt, rawDt) {
   // `!switchBlocking()` 是第二道：mousedown 那条路已经被 fire() 自己挡住了，但**自动连发
   // 是唯一不经鼠标事件的开火路径**，按住左键切枪时得在这里断掉，否则枪一升起来就续火。
   if (!backpackOpen() && fireEnabled && WEAPON_DEFS[currentId].fullAuto && !WEAPON_STATE.reloading && !dead && !chat.isTyping() && !switchBlocking()) fire();
+  if(state!=="playing")return;
   if (player.invuln > 0 && !respawnedThisFrame)
     player.invuln = Math.max(0, player.invuln - ddt);
   if (WEAPON_STATE.cooldown > 0) WEAPON_STATE.cooldown -= dt;
   updateIronbeastMelee(dt);
   updateMelee(dt);
+  if(state!=="playing")return;
   if(currentId==='knife'&&!dead&&!chat.isTyping()&&!switchBlocking()) {
     if(knifeHeavyHeld)meleeAttack(true);
     else if(fireEnabled)meleeAttack(false);
@@ -7479,6 +7538,7 @@ function update(dt, rawDt) {
   updateReload(dt);
   updateGrenadeAction(dt);
   updateGrenades(dt);
+  if(state!=="playing")return;
   // 地面掉落物：投掷轨迹与拾取判定。这里**必须显式挡死亡** ——
   // update() 的死亡分支是往下穿透的（不会提前 return），不挡的话尸体飘过去也能捡枪。
   updateGroundItems(dt);

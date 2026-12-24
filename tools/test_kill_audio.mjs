@@ -54,3 +54,26 @@ assert.match(beginDeath, /streakCount = 0;[\s\S]*lastKillAt = -Infinity;/,
   "death must still reset the streak state");
 
 console.log("kill audio: 64 normal voices + 16 reserved kill voices; confirmations remain independent");
+
+// Check the actual 48 kHz mono samples. A lower, slowed copy once
+// overtook the resonant strike in the second half of higher streaks.
+let lastPeak=0;
+for(let count=2;count<=8;count++){
+  const wav=readFileSync(new URL('../audio/original/radio/'+count+'.wav',import.meta.url));
+  assert.equal(wav.readUInt32LE(24),48000);
+  assert.equal(wav.readUInt16LE(22),1);
+  const start=wav.indexOf('data')+8+48000; // 500 ms into 16-bit PCM
+  let peak=0,max=0;
+  for(let hz=300;hz<=2500;hz+=5){
+    const coeff=2*Math.cos(2*Math.PI*hz/48000);
+    let x=0,y=0;
+    for(let i=start;i<start+19200;i+=2){
+      const z=coeff*x-y+wav.readInt16LE(i);
+      y=x;x=z;
+    }
+    const energy=x*x+y*y-coeff*x*y;
+    if(energy>max){peak=hz;max=energy;}
+  }
+  assert.ok(peak>lastPeak,'streak tail should rise at tier '+count);
+  lastPeak=peak;
+}

@@ -194,7 +194,8 @@ export class SFX {
   async _loadOne(dec, id, file) {
     const version = id==='music' ? '' :
       id==='hit_marker'||id==='headshot'||id==='impact_flesh' ? '?v=strike-1' :
-      id==='kill_confirm'||id==='headshot_kill'||id.startsWith('cf_streak_')
+      id.startsWith('cf_streak_') ? '?v=streak-clarity-1' :
+      id==='kill_confirm'||id==='headshot_kill'
       ? '?v=impact-feedback-2' : id==='sw_scope_in'||id==='sw_scope_out'
       ? '?v=optic-seat-1' : '?v=sound-foley-1';
     const url = './audio/original/' + file + version;
@@ -1031,7 +1032,8 @@ export class SFX {
     const blocked=this._field?.blocked(this._lpos,x,y,z,dist);
     this._playMapped("enemyDeath", {
       id: "bodyfall", kind: head ? "head" : "body", schedule:'body',
-      x,y,z, delay:lead+dist/343, lowpass:blocked?1280:this._absorb(dist),
+      // Contact-driven falls start just before the recorded impact.
+      offset:lead===0 ? .112 : 0, x,y,z, delay:lead+dist/343, lowpass:blocked?1280:this._absorb(dist),
       vol:blocked?.33:.86, wet:.43, rateJitter:.035,
     }, () => this._bodyfallSynth(x, y, z));
   }

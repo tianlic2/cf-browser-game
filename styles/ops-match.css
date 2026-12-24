@@ -714,3 +714,230 @@
   :is(#gameMenu,#vaPanel) .kill-options button { padding:6px; font-size:12px; }
   .kill-options strong::after { display:none; }
 }
+
+/* After action report. One layout with an in-world opening beat. */
+#hud.db-fade { animation: db-fade .42s ease-in both; pointer-events:none }
+@keyframes db-fade { to {opacity:0} }
+#gameover.debrief {
+  --foil:#ffd68b; --glow:245,166,55; --cyan:#8adfff; --red:#ff9885;
+  --num:"DIN Alternate","Arial Narrow",Arial,sans-serif;
+  position:fixed; inset:0; padding:0; overflow:hidden; isolation:isolate;
+  background:none; color:#f3f7fa; font:500 14px/1.4 var(--ops-font);
+  font-variant-numeric:tabular-nums; text-align:left;
+}
+#gameover.debrief.hidden {display:none}
+#gameover.debrief[data-result=lose] {--foil:#ff997e; --glow:221,73,44}
+#gameover.debrief[data-result=draw] {--foil:#d4e5ff; --glow:146,183,220}
+.debrief *, .debrief *::before,.debrief *::after { box-sizing:border-box }
+.debrief::before,.db-scenery,.db-scenery::after {
+  position:absolute;content:"";inset:0;pointer-events:none;
+}
+.debrief::before {
+  background:linear-gradient(#030b16aa,transparent 28%,#050c19a6 50%,transparent 74%,#040a14b8),
+    radial-gradient(ellipse at center,rgba(var(--glow),.18),#07101b55 70%);
+  animation:db-in .5s both;
+}
+.db-scenery {
+  background:#0a1420 var(--db-map) center 36% / cover;opacity:0;
+  transition:opacity .48s ease;
+}
+.db-scenery::after {
+  background:linear-gradient(#050d16bc,#08132155 18%,#060f1aca 43%,#070f19f5 92%),
+    linear-gradient(90deg,#06101db5,transparent 40% 60%,#06101db5);
+}
+.db-frame {
+  position:relative; width:min(88vw,1420px); height:100%; margin:auto; min-width:0;
+  display:grid;grid-template-rows:auto clamp(142px,26vh,292px) minmax(0,1fr) auto;
+  padding:clamp(12px,3vh,38px) 0 max(2.8vh,env(safe-area-inset-bottom));
+}
+.db-meta,.db-actions,.db-team header,.db-personal,.db-recap {display:flex;align-items:center}
+.db-meta {color:#edf3f8; gap:16px; font-size:14px; letter-spacing:.06em}
+.db-meta img {width:32px}
+.db-meta span {color:#c4d2df}
+.db-meta time {font:700 18px var(--num);border-left:1px solid #ffffff40;padding-left:16px}
+.db-rule {margin-left:auto}
+.db-hero {
+  display:grid; grid-template-columns:1fr auto 1fr;align-items:center;justify-content:center;
+  width:min(100%,860px);margin:auto;position:relative;color:var(--foil);
+  transition:transform .6s cubic-bezier(.19,.78,.24,1);
+  filter:drop-shadow(0 3px 16px #0009);
+}
+.db-live .db-hero {transform:translateY(29vh) scale(1.14)}
+.db-award {position:relative;padding:0 clamp(34px,5.6vw,108px);text-align:center}
+.db-award::before {
+  content:"";position:absolute;inset:-36% -22%;z-index:-1;
+  background:radial-gradient(ellipse,rgba(var(--glow),.34),transparent 68%);
+}
+.db-crest {display:block;width:clamp(118px,min(27vh,16vw),264px);margin:0 auto .5vh;filter:drop-shadow(0 0 7px rgba(var(--glow),.45))}
+#gameover.debrief #goTitle {
+  font:1000 clamp(44px,min(8vh,5.8vw),94px)/1.12 var(--ops-font);
+  letter-spacing:.17em;text-indent:.17em;margin:0;
+  color:transparent;background:linear-gradient(#fff 15%,#fff2dc 48%,var(--foil) 82%,#fff);
+  background-clip:text;-webkit-background-clip:text;text-shadow:none;
+}
+#gameover.debrief #goSub {
+  font:700 clamp(10px,1.42vh,16px)/1.3 Arial,sans-serif;letter-spacing:.34em;
+  text-indent:.34em;color:var(--foil);margin:1vh 0 0;
+}
+.db-score {text-align:center;position:relative;color:var(--cyan)}
+.db-score:last-child {color:var(--red)}
+.db-score b {display:block;font:700 clamp(48px,min(9.4vh,6.8vw),104px)/1 var(--num);letter-spacing:-.045em}
+.db-score span {display:block;font-size:clamp(12px,1.75vh,18px);font-weight:700;letter-spacing:.24em;margin-top:8px}
+.db-score::after {position:absolute;content:"";height:2px;bottom:-12px;left:0;right:0;background:linear-gradient(90deg,transparent,currentColor,transparent)}
+.db-board {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#65798c #0d1b28}
+.db-lineups {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,2vw,36px)}
+.db-team {--side:var(--cyan);--rgb:66,187,250;min-width:0}
+.db-team+.db-team {--side:var(--red);--rgb:252,99,73}
+.db-team header {
+  border-top:2px solid var(--side);
+  background:linear-gradient(105deg,rgba(var(--rgb),.33),rgba(var(--rgb),.07) 90%),#0c1b29be;
+  gap:12px; padding:0 1.3vw; min-height:clamp(38px,5.7vh,65px)
+}
+.db-team header b {font-size:clamp(15px,2.2vh,22px);letter-spacing:.12em}
+.db-team header small,.db-team header strong {color:var(--side);font:700 11px Arial;letter-spacing:.16em}
+.db-team header strong {margin-left:auto;font-size:14px}
+.db-grid {display:grid;align-items:center;grid-template-columns:10% minmax(0,1fr) 22% 16% 14%;padding:0 1vw;text-align:right}
+.db-grid span:nth-child(-n+2) {text-align:left}
+.db-cols {font-size:12px;color:#a8bccd;background:#081521dc;min-height:clamp(26px,4vh,40px)}
+.db-row {
+  min-height:clamp(32px,4.9vh,56px);border-bottom:1px solid #bdd9ff1b;
+  background:#0f1e2dd9;color:#e0e9ef;font-size:clamp(13px,1.85vh,18px)
+}
+.db-row:nth-child(even) {background:#172737d9}
+.db-team .is-player {background:linear-gradient(90deg,rgba(var(--rgb),.21),#112438ba);box-shadow:inset 3px 0 var(--side);color:white}
+.db-name,.db-gear b {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.db-name {font-weight:600}
+.db-rank,.db-grade {color:#9eb4c6;font-size:.9em}
+.db-name em {margin-left:.65em;color:#ffda8c;letter-spacing:.06em;font:bold italic 1em Arial}
+.db-kd i {color:#637788;font-style:normal;padding:0 .46em}
+.db-kd b,.db-points {color:white;font-weight:700}
+.db-recap {
+  background:linear-gradient(110deg,#1c2b3caa,#111f2de6);border:1px solid #c6e3ff26;
+  min-height:96px;margin-top:2vh;gap:2vw;padding:1.6vh 1.6vw
+}
+.db-gear {width:20%;text-align:center}
+.db-gear img,.db-gear svg {max-width:96%;width:auto;height:clamp(46px,8vh,84px);object-fit:contain;filter:drop-shadow(0 5px 6px #030a11)}
+.db-gear b {display:block;font-size:13px}
+.db-personal {gap:2vw;color:#b4c5d4;font-size:13px}
+.db-personal span {white-space:nowrap}
+.db-personal b {display:block;font:700 clamp(20px,3.6vh,40px)/1.2 var(--num);color:white;margin-top:6px}
+.debrief #forgeRewards {min-height:0;padding:0 0 0 2vw;background:none;border-left:1px solid #ffffff24;overflow:visible}
+.debrief #forgeRewards p {margin:5px 0 8px;color:#b8c7d2;font-weight:400}
+.debrief #forgeRewards header strong {font:700 21px var(--num);color:#ffda8c}
+.debrief #forgeRewards div {margin-top:4px}
+.debrief #forgeRewards div strong {color:#96dcff}
+.db-actions {border-top:1px solid #d0e5ff35;gap:12px;margin-top:1.6vh;padding-top:2vh}
+.db-actions>span {display:flex;align-items:center;gap:12px;color:#a4b3bf;font:600 10px Arial;letter-spacing:.2em;margin-right:auto}
+.db-actions i {width:32px;border-top:1px solid #8c9cac}
+.debrief button {cursor:pointer;padding:0 2vw;min-width:140px;height:clamp(44px,6vh,64px);background:#142334;border:1px solid #506577;color:#edf7ff;font:700 16px var(--ops-font);letter-spacing:.08em;transition:filter .2s}
+#gameover.debrief #restartBtn {min-width:clamp(176px,16vw,264px);color:#1e130a;background:linear-gradient(110deg,#ffe2a3,#e9ac55);border:1px solid #ffeab8}
+#restartBtn span {margin-left:1.1em}
+.debrief button:hover {filter:brightness(1.16)}
+#goSkip {position:absolute;right:5vw;bottom:6vh;border:0;background:#05101b96;animation:db-in .38s .24s backwards;font-size:14px}
+.db-open #goSkip {display:none}
+.db-live :is(.db-meta,.db-board,.db-actions) {visibility:hidden}
+.db-open .db-scenery {opacity:1}
+.db-live .db-award {animation:db-award .62s cubic-bezier(.15,.76,.19,1) both}
+.db-live .db-score {animation:db-rise .46s .22s both}
+.db-open :is(.db-board,.db-meta,.db-actions) {animation:db-rise .46s .21s both}
+.db-open .db-row {animation:db-rise .38s .29s both}
+.db-open .db-row:nth-child(n+3) {animation-delay:.36s}
+.db-open .db-row:nth-child(n+5) {animation-delay:.43s}
+@keyframes db-award {from {opacity:0;transform:scale(1.32);filter:brightness(3)}}
+@keyframes db-rise {from {opacity:0;transform:translateY(13px)}}
+@keyframes db-in {from {opacity:0}}
+@media (max-width:1000px),(max-height:620px) {
+  .db-frame {width:92vw;grid-template-rows:auto clamp(92px,24vh,148px) minmax(0,1fr) auto;padding-block:10px}
+  .db-meta {font-size:12px}.db-meta img {width:24px}
+  .db-team header {min-height:34px}
+  .db-grid {font-size:12px;grid-template-columns:10% minmax(0,1fr) 24% 16% 14%}
+  .db-row {min-height:29px}
+  .db-recap {min-height:72px}
+  .db-actions {padding-top:10px}
+  #gameover.debrief #goTitle {font-size:clamp(30px,6.4vh,42px)}
+  .db-crest {width:clamp(88px,18vh,142px)}
+  .db-score b {font-size:clamp(34px,8vh,54px)}
+  .db-score span {margin-top:2px}
+  .db-actions>span {font-size:9px;letter-spacing:.09em}
+  .db-team header small {display:none}
+}
+@media (max-width:720px) {
+  .db-lineups {grid-template-columns:minmax(0,1fr);gap:16px}
+  .db-award {padding:0 4vw}
+  .db-live .db-hero {transform:translateY(30vh)}
+  .db-actions>span {display:none}
+  .db-actions button {flex:1;min-width:0}
+  .db-meta {gap:9px}.db-meta time {font-size:14px;padding-left:8px}
+  .db-recap {flex-wrap:wrap;padding:12px;gap:14px}
+  .db-gear {width:40%}.db-personal {gap:5vw}
+  .debrief #forgeRewards {flex-basis:100%;border:0;border-top:1px solid #fff2;padding:8px 0 0}
+  .db-rule {font-size:11px}
+}
+@media (max-height:480px) {
+  .db-frame {padding:6px max(4px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));width:97vw;grid-template-rows:auto 68px minmax(0,1fr) auto}
+  .db-hero {width:78%}.db-crest {display:none}.db-score::after {bottom:-3px}
+  .db-actions {margin-top:4px;padding-top:4px}
+  .db-actions button {height:40px;font-size:14px}
+  .db-board {touch-action:pan-y}
+  .db-meta img {width:20px}
+}
+@media (prefers-reduced-motion: reduce) {
+  #gameover.debrief *,#gameover.debrief::before {animation:none;transition:none}
+}
+
+/* On solo defences the personal report occupies the unfilled team rows. */
+.db-gear :is(img,svg) {filter:brightness(0) invert(1) drop-shadow(0 4px 8px #07111d);opacity:.86}
+.db-board {touch-action:pan-y}
+.db-rows {overflow:auto;max-height:clamp(182px,40vh,470px);scrollbar-width:thin;scrollbar-color:#708393 #0c1620}
+.db-open .db-hero {z-index:1}
+@media (min-width:721px) {
+  .db-solo .db-board {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 clamp(16px,2vw,36px);grid-template-rows:auto 1fr;align-content:start}
+  .db-solo .db-lineups {display:contents}
+  .db-solo .go-team-red {grid-column:2;grid-row:1/3}
+  .db-solo .db-recap {display:grid;grid-template-columns:42% 1fr;margin:1.5vh 0 0;align-self:start;padding:clamp(14px,2.2vh,24px) 1.6vw;gap:1.8vh 2vw;
+    background:radial-gradient(ellipse at 10% 0,#27445fb5,transparent 65%),linear-gradient(115deg,#142432ec,#0c1723d9)}
+  .db-solo .db-gear {width:100%}
+  .db-solo .db-personal {justify-content:space-around;gap:1vw}
+  .db-solo #forgeRewards {grid-column:1/-1;border-left:0;border-top:1px solid #ffffff27;padding:1.4vh 0 0}
+  .db-solo #forgeRewards p {margin-bottom:1.3vh}
+  .debrief:not(.db-solo) .db-row {min-height:clamp(29px,4.35vh,54px)}
+}
+@media (max-height:620px) and (min-width:721px) {
+  .db-solo .db-recap {gap:6px 12px;padding-block:8px}
+  .db-solo .db-gear b {font-size:11px}
+  .db-gear img,.db-gear svg {height:34px}
+  .db-solo #forgeRewards p {font-size:10px}
+  .db-solo .db-personal {font-size:11px}
+  .db-rows {max-height:none}
+}
+@media (max-width:720px) {
+  .db-solo .db-board {display:flex;flex-direction:column;gap:12px}
+  .db-solo .db-lineups {display:contents}
+  .db-solo .db-recap {margin:0;flex:none}
+  .db-solo .go-team-red {order:3}
+  .db-rows {max-height:none}
+  .db-score b {font-size:clamp(28px,11vw,54px)}
+  .db-hero {width:100%}
+  .db-crest {max-width:33vw}
+  #gameover.debrief #goSub {letter-spacing:.18em;font-size:10px}
+  .db-actions button {font-size:14px}
+  #gameover.debrief #restartBtn {min-width:146px}
+}
+@media (max-width:360px) {
+  .db-grid {grid-template-columns:11% minmax(0,1fr) 24% 17% 14%}
+  .db-rule {display:none}
+  .db-meta time {margin-left:auto}
+  .db-gear {width:32%}
+  .db-personal b {font-size:20px}
+  .db-personal {font-size:11px}
+  .db-award {padding:0 2vw}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .db-live .db-award::after {
+    content:"";position:absolute;left:-25%;right:-25%;height:1px;top:39%;
+    box-shadow:0 0 18px rgba(var(--glow),.64);
+    background:linear-gradient(90deg,transparent,var(--foil),white,var(--foil),transparent);
+    animation:db-flare .82s .05s both;
+  }
+  @keyframes db-flare {0%{opacity:0;transform:scaleX(.07)}25%{opacity:.9}100%{opacity:0;transform:scaleX(1.4)}}
+}

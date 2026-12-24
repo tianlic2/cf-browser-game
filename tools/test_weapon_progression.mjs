@@ -127,7 +127,7 @@ console.log('PASS 34 cards, costs, shared and independent pity, wish, duplicate 
 // Same series, distinct owned tiers. Both forms of a fully awakened mythic
 // must be selectable. XP follows the card equipped in this particular pack.
 p.importSave(old({ak:20000,barrett:20000,cfv_m4a1:20000,cfv_deagle:20000}));
-assert.equal(p.inventory().length,43);
+assert.equal(p.inventory().length,44);
 for(const c of cards)assert.ok(p.ownsForm(c.id,c.skin,c.tier));
 assert.equal(collection.length,38);
 assert.equal(axeCards.length,4);

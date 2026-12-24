@@ -374,10 +374,10 @@ export function hangar(canvas,environment){
     }
     frame(start);
   }
-  let dais;
-  function throne(fx){
+  let dais,sanctum;
+  function throne(fx,dragon=false){
     stop();canvas.hidden=false;
-    dais??=olympus(environment);
+    const renderStage=dragon?(sanctum??=kiln()):(dais??=olympus(environment));
     const start=performance.now();
     let value=0,last=-100;
     function draw(now){
@@ -387,7 +387,7 @@ export function hangar(canvas,environment){
       if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w*ratio,h*ratio,false);
       if(now-last>=48){
         value=T.MathUtils.damp(value,canvas.dataset.eclipse==='true'?1:0,6,(now-last)*.001);
-        dais(renderer,fx?(now-start)*.001:0,w/h,value);
+        renderStage(renderer,fx?(now-start)*.001:0,w/h,value);
         last=now;
       }
       if(fx)raf=requestAnimationFrame(draw);
@@ -470,5 +470,61 @@ function olympus(environment){
     camera.position.set(.4+.17*Math.sin(t*.23),3.68,10);
     camera.lookAt(.49,2.86,0);
     renderer.render(scene,camera);
+  };
+}
+
+// A recessed lacquer shrine, with a moving solar terminator in the round
+// window. This canvas renders only while the dragon is on the turntable.
+function kiln(){
+  const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,20);
+  scene.name='zhulong-shrine';cam.position.z=4;
+  const sun={value:new T.Vector3()},plane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{sun,haze:{value:vapour()}},
+    vertexShader:`varying vec2 q; void main(){q=position.xy;gl_Position=vec4(q,0.,1.);}`,
+    fragmentShader:`varying vec2 q;uniform vec3 sun;uniform sampler2D haze;
+    void main(){
+      vec2 p=q*vec2(sun.y,1.)-vec2(0.,.11);
+      float t=sun.x,n=sun.z,r=length(p),a=atan(p.y,p.x+.00001);
+      float fog=texture2D(haze,p*vec2(.38,.92)+vec2(.03*t,0.)).r;
+      float rim=abs(r-.634);
+      float ticks=pow(.5+.5*cos(96.*a),9.)*(1.-smoothstep(.006,.029,abs(r-.67)));
+      float light=1.-smoothstep(.56,.60,length(p+vec2(.16-.16*n,-.025)));
+      vec3 c=mix(vec3(.035,.005,.008),vec3(.46,.074,.015),exp(-4.*rim)*(.4+fog));
+      c+=vec3(1.,.46,.14)*(exp(-260.*rim)+exp(-185.*abs(r-.714))*.42+.56*ticks);
+      if(r<.625)c+=vec3(.85,.24,.044)*(1.-light)*(.59+fog);
+      for(int i=0;i<3;i++){
+        float f=float(i),d=texture2D(haze,vec2(.39*p.x+.43*f,.6*f)).r;
+        float h=p.y+.46+f*.144-.26*d;
+        c=mix(c,vec3(.105,.016,.008)*(.9-.35*f)+vec3(.23,.08,.03)*exp(-abs(h)*92.),1.-smoothstep(-.005,.006,h));
+      }
+      gl_FragColor=vec4(c*(.88+.12*fog),1.);
+      #include <colorspace_fragment>
+    }`
+  }));
+  plane.frustumCulled=false;scene.add(plane);
+  const trim=new T.MeshStandardMaterial({color:0xb26832,roughness:.36,metalness:.68});
+  const bronze=new T.MeshStandardMaterial({color:0x481e15,metalness:.54});
+  const lamps=new T.MeshBasicMaterial({color:0xff8f42});
+  for(const side of [-1,1])for(let i=0;i<2;i++){
+    const x=side*(.98+i*.35);
+    function put(g,m,y){const ob=new T.Mesh(g,m);ob.position.set(x,y,.3);scene.add(ob)}
+    put(new T.CylinderGeometry(.075,.109,2,20),bronze,0);
+    for(const y of [-.97,-.88,-.84,.67,.76,.835])put(new T.CylinderGeometry(.134,.13,.031,24),trim,y);
+    put(new T.CylinderGeometry(.11,.116,.224,12),lamps,.37-i*.23);
+    for(const y of [.245,.495])put(new T.CylinderGeometry(.12,.128,.032,12),trim,y-i*.23);
+  }
+  const fire=new T.PointLight(0xff9955,6,6);fire.position.set(.3,.88,1.5);scene.add(fire);
+  const points=new Float32Array(108*3),g=new T.BufferGeometry();
+  g.setAttribute('position',new T.BufferAttribute(points,3));
+  const embers=new T.Points(g,new T.PointsMaterial({size:2.1,color:0xffac48,transparent:true,opacity:.71}));
+  embers.frustumCulled=false;scene.add(embers);
+  return (renderer,t,aspect,n)=>{
+    cam.left=-aspect;cam.right=aspect;cam.updateProjectionMatrix();
+    sun.value.set(t,aspect,n);
+    for(let i=0;i<108;i++){
+      points[3*i]=Math.sin(i*127.3)*1.51+.09*Math.sin(i+2*t);
+      points[3*i+1]=((i*.672+t*(.084+.07*(i%4)))%2)-1;points[3*i+2]=.64;
+    }
+    g.attributes.position.needsUpdate=true;renderer.render(scene,cam);
   };
 }

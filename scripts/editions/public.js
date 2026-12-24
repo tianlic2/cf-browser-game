@@ -60,7 +60,7 @@ function bind(id,view,glass){
     const look=looks.get(skin);
     if(previous!==skin||previousRank!==lv){
       let mats=look?.materials;
-      if(look&&lv>=6){
+      if(look&&lv>=6&&lv!==8){
         look.ranks??={};
         mats=look.ranks[lv]??=parts.map(({stock})=>makeFinish(id,skin,stock,look.u,lv));
       }

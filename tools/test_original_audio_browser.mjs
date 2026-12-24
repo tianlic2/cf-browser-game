@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,177);
+assert.equal(entries.length,181);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Object.entries({stone:6,wood:4,metal:4,water:4,grit:4,lift:3,sling:3})
     .flatMap(([key,length])=>Array.from({length},(_,i)=>'steps/'+key+'_'+(i+1)+'.wav')).sort());
@@ -57,7 +57,7 @@ try {
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length && buffers.length===171 && Object.keys(FIELD_LOOPS).length===6 && buffers.length+6===Object.keys(bank).length,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===175 && Object.keys(FIELD_LOOPS).length===6 && buffers.length+6===Object.keys(bank).length,'unexpected decodes');
     const {FieldAmbience}=await import('./scripts/field_ambience.js');
     const beds=new FieldAmbience('ruins',null,null);
     for(const [name,{file,seconds}] of Object.entries(FIELD_LOOPS)){
@@ -281,6 +281,17 @@ try {
         check(calls.includes('zeus_arc')===(skin==='thunder'&&level===7),'discharge on wrong form');
       }
     }
+    s.cancelCombatVoices();
+    calls.length=0;s.shoot('rifle','ak','eclipse',7);
+    check(!calls.includes('ravine'),'Frost Fang must retain its report');
+    calls.length=0;s.shoot('rifle','ak','eclipse',8);
+    check(calls.includes('ravine')&&!calls.includes('tempest'),'dragon shot');
+    calls.length=0;s.reload({id:'ak',dur:2.1,forged:true});
+    check(calls.filter(k=>k==='scales').length===2,'dragon reload');
+    s.cancelScheduled('reload');
+    calls.length=0;s.dragonInspection();
+    check(calls.includes('dragon')&&calls.includes('scales'),'dragon survey');
+    s.cancelScheduled('inspection');
     return result;
   });
   await page.waitForFunction(()=>s.audioState().voices===0,null,{timeout:6000});

@@ -374,8 +374,61 @@ function shortCircuit(b){
   spray(b,47,ice,1.86,1.41,3.05);
 }
 
-const sequences=[null,frost,firebird,lotus,thunderfall,nova,sovereign,singularity,refraction,shortCircuit];
-const lifetime=[0,.97,1.12,1.23,.86,1.09,1.04,1.24,1.02,.93];
+// Draw the eclipse first, then the rising coils and the trailing whiskers.
+// Positions stay in the same depth-tested, ceiling-limited victim frame.
+function sunEater(b){
+  const {t}=b,ascend=out(t*1.66),collapse=unit((t-.84)*2.76)**2;
+  const radius=(1-collapse)*out(t*5.7),centre=[0,1.56,0];
+  if(radius>0){
+    b.spot(centre,1.61*radius,0xff3903,.94,4);
+    b.spot(centre,1.21*radius,0x9d2411,.82);
+    b.spot(centre,.91*radius,0xff5708,.36,2,.17);
+    b.stroke(around(46,a=>polar(1.05*radius,a,0)).map(([x,,z])=>[x,1.56+z,0]),.062,gold,1.15);
+  }
+  const angle=1.6+ascend*9.54+collapse*3.2;
+  function coil(u){
+    const a=angle-8.5*u,r=(1.12+.26*Math.sin(u*5))*(1-collapse);
+    return [r*cos(a),.24+2.34*ascend*(1-u)*(1-collapse)+collapse*1.18,.55+r*.27*sin(a)];
+  }
+  const length=unit(t*2.3);
+  const back=path(72,u=>coil(u*length));
+  b.stroke(back,.29,red,.72,.38);b.stroke(back,.064,gold,1.21,.54);
+  for(const s of [-1,1]){
+    const flank=path(57,u=>{
+      const p=coil(u*length);
+      return [p[0]+s*.124*cos(angle-u*length*8.5)*knot(u),p[1]+s*.119*knot(u),p[2]];
+    });
+    b.stroke(flank,.023,gold,.98,.65);
+  }
+  function knot(u){return (1-u)*(1-collapse)*length}
+  for(let i=1;i<34;i++){
+    const p=coil(i/34*length),q=coil((i+1)/34*length),s=(1-i/34)*(1-collapse);
+    b.shard(p,[q[0]+p[0]*.18*s,q[1]+.14*s,q[2]],.072*s,i%2?gold:red,.89);
+  }
+  const h=coil(0),k=ascend*(1-collapse);
+  const at=(x,y)=>[h[0]+x*k,h[1]+y*k,h[2]+.1];
+  for(const s of [-1,1]){
+    const side=(x,y)=>at(s*x,y);
+    // Raised cheek, sweeping brow and lower jaw, in profile against the sun.
+    b.quad(at(0,.27),side(.36,.22),side(.28,-.16),at(0,-.34),0x591709,1,.95);
+    b.quad(at(0,.07),side(.14,-.02),side(.19,-.29),at(0,-.32),0x310904,1,.92);
+    b.stroke([at(0,.11),side(.15,.22),side(.29,.22),side(.62,.41)],.047*k,gold,1.34,.67);
+    b.stroke([side(.28,.04),side(.38,-.09),side(.23,-.22),side(.16,-.41),at(0,-.46)],.039*k,red,1.4,.43);
+    b.stroke([at(0,-.21),side(.11,-.16),side(.18,-.25),side(.09,-.32),at(0,-.31)],.021*k,gold,1.34);
+    b.shard(side(.13,-.29),side(.094,-.41),.039*k,white,1.);
+    for(let j=0;j<6;j++)b.stroke(path(10,u=>side(.2+u*(.44+.16*sin(j*1.26)),.17-j*.058+.12*sin(6*u+j*.37+t*4)+(.26-j*.1)*u)),.033*k,j%2?red:gold,.98,.9);
+    b.stroke([at(.13*s,.06),at(.39*s,.38),at(.37*s,.56),at(.65*s,.78)],.058*k,gold,1.2,.8);
+    b.stroke([at(.37*s,.45),at(.69*s,.58)],.037*k,gold,1.3,.6);
+    b.stroke([at(.04*s,0),at(.28*s,.13)],.057*k,white,2,.7);
+    b.stroke(path(24,u=>at(s*(.07+u*1.28),-.16+.18*sin(u*6+t*5)*u-.28*u)),.032*k,gold,1.3,.74);
+    b.spot(at(.145*s,.076),.14*k,gold,2,3);
+  }
+  burst(b,[0,1.48,.91],2.65,gold,beat(t,1.15,10));
+  if(t>.83){b.t=t-.83;spray(b,72,gold,2.56,3.86,6.3);b.t=t}
+}
+
+const sequences=[null,frost,firebird,lotus,thunderfall,nova,sovereign,singularity,refraction,shortCircuit,sunEater];
+const lifetime=[0,.97,1.12,1.23,.86,1.09,1.04,1.24,1.02,.93,1.52];
 
 export function finishers(scene,contact){
   const material=finishMaterial();

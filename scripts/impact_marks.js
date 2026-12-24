@@ -131,7 +131,14 @@ export function createImpactMarks(limit){
       .replace('#include <normal_fragment_maps>',`vec2 slope=relief.rg*2.-1.;
         normal=normalize(tbn*vec3(slope,sqrt(max(.001,1.-dot(slope,slope)))));`)
       .replace('#include <opaque_fragment>',`
-        if(vScorch.z>0.){
+        if(vScorch.z<0.){
+          vec2 p=vScorch.xy;
+          float a=atan(p.y,p.x+.0001),r=length(p);
+          float rim=abs(r-(.14+.022*cos(a*5.)));
+          float veins=pow(max(0.,cos(a*5.+13.*r)),24.)*(1.-smoothstep(.09,.30,r));
+          outgoingLight*=.38+.62*smoothstep(.11,.27,r);
+          outgoingLight+=vec3(2.8,.46,.022)*(exp(-rim*55.)+veins)*(-vScorch.z-.08);
+        }else if(vScorch.z>0.){
           vec2 p=vScorch.xy;
           float r=length(p)+.023*sin(atan(p.y,p.x+.0001)*7.)+.013*sin(68.*p.x+51.*p.y);
           float rim=exp(-abs(r-.134)*23.);

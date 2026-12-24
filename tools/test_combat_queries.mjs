@@ -74,7 +74,7 @@ for(let i=0;i<2000;i++){
   compare();
 }
 console.log('Visibility and full ordered ray hits agree: 2000 rays, changing layers, transforms, draw ranges and geometry');
-const list=[...cards,...cards.filter(c=>c.tier===6).map(c=>({...c,tier:7})),...axeCards,
+const list=[...cards,...cards.filter(c=>c.tier===6).map(c=>({...c,tier:7})),...axeCards,{id:'ak',skin:'eclipse',tier:8},
   {id:'knife',skin:'stock',tier:1},...['frag','smoke','flash'].map(id=>({id,skin:'default',tier:1}))];
 for(const {id,skin,tier} of list)assert.match(silhouettes[[id,skin,tier].join('.')],/^data:image\/webp;base64,UklG/);
 console.log('Baked combat silhouettes:',list.length);

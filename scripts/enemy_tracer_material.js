@@ -159,6 +159,11 @@ export function createTracerMaterial(player=false) {
               float shard=abs(fract(v/24.)-.5)*2.;
               spark+=band(y-4.8*w*shard,.56)*(.32+.68*shard);
               tint=vec3(.02,.94,1.);edge=vec3(1.,.21,.62);
+            }else if(style>9.5){
+              float helix=sin(v*.18)*w;
+              line=band(x-helix*2.55,.94);
+              spark=band(x+helix*2.55,.69)*(.46+.54*cos(v*.36));
+              tint=vec3(1.,.057,.008);edge=vec3(1.,.61,.082);
             }else{
               // Zeus pistol: out-of-phase paired contacts.
               float arc=3.18*w+2.22*fork(u/6.)*w;

@@ -242,3 +242,7 @@
 }
 #forge[data-forged=true] #fwCanvas{filter:drop-shadow(0 9px 13px #0009)}
 #forge[data-forged=true] .va-inspect h4{line-height:1.8;text-shadow:0 1px 4px #000}
+
+#forge[data-dragon=true]::before{background:linear-gradient(108deg,#150c13 4%,#562119 47%,#170c0e 87%)}
+#forge[data-dragon=true] .va-inspect h1{color:#ffda9e;text-shadow:0 0 .65em #e1502466}
+#forge #vaDragon{border-color:#d79151;background:linear-gradient(120deg,#542b1d,#862816);color:#ffe4a9}

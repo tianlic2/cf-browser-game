@@ -160,6 +160,7 @@ audio/original/arms/distant_shot_2.wav
 audio/original/arms/distant_shot_3.wav
 audio/original/arms/distant_shot_4.wav
 audio/original/arms/distant_shot_5.wav
+audio/original/arms/dragon.wav
 audio/original/arms/flash.wav
 audio/original/arms/frag.wav
 audio/original/arms/heavy_rack.wav
@@ -181,7 +182,10 @@ audio/original/arms/m4_shot_1.wav
 audio/original/arms/m4_shot_2.wav
 audio/original/arms/m4_shot_3.wav
 audio/original/arms/pin.wav
+audio/original/arms/ravine.wav
+audio/original/arms/ravine_b.wav
 audio/original/arms/release.wav
+audio/original/arms/scales.wav
 audio/original/arms/side_close.wav
 audio/original/arms/side_close_b.wav
 audio/original/arms/side_open.wav
@@ -382,6 +386,7 @@ scripts/editions/thunder_finish.js
 scripts/editions/thunder_strike.js
 scripts/editions/world.js
 scripts/editions/zeus.js
+scripts/editions/zhulong.js
 scripts/enemies.js
 scripts/enemy_ballistics.js
 scripts/enemy_model.js
@@ -691,6 +696,7 @@ tools/test_weapon_finishes_browser.mjs
 tools/test_weapon_progression.mjs
 tools/test_weapon_relief.mjs
 tools/test_weapon_tuner_preview.mjs
+tools/test_zhulong.mjs
 tools/three_test_loader.mjs
 vendor/three/build/three.module.js
 vendor/three/examples/jsm/controls/OrbitControls.js

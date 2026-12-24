@@ -1,4 +1,5 @@
-import {zeusFrame} from './original_forging.js';
+import {dragonRig} from './editions/zhulong.js';
+import {forgedFrame,dragonFrame} from './original_forging.js';
 import {isForged} from './editions/catalog.js';
 import {signature,present} from './ultimate.js';
 import {legend} from './editions/legends.js';
@@ -20,7 +21,7 @@ const themes={
 };
 export const theme=(id,skin)=>id==='barrett'&&skin==='imperial'?'solar':skin;
 export function hue(id,skin,lv){
-  return lv<5?paint[id]?.[lv-2]:themes[theme(id,skin)]?.[2];
+  return lv===8?0xff681b:lv<5?paint[id]?.[lv-2]:themes[theme(id,skin)]?.[2];
 }
 
 // Static pieces are welded per material and moving assembly. Only the
@@ -49,6 +50,7 @@ const fittings={
   cfv_deagle:[[81,190,67,21,18],null,null,[-44,-68,4,-70,20]]
 };
 function build(view,id,skin,lv){
+  if(lv===8)return dragonRig(view,dragonFrame());
   if(lv===7&&(id==='ak'||id==='barrett'||(id==='cfv_m4a1'&&skin==='imperial')))
     return legend(view,id,skin,assembly);
   if(id==='cfv_m4a1'&&lv===7&&Object.hasOwn(m4Forms,skin))return m4Ultimate(view,skin,assembly);
@@ -66,7 +68,7 @@ export function evolutionRig(view,frame){
     const key=skin+'-'+lv;
     const next=isForged(id,skin,lv);
     if(next!==forged){
-      frames??=zeusFrame(view.parts);
+      frames??=forgedFrame(view.parts,id==='ak');
       for(const bind of frames)bind(next);
       forged=next;
     }
@@ -90,7 +92,7 @@ export function evolutionRig(view,frame){
     active=cache.get(key);
     if(active.mats)view.parts.forEach((m,i)=>m.material=active.mats[i]);
     active.group.visible=active.badge.visible=true;
-    active.step(time,lv===7?stage:0,fx);
+    active.step(time,lv>=7?stage:0,fx);
     return active.contacts;
   };
 }
@@ -103,6 +105,18 @@ export function evolutionMotion(view,skin,lv){
   const form=signature(view.id,skin,lv);
   if(form&&view.clip==='select'){
     present(view.body,form,t);
+    view.root.updateMatrixWorld(true);
+    return;
+  }
+  if(lv===8){
+    const roll=(a,b,c,d)=>T.MathUtils.smoothstep(t,a,b)*(1-T.MathUtils.smoothstep(t,c,d));
+    const cup=roll(.012,.16,.51,.695),lock=roll(.445,.514,.518,.59),rack=roll(.56,.70,.74,.96);
+    const b=view.body;
+    b.rotation.z+=.168*cup-.081*lock-.172*rack;
+    b.rotation.y+=.067*cup-.084*rack;
+    b.rotation.x+=.048*lock-.034*cup;
+    b.position.x-=.021*cup;b.position.y+=.015*cup+.012*lock;
+    b.position.z+=.022*rack-.015*cup;
     view.root.updateMatrixWorld(true);
     return;
   }

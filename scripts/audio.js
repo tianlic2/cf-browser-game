@@ -672,7 +672,10 @@ export class SFX {
     const forged=isForged(id,skin,rank);
     // Retain the room response and variation of the mechanism beneath the
     // exclusive close report. Use the existing voice budget during bursts.
-    if(forged&&!this.muted){
+    if(forged&&id==='ak'&&!this.muted){
+      profile.options.vol=.35;
+      this._playMapped('dragon-report',{id:'ravine',report:true,localReport:true,vol:.89,rateJitter:.018,volJitter:.018});
+    }else if(forged&&!this.muted){
       profile.options.vol=.32;
       this._playMapped('thunderclap',{id:'tempest',report:true,localReport:true,vol:.86,
         rate:.965,rateJitter:.023,volJitter:.022,window:.63});
@@ -738,7 +741,10 @@ export class SFX {
     const duration = dur ?? spec?.reloadDuration ?? (id==='barrett' ? 3.85 : 2.43);
     const delays = reloadCueTimes(id,duration);
     const ids = reloadSamples(id);
-    if(forged){
+    if(forged&&id==='ak'){
+      this.dragonClasp('reload',duration*FIELD_TIMING.ak.out,1.19,.53);
+      this.dragonClasp('reload',duration*FIELD_TIMING.ak.seat,.87,.75);
+    }else if(forged){
       this.eagleLatch('reload',duration*.148,1.26,.46);
       this.eagleLatch('reload',duration*.525,.81,.68);
     }
@@ -1237,7 +1243,7 @@ export class SFX {
     const id = options.weaponId;
     if (id==='knife') {
       const at = options.axeSelectAt;
-      if(options.drawTheme)this.skinCue(options.drawTheme,'draw',Math.max(0,(at||0)-.10));
+      if(options.drawTheme&&!(options.forged&&id==='ak'))this.skinCue(options.drawTheme,'draw',Math.max(0,(at||0)-.10));
       this._playMapped('deploy',{
         id:'axe_festa_put_up', kind:type || null, delay:Number.isFinite(at) ? at : .01,
         vol:1, rate:1, rateJitter:0, wet:.35, schedule:'deploy',
@@ -1249,7 +1255,9 @@ export class SFX {
     const spec = cfSpec(id);
     // selectDur starts when the new model is committed, after holstering.
     const duration = options.selectDur ?? spec?.selectDuration ?? (id==='ak' ? .855 : 1.371429);
-    if(options.forged){
+    if(options.forged&&id==='ak'){
+      for(let i=0;i<4;i++)this.dragonClasp('deploy',duration*(.34+i*.088),1.34-i*.12,.28);
+    }else if(options.forged){
       this.eagleLatch('deploy',duration*.59,.91,.61);
       this.eagleLatch('deploy',duration*.73,1.39,.41);
     }
@@ -1257,11 +1265,23 @@ export class SFX {
     const delay = Number.isFinite(explicit) ? explicit : duration*cue.select;
     const sample = spec ? cfSample(spec,spec.selectEvents[0].audio)
       : id==='ak' ? 'cf_ak_bolt' : 'barrett_bolt';
-    if(options.drawTheme)this.skinCue(options.drawTheme,'draw',Math.max(0,delay-.10));
+    if(options.drawTheme&&!(options.forged&&id==='ak'))this.skinCue(options.drawTheme,'draw',Math.max(0,delay-.10));
     this._playMapped('deploy',{
       id:sample, delay, kind:type || null, vol:.8, volJitter:0, rate:1, rateJitter:0,
       wet:id==='ak' ? .2 : 0, schedule:'deploy',
     });
+  }
+
+  dragonClasp(schedule,at,rate,vol){
+    if(!this.ready()||this.muted)return;
+    this._sample('scales',{schedule,delay:Math.max(0,at-.012/rate),vol,rate,rateJitter:0,volJitter:0,wet:.04});
+  }
+  dragonInspection(){
+    if(!this.ready()||this.muted)return;
+    this.cancelScheduled('inspection',.025);
+    this.dragonClasp('inspection',.21,.94,.57);
+    this._sample('dragon',{schedule:'inspection',delay:.32,rate:1.31,vol:.26,rateJitter:0,volJitter:0});
+    this.dragonClasp('inspection',1.16,1.23,.38);
   }
 
   eagleInspection(){

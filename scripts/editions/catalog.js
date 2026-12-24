@@ -26,7 +26,10 @@ export function editionSkins(id){
 export const zeusOptic=Object.freeze({station:43,height:172});
 
 // A finish of the original five-star card. No new save tier or stat boost.
-export const isForged=(id,skin,rank)=>id==='cfv_m4a1'&&skin==='thunder'&&rank===7;
+// Renderer variant 8 shares the five-star Deep Abyss card and its stats.
+export const dragonOptic=Object.freeze({station:75,height:138});
+export const isDragon=(id,skin,rank)=>id==='ak'&&skin==='eclipse'&&rank===8;
+export const isForged=(id,skin,rank)=>isDragon(id,skin,rank)||id==='cfv_m4a1'&&skin==='thunder'&&rank===7;
 
 // Both weapons in the Thunder pack share the final form, independently unlocked.
 export const isZeus=(id,skin,rank)=>skin==='thunder'&&rank===7&&(id==='cfv_m4a1'||id==='cfv_deagle');

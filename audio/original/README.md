@@ -83,3 +83,7 @@ python3 tools/mix_field_audio.py --base ../audio-dry --sources ../field-sources 
 `arms/aegis.wav` 是 M4 宙斯检视专用的 1.68 秒立体声混音。以 OpenAI Sound 生成的机械扣响配合已有的电弧和落雷声，展翼时加入电流，收翼时反向声像的短扣响落在回位动作上。原料摘要记录在 manifest.json 中。播放独占 inspection 通道，动作被打断时淡出。
 
 M4 宙斯神铸形态使用 OpenAI Sound 生成的专用近场枪声 arms/tempest.wav。保留枪机细节、房间早反射与短电弧。切枪和换弹的机械锁止声取自 aegis.wav 开头。
+
+Zhulong · AK-47 — original OpenAI Sound recordings. Two variations of a
+ravine report layered with a bolt transient and a short breath, a dry bronze
+clasp and a separate dragon vocalization. Source digests are in manifest.json.

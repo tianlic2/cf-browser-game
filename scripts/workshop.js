@@ -8,7 +8,7 @@ import {makeFinish} from './editions/atelier.js';
 import {publicEditions} from './editions/public.js?v=atelier-1';
 import {evolutionRig,theme,hue,evolutionMotion} from './evolution.js';
 import {cue,bursts} from './evolution_effects.js';
-import {weapons,ids,grades,colors,title,stats,packFor,stages,collection as cards,catalog,form,combat,goal,welcomeDraws} from './progression.js';
+import {weapons,ids,grades,colors,title,stats,packFor,stages,collection as cards,catalog,form,maxLook,combat,goal,welcomeDraws} from './progression.js';
 
 const el=id=>document.getElementById(id);
 const models=new Map();
@@ -16,7 +16,7 @@ export function displayModel(id,skin,lv){
   const key=[id,skin,lv].join('-');
   if(!models.has(key)){
     const v=createOriginalView(id);
-    if(lv>=5)for(const m of v.parts)m.material=makeFinish(id,skin,m.material,null,lv);
+    if(lv>=5&&lv!==8)for(const m of v.parts)m.material=makeFinish(id,skin,m.material,null,lv);
     evolutionRig(v)?.(skin,lv,1.4,0,1);
     v.body.rotation.set(0,0,0);v.body.position.set(0,0,0);
     const centered=new T.Group();centered.add(v.body);
@@ -97,7 +97,7 @@ function studio(canvas,sfx,tent){
   const eagle=(gun,finish,rank)=>gun==='cfv_m4a1'&&isZeus(gun,finish,rank);
   function home(){
     const crown=eagle(id,skin,lv);
-    angle=crown?.52:.17;tilt=crown?.218:.08;zoom=isForged(id,skin,lv)?1.17:1;orbited=false;
+    angle=crown?.52:lv===8?.285:.17;tilt=crown?.218:lv===8?.19:.08;zoom=isForged(id,skin,lv)?1.17:1;orbited=false;
   }
   let previewing=false;
   function endPreview(){
@@ -138,7 +138,7 @@ function studio(canvas,sfx,tent){
     v.root.position.set(0,-len*.042+len*.08*reload,v.anchors.muzzle.position.z*-1-len*.5+shot*len*.032);
     if(id==='knife')v.root.position.set(0,-.136,0);
     flash.visible=shot>.32;flash.scale.set(.02*len,.03*len,.09*len).multiplyScalar(shot);
-    if(id==='cfv_m4a1'){
+    if(id==='cfv_m4a1'||lv===8){
       const inspect=action==='inspect'?Math.min(1,age/1.68):0;
       const smooth=T.MathUtils.smoothstep;
       v.zeusDisplay=smooth(inspect,.09,.34)*(1-smooth(inspect,.64,.90));
@@ -150,7 +150,7 @@ function studio(canvas,sfx,tent){
     }
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
     renderer.autoClear=true;renderer.render(scene,camera);
-    fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
+    fxCamera.position.z=lv===8?8.25:4;fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
     effects.update(t,fxCamera);sparks.update(t);
     renderer.clearDepth();renderer.autoClear=false;renderer.render(fxScene,fxCamera);
     raf=requestAnimationFrame(frame);
@@ -161,7 +161,7 @@ function studio(canvas,sfx,tent){
       lift=lightColor?now():0;speedBonus=bonus;
       edge.intensity=lightColor?2.8:0;edge.color.set(lightColor||0xffffff);
       sweep.intensity=0;pivot.position.y=0;
-      const reframe=id!==next||(!orbited&&eagle(id,skin,lv)!==eagle(next,path,rank));
+      const reframe=id!==next||(!orbited&&isForged(id,skin,lv)!==isForged(next,path,rank));
       id=next;skin=path;lv=rank;intensity=amount;
       if(reframe)home();
       const showing=canvas.closest('[data-page="reveal"]');
@@ -183,7 +183,7 @@ function studio(canvas,sfx,tent){
       if(index===0){
         sfx.shoot(type,id,skin,lv);
         if(id==='barrett')sfx.bolt(id);
-        if(lv>=5&&intensity&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot');
+        if(lv>=5&&lv!==8&&intensity&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot');
       }
       if(index===1)sfx.reload({id,forged:isForged(id,skin,lv),dur:v.duration('reload')/(1+speedBonus/100)});
       if(index===2)sfx.deploy(type,{
@@ -199,11 +199,11 @@ function studio(canvas,sfx,tent){
       if(index===4){
         wake=!wake;
         if(isForged(id,skin,lv))el('vaHangar').dataset.eclipse=String(wake);
-        cue(sfx,theme(id,skin),'wake');
+        if(lv===8)sfx.dragonClasp('inspection',0,.83,.62);else cue(sfx,theme(id,skin),'wake');
       }
       if(index===5&&isForged(id,skin,lv)){
         action='inspect';
-        if(intensity)sfx.eagleInspection();
+        if(intensity)lv===8?sfx.dragonInspection():sfx.eagleInspection();
       }
       return wake;
     },
@@ -266,7 +266,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       '<span title="'+name+'">'+icon(k)+n.toLocaleString()+'<small>'+name+'</small></span>').join('');
   }
   function reset(page,tint='#ffbb64'){
-    tab=page;dialog.dataset.page=page;delete dialog.dataset.forged;dialog.style.setProperty('--accent',tint);
+    tab=page;dialog.dataset.page=page;delete dialog.dataset.forged;delete dialog.dataset.dragon;dialog.style.setProperty('--accent',tint);
     dialog.classList.remove('legend','rising','featured','encore');
     el('vaScenery').className='';dialog.dataset.fx=progress.fx;
     panel.hidden=true;canvas.hidden=true;
@@ -304,7 +304,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
   }
   function card(c,i,result){
     const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?(c.id==='knife'?'已获得':'★ '+e.star):'未收录';
-    const lv=e?form(c,e.star):c.tier;
+    const lv=e?maxLook(c,e.star):c.tier;
     const forged=isForged(c.id,c.skin,lv);
     const {style,plate}=backdrop(c);
     return `<button data-style="${style}" data-grade="${c.tier}" class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
@@ -332,6 +332,8 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       '<option value="'+i+'" '+(suggested===i?'selected':'')+'>背包 '+(i+1)+(current===i?' · 当前':'')+'</option>':'').join('');
     return '<div class="va-equip"><select id="fwPack" aria-label="装备到背包">'+options+'</select><button id="fwEquip">装备</button></div>';
   }
+  // One card, three preview states. Only the selected look is equipped.
+  const previewLevel=c=>final&&c.tier===6?(final===8?8:7):c.tier;
   function inspect(c,back){
     const destination=tab==='inspect'&&selected===c&&el('fwPack')?Number(el('fwPack').value):null;
     previous=back;selected=c;group=c.id;
@@ -347,19 +349,20 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,5,progress.fx);
       return;
     }
-    const lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
-    const forged=isForged(c.id,c.skin,lv),canForge=isForged(c.id,c.skin,7)&&c.tier===6;
+    const lv=previewLevel(c),star=e?.star||0,a=combat(c,star),full=star===5;
+    const forged=isForged(c.id,c.skin,lv),dragonCard=c.key==='ak.eclipse.6',canForge=dragonCard||isForged(c.id,c.skin,7)&&c.tier===6;
     if(forged){
       dialog.dataset.forged='true';
       const backdrop=el('vaHangar');
       backdrop.dataset.eclipse='false';
-      stage??=hangar(backdrop,tent);stage.throne(progress.fx);
+      stage??=hangar(backdrop,tent);stage.throne(progress.fx,lv===8);
+      if(lv===8)dialog.dataset.dragon='true';
       dialog.style.setProperty('--accent','#ffe1a3');
     }
-    const ok=e&&lv<=form(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
+    const ok=e&&lv<=maxLook(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
     main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${forged?'神铸':grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
       <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5-star):'未收录　/　外观预览'}</p>
-      ${max?`<button id="vaForm">${final?'查看初始形态':canForge?'预览神铸形态':'预览终极形态'}　↻</button><h4>${info}${forged?'<br>雷眼　右键举镜<br>日冕 / 夜幕　随光影切换<br>连杀展翼　3 · 5 · 8 · 10':''}</h4>`:''}
+      ${max?`${dragonCard?'<button id="vaDragon">'+(lv===8?'查看霜牙':'神铸 · 烛龙')+'</button> ':''}<button id="vaForm">${final?'查看初始形态':dragonCard?'预览霜牙':canForge?'预览神铸形态':'预览终极形态'}　↻</button><h4>${lv===8?'狂暴　三连杀触发无限弹药':info}${lv===8?'<br>龙瞳　右键举镜<br>赤玉 / 熔金　随光影切换<br>连杀醒鳞　3 · 5 · 8 · 10':forged?'<br>雷眼　右键举镜<br>日冕 / 夜幕　随光影切换<br>连杀展翼　3 · 5 · 8 · 10':''}</h4>`:''}
       <small>拖动旋转　·　滚轮缩放</small></section>
       <section id="fwInfo"><small>AWAKENING　 /　${pad(star)}</small><h2>武器觉醒</h2>
       <div class="va-stats"><span>弹匣　<b>${a.mag}</b></span><span>换弹　<b>+${a.handling}%</b></span><span>后坐力　<b>−${a.recoil}%</b></span></div>
@@ -490,15 +493,16 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
     else if(k==='vaReplay')showBatch(true);
     else if(d.count)start(+d.count);
     else if(d.gun){group=d.gun;book()}
-    else if(d.card){const c=catalog[d.card];final=entry(c)?.star===5;inspect(c,tab)}
+    else if(d.card){const c=catalog[d.card];final=entry(c)?.star===5&&(c.key==='ak.eclipse.6'?8:true);inspect(c,tab)}
     else if(k==='vaBack')back();
+    else if(k==='vaDragon'&&selected.key==='ak.eclipse.6'){final=final===8?true:8;inspect(selected,previous)}
     else if(k==='vaForm'){final=!final;inspect(selected,previous)}
     else if(k==='vaAwake'&&progress.awaken(selected)){
-      onAwaken(selected);final=entry(selected).star===5;inspect(selected,previous);
+      onAwaken(selected);final=entry(selected).star===5&&(selected.key==='ak.eclipse.6'?8:true);inspect(selected,previous);
       voice=score(sfx,selected.tier,theme(selected.id,selected.skin));viewer.play(final&&selected.tier===6?4:2);
       status('觉醒成功　★ '+entry(selected).star);refresh();
     }else if(k==='fwEquip'){
-      const c=selected,lv=final&&c.tier===6?7:c.tier;
+      const c=selected,lv=previewLevel(c);
       const index=Number(el('fwPack').value);
       if(equip(index,c.id,c.skin,lv)){
         sfx.ui('switch');status('背包 '+(index+1)+' 已装备　'+(c.id==='knife'?label(c):weaponName(c.id)+' · '+title(c.id,lv,c.skin)));

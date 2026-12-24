@@ -1,7 +1,7 @@
 import {engraveScope} from './optic.js';
 import {canalTeams} from './canal_teams.js';
 import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
-import {isZeus,isForged,zeusOptic} from './editions/catalog.js';
+import {isZeus,isForged,zeusOptic,dragonOptic} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
 import {supplyDrop,resonance} from './vault_combat.js';
@@ -2678,7 +2678,7 @@ function commitWeaponVisual(id) {
   sfx.deploy(WEAPON_DEFS[id]&&WEAPON_DEFS[id].type,{
     skin:ironbeastSkin?'ironbeastgold':undefined,
     drawTheme:tracks[id]&&progress.fx&&appearance(id,activeSkinId(id))>=5?theme(id,activeSkinId(id)):undefined,
-    forged:id==="cfv_m4a1"&&hasPrism(),
+    forged:isForged(id,activeSkinId(id),appearance(id,activeSkinId(id))),
     m4c:m4cSkin,
     weaponId:id,
     meleeSkin,
@@ -3793,7 +3793,7 @@ engraveScope(scopeEl,SCOPE_FOV,SCOPE_FOV2,BASE_FOV);
 let scopeStage = 0;
 let zeusAds=false;
 function hasPrism(){
-  return currentId==='cfv_m4a1'&&isForged(currentId,activeSkinId(currentId),appearance(currentId,activeSkinId(currentId)));
+  return isForged(currentId,activeSkinId(currentId),appearance(currentId,activeSkinId(currentId)));
 }
 function applyScope(stage, audioWeaponId = currentId) {
   const def = WEAPON_DEFS[currentId];
@@ -4530,7 +4530,7 @@ function fire() {
   // 旧写法是 `setTimeout(..., 55)` —— 既不受 pause() 影响、又与帧率脱钩：60fps 下正好
   // 一帧多就没了，掉一帧就整发不显示；连发时多个定时器还会互相踩着关灯。
   progress.shot(def.id);
-  if(!zeus&&progress.fx){
+  if(!zeus&&shotRank!==8&&progress.fx){
     if(shotRank>=5)cue(sfx,theme(def.id,shotSkin),'shot');
     else if(!trialActive(def.id,shotSkin)&&progress.entry(cardFor(def.id,shotSkin,shotRank))?.star===5)
       cue(sfx,'solar','shot');
@@ -4569,7 +4569,7 @@ function fire() {
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
   if (playerTracerEnabled(def))
     pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),style:progress.fx?signature(def.id,shotSkin,shotRank)?.id:0});
-  const ionised=progress.fx&&isForged(def.id,shotSkin,shotRank);
+  const ionised=progress.fx&&isForged(def.id,shotSkin,shotRank)?(shotRank===8?-1:1):0;
   for (const h of impacts) {
     if(state!=='playing')break;
     if (h.object.userData.enemy) {
@@ -4585,7 +4585,7 @@ function fire() {
         const dmg = Math.max(1, Math.round(baseDamage * (charged?1.65:1) * (h.damageMultiplier ?? 1)));
         enemy.combatAt = time;   // 挨打即暴露（小地图），见 enemiesShoot 那条
         spawnBlood(h.point,dir);
-        if(ionised)impactVfx.ionFlash(h.point,dir,-1);
+        if(ionised)impactVfx.ionFlash(h.point,dir,-1,ionised);
         // 空间中的命中声按距离传播，中央确认声即时响应。
         sfx.impact(h.point, "flesh");
         if(head)sfx.headshot();
@@ -4672,7 +4672,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
     const form=signature(id,skin,lv);
     if(form)awardSignature(sfx,form,headshot,streakCount>=2);
     const event=progress.kill(id,headshot,penetratedWood,streakCount,skin,trialActive(id,skin),lv);
-    const stage=lv===7?progress.stage():0;
+    const stage=lv>=7?progress.stage():0;
     if(mythic(id,skin)){
       const ammo=owned[id].state;
       if(id==='ak'&&streakCount%3===0){
@@ -5429,7 +5429,7 @@ document.addEventListener("keydown", (e) => {
     if(progress.entry(c)?.star===5&&!scoped&&!switchBlocking()&&!WEAPON_STATE.reloading){
       stopInspection();supply.inspect=time+1.68;
       if(isForged(currentId,c.skin,appearance(currentId,c.skin))){
-        if(progress.fx)sfx.eagleInspection();
+        if(progress.fx)currentId==='ak'?sfx.dragonInspection():sfx.eagleInspection();
       }else cue(sfx,theme(c.id,c.skin),'wake');
     }else rackHarborRifle();
   }
@@ -7185,8 +7185,9 @@ function animateWeapon(dt) {
     const star=progress.entry(cardFor(vid,skin,lv))?.star||0;
     if(reloading&&star>=2&&!isForged(vid,skin,lv))v.body.rotation.z+=Math.sin(reloadP*Math.PI*2)*Math.sin(reloadP*Math.PI)*.112;
   }
-  const forged=vid==='cfv_m4a1'&&isForged(vid,activeSkinId(vid),appearance(vid,activeSkinId(vid)));
-  if(vid==='cfv_m4a1'){
+  const forged=isForged(vid,activeSkinId(vid),appearance(vid,activeSkinId(vid)));
+  if(vid==='cfv_m4a1'||vid==='ak'){
+    const optic=vid==='ak'?dragonOptic:zeusOptic;
     // A true 1x optical axis. Aim with the glass on the actual weapon,
     // retaining projectile direction, recoil, movement and world FOV.
     v.zeusAim=forged&&!reloading&&!deploy&&!lowering?
@@ -7196,7 +7197,7 @@ function animateWeapon(dt) {
       const recoil=clip.startsWith('fire')?Math.sin(Math.PI*clock/v.duration(clip)):0;
       v.root.position.multiplyScalar(1-a);
       v.root.rotation.set(lookInertia.pitch*(1-a),lookInertia.yaw*(1-a),lookInertia.roll*(1-a));
-      v.body.position.lerp(_prismPose.set(0,-zeusOptic.height*.001,-.170+.006*recoil),a);
+      v.body.position.lerp(_prismPose.set(0,-optic.height*.001,(vid==='ak'?-.142:-.170)+.006*recoil),a);
       v.body.quaternion.slerp(_prismAxis,a);
       v.root.updateMatrixWorld(true);
     }
@@ -7207,7 +7208,16 @@ function animateWeapon(dt) {
     if(clip!=='idle_0'||scoped||fireEnabled||switchState)stopInspection();
     else{
       const p=1-(supply.inspect-time)/1.68,t=Math.sin(Math.PI*p)**2;
-      if(forged){
+      if(forged&&vid==='ak'){
+        const ramp=THREE.MathUtils.smoothstep;
+        const show=ramp(p,.015,.38)*(1-ramp(p,.66,1));
+        v.zeusDisplay=ramp(p,.11,.44)*(1-ramp(p,.6,.92));
+        v.root.rotation.z+=.23*show+.17*t;
+        v.root.rotation.y+=.69*show-.105*t;
+        v.root.rotation.x-=.09*show;
+        v.root.position.x-=.016*show;v.root.position.z-=.092*show;
+        v.root.position.y+=.025*show;
+      }else if(forged){
         // Open the vanes after lifting the grip, then roll the eagle
         // past the eye. Both hands are sampled from this same frame.
         const smooth=THREE.MathUtils.smoothstep;
@@ -7223,6 +7233,9 @@ function animateWeapon(dt) {
         v.root.rotation.z+=t*(.48+.24*Math.cos(6*p));v.root.rotation.y+=t*.28;
       }
       v.root.position.y+=t*.041;v.root.position.x-=t*.054;
+      // Hands decompose the anchors' world matrices immediately below,
+      // before the renderer has a chance to propagate this inspection.
+      v.root.updateMatrixWorld(true);
     }
   }
   viewArms.sample(v);
@@ -7240,7 +7253,7 @@ function animateWeapon(dt) {
   if(editions){
     const action=vid==='knife' && (meleeHold||meleeState);
     const skin=activeSkinId(vid),lv=appearance(vid,skin);
-    editions.pose(vid,skin,time,camera,action?KNIFE[action.kind].interval:0,lv,lv===7?progress.stage():0,progress.fx);
+    editions.pose(vid,skin,time,camera,action?KNIFE[action.kind].interval:0,lv,lv>=7?progress.stage():0,progress.fx);
   }
   updateMuzzleFlash(dt);
 }

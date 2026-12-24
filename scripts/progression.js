@@ -1,7 +1,7 @@
 import {editionPacks,editionSkins} from './editions/catalog.js';
 
 export const weapons={
-  ak:{name:'AK-47',base:'classic',mags:[40,40,45,45,50,55,60],names:['原型','黑钢','赤焰','暗蚀'],paths:{eclipse:['永夜','深渊','霜牙']}},
+  ak:{name:'AK-47',base:'classic',mags:[40,40,45,45,50,55,60],names:['原型','黑钢','赤焰','暗蚀'],paths:{eclipse:['永夜','深渊','霜牙','烛龙']}},
   cfv_m4a1:{name:'M4A1',base:'stock',mags:[30,30,35,35,40,45,50],names:['原型','钛金','寒锋','脉冲'],paths:{
     imperial:['帝冕','圣裁','烬麟'],aurora:['极光','星河','创世'],thunder:['雷霆','天罚','宙斯']}},
   barrett:{name:'巴雷特',base:'stock',mags:[15,15,16,16,18,18,20],names:['原型','重装','荒原','熔核'],paths:{imperial:['帝冕','日蚀','星穹']}},
@@ -17,8 +17,8 @@ export const key='undertow.weapon-progress.v1';
 export const level=xp=>thresholds.filter(t=>xp>=t).length;
 export const stage=n=>[3,5,8,10].filter(t=>n>=t).length;
 export function stats(id,lv){
-  const tier=lv===7?3:lv>=5?2:lv>=3?1:0;
-  return {mag:weapons[id].mags[lv-1],handling:[0,3,8,15][tier],movement:[0,0,5,10][tier]};
+  const tier=lv>=7?3:lv>=5?2:lv>=3?1:0;
+  return {mag:weapons[id].mags[Math.min(lv,7)-1],handling:[0,3,8,15][tier],movement:[0,0,5,10][tier]};
 }
 export function title(id,lv,path){
   const w=weapons[id];
@@ -71,6 +71,7 @@ export const catalog=Object.fromEntries(collection.map(c=>[c.key,c]));
 const myths=cards.filter(c=>c.tier===6);
 export const cardFor=(id,skin,lv)=>catalog[[id,skin,Math.min(lv,6)].join('.')];
 export const form=(c,star)=>c.tier===6&&star===5?7:c.tier;
+export const maxLook=(c,star)=>c.key==='ak.eclipse.6'&&star===5?8:form(c,star);
 export const combat=(c,star)=>{
   const a=stats(c.id,c.tier);
   return {mag:a.mag+5*(Number(star>=1)+Number(star>=3)),handling:a.handling+(star>=2?10:0),
@@ -119,7 +120,7 @@ function read(raw){
   check(d.wish===null||catalog[d.wish]?.tier===6&&!d.owned[d.wish]);
   for(const [k,v] of Object.entries(d.looks)){
     const [id,skin]=k.split('/'),c=cardFor(id,skin,v);
-    check(k===id+'/'+skin&&num(v,7)&&c&&d.owned[c.key]&&v<=form(c,d.owned[c.key].star));
+    check(k===id+'/'+skin&&num(v,8)&&c&&d.owned[c.key]&&v<=maxLook(c,d.owned[c.key].star));
   }
   return d;
 }
@@ -144,7 +145,7 @@ export function createProgress(storage,random=Math.random){
   }
   function ownsForm(id,skin,lv){
     const c=cardFor(id,skin,lv);
-    return Number.isInteger(lv)&&owned(c)&&lv<=form(c,entry(c).star);
+    return Number.isInteger(lv)&&owned(c)&&lv<=maxLook(c,entry(c).star);
   }
   // The same series can have several cards. A five-star mythic also keeps
   // its initial form, sharing stars and combat progress with its final form.
@@ -153,7 +154,7 @@ export function createProgress(storage,random=Math.random){
     for(const c of cards){
       const e=entry(c);
       if(!e)continue;
-      for(let lv=c.tier;lv<=form(c,e.star);lv++)
+      for(let lv=c.tier;lv<=maxLook(c,e.star);lv++)
         items.push({id:c.id,skin:c.skin,lv,star:e.star});
     }
     return items;

@@ -33,7 +33,7 @@ try{
     const {displayModel}=await import('./scripts/workshop.js');
     const {weaponPreview}=await import('./scripts/weapon_preview.js?v=atelier-1');
     const list=[...cards,...cards.filter(c=>c.tier===6).map(c=>({...c,tier:7})),
-      ...axeCards,{id:'knife',skin:'stock',tier:1},
+      ...axeCards,{id:'ak',skin:'eclipse',tier:8},{id:'knife',skin:'stock',tier:1},
       ...['frag','smoke','flash'].map(id=>({id,skin:'default',tier:1}))];
     const output={};
     for(const {id,skin,tier} of list){

@@ -1,5 +1,6 @@
 // A workshop of profile extrusions, turned sections, fasteners and milled ribs.
 // Coordinates (forward,height,offset) in mm from the grasping hand.
+import {carveDragon,dragonAlloy} from './editions/zhulong.js';
 import * as T from 'three';
 import {machineFinish,viewFinish} from './original_grain.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,7 +12,7 @@ const layouts={ // front station, length, upper datum, total elevation, width
   cfv_deagle:[211,267,98,172,40],barrett:[1080,1390,212,385,114],knife:[385,497,103,215,40],
 };
 const cache=new Map();
-function build(id,hi,splitMagazine,zeus=false) {
+function build(id,hi,splitMagazine,forged=false) {
   const root=new T.Group(), batches=new Map();
   const firearm=hi&&['ak','cfv_m4a1','barrett','cfv_deagle'].includes(id);
   const satin=id==='cfv_deagle',precision=satin||id==='cfv_m4a1'||id==='barrett';
@@ -74,6 +75,7 @@ function build(id,hi,splitMagazine,zeus=false) {
       if(col===0x4e7e8c)tex[1]=.985; // optic coating
       uv.set(tex,2*i);v.set([u,t,x/width],3*i);
     }
+    if(forged&&id==='ak')g.setAttribute('alloy',new T.BufferAttribute(new Uint8Array(p.count).fill(dragonAlloy(col)),1));
     g.scale(.001,.001,.001);
     if(finish){
       g.setAttribute('forgeProfile',new T.BufferAttribute(finish,3,true));
@@ -1363,8 +1365,9 @@ function build(id,hi,splitMagazine,zeus=false) {
       loop.rotateY(.46);loop.translate(-36,57,14);emit(loop,bright);
     }
   }
-  if(id==='ak')ak();
-  else if(id==='cfv_m4a1')zeus?olympian():carbine();
+  if(id==='ak'&&forged)carveDragon({emit,plate,block,pin,ring,tube,handle,fingerBow,screws,mouth,section:name=>zone=name});
+  else if(id==='ak')ak();
+  else if(id==='cfv_m4a1')forged?olympian():carbine();
   else if(id==='barrett')antiMateriel();
   else if(id==='cfv_deagle')pistol();
   else if(id==='knife')axe();
@@ -1392,15 +1395,19 @@ function build(id,hi,splitMagazine,zeus=false) {
   return root;
 }
 // Share only immutable vertex streams. Each rig keeps its own empty-magazine range.
-export function zeusFrame(parts){
+export function dragonFrame(){
+  if(!cache.has('zhulong'))cache.set('zhulong',build('ak',true,true,true));
+  return cache.get('zhulong');
+}
+export function forgedFrame(parts,dragon=false){
   const key='olympian';
-  if(!cache.has(key))cache.set(key,build('cfv_m4a1',true,true,true));
-  const stock=cache.get(key);
+  if(!dragon&&!cache.has(key))cache.set(key,build('cfv_m4a1',true,true,true));
+  const stock=dragon?dragonFrame():cache.get(key);
   return parts.map(mesh=>{
     const source=stock.getObjectByName(mesh.name);
     const frame=new T.BufferGeometry();
     for(const [name,attr] of Object.entries(source.geometry.attributes))frame.setAttribute(name,attr);
-    frame.name='zeus-'+mesh.name;
+    frame.name=(dragon?'zhulong-':'zeus-')+mesh.name;
     const base=mesh.geometry,count=mesh.userData.emptyCount;
     return enabled=>{
       mesh.geometry=enabled?frame:base;

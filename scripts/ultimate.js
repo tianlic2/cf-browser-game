@@ -40,7 +40,8 @@ const forms={
       sound:[104,262,.52,[1,1.98,4.2,6.1],[.013,1320,.069,1980,.093,2640]]}
   }
 };
-export const signature=(id,skin,lv)=>lv===7&&Object.hasOwn(forms,id)&&Object.hasOwn(forms[id],skin)?forms[id][skin]:undefined;
+const dragon={id:10,name:'烛龙',draw:[[7,-4,-4,-12,14,-23],[4,3,2,7,11,-37],[-2,2,5,3,-4,6],[0,-1,-1,-2,1,-2]]};
+export const signature=(id,skin,lv)=>lv===8&&id==='ak'&&skin==='eclipse'?dragon:lv===7&&Object.hasOwn(forms,id)&&Object.hasOwn(forms[id],skin)?forms[id][skin]:undefined;
 
 // Piecewise cubic Hermite with zero velocity at both clip boundaries.
 const zero=[0,0,0,0,0,0],knots=[0,.29,.48,.68,.84,1];
@@ -209,7 +210,7 @@ function bufferFor(ctx,form){
   return cache.get(form);
 }
 export function prepareSignature(sfx,form){
-  if(!form||!sfx.ctx||!sfx.enabled||sfx.muted)return;
+  if(!form||form===dragon||!sfx.ctx||!sfx.enabled||sfx.muted)return;
   const ctx=sfx.ctx;
   if(sfx._buffers?.get('signatures')?.length||samples.get(ctx)?.has(form))return;
   const bake=()=>{if(ctx.state!=='closed')bufferFor(ctx,form)};
@@ -233,13 +234,16 @@ export function awardSignature(sfx,form,head,streak){
   const node=ctx.createBufferSource(),gain=ctx.createGain();
   // One reserved voice per award. Silence on both sides of each slice also
   // covers MP3 encoder padding on browsers without gapless decoding.
-  const bank=sfx._buffers?.get('signatures')?.[0];
+  const roar=form===dragon;
+  const bank=sfx._buffers?.get(roar?'dragon':'signatures')?.[0];
+  if(roar&&!bank)return;
   node.buffer=bank||bufferFor(ctx,form);
-  gain.gain.value=(streak?.53:.69)*(head?.89:1);
+  if(roar)node.playbackRate.value=head?1.085:1;
+  gain.gain.value=roar?(streak?.47:.59):(streak?.53:.69)*(head?.89:1);
   node.connect(gain);sfx.send(gain,0);
   const voice={node,gain,at:now};active.push(voice);
   node.onended=()=>{const k=active.indexOf(voice);if(k>=0)active.splice(k,1);node.disconnect();gain.disconnect()};
-  if(bank)node.start(now,(form.id-1)*1.2+.072,1.088);
+  if(bank&&!roar)node.start(now,(form.id-1)*1.2+.072,1.088);
   else node.start(now);
 }
 

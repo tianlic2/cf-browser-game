@@ -209,7 +209,7 @@ export class ImpactVfx {
       const opacity = mark.t <= fadeAt ? 1 : Math.max(0, (mark.life - mark.t) / this.markFade);
       this.markMesh.setMatrixAt(visible, mark.matrix);
       this.markOpacity.setX(visible, opacity);
-      this.markSurface.heat.setX(visible,mark.ionised?.08+.92*Math.max(0,1-mark.t/.68):0);
+      this.markSurface.heat.setX(visible,mark.ionised?mark.ionised*(.08+.92*Math.max(0,1-mark.t/.68)):0);
       this.markTiles.setX(visible, mark.tile);
       this.markSurface.state.setXYZW(visible, mark.slot, mark.sky, mark.lamp, mark.wet);
       this.markSurface.baked.setXYZ(visible,mark.bakedU,mark.bakedV,mark.bakedGain);
@@ -326,7 +326,7 @@ export class ImpactVfx {
     return normal;
   }
 
-  ionFlash(point,normal,direction=1){
+  ionFlash(point,normal,direction=1,heat=1){
     if(this.camera&&point.distanceToSquared(this.camera.position)>1600)return;
     for(let i=0;i<6;i++){
       const velocity=normal.clone().multiplyScalar(direction*(.47+Math.random()*1.35));
@@ -334,7 +334,7 @@ export class ImpactVfx {
       velocity.z+=Math.random()*2.8-1.4;
       velocity.y+=Math.random()*2.3-.24;
       const chip=this.emit('dust',point,velocity,.043+Math.random()*.064,.084+.112*Math.random(),6,'metal');
-      if(chip)chip.sprite.material.color.setHex(i===0?0xffc879:i%2?0x449dff:0xbbfaff);
+      if(chip)chip.sprite.material.color.setHex(heat<0?(i%3?0xff4906:0xffdd72):i===0?0xffc879:i%2?0x449dff:0xbbfaff);
     }
   }
   surface(hit, bullet = true, incomingDirection = null,ionised=false) {
@@ -355,7 +355,7 @@ export class ImpactVfx {
       (info.bulletMaterial === 'wood' ? 'wood' : 'stone');
     const pos = hit.point.clone().addScaledVector(n, .006);
     if (bullet) {
-      if(ionised)this.ionFlash(pos,n);
+      if(ionised)this.ionFlash(pos,n,1,ionised);
       const q = new THREE.Quaternion().setFromUnitVectors(this.up,n);
       let angle = Math.random() * Math.PI * 2;
       if (surface === 'wood' || surface === 'cloth') {
@@ -381,7 +381,7 @@ export class ImpactVfx {
       const size = (.15 + Math.random()*.045) * (surface==='cloth' ? .85 : 1);
       const mark = this.marks[this.markCursor];
       if(this.markSurface.stamp(mark,this.markCursor,hit,q,size,surface,info.impactFinish,false,this.markLighting,n,stretch)){
-        mark.t = 0;mark.ionised=!!ionised;
+        mark.t = 0;mark.ionised=Number(ionised);
         mark.life = this.markLife;
         this.markCursor = (this.markCursor + 1) % this.markLimit;
         this._syncMarks();

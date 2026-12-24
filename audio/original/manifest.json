@@ -518,6 +518,16 @@
     "source": "\u8fdc\u5904\u7684\u67aa\u58f0.mp3",
     "source_sha256": "0eba090a9bc67841a805f8507a1daa35aef66bb3161c811693838305979afe93"
   },
+  "arms/dragon.wav": {
+    "bytes": 311084,
+    "channels": 2,
+    "duration": 1.62,
+    "recipe": "Sun eater 6.63s",
+    "sha256": "bddf25e536cde502f818ec5b1fb845c44bebfaf8752bf2c89505db96b6d5c383",
+    "sources": {
+      "Sound zhulong": "db11df9827d7857f88d91c8da518d02336022d4eb5e0c28130a840bcfb40e90b"
+    }
+  },
   "arms/flash.wav": {
     "bytes": 72044,
     "channels": 1,
@@ -1017,6 +1027,28 @@
       "magOut_0"
     ]
   },
+  "arms/ravine.wav": {
+    "bytes": 178604,
+    "channels": 2,
+    "duration": 0.93,
+    "recipe": "Ravine report 0.562s + lock + dragon exhale",
+    "sha256": "c0da0aeb3b31a2d92869d4ce9f56644b80ba630214d434bb0ae8bdc51f2679a2",
+    "sources": {
+      "Sound ravine": "469c85de6962bf12940758c85ab2b58c3737f5a9634b35eb49541ad9a0963353",
+      "Sound zhulong": "db11df9827d7857f88d91c8da518d02336022d4eb5e0c28130a840bcfb40e90b"
+    }
+  },
+  "arms/ravine_b.wav": {
+    "bytes": 178604,
+    "channels": 2,
+    "duration": 0.93,
+    "recipe": "Ravine report 0.562s + lock + dragon exhale",
+    "sha256": "dd1dab52417fae1b9b91e1575891c5a4832204c48d363660ee29bf594c1ae6a3",
+    "sources": {
+      "Sound ravine": "469c85de6962bf12940758c85ab2b58c3737f5a9634b35eb49541ad9a0963353",
+      "Sound zhulong": "db11df9827d7857f88d91c8da518d02336022d4eb5e0c28130a840bcfb40e90b"
+    }
+  },
   "arms/release.wav": {
     "bytes": 28844,
     "channels": 1,
@@ -1036,6 +1068,16 @@
       "555307",
       "magIn_2"
     ]
+  },
+  "arms/scales.wav": {
+    "bytes": 61484,
+    "channels": 2,
+    "duration": 0.32,
+    "recipe": "Bronze clasp 4.754s",
+    "sha256": "fed3777db667b3355d1903fff25d66a58bd4a3439753988e8649443f69d1c503",
+    "sources": {
+      "Sound zhulong": "db11df9827d7857f88d91c8da518d02336022d4eb5e0c28130a840bcfb40e90b"
+    }
   },
   "arms/side_close.wav": {
     "bytes": 20972,

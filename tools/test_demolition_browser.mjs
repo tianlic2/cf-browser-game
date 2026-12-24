@@ -82,7 +82,14 @@ try{
    if(action==='B')atSite(player.pos,1);
    if(action==='auto')t.freezeEnemies(false);
    if(action==='stop')t.freezeEnemies(true);
+   const old=new Set(t.sfx._scheduled);
    for(let i=0;i<frames;i++)t.simulationStep(.05);
+   const key=action==='defuse'?'ui_switch':frames===23&&t.demolitionState().task==='安装'?'ui_click':null;
+   if(key){
+     const sounds=[...t.sfx._scheduled].filter(h=>!old.has(h)&&h.method==='prop'&&h.panner&&
+       t.sfx._buffers.get(key).includes(h.src.buffer));
+     if(!sounds.length)throw Error('Missing spatial device sound '+key);
+   }
    return {...t.demolitionState(),hp:player.hp,state:t.gameMenuState(),pos:player.pos.toArray(),
      bots:[...blue,...red].map(a=>[a.name,a.dead,...a.group.position.toArray().map(Math.round),a.mag])};
  },[frames,action]);

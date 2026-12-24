@@ -215,3 +215,58 @@ console.log('Outdoor rendering passed:',{checked,reduced,angles:18});
   try{assert(hidden.visible);}finally{bad.restore();}
   console.log('PASS exact wall faces, opening, disconnected wall, view margins and conservative eye reuse');
 }
+
+// Orbit the actual three ridge meshes, including the -pi/pi boundary.
+// All visible triangles must fit one contiguous, nonduplicated index range.
+{
+  const {readFileSync}=await import('node:fs');
+  const {ridgeGeometry}=await import('../scripts/ruins_ridges.js');
+  const bytes=readFileSync(new URL('../assets/lingyin/ruins-ridges.u8',import.meta.url));
+  const source=ridgeGeometry(new Uint16Array(bytes.buffer,bytes.byteOffset,bytes.length/2));
+  const estate=new T.Group(),hill=new T.Mesh(source,new T.MeshBasicMaterial());
+  hill.name='ruins-mountain-ridges';estate.add(hill);
+  estate.updateMatrixWorld(true);
+  const gpu={shadowMap:{}},pass=outdoorBatches(estate),eye=new T.PerspectiveCamera(75,16/9,.08,1200);
+  const {position,uv}=source.attributes,base=source.index.array,boxes=new Map();
+  const face=(ids,i)=>(ids[i]*65536+ids[i+1])*65536+ids[i+2];
+  assert.ok(position.count<65535&&base.length/3<18000);
+  for(let i=0;i<position.count;i++){
+    const point=p.fromBufferAttribute(position,i);
+    assert.ok(Number.isFinite(point.y)&&Math.hypot(point.x,point.z)>55);
+    assert.ok(uv.getY(i)>=0&&uv.getY(i)<=1);
+  }
+  for(let i=0;i<base.length;i+=3){
+    const bounds=new T.Box3();
+    for(let j=0;j<3;j++)bounds.expandByPoint(p.fromBufferAttribute(position,base[i+j]));
+    boxes.set(face(base,i),bounds);
+  }
+  assert.equal(boxes.size,base.length/3);
+  let wrapped=0,visible=0,maxCount=0;
+  for(let i=0;i<96;i++){
+    eye.position.set(...[[32,1.62,-1],[0,2.9,-10],[-23,1.62,35],[19,5.4,-25]][i%4]);
+    eye.fov=[75,30,59][i%3];eye.updateProjectionMatrix();
+    eye.rotation.set(.21+.18*Math.cos(i),Math.PI*i/48,0,'YXZ');
+    pass.begin(gpu,eye);
+    try{
+      const draw=hill.geometry,{start,count}=draw.drawRange;
+      assert(hill.visible&&draw!==source&&count>0&&count<=base.length);
+      assert.equal(draw.groups.length,0);
+      assert.equal(draw.attributes.position,position);
+      assert.equal(draw.index.version,0);
+      if(start+count>base.length)wrapped++;
+      maxCount=Math.max(maxCount,count);
+      const submitted=new Set();
+      for(let j=start;j<start+count;j+=3)submitted.add(face(draw.index.array,j));
+      assert.equal(submitted.size,count/3);
+      frustum.setFromProjectionMatrix(proj.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse));
+      for(const [id,bounds] of boxes)if(frustum.intersectsBox(bounds)){
+        assert(submitted.has(id),'missing ridge sector at turn '+i);
+        visible++;
+      }
+    }finally{pass.restore();}
+    assert(hill.visible&&hill.geometry===source);
+  }
+  assert(wrapped>0&&visible>0&&maxCount<base.length);
+  console.log('PASS 96 ridge views, %d wrapped, %d visible faces, peak %d/%d submitted',
+    wrapped,visible,maxCount/3,base.length/3);
+}

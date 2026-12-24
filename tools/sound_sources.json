@@ -1,0 +1,77 @@
+{
+  "clay": {
+    "seconds": 2.5,
+    "sha256": "0d62132711278eed47778e85897475c5d0e5174554db58520c69ac0b2dedcf8a",
+    "source": "OpenAI Sound"
+  },
+  "contact": {
+    "seconds": 18.9,
+    "sha256": "5034673ef61657bce2d5978d37ab2bce9def1b5675abd453f131168a0b9d01ec",
+    "source": "OpenAI Sound"
+  },
+  "controls": {
+    "seconds": 15.0,
+    "sha256": "80fc10eeb3862a97a7cf9419b1801e71e7973d57e437c75a34d3aa2bf56e416c",
+    "source": "OpenAI Sound"
+  },
+  "courts": {
+    "seconds": 40.0,
+    "sha256": "6c2f2bf431cf5e818189b1400eee3fcd960069de9819023d59cb10389eb8b3af",
+    "source": "OpenAI Sound"
+  },
+  "field": {
+    "seconds": 16.0,
+    "sha256": "dc396b1ce88e1e797a72ac30e29fb2b670066780f1b2ad000ae10bc2b1bb68bf",
+    "source": "OpenAI Sound"
+  },
+  "kit": {
+    "seconds": 16.8,
+    "sha256": "2744e2bcc9953a87095d8fa1c6ecb921b9388b284fda2d25b0ae16cec2dd9c6b",
+    "source": "OpenAI Sound"
+  },
+  "lanes": {
+    "seconds": 51.0,
+    "sha256": "4264b671762137cec0edec0ee735c967fc1f1c8d629828b6aae01acb86a903f9",
+    "source": "OpenAI Sound"
+  },
+  "ocular": {
+    "seconds": 10.0,
+    "sha256": "f8614a20c57661210f66ec5e9bf5733b9cdd102c14f5b0cc46c6a0be0baae306",
+    "source": "OpenAI Sound"
+  },
+  "puddle": {
+    "seconds": 10.0,
+    "sha256": "44473705d68a31d7f1d55d45c53c4f451d36c2329c34fbc173016643a5263fcb",
+    "source": "OpenAI Sound"
+  },
+  "relics": {
+    "seconds": 16.0,
+    "sha256": "4e7ecac8589ec2f7a68c6ff5d54601dfac054ad9a254cb97c18eed38fd98921c",
+    "source": "OpenAI Sound"
+  },
+  "reports": {
+    "seconds": 20.0,
+    "sha256": "eb320ab3773c2ca3b5a9addf51ce6b9bd73de046366edfb6f70e3eee41f3fd86",
+    "source": "OpenAI Sound"
+  },
+  "signets": {
+    "seconds": 27.0,
+    "sha256": "dfca87bf95f08c734a4f8fa190d0e9a7c5acdd95ea78a0b0f6b881e704ede783",
+    "source": "OpenAI Sound"
+  },
+  "stride": {
+    "seconds": 21.0,
+    "sha256": "135bdbf28b87a50e9e308a8350f4fe97d0c664541318ba62d1cff09342c42855",
+    "source": "OpenAI Sound"
+  },
+  "tackle": {
+    "seconds": 24.0,
+    "sha256": "dd5e18c381fda86a7dabbd98b0fb59ae36930d998f07a8f1f18ae69535396e02",
+    "source": "OpenAI Sound"
+  },
+  "windage": {
+    "seconds": 8.0,
+    "sha256": "2c7cd0addb12dc644f51fb5b620b293d6b6835c6a470ecb3074d7c8a4795daa5",
+    "source": "OpenAI Sound"
+  }
+}

@@ -1,3 +1,4 @@
+import {signature,awardSignature,clearSignatures} from './ultimate.js';
 import {isZeus} from './editions/catalog.js';
 import {hangar} from './vault_stage.js';
 import {score,settle} from './vault_audio.js';
@@ -98,6 +99,13 @@ function studio(canvas,sfx,tent){
     const crown=eagle(id,skin,lv);
     angle=crown?.52:.17;tilt=crown?.218:.08;zoom=1;orbited=false;
   }
+  let previewing=false;
+  function endPreview(){
+    if(!previewing)return;
+    previewing=false;
+    for(const lane of ['reload','bolt','deploy','brass'])sfx.cancelScheduled(lane);
+    clearSignatures(sfx);
+  }
   const now=()=>performance.now()/1000;
   canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,angle,tilt]};
   canvas.onpointermove=e=>{if(drag){orbited=true;angle=drag[2]+(e.clientX-drag[0])*.008;tilt=T.MathUtils.clamp(drag[3]-(e.clientY-drag[1])*.008,-1.38,1.38)}};
@@ -139,6 +147,7 @@ function studio(canvas,sfx,tent){
   }
   return {
     show(next,path,rank,amount,lightColor=null,bonus=next==='knife'?0:stats(next,rank).handling){
+      endPreview();
       lift=lightColor?now():0;speedBonus=bonus;
       edge.intensity=lightColor?2.8:0;edge.color.set(lightColor||0xffffff);
       sweep.intensity=0;pivot.position.y=0;
@@ -158,10 +167,21 @@ function studio(canvas,sfx,tent){
       if(!raf)frame();
     },
     play(index){
+      endPreview();previewing=true;
       sfx.ensure();start=now();action=['fire','reload','select'][index]||'';
-      if(index===0){sfx.shoot(id==='barrett'?'sniper':id==='cfv_deagle'?'pistol':'rifle',id,skin,lv);if(lv>=5&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot')}
+      const type=id==='barrett'?'sniper':id==='cfv_deagle'?'pistol':id==='knife'?'melee':'rifle';
+      if(index===0){
+        sfx.shoot(type,id,skin,lv);
+        if(id==='barrett')sfx.bolt(id);
+        if(lv>=5&&intensity&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot');
+      }
       if(index===1)sfx.reload({id,dur:v.duration('reload')/(1+speedBonus/100)});
+      if(index===2)sfx.deploy(type,{
+        weaponId:id,selectDur:v.duration('select'),drawTheme:lv>=5&&intensity?theme(id,skin):undefined
+      });
       if(index===3){
+        sfx.kill(true);
+        awardSignature(sfx,signature(id,skin,lv),true,false);
         const at=new T.Vector3(0,-1.6,0);
         if(lv<5)sparks.play(id,skin,at,start,6,0,intensity,true);
         else effects.award(id,skin,at,start,true,lv,wake?4:0,intensity);
@@ -169,7 +189,7 @@ function studio(canvas,sfx,tent){
       if(index===4){wake=!wake;cue(sfx,theme(id,skin),'wake')}
       return wake;
     },
-    stop(){cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
+    stop(){endPreview();cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
     reset:home
   };
 }

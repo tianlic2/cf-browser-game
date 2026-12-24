@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,168);
+assert.equal(entries.length,175);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Object.entries({stone:6,wood:4,metal:4,water:4,grit:4,lift:3,sling:3})
     .flatMap(([key,length])=>Array.from({length},(_,i)=>'steps/'+key+'_'+(i+1)+'.wav')).sort());
@@ -57,7 +57,7 @@ try {
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length && buffers.length===164 && Object.keys(FIELD_LOOPS).length===4 && buffers.length+4===Object.keys(bank).length,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===169 && Object.keys(FIELD_LOOPS).length===6 && buffers.length+6===Object.keys(bank).length,'unexpected decodes');
     const {FieldAmbience}=await import('./scripts/field_ambience.js');
     const beds=new FieldAmbience('ruins',null,null);
     for(const [name,{file,seconds}] of Object.entries(FIELD_LOOPS)){

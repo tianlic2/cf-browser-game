@@ -17,25 +17,39 @@ function wav(path){
   return {rate,channels,bits,samples};
 }
 
-const inside=wav(new URL('../audio/original/interface/zoom.wav',import.meta.url));
-const outside=wav(new URL('../audio/original/interface/unzoom.wav',import.meta.url));
-for(const clip of [inside,outside]){
-  assert.equal(clip.rate,48000);assert.equal(clip.channels,1);assert.equal(clip.bits,16);
-  assert(Math.abs(clip.samples.length/clip.rate-.182)<.002);
-  const peak=Math.max(...clip.samples.map(Math.abs))/32767;assert(peak>.36&&peak<.75);
-}
-let error=0,energy=0;
-for(let i=150;i<inside.samples.length-150;i++){
-  const a=inside.samples[i],b=outside.samples[outside.samples.length-1-i];error+=(a-b)**2;energy+=a*a;
-}
-assert(error/energy>.2,'scope-out must have its own mechanical impulse');
-const audio=fs.readFileSync(new URL('../scripts/audio.js',import.meta.url),'utf8');
-assert.match(audio,/volJitter: 0, rateJitter: 0, wet: 0/);
-assert.match(audio,/heavy \? \(stage === 2 \? 1\.06 : 0\.96\)/);
 const manifest=JSON.parse(fs.readFileSync(new URL('../audio/original/manifest.json',import.meta.url)));
-for(const key of ['zoom','unzoom']) {
-  const cue=manifest['interface/'+key+'.wav'];
-  assert.equal(cue.recipe,'switch');
-  assert.deepEqual(cue.parameters,[key]);
+const takes=[];
+for(const key of ['zoom','unzoom']){
+  const clip=wav(new URL('../audio/original/interface/'+key+'.wav',import.meta.url));
+  const entry=manifest['interface/'+key+'.wav'];
+  assert.equal(clip.rate,48000);assert.equal(clip.channels,1);assert.equal(clip.bits,16);
+  assert.equal(entry.recipe,'optic');
+  assert(entry.sound.reels.includes('ocular'));
+  assert.equal(entry.slots,key==='zoom'?4:2);
+  assert.equal(clip.samples.length,12000*entry.slots);
+  for(let i=0;i<entry.slots;i++){
+    const take=clip.samples.slice(i*12000,i*12000+12000);
+    const peak=Math.max(...take.map(Math.abs))/32768;
+    assert(peak>.26&&peak<.75);
+    assert(take.slice(0,192).every(x=>!x)&&take.slice(-700).every(x=>!x));
+    if(key==='zoom'&&i>1)assert(take.slice(9120).every(x=>!x),'ring tail cropped');
+    for(const previous of takes){
+      const delta=take.reduce((a,v,j)=>a+(v-previous[j])**2,0);
+      assert(delta>take.reduce((a,v)=>a+v*v,0)*.35,'duplicate optic gesture');
+    }
+    takes.push(take);
+  }
 }
-console.log('scope audio checks passed');
+import {SFX} from '../scripts/audio.js';
+const s=Object.create(SFX.prototype),events=[];
+s.ready=()=>true;
+s.cancelScheduled=lane=>assert.equal(lane,'optic');
+s._playMapped=(method,o)=>events.push(o);
+for(let i=0;i<2;i++){
+  s.scopeIn('barrett',1);s.scopeIn('barrett',2);s.scopeOut('barrett');
+}
+assert.deepEqual(events.map(e=>e.offset),[0,.5,0,.25,.75,.25]);
+assert.deepEqual(events.map(e=>e.id),Array(2).fill(['sw_scope_in','sw_scope_in','sw_scope_out']).flat());
+for(const e of events)assert(e.window*e.rate<=.235&&e.schedule==='optic'&&e.rateJitter===0);
+s.muted=true;s.scopeOut('barrett');assert.equal(events.length,6);
+console.log('PASS scope handling, six physical takes, isolated offsets, motion cancellation and mute');

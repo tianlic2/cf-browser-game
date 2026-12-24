@@ -278,76 +278,24 @@ function surface(name,geometry,uniforms,vs,fs,order,add=false){
   return mesh;
 }
 
-// A double crack followed by low, turbulent echoes. Prepare one PCM gesture
-// during scene setup so the first flash does not stall the render loop.
-function thunder(sfx){
-  const rate=32000,samples=new Float32Array(Math.floor(rate*1.63));
-  let key=0x84b91a92,low=0,sub=0,middle=0,rolling=0;
-  function noise(){
-    key=(1664525*key+1013904223)>>>0;
-    return key/2147483648-1;
-  }
-  for(let i=0;i<samples.length;i++){
-    const t=i/rate,x=noise();
-    low+=.023*(x-low);
-    sub+=.006*(x-sub);
-    middle+=.27*(x-middle);
-    rolling+=.001*(noise()-rolling);
-    const attack=t-.057,echo=t-.196;
-    const snap=attack<0?0:Math.min(1,attack*680)*Math.exp(-attack*32);
-    const returnSnap=echo<0?0:Math.min(1,echo*780)*Math.exp(-echo*37);
-    const body=(low-sub)*3.7+.092*Math.sin(253*t+12*Math.sin(t*6.));
-    const air=(middle-low)*1.37+.36*(x-middle);
-    const rumble=Math.min(1,Math.max(0.,attack*19))*Math.exp(-t*2.18)*(.72+Math.abs(rolling)*17);
-    const peak=snap+.78*returnSnap;
-    samples[i]=.76*Math.tanh(body*(rumble+peak)+air*(peak+.28*rumble))*Math.min(1,(samples.length-1-i)/1940);
-  }
-  const voices=new Set();
-  let buffer=null;
-  function play(head){
-    const c=sfx?.ctx;
-    if(c?.state!=='running'||!sfx.enabled||sfx.muted||!sfx.master||voices.size>=poolSize)return;
-    if(!buffer){
-      buffer=c.createBuffer(1,samples.length,rate);
-      buffer.getChannelData(0).set(samples);
-    }
-    const src=c.createBufferSource(),gain=c.createGain();
-    src.buffer=buffer;
-    src.playbackRate.value=.99+noise()*.043;
-    gain.gain.value=(head?.91:.78)/Math.sqrt(1+voices.size);
-    src.connect(gain).connect(sfx.master);
-    const handle={src,gain};
-    voices.add(handle);
-    src.onended=()=>{voices.delete(handle);src.disconnect();gain.disconnect();};
-    src.start();
-  }
-  function stop(){
-    for(const {src,gain} of voices){
-      const now=src.context.currentTime;
-      gain.gain.setTargetAtTime(0,now,.002);
-      src.stop(now+.012);
-    }
-    voices.clear();
-  }
-  return {play,stop};
-}
-
 export function createThunderStrike(scene,sfx,contact){
   let reports=[];
-  function clap(head){
+  function clap(head,ultimate){
     const ctx=sfx?.ctx;
     if(ctx?.state!=='running'||!sfx.enabled||sfx.muted)return;
     const now=ctx.currentTime;
     reports=reports.filter(h=>!h.stopped&&h.at+h.dur>now);
     if(reports.length>=3)reports.shift().stop(.06);
     for(const h of reports)h.gain.gain.setTargetAtTime(.12,now,.05);
-    const voice=sfx._sample?.('zeus_strike',{vol:head?.96:.87,rate:head?1.02:.97,rateJitter:.03,volJitter:.02,wet:.06});
+    const voice=sfx._sample?.('zeus_strike',{
+      vol:ultimate?(head?.96:.87):.45,rate:ultimate?(head?1.02:.97):1.11,
+      window:ultimate?0:.63,rateJitter:.03,volJitter:.02,wet:.06
+    });
     if(voice)reports.push(voice);
-    else audio.play(head);
+    else sfx.skinCue?.('thunder','kill');
   }
   const light=new T.PointLight(0x74baff,0,5.6,2);
   light.name='zeus-flash';scene.add(light);
-  const audio=thunder(sfx);
   const plane=new T.PlaneGeometry(2,2),embers=sparkGeometry();
   const slots=Array.from({length:poolSize},()=>{
     const mesh=new T.Group(),path=channel();
@@ -362,7 +310,7 @@ export function createThunderStrike(scene,sfx,contact){
   });
   let next=0,serial=0;
   function award(feetPosition,time,head=false,ultimate=false,intensity=2){
-    if(ultimate)clap(head);
+    if(ultimate)clap(head,true);
     if(!intensity)return;
     if(!feetPosition||!Number.isFinite(time))return;
     const e=slots[next];next=(next+1)%slots.length;
@@ -377,7 +325,7 @@ export function createThunderStrike(scene,sfx,contact){
     e.uniforms.age.value=0;
     e.uniforms.seed.value=key/4294967296;
     e.uniforms.accent.value=head?1:0;
-    if(!ultimate)audio.play(head);
+    if(!ultimate)clap(head,false);
   }
   // Camera-facing widths are derived from the current modelViewMatrix,
   // keeping the point of contact fixed under camera translation and rotation.
@@ -399,7 +347,6 @@ export function createThunderStrike(scene,sfx,contact){
     for(const e of slots)e.mesh.visible=false;
     light.intensity=0;
     for(const h of reports)h.stop();reports.length=0;
-    audio.stop();
   }
   // Prepare one complete set of shared shader programs behind the loading screen.
   function warmup(renderer,camera){renderer.compile(slots[0].mesh,camera,scene);}

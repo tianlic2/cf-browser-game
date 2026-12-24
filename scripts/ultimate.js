@@ -211,7 +211,7 @@ function bufferFor(ctx,form){
 export function prepareSignature(sfx,form){
   if(!form||!sfx.ctx||!sfx.enabled||sfx.muted)return;
   const ctx=sfx.ctx;
-  if(samples.get(ctx)?.has(form))return;
+  if(sfx._buffers?.get('signatures')?.length||samples.get(ctx)?.has(form))return;
   const bake=()=>{if(ctx.state!=='closed')bufferFor(ctx,form)};
   if(globalThis.requestIdleCallback)requestIdleCallback(bake,{timeout:250});
   else setTimeout(bake,0);
@@ -231,12 +231,16 @@ export function awardSignature(sfx,form,head,streak){
     const old=active.shift();old.gain.gain.setTargetAtTime(0,now,.009);old.node.stop(now+.045);
   }
   const node=ctx.createBufferSource(),gain=ctx.createGain();
-  node.buffer=bufferFor(ctx,form);
+  // One reserved voice per award. Silence on both sides of each slice also
+  // covers MP3 encoder padding on browsers without gapless decoding.
+  const bank=sfx._buffers?.get('signatures')?.[0];
+  node.buffer=bank||bufferFor(ctx,form);
   gain.gain.value=(streak?.53:.69)*(head?.89:1);
   node.connect(gain);sfx.send(gain,0);
   const voice={node,gain,at:now};active.push(voice);
   node.onended=()=>{const k=active.indexOf(voice);if(k>=0)active.splice(k,1);node.disconnect();gain.disconnect()};
-  node.start(now);
+  if(bank)node.start(now,(form.id-1)*1.2+.072,1.088);
+  else node.start(now);
 }
 
 export function clearSignatures(sfx){

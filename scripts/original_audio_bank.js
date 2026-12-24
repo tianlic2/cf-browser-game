@@ -11,6 +11,8 @@ export const weaponSpec = id => (id==='cfv_m4a1'||id==='cfv_deagle')
 
 // Decode the long beds only when the listener enters their neighbourhood.
 export const FIELD_LOOPS = {
+  rain:{file:'space/rain.mp3',seconds:17},
+  ripples:{file:'space/ripples.mp3',seconds:11},
   canopy:{file:'space/canopy.mp3',seconds:27},
   district:{file:'space/district.mp3',seconds:25},
   grotto:{file:'space/grotto.mp3',seconds:19},
@@ -18,6 +20,12 @@ export const FIELD_LOOPS = {
 };
 
 export const SAMPLES = {
+  // Guarded banks for twenty mono contacts and nine stereo kill cues.
+  details:['arms/details.mp3'],
+  signatures:['interface/signatures.mp3'],
+  bell:['impacts/bell.mp3'],
+  cabinet:['impacts/cabinet.mp3'],
+  pottery:['impacts/pottery.mp3'],
   rifle_land:variants('impacts/rifle_land',4),
   pistol_land:variants('impacts/pistol_land'),
   cf_ak_fire:variants('arms/ak_shot'),

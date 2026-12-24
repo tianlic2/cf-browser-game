@@ -269,7 +269,9 @@ try {
     a.ensure();window.wavs=[];window.steps=[];
     const fn=a.ctx.createBufferSource.bind(a.ctx);
     a.ctx.createBufferSource=()=>{const s=fn(),play=s.start.bind(s);s.start=(...args)=>{
-      if(s.buffer?.sampleRate===22050)window.wavs.push(s.buffer.duration);
+      for(const id of ['bell','cabinet']){
+        if(a._buffers.get(id)?.includes(s.buffer))window.wavs.push({id,seconds:s.buffer.duration});
+      }
       // Footsteps now have multiple 48 kHz takes. Identify what actually
       // starts playing, irrespective of clip length and context resampling.
       for(const id of ['step_wood','step_water']){
@@ -357,9 +359,9 @@ try {
   });
   assert(report.ravine.grounded&&Math.abs(report.ravine.pos[0]-30)<.01);
   assert(!ev.reset.birds&&!ev.reset.chips&&!ev.reset.angle);
-  assert(ev.miss.birds&&!ev.miss.angle&&!ev.miss.wavs.some(t=>t>4));
+  assert(ev.miss.birds&&!ev.miss.angle&&!ev.miss.wavs.some(e=>e.id==='bell'));
   assert(ev.hit.ammo===ev.miss.ammo-1);
-  assert(Math.abs(ev.hit.angle)>.001&&ev.hit.wavs.some(t=>t>4.6));
+  assert(Math.abs(ev.hit.angle)>.001&&ev.hit.wavs.some(e=>e.id==='bell'&&Math.abs(e.seconds-5.24)<.025));
   assert(!ev.settled.angle&&!ev.settled.birds&&ev.blast.chips);
   for(const material of ['wood','water']){
     assert(ev[material].steps.length>0,'missing footsteps on '+material);
@@ -367,7 +369,7 @@ try {
   }
   assert(ev.water.waves.filter(v=>v[2]>0).length>=2);
   assert(Math.abs(ev.wheel.turning)>.01&&Math.abs(ev.wheel.stop)>Math.abs(ev.wheel.turning));
-  assert(ev.wheel.wavs.includes(2.4));
+  assert(ev.wheel.wavs.some(e=>e.id==='cabinet'&&Math.abs(e.seconds-3.22)<.025));
   for(const sample of Object.values(report.probe)){
     assert(sample.count>0);
     assert.deepEqual(sample.bad,[]);

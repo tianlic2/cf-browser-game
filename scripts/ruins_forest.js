@@ -317,91 +317,6 @@ function grove(forest,wood,crown,distant,contact){
   tree(31.9,22,.27,12,5.1,'pine',true,-2.3);
 }
 
-// Beyond the individually modelled outer pines, canopy is continuous. A
-// tiled multiscale field supplies both small breaks in the silhouette and
-// dense, uneven masses of foliage on the slopes. Only one draw for 3 ridges.
-function woodedSlope(){
-  const w=1024,h=256,rgba=new Uint8Array(w*h*4),r=stream(4373);
-  const noise=new Float32Array(w*h);
-  for(let i=0;i<noise.length;i++)noise[i]=r();
-  function sample(x,y,n){
-    const a=Math.floor(x/n),b=Math.floor(y/n);
-    const u=x/n-a,v=y/n-b;
-    const i=a%(w/n),j=(a+1)%(w/n),top=b*w,bot=((b+1)%(h/n))*w;
-    return (noise[top+i]*(1-u)+noise[top+j]*u)*(1-v)+(noise[bot+i]*(1-u)+noise[bot+j]*u)*v;
-  }
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const large=sample(x,y,64),medium=sample(x,y,16),small=sample(x,y,4);
-    const grain=sample(x,y,2)*.44+noise[y*w+x]*.56;
-    const n=large*.23+medium*.31+small*.21+grain*.25;
-    const silhouette=203+medium*18+small*20+grain*13;
-    const c=85+n*161,ochre=Math.max(0,(medium*.55+large*.45)-.585)*210;
-    const k=(y*w+x)*4;
-    rgba[k]=Math.min(255,c*.82+ochre);rgba[k+1]=c;
-    rgba[k+2]=c*.88-ochre*.41;rgba[k+3]=y<silhouette?255:0;
-  }
-  const tex=new T.DataTexture(rgba,w,h);
-  tex.wrapS=T.RepeatWrapping;tex.colorSpace=T.SRGBColorSpace;
-  tex.name='ruins-wooded-slope';tex.generateMipmaps=true;tex.magFilter=T.LinearFilter;
-  tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true;
-  return tex;
-}
-
-function mountains(root){
-  const mesh=new T.BufferGeometry();
-  const points=[],rgb=[],uv=[],indices=[],rings=360;
-  for(let layer=0;layer<3;layer++){
-    const start=points.length/3;
-    const color=C([0x314458,0x43596a,0x526577][layer]);
-    const mist=C([0xb9cedf,0xb7c7da,0xd5daed][layer]);
-    const distance=[70,92,119][layer],p=layer*2.58;
-    for(let i=0;i<=rings;i++){
-      const a=TAU*i/rings;
-      const slope=.084*Math.sin(3*a+p)+.057*Math.cos(7*a-p)+.027*Math.sin(14*a-p)
-        +.015*Math.cos(29*a+p)+.008*Math.sin(57*a+p)+.004*Math.cos(89*a);
-      const h=distance*(.293+.147*layer+.053*Math.sin(a)+slope);
-      const d=distance*(1+.058*Math.cos(6*a+p)+.021*Math.cos(16*a+p));
-      for(let j=0;j<=4;j++){
-        const t=j/4;
-        const v=polar(a,d*(.885+.12*t+.032*Math.sin(11*a+t*7)),h*t-4*(1-t));
-        const mistDepth=(1-t)**1.48*(.63+.24*Math.sin(5*a+p))
-          +.21*Math.exp(-36*(t-.54+.136*Math.sin(11*a+p))**2);
-        const modulation=.85+.14*Math.sin(8*a+p)+.073*Math.cos(25*a-t*3);
-        const tint=color.clone().multiplyScalar(modulation).lerp(mist,mistDepth);
-        points.push(v.x,v.y,v.z);rgb.push(tint.r,tint.g,tint.b);
-        uv.push(i/rings*(6+layer)+layer*.301,t);
-        if(j&&i){
-          const k=start+i*5+j;
-          indices.push(k-1,k,k-5,k-5,k-6,k-1);
-        }
-      }
-    }
-  }
-  mesh.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-  mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));mesh.setIndex(indices);
-  mesh.computeBoundingSphere();
-  const mass=new T.Mesh(mesh,new T.MeshBasicMaterial({side:T.DoubleSide,map:woodedSlope(),alphaTest:.34,vertexColors:true}));
-  // Keep the far ridge distinguishable from the sky even at the far gate.
-  mass.material.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 ridgePos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n ridgePos=position;');
-    shader.fragmentShader='varying vec3 ridgePos;\n'+shader.fragmentShader;
-    shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
-      #if defined( USE_FOG ) && defined( FOG_EXP2 )
-      float hillAir=1.-exp(-fogDensity*fogDensity*.205*vFogDepth*vFogDepth);
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.744,.807,.898),hillAir*.92);
-      vec3 ray=normalize(ridgePos-cameraPosition);
-      float band=ray.y+.033*sin(15.*ray.x)+.017*sin(27.*ray.z+9.*ray.x);
-      float mist=exp(-110.*(band-.259)*(band-.259))*(.34+.13*sin(38.*ray.x+ray.y*11.));
-      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.755,.821,.908),mist);
-      float sun=pow(max(.0,dot(ray,normalize(vec3(-53.,32.,-58.)))),52.);
-      gl_FragColor.rgb+=sun*vec3(.238,.177,.122);
-      #endif`);
-  };
-  mass.name='ruins-mountain-ridges';root.add(mass);
-}
-
 // The fallen leaves occupy windrows rather than an evenly noisy ground plane.
 // Reject stair treads, enclosed spaces and the bases of existing obstructions.
 function garden(colliders,shrubs,litter,contact,fall,blades){
@@ -724,7 +639,6 @@ export async function plantForest(root,colliders){
   const woodland=new T.Group();woodland.name='ruins-forest';root.add(woodland);
   const wood=batch(),forest=batch(),crown=batch(),distant=batch(),shrubs=batch(),litter=batch(),contact=batch(),fall=[];
   grove(forest,wood,crown,distant,contact);
-  mountains(woodland);
   const blades=batch();
   garden(colliders,shrubs,litter,contact,fall,blades);
   hallLitter(litter,colliders);

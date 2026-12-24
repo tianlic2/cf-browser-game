@@ -36,9 +36,9 @@ for(const [path,hash] of Object.entries(media)){
   if(path.startsWith('assets/edition-cards/'))cards++;
 }
 const cues=new Set(Object.values(SAMPLES).flat());
-assert.equal(cues.size,164);
+assert.equal(cues.size,169);
 for(const {file} of Object.values(FIELD_LOOPS))cues.add(file);
-assert.equal(cues.size,168);
+assert.equal(cues.size,175);
 assert.deepEqual(cues,new Set(Object.keys(bank)));
 for (const n of [2,3,4,5,6,7,8]) {
   const clip=bank['radio/'+n+'.wav'];

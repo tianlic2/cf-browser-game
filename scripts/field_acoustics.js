@@ -4,7 +4,7 @@ import {brushCandidates,brushBottom} from './brush_collision.js?v=ruins-1';
 
 // A segment must cross at least a little solid material. Ignore tangencies at
 // the emitter, the listener and the supporting floor under an opponent.
-function crosses(box,x,y,z,dx,dy,dz,margin){
+function crosses(box,x,y,z,dx,dy,dz,margin,span=false){
   let lo=margin,hi=1-margin;
   let rx=box.x-x,rz=box.z-z,hx=box.hx,hz=box.hz;
   if(box.yaw && !box.planes){
@@ -43,7 +43,7 @@ function crosses(box,x,y,z,dx,dy,dz,margin){
     else lo=Math.max(lo,room/k);
     if(hi<=lo)return false;
   }
-  return hi-lo>margin*.23 ? lo : false;
+  return hi-lo>margin*.23 ? (span ? hi-lo : lo) : false;
 }
 
 const probes=[[0,0],[1.45,0],[-1.45,0],[0,1.45],[0,-1.45]];
@@ -88,7 +88,14 @@ export function fieldAcoustics(map,solids){
       return other?[first,other]:[first];
     },
     blocked(ear,x,y,z,distance,minDistance=1.2){
-      if(!ear||distance<minDistance||distance>85)return false;
+      return this.cover(ear,x,y,z,distance,minDistance)>0;
+    },
+    // A thin shutter and a full stone pier should not muffle a shot equally.
+    // Use the strongest crossing instead of summing cells: large walls may
+    // occur in several grid cells. Return early for dense cover.
+    cover(ear,x,y,z,distance,minDistance=1.2){
+      if(!ear||distance<minDistance||distance>85)return 0;
+      let loss=0;
       const dx=ear.x-x,dy=ear.y-y,dz=ear.z-z;
       const count=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))));
       // Midpoints at <=1 m intervals cover the grid's 0.5 m padding.
@@ -97,10 +104,14 @@ export function fieldAcoustics(map,solids){
         const t=(i+.5)/count;
         for(const c of brushCandidates(solids,x+dx*t,z+dz*t,0)){
           if(c.active===false||c.h<=Math.min(y,ear.y)||(c.y0??0)>=Math.max(y,ear.y))continue;
-          if(crosses(c,x,y,z,dx,dy,dz,.095/distance))return true;
+          const span=crosses(c,x,y,z,dx,dy,dz,.095/distance,true);
+          if(!span)continue;
+          const metres=span*distance;
+          if(metres>=.64)return 1;
+          loss=Math.max(loss,.56+.44*metres/.64);
         }
       }
-      return false;
+      return loss;
     }
   };
 }
@@ -139,53 +150,20 @@ export function closeImpact(ctx,take,slot,variant=1){
   const sr=take.sampleRate,src=take.getChannelData(0);
   const out=ctx.createBuffer(1,Math.ceil(sr*(metal ? .47 : wood ? .377 : .43)),sr);
   const pcm=out.getChannelData(0);
-  let seed=1137+variant*341;
-  function rand(){
-    seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-    return seed/4294967296;
-  }
-  // Let the contact breathe after the first few milliseconds. The grain,
-  // timber fibres and plate onset come from the matching recording.
-  for(let i=0;i<src.length && i<pcm.length;i++){
-    const lift=Math.min(1,i/(sr*.055));
-    pcm[i]=src[i]*(1+lift*(wood ? .62 : metal ? 1.65 : 2.5));
-  }
-  if(metal){
-    // Inharmonic modes, with faster decay at the top. Rescale the whole
-    // set together between takes so the size of the struck plate changes.
-    const scale=.83+.4*rand();
-    for(const [hz,level,decay] of [[453,.095,.076],[916,.10,.097],[1483,.079,.135],
-        [2536,.087,.078],[3963,.056,.067],[5820,.048,.047],[7190,.032,.032]]){
-      const w=2*Math.PI*hz*scale/sr,r=Math.exp(-1/(sr*decay));
-      const a=2*r*Math.cos(w),b=r*r;
-      let u=level*Math.sin(w),v=0;
-      for(let i=Math.round(sr*.003);i<pcm.length;i++){
-        pcm[i]+=u;
-        const next=a*u-b*v;v=u;u=next;
-      }
-    }
-  }else{
-    // Split timber in a short cluster, then let a few broken pieces drop.
-    // Masonry throws many smaller chips with widening gaps between contacts.
-    const count=wood?9:19;
-    const coeff=1-Math.exp(-2*Math.PI*(wood?690:1870)/sr);
-    let time=wood ? .039 : .036;
-    for(let k=0;k<count;k++){
-      const u=k/count;
-      time+=wood ? (k===4 ? .053 : .007)+rand()*.013 : (.006+.009*rand())*(1+1.65*u);
-      const start=Math.floor(time*sr),pitch=(wood ? .56 : 1.16)+rand()*(wood ? .64 : .79);
-      const n=Math.ceil((wood ? .029 : .014)*sr*(.55+rand()*.67));
-      const level=(wood ? .62 : .49)*(.65+.6*rand())*(1-u*(wood ? .55 : .73));
-      let low=0;
-      for(let j=0;j<n && start+j<pcm.length;j++){
-        const pos=j*pitch,index=Math.floor(pos);
-        if(index+1>=src.length)break;
-        const x=src[index]+(src[index+1]-src[index])*(pos-index);
-        low+=(x-low)*coeff;
-        const fade=1-j/n;
-        pcm[start+j]+=level*(x-low)*fade*fade;
-      }
-    }
+  // Reuse the recorded debris at a lower playback speed as an early
+  // reflection. The impulse itself stays dry. Same source and panner count.
+  const lag=Math.floor(sr*((metal?.012:wood?.022:.017)+.0025*(variant%4)));
+  const scale=(metal?.86:wood?.90:.82)+.021*(variant%3);
+  const cut=1-Math.exp(-2*Math.PI*(metal?5400:wood?2100:3800)/sr);
+  let reflected=0;
+  for(let i=0;i<pcm.length;i++){
+    const u=Math.min(1,i/(sr*.064));
+    // Reveal small fragments without magnifying the first pressure peak.
+    const direct=(src[i]||0)*(1+u*(metal?.95:wood?.72:1.68));
+    const j=(i-lag)*scale,k=Math.floor(j);
+    const x=k>=0&&k+1<src.length ? src[k]+(src[k+1]-src[k])*(j-k) : 0;
+    reflected+=cut*(x-reflected);
+    pcm[i]=direct+reflected*(.18+.38*u);
   }
   let peak=.01;
   for(let i=0;i<pcm.length;i++)peak=Math.max(peak,Math.abs(pcm[i]));

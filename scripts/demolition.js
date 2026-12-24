@@ -180,7 +180,14 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     task=actor?(planted?'拆除':'安装'):'';
     if(actor){
       work+=dt;
-      if(work>=clockStep){cue(sfx,planted?500:790,.07,at(actor));clockStep+=.54}
+      if(work>=clockStep){
+        const p=at(actor);
+        // Keep the fuse's distinct warning and cadence. A key or the latch
+        // now comes from the hands at the device, with the local room return.
+        sfx.propContact(planted?'ui_switch':'ui_click',p.x,p.y+.34,p.z,.72);
+        cue(sfx,planted?500:790,.07,p);
+        clockStep+=.54;
+      }
       if(work>=(planted?rules.defuse:rules.plant)){
         if(planted){finish(false,'装置已拆除');return}
         planted=at(actor).clone();site=inside;carrier=operator=null;task='';work=0;

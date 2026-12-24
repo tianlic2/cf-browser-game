@@ -43,7 +43,7 @@ function combine(items) {
   return g;
 }
 
-function partition(source, pitch, margin) {
+function partition(source, pitch, margin, ring) {
   const pos=source.attributes.position.array, indices=source.index.array;
   const bins=new Map();
   // The centroid only chooses a bin. Cull against the union of the actual
@@ -54,10 +54,12 @@ function partition(source, pitch, margin) {
     const x=Math.floor((pos[a]+pos[b]+pos[c])*inv);
     const y=Math.floor((pos[a+1]+pos[b+1]+pos[c+1])*inv);
     const z=Math.floor((pos[a+2]+pos[b+2]+pos[c+2])*inv);
-    const key=x+1024*(z+1024*y);
+    // A five-metre grid is far too fine for the outer mountains. Group
+    // their faces by azimuth, testing the bounds of each entire sector.
+    const key=ring?Math.floor(Math.atan2(pos[a+2],pos[a])*24/Math.PI):x+1024*(z+1024*y);
     let bin=bins.get(key);
     if(!bin){
-      bin={bounds:new T.Box3(),faces:[],x,z};
+      bin={bounds:new T.Box3(),faces:[],x,z,key};
       bins.set(key,bin);
     }
     const {min,max}=bin.bounds;
@@ -69,12 +71,12 @@ function partition(source, pitch, margin) {
     }
   }
   if(bins.size<2)return null;
-  const ranges=indices.length>=36000?Array.from({length:4},()=>({start:0,count:0,materialIndex:0})):null;
+  const ranges=!ring&&indices.length>=36000?Array.from({length:4},()=>({start:0,count:0,materialIndex:0})):null;
   const {min,max}=source.boundingBox;
   const across=max.x-min.x>1.65*(max.z-min.z);
   const cells=ranges?cluster(Array.from(bins.values())):
-    Array.from(bins.values()).sort((a,b)=>across?a.x-b.x||a.z-b.z:a.z-b.z||a.x-b.x);
-  const draw=new T.BufferGeometry(),ids=new indices.constructor(indices.length);
+    Array.from(bins.values()).sort((a,b)=>ring?a.key-b.key:across?a.x-b.x||a.z-b.z:a.z-b.z||a.x-b.x);
+  const draw=new T.BufferGeometry(),ids=new indices.constructor(indices.length*(ring?2:1));
   let offset=0;
   for(const cell of cells){
     cell.bounds.expandByScalar(margin);
@@ -85,9 +87,12 @@ function partition(source, pitch, margin) {
     cell.faces=null;
   }
   for(const [key,attr] of Object.entries(source.attributes))draw.setAttribute(key,attr);
+  // Duplicate only the compact indices to cross the westward seam
+  // in one draw. The vertex buffers stay shared and immutable.
+  if(ring)ids.copyWithin(offset,0,offset);
   draw.setIndex(new T.BufferAttribute(ids,1));
   draw.boundingBox=source.boundingBox;draw.boundingSphere=source.boundingSphere;
-  return {cells,draw,ranges,minGap:pitch<=3?4500:13500};
+  return {cells,draw,ranges,ring,minGap:pitch<=3?4500:13500};
 }
 
 // Only occlude with real rectangular faces from the opaque kit. Collision
@@ -220,7 +225,7 @@ function cluster(cells){
 
 // At most three extra draws per large material. Reuse the existing buffer,
 // group records and material, including on rapid 180 degree turns.
-function select({cells,draw,ranges,minGap},frustum){
+function select({cells,draw,ranges,ring,minGap},frustum){
   let first=0,last=cells.length-1;
   while(first<=last&&(cells[first].hidden||!frustum.intersectsBox(cells[first].bounds)))first++;
   draw.groups.length=0;
@@ -228,6 +233,19 @@ function select({cells,draw,ranges,minGap},frustum){
   while(last>first&&(cells[last].hidden||!frustum.intersectsBox(cells[last].bounds)))last--;
   const start=cells[first].start;
   draw.setDrawRange(start,cells[last].end-start);
+  if(ring){
+    // Drop the largest unseen arc, including a gap wrapping through zero.
+    const size=cells[cells.length-1].end;
+    let cut=size-draw.drawRange.count,from=start,end=cells[first].end;
+    for(let i=first+1;i<=last;i++){
+      const cell=cells[i];
+      if(cell.hidden||!frustum.intersectsBox(cell.bounds))continue;
+      if(cell.start-end>cut){from=cell.start;cut=cell.start-end;}
+      end=cell.end;
+    }
+    draw.setDrawRange(from,size-cut);
+    return;
+  }
   if(!ranges||draw.drawRange.count<18000)return;
   let end=cells[first].end,n=0;
   for(let i=first+1;i<=last;i++){
@@ -372,7 +390,7 @@ export function outdoorBatches(root){
     // The alpha atlas has gutters and mipmaps. Extreme anisotropy on each
     // overlapping leaf card costs far more than on the open courtyard.
     const material=mesh.material;
-    if(natural&&material.map)material.map.userData.estateFilter=4;
+    if(natural&&material.map)material.map.userData.estateFilter=mesh.name==='ruins-mountain-ridges'?1:4;
     if(!quarter&&material.normalMap)material.normalMap.userData.estateFilter=8;
     if(!quarter&&material.roughnessMap)material.roughnessMap.userData.estateFilter=4;
     const item={mesh,source,material,parent:mesh.parent};
@@ -401,7 +419,7 @@ export function outdoorBatches(root){
     // Quarter's charted collision shell stays non-indexed. Only the
     // already welded street trim needs a second, spatial index.
     const pitch=quarter?6:masked?3:natural?5:4;
-    const part=big?partition(source,pitch,margin):null;
+    const part=big?partition(source,pitch,margin,items[0].mesh.name==='ruins-mountain-ridges'):null;
     if(quarter&&part)part.minGap=5400;
     const material=items[0].material;
     batches.push({items,box,part,draw:part?part.draw:source,material,groupMaterial:[material]});

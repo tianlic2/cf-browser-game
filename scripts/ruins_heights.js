@@ -210,11 +210,10 @@ function escarpment(k,r){
 // Where the outer forest used to obscure the foot of the mountains, carry
 // the visible slope down to a silver-blue river of fog. Keep it out of
 // both the shadow map and the bullet index.
-function valley(root,r){
+function valley(root,r,schist){
   const pos=[],rgb=[],idx=[],c=new T.Color(),air=new T.Color(0xbacdd6);
   function vertex(x,y,z,col,brightness=1){
     c.set(col).multiplyScalar(brightness);
-    c.lerp(air,.96*(1-T.MathUtils.smoothstep(y,-22,3)));
     rgb.push(c.r,c.g,c.b);pos.push(x,y,z);return pos.length/3-1;
   }
   function quad(a,b,c,d){idx.push(a,b,c,a,c,d);}
@@ -223,7 +222,7 @@ function valley(root,r){
     const z=i*.56,x=56-.0036*z*z;
     const h=2.1+1.32*Math.sin(.36*z)+r(0,.72);
     const v=vertex(x,h,z,0x486161,r(.92,1.27));
-    vertex(x-7,-12,z,0x63767c);
+    vertex(x-7,-12,z,0x424e50);
     vertex(x-11,-27,z,air);vertex(27,-27,z,air);
     if(i!==-104)for(let j=0;j<3;j++)quad(v+j,v+j+1,v+j-3,v+j-4);
   }
@@ -265,14 +264,15 @@ function valley(root,r){
   function pillar(x,z,w,h){
     const n=23,m=15,phase=r(0,18),top=vertex(x,h+.53,z,0x4d635d);
     for(let i=0;i<=n;i++){
-      const a=i*pi*2/n,light=.8+.26*Math.cos(a-1.26)+.146*Math.sin(a*8+phase);
+      const a=i*pi*2/n,light=.83+.12*Math.cos(a-1.26);
       for(let j=0;j<=m;j++){
         const t=j/m,spine=.144*Math.sin(a*7+phase)+.084*Math.cos(a*11+phase);
         const y=-24+(h+24)*t+Math.sin(a*3+phase)*.341+t*Math.sin(a+phase)*w*.17;
-        const reach=w*(1.66-.97*t+spine+.136*Math.cos(21*t+phase+a)-(j===m?.203:0));
+        const ledge=.102*Math.sin(37*t+phase+2*a)+.05*Math.sin(77*t+phase-4*a);
+        const reach=w*(1.66-.97*t+spine+.136*Math.cos(21*t+phase+a)+ledge-(j===m?.203:0));
         const u=x+reach*Math.sin(a)+.11*w*Math.sin(t*6+phase);
         const v=z+reach*Math.cos(a)+.18*w*(t-.5);
-        const col=j===m?0x465e55:j===m-1?0x485c5d:0x687980;
+        const col=j===m?0x495b46:j===m-1?0x485852:0x676968;
         const id=vertex(u,y,v,col,light+r(-.075,.076));
         if(j>m*.55&&(r(0,1)<.13||j>=m-1)){
           const size=r(.62,2.33);
@@ -312,32 +312,27 @@ function valley(root,r){
   texture.wrapS=texture.wrapT=T.RepeatWrapping;
   texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;
   texture.magFilter=T.LinearFilter;texture.needsUpdate=true;
-  const stone=root.getObjectByName('sanctum-stone')?.material.map||texture;
-  bank.material.customProgramCacheKey=()=> 'ruins-ravine-bank';
+  // Both exposures share one fracture field. Blend world projections
+  // across corners, keeping the original foliage and the fog below.
+  schist.wrapS=schist.wrapT=T.RepeatWrapping;
+  schist.colorSpace=T.SRGBColorSpace;
+  bank.material.map=schist;
+  bank.material.customProgramCacheKey=()=> 'ruins-ravine-ledges';
   bank.material.onBeforeCompile=shader=>{
-    shader.uniforms.mistAir={value:texture};shader.uniforms.cliffStone={value:stone};
     shader.vertexShader='varying vec3 ravinePos;\n'+shader.vertexShader.replace('#include <project_vertex>',
       '#include <project_vertex>\nravinePos=position;');
-    shader.fragmentShader='uniform sampler2D cliffStone;uniform sampler2D mistAir;varying vec3 ravinePos;\n'+
-      shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        vec2 slope=vec2(.81*ravinePos.x+ravinePos.z,ravinePos.y-.12*ravinePos.z);
-        float wash=texture2D(mistAir,slope*vec2(.031,.0021)).r;
-        float rock=texture2D(mistAir,slope*.014+.004*wash).r;
-        float seam=texture2D(mistAir,slope*vec2(.017,.073)+.004*rock).r;
-        float moss=smoothstep(.59,.77,.61*rock+.39*wash);
+    shader.fragmentShader='varying vec3 ravinePos;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`
+        vec3 N=normalize(cross(dFdx(ravinePos),dFdy(ravinePos)));
+        float sun=max(0.,dot(N,normalize(vec3(-53.,32.,-58.))));
+        vec3 p=ravinePos*.098;
+        vec3 face=texture2D(map,vec2(p.z+.08*p.y,p.y-.14*p.z)).rgb;
+        vec3 side=texture2D(map,vec2(p.x-.16*p.y,p.y+.09*p.x)).rgb;
+        vec3 stone=mix(side,face,smoothstep(.28,.82,abs(N.x)));
         float air=smoothstep(-18.,-2.,ravinePos.y);
-        vec3 normalRock=normalize(cross(dFdx(ravinePos),dFdy(ravinePos)));
-        vec3 axis=abs(normalRock);
-        vec2 surface=axis.x>axis.z?ravinePos.zy:ravinePos.xy;
-        vec3 crags=texture2D(cliffStone,surface*.24+.015*rock).rgb;
-        vec3 stone=texture2D(cliffStone,surface*.073).rgb;
-        float sun=max(.0,dot(normalRock,vec3(-.55,.72,.42)));
-        float grain=dot(crags+stone,vec3(.34,.48,.18));
-        float luminance=(.44+.56*sun)*(.46+grain*1.27);
-        diffuseColor.rgb*=mix(1.,luminance,air);
-        diffuseColor.rgb+=vec3(.015,.018,.019)*air;
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.93,.68),moss*air);
-        diffuseColor.rgb*=mix(1.,.47+.42*wash+.28*rock+.36*seam,air);`);
+        vec3 lit=vec3(.016,.022,.029)+stone*(1.74+vec3(2.14,1.79,1.28)*sun);
+        diffuseColor.rgb=mix(vec3(.491,.61,.672),diffuseColor.rgb*lit,air);
+      `);
   };
   const clock={value:0};
   const cloud=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,color:0xdde9e7});
@@ -372,9 +367,9 @@ function valley(root,r){
   };
 }
 
-export function buildHeights(k,root){
+export function buildHeights(k,root,schist){
   let seed=7496209;
   const r=(a,b)=>a+(b-a)*(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
   doors(k);walk(k,r);escarpment(k,r);
-  return valley(root,r);
+  return valley(root,r,schist);
 }

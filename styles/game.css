@@ -123,150 +123,142 @@ body {
   100% { opacity: 0; transform: scale(0.72); }
 }
 
-/* ===== 狙击镜 =====
-   CF 风格的大直径目镜。镜外仍保留战场画面，只做降亮和低饱和处理；
-   外圈金属镜身与粗外段分划负责把镜内、镜外清楚分开。 */
+/* Passive eyepiece over the game camera. The bore stays at the same size
+   in both positions. Only the glass and erector move during acquisition. */
 .scope {
-  --tube: min(45vh, 45vw);
+  --tube: 45vmin;
+  --alloy: #b5b8af;
+  --index: #ed9753;
   position: fixed;
   inset: 0;
   z-index: 6;
-  pointer-events: none;
-  isolation: isolate;
+  overflow:hidden;
+  pointer-events:none;
+  isolation:isolate;
+  background:radial-gradient(circle at center,transparent 44.9vmin,
+    rgba(4,8,11,.72) 48vmin,rgba(9,15,21,.55) 60vmin,rgba(5,10,16,.66) 78vmin,rgba(3,6,9,.79));
 }
-.scope.x2 { --tube: min(44vh, 44vw); }
-.scope.hidden { display: none; }
-
-/* 镜外不再涂黑。透明的冷灰层让外围仍能辨认墙体、地面与运动目标，
-   圆周附近逐渐变暗，避免镜内外亮度完全相同而失去目镜边界。 */
-.scope::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(circle at 50% 50%,
-    transparent 0 calc(var(--tube) + 1.8vh),
-    rgba(25, 29, 31, .20) calc(var(--tube) + 4vh),
-    rgba(197, 202, 198, .32) 74%,
-    rgba(224, 226, 220, .43) 100%);
+.scope.hidden {display:none}
+.scope.sun-scope {--alloy:#ffd487;--index:#ffcd64}
+.sun-scope .sc-housing::after{box-shadow:inset 0 0 0 .16vmin #c9a160,inset 0 0 .75vmin #bb7c29}
+.sun-scope .sc-scale .sc-power{fill:var(--alloy)}
+.scope .sc-tube,.scope .sc-housing {
+  position:absolute;
+  width:calc(2 * var(--tube));
+  height:calc(2 * var(--tube));
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  border-radius:50%;
 }
-
-/* 镜身侧面的调节座。保持轻量 CSS 图形，不增加纹理下载或额外渲染通道。 */
 .scope .sc-housing {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 1;
-  width: calc(var(--tube) * 2);
-  height: calc(var(--tube) * 2);
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  filter: drop-shadow(0 1.2vh 1.4vh rgba(0, 0, 0, .42));
+  box-shadow:0 0 0 3.4vmin #080a0c,0 .8vmin 3vmin 4.2vmin #010508d6;
 }
-.scope .sc-housing::before,
-.scope .sc-housing::after {
-  content: "";
-  position: absolute;
-  top: 35%;
-  width: clamp(30px, 7.2vh, 78px);
-  height: 30%;
-  border: .45vh solid #25282a;
-  border-radius: 18% 30% 30% 18%;
-  background: linear-gradient(90deg,
-    #282b2e 0 12%, #a9aaa1 13% 24%, #ece8d8 25% 39%,
-    #807d70 40% 55%, #dad8cb 56% 73%, #3a3c3d 74% 100%);
-  box-shadow: inset 0 0 0 .35vh rgba(255,255,255,.24),
-    inset 0 0 1.2vh rgba(0,0,0,.7), 0 .4vh .8vh rgba(0,0,0,.45);
+/* Axial collars, turned shoulder and rubber eye cup. */
+.sc-housing::before,.sc-housing::after {
+  content:""; position:absolute; border-radius:50%;
 }
-.scope .sc-housing::before { right: calc(100% + 1.2vh); }
-.scope .sc-housing::after {
-  left: calc(100% + 1.2vh);
-  transform: scaleX(-1);
+.sc-housing::before{
+  inset:-3.85vmin;
+  background:
+    radial-gradient(closest-side,transparent 98.3%,#0009 98.7%,#121519 99.1%,#05080b 100%),
+    conic-gradient(from -30deg,#fff2,#0006 20%,#000a 33%,#fff1 48%,#0008 69%,#fff2),
+    repeating-conic-gradient(#0b1014 0 .35deg,#555c5d .43deg,#242a2d .65deg,#13171a 1deg);
+  box-shadow:inset 0 .14vmin .14vmin #c9e3ef66,0 .14vmin .33vmin #000;
+  mask:radial-gradient(closest-side,transparent 90%,#000 90.2%);
 }
+.sc-housing::after{
+  inset:-3.05vmin;
+  background:
+    radial-gradient(closest-side,transparent 93.5%,#040608 93.78% 94.35%,
+      #ffffff31 94.48%,#000b 94.7%,#0c1013 95.03%,#ffffff2a 95.17%,#020507 95.45% 95.9%,
+      #ffffff12 96.06%,#171c20 96.24%,#080b0e 97.45%,#000c 97.64%,
+      transparent 97.78% 98.17%,#000d 98.4%,#171a1e 99.07%,#ffffff34 99.28%,#000 99.52%),
+    conic-gradient(from 19deg,#14191d,#69777f 6%,#16191b 12%,var(--alloy) 19%,#13171b 24%,#06090b 38%,
+      #434c50 47%,#191c21 53%,#0a0f13 60%,var(--alloy) 66%,#363e40 68%,#14191e 74%,#89959a 84%,#15181c 92%,#14191d);
+  mask:radial-gradient(closest-side,transparent 93.42%,#000 93.6%);
+}
+.sc-knob{
+  position:absolute;
+  top:50%; right:101%; width:8vmin; height:19vmin;
+  transform:translateY(-50%);
+  border-radius:17% 6% 6% 17%;
+  background:
+    linear-gradient(to bottom,#050809,#383f43 4%,#151a20 9%,#525c61 24%,#14181c 57%,#080b0e 86%,#292c30 94%,#040609),
+    #14191d;
+  box-shadow:inset 0 0 .5vmin #010408,0 .55vmin 1.6vmin #000b;
+}
+.sc-knob.right{left:101%;height:23vmin;width:9.6vmin;transform:translateY(-50%) scaleX(-1)}
+.sc-knob::before,.sc-knob::after,.sc-knob i{
+  content:"";position:absolute;
+  inset:-3% 48% -3% 0;
+  border-radius:25% 8% 8% 25% / 8% 3% 3% 8%;
+  background:
+    linear-gradient(to right,#06090c 0%,#0a1011 5%,#ffffff38 12%,#0003 16%,transparent 72%,#ffffff18 79%,#000c 86%,#959795 91%,#191e22 96%),
+    linear-gradient(to bottom,#020304 0%,#04060999 9%,#e4f3ff16 25%,#000b 80%,#020508e0 95%,#2f3337),
+    repeating-linear-gradient(to bottom,#0c1012 0 .29vmin,#687176 .34vmin,#3c4449 .56vmin,#15181b .72vmin);
+  box-shadow:.25vmin 0 .4vmin #000b;
+}
+.sc-knob::after{
+  inset:2% 23% 2% 54%;
+  background:linear-gradient(#080a0b,#181e22 13%,#333c41 25%,#090d10 68%,#000 95%,#16191c);
+  border-left:1px solid #909ca251;
+  border-right:1px solid #909ca251;
+}
+.sc-knob i{
+  inset:10% 24% 10% 58%;z-index:1;
+  background:
+    linear-gradient(transparent 49%,var(--index) 49% 51%,transparent 51%),
+    linear-gradient(to bottom,#000d,transparent 30%,transparent 63%,#000d),
+    repeating-linear-gradient(to bottom,#cdd1c8a1 0 1px,transparent 1px 5%);
+  box-shadow:none;
+}
+.sc-tube{overflow:hidden}
+.sc-vig,.sc-vig::after,.sc-scale,.sc-iris {
+  position:absolute; inset:0; width:100%; height:100%; border-radius:50%;
+}
+.sc-vig{
+  background:
+    radial-gradient(closest-side,transparent 61%,#1121320a 72%,#0614232e 86%,#06132175 94%,#070d1469 97%,#010406d4 99.3%,#000),
+    radial-gradient(ellipse 70% 43% at 29% 3%,#90d7e529,transparent 57%),
+    radial-gradient(ellipse 60% 30% at 74% 103%,#90a5cb1c,transparent 67%);
+  box-shadow:inset 0 1vmin 2vmin .3vmin #020409a6;
+}
+.sc-vig::after{
+  content:"";
+  background:conic-gradient(from -64deg,#71daea15,#bcf6fe96 9%,#83b2ef45 15%,transparent 26% 42%,#ffeea54d 51%,#78bbde88 57%,transparent 73%,#895b8c36 84%,transparent);
+  mask:radial-gradient(closest-side,transparent 88%,#0003 94%,#0006 97%,#000d 98.22%,transparent 99.1%);
+}
+.sc-iris{
+  background:radial-gradient(closest-side,transparent 43%,#02080d8c 67%,#000 92%);
+  opacity:0;
+  animation:eye-seat 180ms cubic-bezier(.22,.74,.32,1);
+}
+.scope.x2 .sc-iris{animation:eye-power 135ms ease-out}
+.scope.x2 .sc-vig{box-shadow:inset 0 .35vmin 3.4vmin 1vmin #000b}
+@keyframes eye-seat{from{opacity:.85;transform:translate(-2%,3%)}to{opacity:0;transform:none}}
+@keyframes eye-power{from{opacity:.48}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sc-iris,.scope.x2 .sc-iris{animation:none}}
+.scope .sc-dot{
+  position:absolute;left:50%;top:50%;width:7px;height:7px;
+  transform:translate(-50%,-50%);border-radius:50%;
+  box-shadow:0 0 4px #ff311590;
+  background:radial-gradient(closest-side,#fff5c2 0 17%,#ff4132 28%,#ef2424 57%,#510800 65% 74%,#fe3a2770 82%,transparent);
+}
+.scope.sun-scope .sc-dot{background:radial-gradient(closest-side,#fffdeb 0 17%,#ffbb32 48% 60%,#673209 70%,transparent);box-shadow:0 0 5px #efa01e}
 
-.scope .sc-tube {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 2;
-  width: calc(var(--tube) * 2);
-  height: calc(var(--tube) * 2);
-  margin: calc(var(--tube) * -1) 0 0 calc(var(--tube) * -1);
-  border-radius: 50%;
-  overflow: hidden;
-  box-shadow:
-    inset 0 0 0 .22vh rgba(252, 244, 205, .45),
-    0 0 0 .55vh #111416,
-    0 0 0 1.05vh #c29b38,
-    0 0 0 1.45vh #efe3a9,
-    0 0 0 1.95vh #292c2d,
-    0 0 0 2.25vh rgba(220, 220, 207, .82),
-    0 0 1.8vh 2.5vh rgba(0, 0, 0, .46);
+.scope:not(.x2) .sc-power-2,.scope.x2 .sc-power-1{display:none}
+.sc-scale{
+  fill:#080b0d;stroke:#080b0d;stroke-width:.45;stroke-linejoin:round;
+  font:600 14px monospace;text-anchor:middle;
 }
-/* 镜筒暗角：越靠边越暗，模拟目镜边缘的光学衰减 */
-.scope .sc-vig {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(
-    circle at 50% 50%,
-    rgba(0, 0, 0, 0) 0 68%,
-    rgba(0, 0, 0, 0.18) 88%,
-    rgba(0, 0, 0, 0.52) 100%
-  );
-}
-/* 中央保持细线，靠近镜缘的四段加粗，避免背景复杂时分划消失。 */
-.scope .sc-h,
-.scope .sc-v {
-  position: absolute;
-  background: rgba(8, 10, 11, .92);
-  filter: drop-shadow(0 0 .5px rgba(255,255,255,.28));
-}
-.scope .sc-h {
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 1px;
-}
-.scope .sc-v {
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
-}
-.scope .sc-h::before,
-.scope .sc-h::after {
-  content: "";
-  position: absolute;
-  top: -1.5px;
-  width: 44.5%;
-  height: 4px;
-  background: rgba(5, 7, 8, .96);
-}
-.scope .sc-h::before { left: 0; }
-.scope .sc-h::after { right: 0; }
-.scope .sc-v::before,
-.scope .sc-v::after {
-  content: "";
-  position: absolute;
-  left: -1.5px;
-  width: 4px;
-  height: 44.5%;
-  background: rgba(5, 7, 8, .96);
-}
-.scope .sc-v::before { top: 0; }
-.scope .sc-v::after { bottom: 0; }
-.scope .sc-dot {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 7px;
-  height: 7px;
-  margin: -3.5px 0 0 -3.5px;
-  border-radius: 50%;
-  border: 1px solid rgba(70, 0, 0, .88);
-  background: #ef2424;
-  box-shadow: 0 0 0 1px rgba(255, 218, 190, .72),
-    0 0 5px rgba(255, 28, 28, .88);
+.sc-scale text{stroke:#fffc;stroke-width:1.3;paint-order:stroke}
+.sc-scale .sc-power{transform:translate(59px,0);font-size:17px;letter-spacing:.5px;fill:#fff9e8;stroke:#06080d;stroke-width:2.6}
+.sc-scale .sc-figures{font-variant-numeric:tabular-nums}
+@media (max-height:560px){
+  .sc-scale path[fill="none"]{stroke-width:2.1}
+  .sc-scale .sc-figures{display:none}
+  .sc-scale .sc-power{font-size:24px;transform:translate(68px,0)}
 }
 
 /* ===== SCAR Light 白虎反射瞄具 =====

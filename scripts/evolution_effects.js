@@ -1,24 +1,9 @@
 import * as T from 'three';
 import {theme,hue} from './evolution.js';
 
-// Short tonal layers share the game's mute state and limiter.
+// Select one edited material sound within the game's voice budget.
 export function cue(sfx,skin,event){
-  const c=sfx.ctx;
-  if(!c||c.state!=='running'||!sfx.enabled||sfx.muted||!sfx.master)return;
-  const root=({solar:104,imperial:196,aurora:392,thunder:147,eclipse:82})[skin]||261.63;
-  const shot=event==='shot',upgrade=event==='upgrade';
-  const notes=shot?[1,3.02]:upgrade?[1,1.5,2,3]:[1,2,2.5];
-  notes.forEach((n,i)=>{
-    const voice=c.createOscillator(),gain=c.createGain(),start=c.currentTime+i*(shot?.006:.068);
-    const freq=n*(upgrade?330:root),span=shot?.105:.42;
-    voice.type=(skin==='thunder'||skin==='eclipse')&&i===0?'triangle':'sine';
-    voice.frequency.setValueAtTime(freq,start);
-    voice.frequency.exponentialRampToValueAtTime(freq*(shot?.28:event==='wake'?1.5:1.003),start+span);
-    gain.gain.setValueAtTime(.0001,start);
-    gain.gain.exponentialRampToValueAtTime((shot?.073:.05)/(1+i*.5),start+.005);
-    gain.gain.exponentialRampToValueAtTime(.0001,start+span);
-    voice.connect(gain);sfx.send(gain,.12);voice.start(start);voice.stop(start+span+.01);
-  });
+  return sfx.skinCue(skin,event);
 }
 
 // Four short-lived, depth-tested bursts. A single instanced mesh per burst,

@@ -3,55 +3,22 @@
 import * as T from 'three';
 
 function acoustics(audio){
-  const live=new Set(),sounds=new Map();
-  let ringAt=-10,drumAt=-10;
-  function buffer(kind){
-    if(sounds.has(kind))return sounds.get(kind);
-    const rate=22050,length=kind==='bell'?4.7:2.4;
-    const data=audio.ctx.createBuffer(1,Math.ceil(rate*length),rate),out=data.getChannelData(0);
-    // An unequal pair of low partials gives the beating of cast bronze.
-    const modes=kind==='bell'?[[99,.22,1.67],[101,.23,1.81],[203,.19,1.1],[265,.114,.77],
-      [454,.17,.61],[672,.086,.45],[911,.059,.38],[1524,.041,.21]]:
-      [[174,.34,.61],[278,.18,.37],[517,.14,.65],[798,.097,.33],[1435,.081,.104]];
-    for(let i=0;i<out.length;i++){
-      const t=i/rate,u=t*6.2831853;
-      const noise=Math.random()*2-1;
-      let mix=0;
-      for(let k=0;k<modes.length;k++){
-        const mode=modes[k];
-        mix+=mode[1]*Math.sin(mode[0]*u)*Math.exp(-t/mode[2]);
-      }
-      if(kind==='drum'){
-        // A wooden pawl clicks more slowly as the spindle comes to rest.
-        const tooth=(1-(1-t/3.2)**3)*15;
-        mix+=.24*noise*Math.exp(-62*(tooth%1)-t);
-      }
-      out[i]=mix*Math.min(1,t*380,(length-t)*23);
-    }
-    sounds.set(kind,data);return data;
-  }
+  let ringAt=-10,cabinetAt=-10;
   function play(kind,x,y,z,volume){
-    if(!audio?.ready()||audio.muted||live.size>=12)return;
-    const ctx=audio.ctx,now=ctx.currentTime;
+    if(!audio?.ready()||audio.muted)return;
+    const now=audio.ctx.currentTime;
     if(kind==='bell'){
       if(now-ringAt<.68)return;
       ringAt=now;
     }else{
-      if(now-drumAt<.32)return;
-      drumAt=now;
+      if(now-cabinetAt<.32)return;
+      cabinetAt=now;
     }
-    const source=ctx.createBufferSource(),gain=ctx.createGain();
-    source.buffer=buffer(kind);
-    gain.gain.value=volume;
-    source.connect(gain);
-    audio.out3d(gain,x,y,z,kind==='bell'?.55:.19);
-    source.onended=()=>{live.delete(source);source.disconnect();gain.disconnect();};
-    live.add(source);source.start();
+    audio.propContact(kind,x,y,z,volume);
   }
   return {play,clear(){
-    ringAt=drumAt=-10;
-    for(const s of live)s.stop();
-    live.clear();
+    ringAt=cabinetAt=-10;
+    audio?.cancelScheduled('prop',.05);
   }};
 }
 
@@ -151,7 +118,7 @@ export function estateEvents(root,audio,wheel){
         if(t-turned<.16)return;
         turned=t;phase=wheel.rotation.y;
         spin=hit.point.x<wheel.position.x?1:-1;
-        sound.play('drum',wheel.position.x,wheel.position.y,wheel.position.z,.39);
+        sound.play('cabinet',wheel.position.x,wheel.position.y,wheel.position.z,.39);
         return;
       }
       if(hit.object?.parent!==bell||t-struck<.31)return;

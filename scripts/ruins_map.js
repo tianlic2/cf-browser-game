@@ -10,7 +10,8 @@ import { gate } from './ruins_gate.js?v=palace-2';
 import { buildSanctum } from './ruins_sanctum.js?v=palace-3';
 import { hallDaylight } from './ruins_daylight.js?v=palace-3';
 import { buildBelfry } from './ruins_bell.js?v=palace-5';
-import { plantForest, trees } from './ruins_forest.js?v=palace-3';
+import { plantForest, trees } from './ruins_forest.js?v=palace-4';
+import {mountainRanges} from './ruins_ridges.js';
 
 import { cloister, walls, courtDetails } from './ruins_court.js?v=palace-5';
 import { overgrowth } from './ruins_ivy.js?v=palace-3';
@@ -19,7 +20,7 @@ import { memorial } from './ruins_memorial.js?v=palace-2';
 import { buildLibrary } from './ruins_library.js?v=palace-2';
 import { buildGrotto, courtThickness } from './ruins_grotto.js?v=palace-5';
 import { estateEvents } from './ruins_events.js?v=palace-2';
-import { buildHeights } from './ruins_heights.js?v=palace-5';
+import { buildHeights } from './ruins_heights.js?v=palace-6';
 import { buildPalace } from './ruins_palace.js?v=palace-5';
 
 import {reliefMaps,courtRelief} from './ruins_relief.js?v=palace-5';
@@ -30,13 +31,14 @@ import {dawn} from './ruins_dawn.js?v=palace-3';
 const bounds={hw:36,hl:39};
 const sunPosition=[-53,32,-58];
 
-export async function buildRuinsMap(scene,onProgress=()=>{},audio){
+export async function buildRuinsMap(scene,onProgress=()=>{},audio,compact=false){
   const world=new T.Group();world.name='ruins-estate';
   const root=new T.Group();root.name='ruins-grounds';world.add(root);
   const colliders=[],obstacles=[],topdown=[];
   const skyURL=new URL('../assets/transport-materials/sky/',import.meta.url);
-  const [{materials,bake,field,quality,prepareRender},sheets,sky]=await Promise.all([estateFinish(),
-    reliefMaps(),
+  const [{materials,bake,field,quality,prepareRender},sheets,ridges,schist,sky]=await Promise.all([estateFinish(),
+    reliefMaps(),mountainRanges(sunPosition,compact),
+    new T.TextureLoader().loadAsync(new URL('../assets/lingyin/ruins-schist.webp',import.meta.url).href),
     new T.CubeTextureLoader()
     .loadAsync(['px','nx','py','ny','pz','nz'].map(face=>new URL(face+'.webp',skyURL).href))]);
   sky.colorSpace=T.SRGBColorSpace;onProgress(.26);
@@ -81,7 +83,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   cloister(k);close('cloister');
   walls(k);courtDetails(k);close('walls');
   const updatePool=buildGrotto(k,root);close('grotto');
-  const updateHeights=buildHeights(k,root);close('heights');
+  const updateHeights=buildHeights(k,root,schist);close('heights');
   for(const [x,z,r,h] of trees){
     const trunk=k.hit(x,h*.25,z,2*r,h*.5,2*r);
     trunk.walkable=false;trunk.roundedFootprint=false;
@@ -103,6 +105,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio){
   // Keep underground masonry out of the outdoor contact/vegetation bake.
   const updatePalace=buildPalace(world,materials,colliders,obstacles,sheets,quality);
   courtRelief(root,sheets,obstacles);
+  root.add(ridges);
   dawn(root,sunPosition,sky);
   indexStaticBrushes(colliders,bounds);
   const player=[[0,0,35],[-3,0,34],[3,0,34],[-5.7,0,35],[5.7,0,35],[0,0,37]];

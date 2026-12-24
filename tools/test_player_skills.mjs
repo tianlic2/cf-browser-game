@@ -52,7 +52,7 @@ assert.match(skills, /maxCount: null/);
 assert.match(skills, /life: PLAYER_SKILL_RULES\.ultimate\.life/);
 assert.match(main, /cageLanded.*cageImpact/);
 for (const cue of ['dash', 'coverDeploy', 'coverHit', 'cageDrop', 'cageImpact', 'cageHit', 'cageBreak'])
-  assert.ok(audio.includes(cue), `${cue} has a dedicated synthesized skill cue`);
+  assert.ok(audio.includes(cue), `${cue} has a dedicated sampled skill cue`);
 assert.match(html, /<b>天降禁闭笼<\/b><small class="skill-value">0个<\/small>/);
 assert.match(skills, /cameraProfile\(\) \{ return \{ fovBoost: 0, roll: 0 \}; \}/);
 assert.doesNotMatch(html, /skill-fx-layer|overlimit-screen/,

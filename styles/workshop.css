@@ -13,7 +13,6 @@
 #forgeRewards strong,#forgeRewards p{color:var(--tier,#ffd599);font:600 12px system-ui}
 #forgeRewards i{width:100%;animation:forge-in .65s ease-out}
 #forgeRewards img{width:100%;height:76px;object-fit:contain;animation:forge-in .8s ease-out}
-#scope.sun-scope .sc-housing{outline:2px solid #ffd782;filter:drop-shadow(0 0 6px #f89535)}
 @keyframes forge-in{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 #menu .inventory-item:disabled:not(.active) > small{visibility:visible;color:#d7ba83}
 #menu .inventory-item:disabled:not(.active){opacity:.83}

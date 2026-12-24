@@ -118,7 +118,14 @@ try{
    const timings=[];
    const jars=t.scene.getObjectByName('canal-jars'),m=jars.matrix.clone(),events=map.siteEvents;
    jars.getMatrixAt(0,m);const height=m.elements[13];
+   const pottery=()=>[...t.sfx._scheduled].filter(h=>h.method==='prop'&&
+     t.sfx._buffers.get('pottery').includes(h.src.buffer)).length;
+   const n=pottery();
    events.hit({object:jars,instanceId:0},0);jars.getMatrixAt(0,m);
+   if(pottery()!==n+1)throw Error('Missing ceramic break');
+   events.hit({object:jars,instanceId:0},.01);
+   if(pottery()!==n+1)throw Error('Duplicate ceramic break');
+   console.log('PASS one ceramic sound for two hits');
    if(m.elements[13]>-100)throw Error('Prop not removed');
    events.reset(true);jars.getMatrixAt(0,m);
    if(m.elements[13]!==height)throw Error('Prop not reset');

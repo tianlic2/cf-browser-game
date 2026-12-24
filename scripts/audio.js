@@ -4,8 +4,16 @@ import {isZeus} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
 import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
-// The base bank is layered offline in tools/mix_field_audio.py. Live
+// The base bank is layered offline in tools/build_sound_mix.py. Live
 // effects, propagation, obstruction and voice cancellation run in Web Audio.
+// Matching guarded slots in build_sound_mix.details. One mono source per cue.
+const SKILL_DETAIL = {
+  dash:[0,.33,.45],coverDeploy:[1,.4,.64],coverHit:[2,.18,.50],
+  coverRepair:[3,.24,.52],coverBreak:[4,.39,.73],cageDrop:[5,.46,.64],
+  cageImpact:[6,.63,.86],cageHit:[7,.205,.53],cageBreak:[8,.46,.74],
+};
+const FINISH_DETAIL = ['eclipse','imperial','aurora','thunder','solar'];
+
 const GUN = {
   ak: { sample:'cf_ak_fire', vol:.92, window:.8 },
   barrett: { sample:'barrett_fire', vol:1, window:0 },
@@ -131,7 +139,22 @@ export class SFX {
       this.verb.buffer = roomResponse(this.ctx);
       this.wet = this.ctx.createGain();
       this.wet.gain.value = .115;
-      this.verb.connect(this.wet).connect(this.master);
+      // A single band-limited return for the whole scene. The extra path
+      // only carries late, already diffuse sound in the deep palace.
+      this.roomCut=this.ctx.createBiquadFilter();
+      this.roomCut.type='lowpass';
+      this.roomCut.frequency.value=5900;
+      this.roomCut.Q.value=-3;
+      const bassCut=this.ctx.createBiquadFilter();
+      bassCut.type='highpass';bassCut.frequency.value=106;bassCut.Q.value=-3;
+      this.verb.connect(bassCut).connect(this.roomCut).connect(this.wet).connect(out);
+      const late=this.ctx.createDelay(.23);
+      late.delayTime.value=.181;
+      this.gallery=this.ctx.createGain();
+      this.gallery.gain.value=0;
+      this.roomCut.connect(late).connect(this.gallery).connect(out);
+      this.environment=this.ctx.createGain();
+      this.environment.connect(out);
     }
     if (this.ctx.state === "suspended") this.ctx.resume();
     // context 建起来了 —— 补触发素材预载与「大厅 BGM 的意愿」（可能是在 ctx 之前就被设上的）
@@ -169,10 +192,8 @@ export class SFX {
   }
 
   async _loadOne(dec, id, file) {
-    const version = id==='barrett_fire' ? '?v=m82a1-range-1' :
-      file.startsWith('impacts/brass_') ? '?v=contact-2' :
-      file.startsWith('impacts/wake_') ? '?v=rush-2' :
-      file.endsWith('.wav') ? '?v=field-mix-1' : '';
+    const version = id==='music' ? '' : id==='sw_scope_in'||id==='sw_scope_out'
+      ? '?v=optic-seat-1' : '?v=sound-foley-1';
     const url = './audio/original/' + file + version;
     try {
       const res = await fetch(url);
@@ -255,7 +276,8 @@ export class SFX {
     const rate = (o.rate == null ? 1 : o.rate) *
       (1 + (Math.random() - 0.5) * 2 * (o.rateJitter == null ? RATE_JITTER : o.rateJitter));
     src.playbackRate.value = rate;
-    const full = buf.duration / rate;
+    const offset = o.offset ?? 0;
+    const full = (buf.duration - offset) / rate;
     const win = o.window > 0 ? Math.min(o.window, full) : 0;
     const dur = win || full;
 
@@ -348,7 +370,7 @@ export class SFX {
 
     // start(when, offset, duration)：duration 的单位是**缓冲秒**，所以输出 win 秒要乘 rate。
     // 排程用未来时刻而不是 setTimeout（见文件头纪律 ③）。
-    if (win) src.start(t, 0, win * rate); else src.start(t);
+    if (win) src.start(t, offset, win * rate); else src.start(t, offset);
     this._voices++;
 
     const h = {
@@ -374,11 +396,23 @@ export class SFX {
         try { src.stop(now + fade + 0.02); } catch (_) {}
       },
     };
+    // A long decay from the previous player shot must not compete with
+    // the next attack. Attenuate only overlapping tails, never NPC cues.
+    if(o.localReport){
+      const prev=this._previousReport;
+      if(prev&&t-prev.at<.19&&prev.at+prev.dur>t+.03&&!prev.stopped){
+        const param=prev.gain.gain;
+        param.cancelScheduledValues(t);
+        param.setTargetAtTime(.18,t,.031);
+      }
+      this._previousReport=h;
+    }
     let released=false;
     const release=()=>{
       if(released)return;
       released=true;
       this._voices--;
+      if(this._previousReport===h)this._previousReport=null;
       if (h.method) this._scheduled.delete(h);
       try { src.disconnect(); gain.disconnect();for(const node of cleanupNodes)node.disconnect(); } catch (_) {}
     };
@@ -423,7 +457,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice','brass','body','foot','sling','contact'].includes(h.method)) h.cancelPending();
+      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice','brass','body','foot','sling','contact','prop','card'].includes(h.method)) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -524,7 +558,9 @@ export class SFX {
     this.setAmbience(false);
     this._ambience=null;
     this._mapSource=map.source;
-    this._reflectProbe=null;
+    this._reflectProbe=this._previousReport=null;
+    this._bedAfter=-Infinity;
+
     this._field=fieldAcoustics(map,solids);
     this._room=0;
     this._probeAt=this._lastBrass=this._lastRicochet=-Infinity;
@@ -536,8 +572,21 @@ export class SFX {
     if(on===this._ambienceOn)return;
     this._ambienceOn=on;
     if(!on){this._ambience?.close();return}
-    this._ambience??=new FieldAmbience(this._mapSource,this.ctx,this.master);
-    if(this._lpos)this._ambience.update(this._lpos,this._room);
+    this._ambience??=new FieldAmbience(this._mapSource,this.ctx,this.environment);
+    if(this._lpos)this._ambience.update(this._lpos,this._room,this._yaw);
+  }
+
+  // Duck diffuse beds slightly during close fire, never reduce hostile
+  // footsteps, flybys or damage. Coalesce automatic fire on the audio clock.
+  _clearForeground(){
+    if(!this._ambienceOn||!this.environment||this.muted)return;
+    const t=this.ctx.currentTime;
+    if(t<this._bedAfter)return;
+    this._bedAfter=t+.105;
+    const gain=this.environment.gain;
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(.67,t,.019);
+    gain.setTargetAtTime(1,t+.20,.195);
   }
 
   // 每帧同步一次听者位姿（位置 + 朝向），PannerNode 便自动给出左右与远近
@@ -548,8 +597,15 @@ export class SFX {
     if(this._field && this.ctx.currentTime>=this._probeAt){
       this._probeAt=this.ctx.currentTime+.12;
       this._room=this._field.room(pos);
-      if(this._ambienceOn)this._ambience.update(pos,this._room);
-      this.wet.gain.setTargetAtTime(.115+.31*this._room,this.ctx.currentTime,.075);
+      if(this._ambienceOn)this._ambience.update(pos,this._room,yaw);
+      const now=this.ctx.currentTime;
+      const depth=this._mapSource==='ruins'?Math.max(0,Math.min(1,(-pos.y-2)/5)):0;
+      const urban=this._mapSource==='quarter',canal=this._mapSource==='canal';
+      // Short, bright reflections in narrow lanes. A darker, longer tail
+      // below ground. Avoid retuning delay time as the listener moves.
+      this.wet.gain.setTargetAtTime((urban?.135:canal?.12:.093)+.275*this._room,now,.087);
+      this.roomCut.frequency.setTargetAtTime((urban?7350:canal?6450:5850)-1450*this._room-1070*depth,now,.11);
+      this.gallery.gain.setTargetAtTime(.155*depth*depth,now,.13);
     }
     const L = this.ctx.listener;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -611,7 +667,9 @@ export class SFX {
   // `def.type` 都是 "rifle"。省略时按 type 兜底。
   shoot(kind, id, skin, rank=1, surface='stone', feet) {
     if (!this.ready()) return;
+    this._clearForeground();
     const profile = weaponShotProfile(kind,id,skin);
+    profile.options.localReport=true;
     const ear=this._lpos;
     if(feet && ear && this._field && Number.isFinite(this._yaw) && !this.muted && this._voices<28){
       const probe=this._reflectProbe,t=this.ctx.currentTime;
@@ -763,9 +821,10 @@ export class SFX {
     const delay = profile.crack > 0 ? 0 : dist/343;
     const u = Math.max(0, Math.min(1, (dist-20)/26));
     const mix = u*u*(3-2*u);
-    const blocked = this._field?.blocked(this._lpos,x,y,z,dist);
-    const vol = profile.options.vol*(blocked?.52:1);
-    const lowpass = blocked ? 1640 : this._absorb(dist);
+    const cover=this._field?.cover(this._lpos,x,y,z,dist,.35)??0;
+    if(!cover&&dist<9)this._clearForeground();
+    const vol=profile.options.vol*(cover?.665-.31*cover:1);
+    const lowpass=cover?3100-2240*cover:this._absorb(dist);
     const report = {emittedAt,delay,schedule:'enemyReport',x,y,z,lowpass,hrtf:dist<14&&this._voices<24};
     const layer = mix > .01 && this._voices < this.maxVoices-12 &&
       this._playMapped('distantReport', {
@@ -799,7 +858,7 @@ export class SFX {
     if(!this.ready())return;
     const local=x==null, dist=local?0:this._dist3(x,y,z);
     if(dist>32 || (!local && dist>13 && this._voices>=this.maxVoices-12))return;
-    const blocked=!local && this._field?.blocked(this._lpos,x,y,z,dist);
+    const cover=local?0:(this._field?.cover(this._lpos,x,y,z,dist,.35)??0);
     const pace=Math.min(1,Math.max(0,speed/6.6));
     const id=surface==='stone'?'step':'step_'+surface;
     const weight=landing ? .8+landing*.84 : .48+.52*pace;
@@ -807,8 +866,8 @@ export class SFX {
     this._playMapped(local&&landing?'land':'footstep',{
       id,kind:local?'player':'enemy',x,y,z,foot:true,wet:.42,
       delay:dist/343,schedule:'foot',pan:local?(this._stepRight?.085:-.085):undefined,
-      lowpass:blocked?1190:local?0:this._absorb(dist),
-      vol:(local?.52:.91)*weight*(blocked?.38:1),volJitter:.072,
+      lowpass:cover?2410-1620*cover:local?0:this._absorb(dist),
+      vol:(local?.49:.91)*weight*(cover?.58-.34*cover:1),volJitter:.072,
       rate:landing?.87:.9+.13*pace,rateJitter:.024,hrtf:!local&&dist<14&&this._voices<24,
     },()=>local&&landing?this._landSynth(landing):this._footstepSynth(x,y,z));
   }
@@ -823,18 +882,36 @@ export class SFX {
     if(strength>.14)this.footstep(undefined,undefined,undefined,surface,0,strength);
   }
 
+  // Trigger only from the map's resolved object event, after its own
+  // one-shot/cooldown checks. Share the normal spatial and pause budgets.
+  propContact(id,x,y,z,level){
+    if(!this.ready()||this.muted||this._voices>=this.maxVoices-8)return false;
+    const dist=this._dist3(x,y,z);
+    const cover=this._field?.cover(this._lpos,x,y,z,dist,.4)??0;
+    return this._playMapped('prop',{
+      id,x,y,z,delay:dist/343,schedule:'prop',vol:level*(cover?.64-.32*cover:1),
+      lowpass:cover?2800-1770*cover:this._absorb(dist),hrtf:dist<12&&this._voices<24,
+      rateJitter:id==='pottery'?.065:.007,volJitter:.045,wet:id==='bell'?.55:.29,
+    });
+  }
+
   // 烟雾弹落地后的嘶嘶声
   smokeHiss(x, y, z) {
     if (!this.ready()) return;
-    this._note("smokeHiss", null, "synth", 0);
-    this._playMapped('smokeHiss',{id:'cf_grenade_smoke',x,y,z,vol:.8,wet:0},()=>this._smokeHissSynth(x,y,z));
+    const distance=this._dist3(x,y,z);
+    const cover=this._field?.cover(this._lpos,x,y,z,distance)??0;
+    this._playMapped('smokeHiss',{id:'cf_grenade_smoke',x,y,z,schedule:'contact',
+      delay:x==null?0:distance/343,vol:.74*(1-.63*cover),wet:.24,
+      lowpass:cover?1800:this._absorb(distance)},()=>this._smokeHissSynth(x,y,z));
   }
 
   // 闪光弹：爆响 + 耳鸣 + 听力闷住，一次调完
   flashbang(dur = 5,position) {
     if (!this.ready()) return;
-    this._note("flashbang", null, "synth", 0);
-    this._playMapped('flashbang',{id:'cf_grenade_flash',x:position?.x,y:position?.y,z:position?.z,vol:.9,wet:0},()=>this._flashbangSynth(0,position));
+    const dist=position?this._dist3(position.x,position.y,position.z):0;
+    const cover=position&&this._field?.cover(this._lpos,position.x,position.y,position.z,dist);
+    if(dur>0)this._clearForeground();
+    this._playMapped('flashbang',{id:'cf_grenade_flash',x:position?.x,y:position?.y,z:position?.z,vol:cover?.43:.88,lowpass:cover?1350:this._absorb(dist),wet:.57,schedule:'contact',delay:dist/343},()=>this._flashbangSynth(0,position));
     if(dur>0){this.tinnitus(dur,.075);this.muffle(dur*.9);}
   }
 
@@ -896,6 +973,7 @@ export class SFX {
     const snap=pass.supersonic&&(pass.shock===undefined?pass:pass.shock);
     const airCutoff=pass.supersonic?3400+13400*near:2300+8300*near;
     play('whiz',pass,(.058+.58*near)*edge,.008,airCutoff,pass);
+    if(played&&d<1.1)this._clearForeground();
     if(snap)play('bullet_crack',snap,(.008+.045*near)*edge,.0015,3900+5100*near);
     if(played)this._lastFlybyAt=now;
     this._lastFlyby={...pass,played};
@@ -904,7 +982,7 @@ export class SFX {
   }
   cancelFlybys(){
     this.cancelScheduled('flyby',.01);
-    for(const lane of ['foot','brass','body','sling','contact'])this.cancelScheduled(lane,.015);
+    for(const lane of ['foot','brass','body','sling','contact','prop'])this.cancelScheduled(lane,.015);
     // Only retract unheard gun reports. Never truncate a report already playing.
     for(const h of this._scheduled)if(h.method==='enemyReport'&&h.at>this.ctx.currentTime)h.cancelPending();
     this._lastFlybyAt=-Infinity;
@@ -979,19 +1057,52 @@ export class SFX {
     if (!this.ready()) return;
     const distance = position ? this._dist3(position.x,position.y,position.z) : 0;
     const blocked=position&&this._field?.blocked(this._lpos,position.x,position.y,position.z,distance);
+    if(!blocked&&distance<18)this._clearForeground();
     this._playMapped("explosion", { id: "cf_grenade_explode", x:position?.x,y:position?.y,z:position?.z,
       delay:distance/343,schedule:'contact',vol:blocked?.64:.94,report:true,wet:0,
       rateJitter:.012,volJitter:.035,lowpass:blocked?1430:this._absorb(distance) },
       () => this._explosionSynth());
   }
 
-  // 三项玩家技能使用独立的程序化机械/能量声，不借用枪声或爆炸采样。
+  _detail(method, slot, window, options) {
+    return this._playMapped(method, {
+      id:'details',offset:.8*slot+.072,window,rateJitter:0,volJitter:.035,...options
+    });
+  }
+
   skill(kind, position = null) {
-    if (!this.ready()) return;
-    const duration = { dash: .3, coverDeploy: .42, coverHit: .16, coverRepair: .18, coverBreak: .34,
-      cageDrop: .45, cageImpact: .58, cageHit: .18, cageBreak: .44 }[kind] || .25;
-    this._note("skill", { kind, x: position?.x, y: position?.y, z: position?.z }, "synth", duration);
-    this._skillSynth(kind, position);
+    if (!this.ready() || this.muted || !Object.hasOwn(SKILL_DETAIL,kind)) return false;
+    const [slot,duration,level]=SKILL_DETAIL[kind];
+    const {x,y,z}=position??{};
+    const dist=position?this._dist3(x,y,z):0;
+    const cover=position?this._field?.cover(this._lpos,x,y,z,dist)??0:0;
+    return this._detail('skill',slot,duration,{
+      kind,x,y,z,schedule:'contact',delay:dist/343,vol:level*(1-.64*cover),
+      hrtf:dist<10&&this._voices<24,lowpass:cover?2600-1440*cover:this._absorb(dist),wet:.32,
+    });
+  }
+
+  skinCue(skin,event,delay=0) {
+    if(!this.ready()||this.muted||this._voices>=this.maxVoices-12)return false;
+    const i=FINISH_DETAIL.indexOf(skin);
+    if(i<0&&event==='wake')return this._playMapped('wake',{
+      id:'ui_switch',vol:.37,rate:.91,wet:.10,quiet:true,
+    });
+    const upgrade=event==='upgrade',shot=event==='shot';
+    if(i<0&&!upgrade)return false;
+    if(event==='kill'){
+      const now=this.ctx.currentTime;
+      if(now-(this._lastFinishAt??-Infinity)<.072)return false;
+      this._lastFinishAt=now;
+      return this._detail('finish',14+i,.45,{
+        kind:event,schedule:'contact',vol:.35,delay:.034,wet:.24,rate:.88,quiet:true,
+      });
+    }
+    const slot=upgrade?19:(shot?9:14)+i;
+    return this._detail('finish',slot,upgrade?.62:shot?.19:.46,{
+      kind:event,schedule:event==='draw'?'deploy':'contact',delay,
+      vol:upgrade?.48:shot?.215:.34,wet:shot?.05:.19,quiet:true,
+    });
   }
 
   // ---- 页面交互声（只做点击与切换，不做悬停）----
@@ -1108,6 +1219,7 @@ export class SFX {
     const id = options.weaponId;
     if (id==='knife') {
       const at = options.axeSelectAt;
+      if(options.drawTheme)this.skinCue(options.drawTheme,'draw',Math.max(0,(at||0)-.10));
       this._playMapped('deploy',{
         id:'axe_festa_put_up', kind:type || null, delay:Number.isFinite(at) ? at : .01,
         vol:1, rate:1, rateJitter:0, wet:.35, schedule:'deploy',
@@ -1123,96 +1235,41 @@ export class SFX {
     const delay = Number.isFinite(explicit) ? explicit : duration*cue.select;
     const sample = spec ? cfSample(spec,spec.selectEvents[0].audio)
       : id==='ak' ? 'cf_ak_bolt' : 'barrett_bolt';
+    if(options.drawTheme)this.skinCue(options.drawTheme,'draw',Math.max(0,delay-.10));
     this._playMapped('deploy',{
       id:sample, delay, kind:type || null, vol:.8, volJitter:0, rate:1, rateJitter:0,
       wet:id==='ak' ? .2 : 0, schedule:'deploy',
     });
   }
 
+  // Each action has two distinct takes in guarded 250 ms slots. Abort
+  // the previous movement if the next detent is reached during its tail.
+  _optic(weapon,stage) {
+    if (!this.ready() || this.muted) return;
+    this.cancelScheduled('optic',.012);
+    const heavy=weapon==='barrett', turn=stage===2;
+    const pair=this._opticTakes??=[1,1,1];
+    pair[stage]^=1;
+    const take=pair[stage];
+    const rate=heavy?1:1.035;
+    this._playMapped(stage?'scopeIn':'scopeOut',{
+      id:stage?'sw_scope_in':'sw_scope_out', kind:stage?weapon+':'+stage:weapon,
+      offset:(take+(turn?2:0))*.25, window:(turn?.19:.235)/rate,
+      vol:turn?.72:stage?.81:.61,rate,volJitter:.025,rateJitter:0,
+      wet:.035,schedule:'optic',
+    },()=>stage?this._scopeInSynth(weapon,stage):this._scopeOutSynth());
+  }
+
   scopeIn(weaponId = "awm", stage = 1) {
-    if (!this.ready()) return;
-    const heavy = weaponId === "barrett";
-    this._playMapped("scopeIn", {
-      id: "sw_scope_in", kind: weaponId + ":" + stage,
-      vol: heavy ? (stage === 2 ? 0.96 : 1.0) : (stage === 2 ? 0.94 : 0.98),
-      rate: heavy ? (stage === 2 ? 1.06 : 0.96) : (stage === 2 ? 1.13 : 1.02),
-      volJitter: 0, rateJitter: 0, wet: 0,
-    }, () => this._scopeInSynth(weaponId, stage));
+    this._optic(weaponId,stage===2?2:1);
   }
   scopeOut(weaponId = "awm") {
-    if (!this.ready()) return;
-    const heavy = weaponId === "barrett";
-    this._playMapped("scopeOut", {
-      id: "sw_scope_out", kind: weaponId,
-      vol: heavy ? 1.0 : 0.96, rate: heavy ? 0.90 : 0.96,
-      volJitter: 0, rateJitter: 0, wet: 0,
-    }, () => this._scopeOutSynth());
+    this._optic(weaponId,0);
   }
 
   // ==========================================================================
   // 合成回退 / 合成实现（下划线前缀 = 私有，绝不与上面的公开方法重名）
   // ==========================================================================
-
-  _skillSynth(kind, position) {
-    const ctx = this.ctx, t = ctx.currentTime;
-    const xyz = position || {};
-    const tone = (type, from, to, amp, start, duration, wet = .08) => {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.type = type; osc.frequency.setValueAtTime(Math.max(20, from), t + start);
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + start + duration);
-      gain.gain.setValueAtTime(.0001, t + start);
-      gain.gain.exponentialRampToValueAtTime(amp, t + start + Math.min(.018, duration * .2));
-      gain.gain.exponentialRampToValueAtTime(.0001, t + start + duration);
-      osc.connect(gain); this.out3d(gain, xyz.x, xyz.y, xyz.z, wet);
-      osc.start(t + start); osc.stop(t + start + duration + .02);
-    };
-    const noise = (filterType, from, to, amp, start, duration, wet = .05) => {
-      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
-      source.buffer = this.noiseBuffer(duration + .03); filter.type = filterType; filter.Q.value = 1.1;
-      filter.frequency.setValueAtTime(from, t + start);
-      filter.frequency.exponentialRampToValueAtTime(to, t + start + duration);
-      gain.gain.setValueAtTime(.0001, t + start);
-      gain.gain.exponentialRampToValueAtTime(amp, t + start + .012);
-      gain.gain.exponentialRampToValueAtTime(.0001, t + start + duration);
-      source.connect(filter).connect(gain); this.out3d(gain, xyz.x, xyz.y, xyz.z, wet);
-      source.start(t + start); source.stop(t + start + duration + .02);
-    };
-    if (kind === 'dash') {
-      noise('bandpass', 380, 2600, .42, 0, .28, 0);
-      tone('sine', 115, 48, .32, 0, .18, .02);
-      tone('triangle', 980, 2100, .12, .02, .16, 0);
-    } else if (kind === 'coverDeploy') {
-      tone('square', 180, 95, .16, 0, .08, .12);
-      tone('triangle', 220, 1350, .3, .035, .34, .18);
-      noise('highpass', 1200, 4200, .13, .08, .3, .08);
-      this._click(t + .02, 540, .16); this._click(t + .19, 820, .12);
-    } else if (kind === 'coverHit') {
-      tone('sine', 2100, 620, .24, 0, .14, .05);
-      noise('highpass', 2600, 5200, .1, 0, .08, 0);
-    } else if (kind === 'coverRepair') {
-      tone('sine', 640, 1180, .16, 0, .08, .02);
-      tone('triangle', 1180, 1620, .13, .06, .1, .02);
-    } else if (kind === 'coverBreak') {
-      noise('bandpass', 2800, 420, .28, 0, .32, .16);
-      tone('triangle', 920, 130, .23, 0, .31, .2);
-    } else if (kind === 'cageDrop') {
-      noise('bandpass', 2600, 420, .27, 0, .43, .08);
-      tone('sawtooth', 560, 86, .18, 0, .42, .1);
-      this._click(t + .02, 720, .12); this._click(t + .13, 510, .1);
-    } else if (kind === 'cageImpact') {
-      noise('lowpass', 1700, 180, .45, 0, .5, .22);
-      tone('triangle', 118, 38, .52, 0, .42, .26);
-      tone('square', 440, 125, .13, .015, .18, .14);
-      this._click(t + .01, 290, .24); this._click(t + .075, 190, .16);
-    } else if (kind === 'cageHit') {
-      noise('bandpass', 4200, 900, .18, 0, .13, .03);
-      tone('triangle', 1540, 360, .2, 0, .16, .05);
-    } else if (kind === 'cageBreak') {
-      noise('bandpass', 3600, 260, .38, 0, .4, .18);
-      tone('sawtooth', 780, 74, .26, 0, .36, .2);
-      this._click(t + .025, 320, .2); this._click(t + .11, 210, .14);
-    }
-  }
 
   // 枪声（分武器类型：步枪/狙击/手枪），多层合成 + 混响。
   // 采样加载失败时走这里 —— 听感退化但绝不静音。
@@ -1777,6 +1834,9 @@ export class SFX {
       ready: !!this.ready(),
       muted: !!this.muted,
       ambience:this._ambience?.state()??null,
+      acoustics:{room:this._room??0,returnLevel:this.wet?.gain.value??0,
+        cut:this.roomCut?.frequency.value??0,late:this.gallery?.gain.value??0,
+        bed:this.environment?.gain.value??1},
       ctxState: this.ctx ? this.ctx.state : null,
       sampleRate: this.ctx ? this.ctx.sampleRate : (this._decoder ? this._decoder.sampleRate : 0),
       decodeSupported: !!(this.ctx || this._decoder),

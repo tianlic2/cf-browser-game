@@ -1,3 +1,4 @@
+import {engraveScope} from './optic.js';
 import {canalTeams} from './canal_teams.js';
 import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
 import {isZeus} from './editions/catalog.js';
@@ -529,14 +530,15 @@ async function ensureMapLoaded(onProgress) {
   try {
     if(canalMode()){
       const {buildCanal}=await import('./canal_map.js');
-      cachedMap=await buildCanal(scene,f=>onProgress(.12+f*.83));
+      cachedMap=await buildCanal(scene,f=>onProgress(.12+f*.83),sfx);
     }else if(MAP_ID==='quarter'){
       const {buildQuarter}=await import('./old_quarter.js');
       cachedMap=await buildQuarter(scene,f=>onProgress(.12+f*.83));
     }else{
-      const { buildRuinsMap } = await import('./ruins_map.js?v=palace-5');
+      const { buildRuinsMap } = await import('./ruins_map.js?v=palace-6');
       onProgress(.12);
-      cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx);
+      cachedMap = await buildRuinsMap(scene, fraction => onProgress(.12 + fraction * .83), sfx,
+        touchDevice || graphicsRecoveryBoot || renderer.capabilities.maxTextureSize < 3072);
     }
     maps.set(MAP_ID,cachedMap);
     onProgress(1);
@@ -2671,6 +2673,7 @@ function commitWeaponVisual(id) {
   const meleeSkin=id==='knife'?activeSkinId(id):undefined;
   sfx.deploy(WEAPON_DEFS[id]&&WEAPON_DEFS[id].type,{
     skin:ironbeastSkin?'ironbeastgold':undefined,
+    drawTheme:tracks[id]&&progress.fx&&appearance(id,activeSkinId(id))>=5?theme(id,activeSkinId(id)):undefined,
     m4c:m4cSkin,
     weaponId:id,
     meleeSkin,
@@ -3780,6 +3783,7 @@ function lobbyData() {
 // ---------- 开镜（栓动狙 + SCAR Light 白虎）----------
 // 两把狙击枪：右键 → 一级镜 → 二级镜 → 退镜；白虎是单级 1.35× 反射瞄具。
 // 用 scopeStage 记 0/1/2，scoped 只是它的布尔视图，别处照旧读 scoped。
+engraveScope(scopeEl,SCOPE_FOV,SCOPE_FOV2,BASE_FOV);
 let scopeStage = 0;
 function applyScope(stage, audioWeaponId = currentId) {
   const def = WEAPON_DEFS[currentId];
@@ -3799,7 +3803,7 @@ function applyScope(stage, audioWeaponId = currentId) {
   scopeEl.classList.toggle('sun-scope',scoped&&currentId==='barrett'&&appearance(currentId,activeSkinId(currentId))===7);
   const scarReflex = scoped && currentId === 'scar';
   scopeEl.classList.toggle("hidden", !scoped || scarReflex);
-  scopeEl.classList.toggle("x2", !scarReflex && stage === 2); // 二级镜：镜筒更窄、分划更密
+  scopeEl.classList.toggle("x2", !scarReflex && stage === 2); // 二级镜切换到对应的角度分划
   // 白虎遮罩的显隐由 animateWeapon 的同一条 0..1 缓动驱动；开镜只负责把元素放进场，
   // 退镜不能立刻 display:none，否则枪在回落、准星层却会先一帧消失。
   if (scarReflex) scarScopeEl.classList.remove("hidden");
@@ -4510,8 +4514,11 @@ function fire() {
   // 旧写法是 `setTimeout(..., 55)` —— 既不受 pause() 影响、又与帧率脱钩：60fps 下正好
   // 一帧多就没了，掉一帧就整发不显示；连发时多个定时器还会互相踩着关灯。
   progress.shot(def.id);
-  if(!zeus&&!trialActive(def.id,shotSkin)&&progress.entry(cardFor(def.id,shotSkin,appearance(def.id,shotSkin)))?.star===5)cue(sfx,'solar','shot');
-  if(!zeus&&shotRank>=5&&progress.fx)cue(sfx,theme(def.id,shotSkin),'shot');
+  if(!zeus&&progress.fx){
+    if(shotRank>=5)cue(sfx,theme(def.id,shotSkin),'shot');
+    else if(!trialActive(def.id,shotSkin)&&progress.entry(cardFor(def.id,shotSkin,shotRank))?.star===5)
+      cue(sfx,'solar','shot');
+  }
   triggerMuzzleFlash(def);
 
   // 移动/跳跃时所有枪械都在准心周围真实散布；不开镜狙击枪另外保留腰射圆环。
@@ -4667,7 +4674,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
           new THREE.Vector3(Math.cos(a)*2,1.5+Math.sin(a*3),Math.sin(a)*2),4,.4);
       }
       if(stars===5){
-        if(!form)cue(sfx,theme(id,skin),'wake');
+        if(!form&&(lv<5||!progress.fx))cue(sfx,theme(id,skin),'wake');
         if(progress.fx)matchNotice('巅峰击杀',gunDisplayName(id,skin));
       }
     }

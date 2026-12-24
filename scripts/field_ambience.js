@@ -1,26 +1,5 @@
 import {FIELD_LOOPS} from './original_audio_bank.js';
 
-// Seamless stereo rain bed with short, differently pitched drips on tiled eaves.
-function canalRain(ctx){
-  const rate=24000,n=rate*9,b=ctx.createBuffer(2,n,rate);
-  let seed=581;
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  for(let c=0;c<2;c++){
-    const a=b.getChannelData(c);
-    let mid=0,slow=0;
-    for(let i=0;i<n;i++){
-      const x=rand()-.5;
-      mid+=.39*(x-mid);slow+=.028*(mid-slow);
-      a[i]=(.29*x+.61*mid+.78*slow)*(.87+.11*Math.sin(i*Math.PI*4/n));
-    }
-    for(let j=0;j<264;j++){
-      const start=Math.floor(rand()*n),k=.17+rand()*.75,amp=.07+rand()*.22;
-      for(let i=0;i<910;i++)a[(start+i)%n]+=amp*Math.sin(k*i*(1+i*.00035))*Math.exp(-i*.006)*Math.min(1,i*.061);
-    }
-  }
-  return b;
-}
-
 // Ambient sounds are local to the selected field, never part of boot.
 // Stereo stays diffuse. Only nearby emitters use HRTF and the combat pool.
 export class FieldAmbience {
@@ -34,10 +13,9 @@ export class FieldAmbience {
   }
 
   async load(name){
-    if(name==='rain'&&!this.buffers.has(name))this.buffers.set(name,canalRain(this.ctx));
     if(!this.buffers.has(name)){
       const file=FIELD_LOOPS[name].file;
-      const job=fetch('./audio/original/'+file+'?v=estate-1').then(async res=>{
+      const job=fetch('./audio/original/'+file+'?v=location-2').then(async res=>{
         if(!res.ok)throw Error('HTTP '+res.status);
         const Decoder=globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
         if(!this.decoder)this.decoder=Decoder?new Decoder(2,1,24000):this.ctx;
@@ -58,27 +36,38 @@ export class FieldAmbience {
     if(!buffer || this.live.get(name)!==item)return;
     const c=this.ctx,src=c.createBufferSource(),gain=c.createGain(),filter=c.createBiquadFilter();
     src.buffer=buffer;
-    const seconds=FIELD_LOOPS[name]?.seconds??buffer.duration;
-    src.loop=true;src.loopStart=name==='rain'?0:.25;src.loopEnd=src.loopStart+seconds;
+    const seconds=FIELD_LOOPS[name].seconds;
+    src.loop=true;src.loopStart=.25;src.loopEnd=src.loopStart+seconds;
     filter.type='lowpass';filter.Q.value=.4;filter.frequency.value=item.cut;
     gain.gain.value=0;
     gain.gain.setTargetAtTime(item.level,c.currentTime,.34);
-    src.connect(filter).connect(gain).connect(this.out);
-    src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()};
-    Object.assign(item,{src,filter,gain});
+    src.connect(filter).connect(gain);
+    // Keep diffuse rain and wind stereo. The near bank and grotto should
+    // move across the ears as the listener turns, without a second decoder.
+    const pan=(name==='ripples'||name==='grotto') && c.createStereoPanner?.();
+    if(pan){
+      pan.pan.value=item.side;
+      gain.connect(pan).connect(this.out);
+    }else gain.connect(this.out);
+    src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();if(pan)pan.disconnect()};
+    Object.assign(item,{src,filter,gain,pan});
     src.start(0,src.loopStart+c.currentTime%seconds);
   }
 
-  layer(name,level,cut){
+  layer(name,level,cut,side=0){
     const item=this.live.get(name),now=this.ctx.currentTime;
     if(!item){
       if(level<.002)return;
-      const next={level,cut};
+      const next={level,cut,side};
       this.live.set(name,next);
       this.start(name,next);
     }else if(level<.0003){
       this.stop(name,.33);
     }else{
+      if(Math.abs(item.side-side)>.012){
+        item.side=side;
+        if(item.pan)item.pan.pan.setTargetAtTime(side,now,.065);
+      }
       if(Math.abs(item.level-level)>.0004){
         item.level=level;
         item.gain?.gain.setTargetAtTime(level,now,.22);
@@ -90,17 +79,20 @@ export class FieldAmbience {
     }
   }
 
-  update({x,y,z},room){
+  update({x,y,z},room,yaw=0){
     if(this.source==='canal'){
-      this.layer('rain',.067*(1-.55*room),9800-7100*room);
-      this.layer('grotto',.078*Math.max(0,1-Math.abs(x)/19),4700);
+      const river=Math.max(0,1-Math.max(0,Math.abs(x)-4)/14);
+      this.layer('rain',.077*(1-.7*room),10300-8100*room);
+      this.layer('ripples',.112*river*river*(1-.52*room),6800-3600*room,
+        -.53*Math.tanh(x/5)*Math.cos(yaw));
     }else if(this.source==='quarter'){
       this.layer('district',.067*(1-.78*room),10600-8800*room);
     }else if(this.source==='ruins'){
       const depth=Math.min(1,Math.max(0,(-y-1.85)/4.4));
       const cave=Math.max(0,1-Math.hypot((x+17)/10,(z+13)/12,(y+1.65)/3.5));
       this.layer('canopy',.086*(1-depth)*(1-.62*room)*(1-.54*cave),10700-8600*room);
-      this.layer('grotto',.197*cave*cave,6800);
+      this.layer('grotto',.202*cave*cave,6800,
+        .5*Math.tanh(((-17-x)*Math.cos(yaw)+(13+z)*Math.sin(yaw))/4));
       this.layer('vault',.073*depth,2900+1800*depth);
     }
   }
@@ -120,6 +112,6 @@ export class FieldAmbience {
 
   state(){
     return {map:this.source,failed:this.failed.slice(),
-      layers:[...this.live].map(([name,item])=>({name,level:item.level,playing:!!item.src}))};
+      layers:[...this.live].map(([name,item])=>({name,level:item.level,playing:!!item.src,cut:item.cut,pan:item.side}))};
   }
 }

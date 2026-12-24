@@ -29,6 +29,11 @@ assets/lingyin/palace-dragons.webp
 assets/lingyin/palace-landscape.webp
 assets/lingyin/palace-polychrome.webp
 assets/lingyin/palace-procession.webp
+assets/lingyin/ruins-crowns.webp
+assets/lingyin/ruins-ridges-small.webp
+assets/lingyin/ruins-ridges.u8
+assets/lingyin/ruins-ridges.webp
+assets/lingyin/ruins-schist.webp
 assets/lingyin/runtime-textures/forest-atlas.webp
 assets/lingyin/temple-textures/courtyard-albedo.webp
 assets/lingyin/temple-textures/courtyard-normal.webp
@@ -148,6 +153,7 @@ audio/original/arms/axe_cut.wav
 audio/original/arms/axe_draw.wav
 audio/original/arms/axe_heavy.wav
 audio/original/arms/axe_thrust.wav
+audio/original/arms/details.mp3
 audio/original/arms/distant_shot_1.wav
 audio/original/arms/distant_shot_2.wav
 audio/original/arms/distant_shot_3.wav
@@ -192,6 +198,7 @@ audio/original/arms/side_shot_4.wav
 audio/original/arms/side_shot_5.wav
 audio/original/arms/smoke.wav
 audio/original/arms/zeus_arc.wav
+audio/original/impacts/bell.mp3
 audio/original/impacts/blade_1.wav
 audio/original/impacts/blade_2.wav
 audio/original/impacts/body_1.wav
@@ -204,6 +211,7 @@ audio/original/impacts/brass_2.wav
 audio/original/impacts/brass_3.wav
 audio/original/impacts/brass_4.wav
 audio/original/impacts/brass_5.wav
+audio/original/impacts/cabinet.mp3
 audio/original/impacts/flesh_1.wav
 audio/original/impacts/flesh_2.wav
 audio/original/impacts/flesh_3.wav
@@ -213,6 +221,7 @@ audio/original/impacts/metal_3.wav
 audio/original/impacts/pistol_land_1.wav
 audio/original/impacts/pistol_land_2.wav
 audio/original/impacts/pistol_land_3.wav
+audio/original/impacts/pottery.mp3
 audio/original/impacts/ricochet_1.wav
 audio/original/impacts/ricochet_2.wav
 audio/original/impacts/ricochet_3.wav
@@ -257,6 +266,7 @@ audio/original/interface/marker.wav
 audio/original/interface/marker_b.wav
 audio/original/interface/open.wav
 audio/original/interface/precision.wav
+audio/original/interface/signatures.mp3
 audio/original/interface/switch.wav
 audio/original/interface/unzoom.wav
 audio/original/interface/zoom.wav
@@ -275,6 +285,8 @@ audio/original/radio/throw.wav
 audio/original/space/canopy.mp3
 audio/original/space/district.mp3
 audio/original/space/grotto.mp3
+audio/original/space/rain.mp3
+audio/original/space/ripples.mp3
 audio/original/space/vault.mp3
 audio/original/steps/grit_1.wav
 audio/original/steps/grit_2.wav
@@ -418,6 +430,7 @@ scripts/npc_ranks.js
 scripts/npc_tactics.js
 scripts/old_quarter.js
 scripts/operations.js
+scripts/optic.js
 scripts/original_armory.js
 scripts/original_audio_bank.js
 scripts/original_forging.js
@@ -460,6 +473,7 @@ scripts/ruins_palace_walls.js
 scripts/ruins_rafters.js
 scripts/ruins_regalia.js
 scripts/ruins_relief.js
+scripts/ruins_ridges.js
 scripts/ruins_sanctum.js
 scripts/ruins_wreckage.js
 scripts/scar_light.js
@@ -501,6 +515,7 @@ styles/workshop.css
 tools/bake_combat_silhouettes.mjs
 tools/bake_impact_marks.mjs
 tools/bake_quarter.py
+tools/bake_ruins_ridges.py
 tools/build_bullet_flyby_audio.py
 tools/build_environment_audio.py
 tools/build_field_digits.py
@@ -512,6 +527,7 @@ tools/build_hud_font.py
 tools/build_ironbeast_world.py
 tools/build_old_quarter.py
 tools/build_original_audio.py
+tools/build_sound_mix.py
 tools/chunk_publish_assets.py
 tools/environment_recordings.json
 tools/extract_npc_gait.py
@@ -547,6 +563,7 @@ tools/recolor_swat.py
 tools/render_field_studio.mjs
 tools/render_public_edition_cards.mjs
 tools/rig_swat_bl.py
+tools/sound_sources.json
 tools/test_actor_collision.mjs
 tools/test_admitted_gamebanana_weapons.mjs
 tools/test_admitted_gamebanana_weapons_browser.mjs
@@ -649,6 +666,7 @@ tools/test_sentinel_rig.mjs
 tools/test_service_finishes.mjs
 tools/test_shot_impact_feedback.mjs
 tools/test_soldier_retarget.mjs
+tools/test_sound_mix_browser.mjs
 tools/test_source_action_audio.mjs
 tools/test_squad_minimap_browser.mjs
 tools/test_streak_icon_priority_browser.mjs

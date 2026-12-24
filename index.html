@@ -10,7 +10,7 @@
     <!-- 路径一律用「相对当前文档」的写法：本地 http.server 与 GitHub Pages 的项目页
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
-    <link rel="stylesheet" href="./styles/game.css?v=undertow-e9e907971e89" />
+    <link rel="stylesheet" href="./styles/game.css?v=undertow-50e34f123f6b" />
     <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-5518a2821e35" />
     <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
     <link rel="stylesheet" href="./styles/room.css?v=undertow-ecb5a052da0f" />
@@ -24,7 +24,7 @@
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-e2974ba8bbb2" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-ebbc45077fdd" />
-    <link rel="stylesheet" href="./styles/workshop.css?v=undertow-40de3dbc6daf" />
+    <link rel="stylesheet" href="./styles/workshop.css?v=undertow-83444b597430" />
     <link rel="stylesheet" href="./styles/demolition.css?v=undertow-06e93daf1035" />
     <script defer src="./scripts/operations.js?v=undertow-0749592af35f"></script>
   </head>
@@ -107,11 +107,14 @@
 
     <!-- 狙击镜（巴雷特右键开镜；再按一次升到二级变倍） -->
     <div id="scope" class="scope hidden">
-      <div class="sc-housing" aria-hidden="true"></div>
-      <div class="sc-tube">
+      <div class="sc-housing" aria-hidden="true">
+        <span class="sc-knob"><i></i></span>
+        <span class="sc-knob right"><i></i></span>
+      </div>
+      <div class="sc-tube" aria-hidden="true">
         <div class="sc-vig"></div>
-        <div class="sc-h"></div>
-        <div class="sc-v"></div>
+        <svg class="sc-scale" viewBox="-450 -450 900 900"></svg>
+        <div class="sc-iris"></div>
         <div class="sc-dot"></div>
       </div>
     </div>
@@ -594,15 +597,16 @@
     <script type="importmap">
       {
         "imports": {
-          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-d8fa4b9fb15c",
+          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-054f965c2e95",
           "./scripts/chat.js": "./scripts/chat.js?build=undertow-60f914effa1c",
           "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=undertow-c0b666062e12",
           "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=undertow-c0b666062e12",
-          "./scripts/editions/thunder_strike.js": "./scripts/editions/thunder_strike.js?build=undertow-3f50d7b1bbc3",
+          "./scripts/editions/thunder_strike.js": "./scripts/editions/thunder_strike.js?build=undertow-eaee1895dc61",
           "./scripts/enemy_tracer_material.js?v=muzzle-ray-3": "./scripts/enemy_tracer_material.js?v=muzzle-ray-3&build=undertow-2075f129445e",
           "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=undertow-7166ef84adea",
           "./scripts/editions/catalog.js": "./scripts/editions/catalog.js?build=undertow-86fbcfb8e442",
-          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-a9fff0044564",
+          "./scripts/editions/series.js": "./scripts/editions/series.js?build=undertow-f5fd6f022e96",
+          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-679557eda348",
           "./scripts/editions/service.js": "./scripts/editions/service.js?build=undertow-adc469fd36da",
           "./scripts/editions/service_art.js": "./scripts/editions/service_art.js?build=undertow-e6135d3d04d5",
           "./scripts/editions/service_fittings.js": "./scripts/editions/service_fittings.js?build=undertow-49619b0807d6",
@@ -615,7 +619,7 @@
           "./scripts/combat_silhouettes.js": "./scripts/combat_silhouettes.js?build=undertow-818722b66d02",
           "./scripts/editions/aurora.js": "./scripts/editions/aurora.js?build=undertow-841ddf73cf79",
           "./scripts/render_budget.js?v=edge-stability-1": "./scripts/render_budget.js?v=edge-stability-1&build=undertow-f550f0c73636",
-          "./scripts/ruins_outdoors.js": "./scripts/ruins_outdoors.js?build=undertow-74de0fe08f1f",
+          "./scripts/ruins_outdoors.js": "./scripts/ruins_outdoors.js?build=undertow-a69916c4a1eb",
           "./scripts/sentinel_picking.js": "./scripts/sentinel_picking.js?build=undertow-a98359580c16",
           "./scripts/enemies.js?v=approach-1": "./scripts/enemies.js?v=approach-1&build=undertow-4f254a94ed46",
           "./scripts/sentinel_uniform.js": "./scripts/sentinel_uniform.js?build=undertow-ac7aef4bdc37",
@@ -629,10 +633,12 @@
           "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
           "./scripts/ruins_daylight.js?v=palace-3": "./scripts/ruins_daylight.js?v=palace-3&build=undertow-e62e1616648b",
           "./scripts/ruins_finish.js?v=palace-3": "./scripts/ruins_finish.js?v=palace-3&build=undertow-283e1ef5b599",
-          "./scripts/ruins_forest.js?v=palace-3": "./scripts/ruins_forest.js?v=palace-3&build=undertow-fae0ad026602",
+          "./scripts/ruins_forest.js?v=palace-4": "./scripts/ruins_forest.js?v=palace-4&build=undertow-6e9b67aa5a39",
           "./scripts/ruins_hall_occlusion.js?v=palace-3": "./scripts/ruins_hall_occlusion.js?v=palace-3&build=undertow-99249826be75",
-          "./scripts/ruins_map.js?v=palace-5": "./scripts/ruins_map.js?v=palace-5&build=undertow-6ab7ce5e42ce",
+          "./scripts/ruins_map.js?v=palace-6": "./scripts/ruins_map.js?v=palace-6&build=undertow-0b64f71f5da7",
           "./scripts/ruins_palace_optics.js?v=palace-3": "./scripts/ruins_palace_optics.js?v=palace-3&build=undertow-d8aea6b8abb8",
+          "./scripts/ruins_heights.js?v=palace-6": "./scripts/ruins_heights.js?v=palace-6&build=undertow-5e1f40979f03",
+          "./scripts/ruins_ridges.js": "./scripts/ruins_ridges.js?build=undertow-da9b247e4e03",
           "./scripts/ruins_sanctum.js?v=palace-3": "./scripts/ruins_sanctum.js?v=palace-3&build=undertow-af9fd6531b11",
           "./scripts/ruins_palace.js?v=palace-5": "./scripts/ruins_palace.js?v=palace-5&build=undertow-ee5136397084",
           "./scripts/ruins_palace_canopy.js?v=palace-2": "./scripts/ruins_palace_canopy.js?v=palace-2&build=undertow-fd369f94c74a",
@@ -646,10 +652,10 @@
           "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
           "./scripts/player_flight.js": "./scripts/player_flight.js?build=undertow-7d907b1b88ad",
           "./scripts/touch_controls.js": "./scripts/touch_controls.js?build=undertow-c08ff6fa830b",
-          "./scripts/field_acoustics.js": "./scripts/field_acoustics.js?build=undertow-c2e99bd5e43f",
-          "./scripts/ruins_events.js?v=palace-2": "./scripts/ruins_events.js?v=palace-2&build=undertow-3cc4348f07c4",
-          "./scripts/field_ambience.js": "./scripts/field_ambience.js?build=undertow-e9577bf3f88d",
-          "./scripts/original_audio_bank.js": "./scripts/original_audio_bank.js?build=undertow-fdbfc8efeb7a",
+          "./scripts/field_acoustics.js": "./scripts/field_acoustics.js?build=undertow-bae74c95589e",
+          "./scripts/ruins_events.js?v=palace-2": "./scripts/ruins_events.js?v=palace-2&build=undertow-20f065f27edd",
+          "./scripts/field_ambience.js": "./scripts/field_ambience.js?build=undertow-f485a504c307",
+          "./scripts/original_audio_bank.js": "./scripts/original_audio_bank.js?build=undertow-5a806ca06377",
           "./scripts/public_weapons.js": "./scripts/public_weapons.js?build=undertow-0c44edaf9d5c",
           "./scripts/skins.js?v=editions-1": "./scripts/skins.js?v=editions-1&build=undertow-52fb761219b3",
           "./scripts/weapon_preview.js?v=atelier-1": "./scripts/weapon_preview.js?v=atelier-1&build=undertow-e531a1a2aa07",
@@ -657,12 +663,13 @@
           "three/addons/": "./vendor/three/examples/jsm/",
           "./scripts/progression.js": "./scripts/progression.js?build=undertow-df8ac58ff467",
           "./scripts/impact_dust.js": "./scripts/impact_dust.js?build=undertow-b20c8f72e740",
-          "./scripts/ultimate.js": "./scripts/ultimate.js?build=undertow-6900ed5e5027",
+          "./scripts/optic.js": "./scripts/optic.js?build=undertow-9b074e54a3dd",
+          "./scripts/ultimate.js": "./scripts/ultimate.js?build=undertow-f1bbf33d7af5",
           "./scripts/editions/finishers.js": "./scripts/editions/finishers.js?build=undertow-0728c808ad06",
           "./scripts/editions/finish_geometry.js": "./scripts/editions/finish_geometry.js?build=undertow-d9990d1bed26",
           "./scripts/evolution.js": "./scripts/evolution.js?build=undertow-e5c193126ece",
-          "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-d396f989a3d2",
-          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-fbf04ca5bc88",
+          "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-477a1669d6ea",
+          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-7a15979b67fe",
           "./scripts/editions/intaglio.js": "./scripts/editions/intaglio.js?build=undertow-562cdc3ffbe9",
           "./scripts/editions/legends.js": "./scripts/editions/legends.js?build=undertow-31383bde07a5",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-2b19687939ef",
@@ -672,14 +679,14 @@
           "./scripts/original_forging.js": "./scripts/original_forging.js?build=undertow-0d3231178cb7",
           "./scripts/field_gloves.js": "./scripts/field_gloves.js?build=undertow-91b0940a2796",
           "./scripts/field_hands.js": "./scripts/field_hands.js?build=undertow-d2481ddb8241",
-          "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-b01f7d1b7e44",
+          "./scripts/vault_audio.js": "./scripts/vault_audio.js?build=undertow-7047341512df",
           "./scripts/vault_combat.js": "./scripts/vault_combat.js?build=undertow-3a86c905afa5",
           "./scripts/vault_stage.js": "./scripts/vault_stage.js?build=undertow-7e0576c9a0e4",
-          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-8560fcf7ffbd",
+          "./scripts/demolition.js": "./scripts/demolition.js?build=undertow-469b5e679369",
           "./scripts/goldsrc_surface.js": "./scripts/goldsrc_surface.js?build=undertow-0c3f17839d3b",
           "./scripts/canal_film.js": "./scripts/canal_film.js?build=undertow-a1498293c95f",
-          "./scripts/canal_map.js": "./scripts/canal_map.js?build=undertow-14ffe06f9a69",
-          "./scripts/canal_market.js": "./scripts/canal_market.js?build=undertow-0c4037436baf",
+          "./scripts/canal_map.js": "./scripts/canal_map.js?build=undertow-64d4dca85c1b",
+          "./scripts/canal_market.js": "./scripts/canal_market.js?build=undertow-27b2aae7a93a",
           "./scripts/canal_plan.js": "./scripts/canal_plan.js?build=undertow-c8585adde5bb",
           "./scripts/canal_surfaces.js": "./scripts/canal_surfaces.js?build=undertow-67ec44a35870",
           "./scripts/canal_teams.js": "./scripts/canal_teams.js?build=undertow-3eeecbb17229",
@@ -711,6 +718,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-dc7a7472eabf"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-4c81503df24a"></script>
   </body>
 </html>

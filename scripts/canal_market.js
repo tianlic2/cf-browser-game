@@ -43,7 +43,7 @@ export function riverIvy(root,materials,rand){
 }
 
 // Breakable accents never change walkable cover or navigation.
-export function marketJars(root,obstacles,materials){
+export function marketJars(root,obstacles,materials,audio){
   const spots=[];
   banks((kind,x,z,w,d,i)=>{
     if(kind==='cargo'&&[3,4,6,10,14,17].includes(i))spots.push(new T.Vector3(x+.12,crateHeight(i),z));
@@ -64,6 +64,8 @@ export function marketJars(root,obstacles,materials){
   }
   function shatter(i,t){
     if(broken.has(i)||!spots[i])return;
+    const p=spots[i];
+    audio?.propContact('pottery',p.x,p.y+.17,p.z,.76);
     broken.add(i);jars.setMatrixAt(i,m.makeTranslation(0,-250,0));jars.instanceMatrix.needsUpdate=true;
     starts.push({p:spots[i],t});if(starts.length>4)starts.shift();
   }

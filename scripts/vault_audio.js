@@ -62,26 +62,20 @@ export function score(sfx,tier,style,impact=0){
   return ()=>{bus.gain.setTargetAtTime(0,ctx.currentTime,.012)};
 }
 
-// Match each card landing to its column, with a distinct metallic overtone
-// on higher grades. One envelope cancels the entire sequence on navigation.
+// Pan each short mechanical contact with the card column. Use the same
+// cancellable voice budget and mute state as the rest of the menu.
 export function settle(sfx,batch){
   sfx.ensure();
   const ctx=sfx.ctx;
   if(!ctx||!sfx.enabled||sfx.muted)return ()=>{};
-  const out=ctx.createGain(),base=ctx.currentTime+.012;
-  sfx.send(out,.16);
+  const emittedAt=ctx.currentTime;
   batch.forEach(({c},i)=>{
-    const t=base+i*.066+.12,high=c.tier>=5;
-    const pan=ctx.createStereoPanner();
-    pan.pan.value=batch.length>1?((i%5)-2)*.34:0;pan.connect(out);
-    for(const [f,to,d,v] of [[210,55,.132,.114],[740+c.tier*131,520,.082,.045],
-      ...(high?[[1568,1568,.67,.044],[2349,2349,.48,.023]]:[])]){
-      const osc=ctx.createOscillator(),env=ctx.createGain();
-      osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(to,t+d);
-      env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(v,t+.004);
-      env.gain.exponentialRampToValueAtTime(.00001,t+d);
-      osc.connect(env).connect(pan);osc.start(t);osc.stop(t+d+.01);
-    }
+    const high=c.tier>=5;
+    sfx._playMapped('card',{
+      id:high?'ui_switch':'ui_click',emittedAt,delay:.132+i*.066,schedule:'card',
+      vol:high?.47:.35,rate:high?.91:1.08,pan:batch.length>1?((i%5)-2)*.34:0,
+      rateJitter:.021,wet:.09,quiet:true,
+    });
   });
-  return ()=>out.gain.setTargetAtTime(0,ctx.currentTime,.012);
+  return ()=>sfx.cancelScheduled('card',.015);
 }

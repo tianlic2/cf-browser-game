@@ -1,4 +1,4 @@
-import {evolutionRig} from '../evolution.js';
+import {evolutionRig,theme} from '../evolution.js';
 import {bursts} from '../evolution_effects.js';
 import * as T from 'three';
 import {makeFinish} from './atelier.js';
@@ -89,8 +89,8 @@ export function publicEditions(scene,sound,contact){
   const fx={
     imperial:createRegaliaFX(scene),solar:createRegaliaFX(scene,'solar'),
     star:createRegaliaFX(scene,'star'),moon:createRegaliaFX(scene,'moon'),
-    eclipse:seriesEffects(scene,sound,createMark,k=>k?[[181,47,.082],[1047,392,.035],[1568,784,.022]]:[[285,77,.054],[476,1410,.026]]),
-    aurora:seriesEffects(scene,sound,createCurtain,k=>k?[[138,54,.069],[659,660,.03],[987,990,.026],[1976,1974,.016]]:[[493,987,.022],[1479,1481,.016]]),
+    eclipse:seriesEffects(scene,createMark),
+    aurora:seriesEffects(scene,createCurtain),
     thunder:createThunderStrike(scene,sound,contact)
   };
   const pool=Object.values(fx);
@@ -118,6 +118,7 @@ export function publicEditions(scene,sound,contact){
         return;
       }
       if(!intensity)return;
+      if(lv>=5&&skin!=='thunder')sound?.skinCue?.(theme(id,skin),'kill');
       effect(id,skin)?.award(pos,time,head);
       burst.play(id,skin,pos,time,lv,stage,intensity,head);
     },

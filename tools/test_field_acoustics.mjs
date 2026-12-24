@@ -16,6 +16,12 @@ assert.equal(field.blocked(ear,-3,1.5,0,8),true);
 assert.equal(field.blocked(ear,1.54,1.5,0,3.46),false,'impact on the near face');
 assert.equal(field.blocked(ear,-3,1.5,6,10),false,'opening');
 assert.equal(field.blocked(ear,0,4,0,5.55),false,'clear above wall');
+const thin=field.cover(ear,-3,1.5,0,8);
+wall.hx=.45;
+const dense=field.cover(ear,-3,1.5,0,8);
+assert(thin>0&&thin<dense&&dense===1,'thin partition vs thick masonry');
+assert.equal(field.cover(ear,4,1.5,0,1),0);
+wall.hx=.018;
 const taps=field.reflections(ear);
 assert.equal(taps.length,1);
 assert.equal(taps[0].x,-1);
@@ -137,6 +143,21 @@ assert(events.at(-2).lowpass<events.at(-1).lowpass);
 const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)));
 const {takes}=json('./field_recordings.json');
 const manifest=json('../audio/original/manifest.json');
+const masters=json('./sound_sources.json');
+const reels=new Set();
+assert.equal(Object.values(manifest).filter(m=>m.sound).length,163);
+for(const [name,m] of Object.entries(manifest)){
+  if(!m.sound){
+    assert(name.startsWith('radio/')||name==='interface/heist_menu.mp3');
+    continue;
+  }
+  assert(m.sound.reels.length>0);
+  for(const key of m.sound.reels){
+    assert(masters[key].source==='OpenAI Sound'&&/^[a-f0-9]{64}$/.test(masters[key].sha256));
+    reels.add(key);
+  }
+}
+assert.deepEqual(reels,new Set(Object.keys(masters)));
 const used=new Set();
 for(const file of Object.values(SAMPLES).flat()){
   const meta=manifest[file];

@@ -10,7 +10,7 @@ import {town} from './canal_town.js';
 import {weather,willows,canalWater} from './canal_weather.js';
 import {dawn} from './ruins_dawn.js?v=palace-3';
 
-export async function buildCanal(scene,report){
+export async function buildCanal(scene,report,audio){
   const root=new T.Group(),colliders=[],obstacles=[],topdown=[];
   root.name='canal-town';
   let seed=75352;
@@ -95,7 +95,7 @@ export async function buildCanal(scene,report){
   }
   k.flush('canal-horizon',false,indexMasonry);
   riverIvy(root,materials,rand);
-  const siteEvents=marketJars(root,obstacles,materials);
+  const siteEvents=marketJars(root,obstacles,materials,audio);
   bake(colliders);report(.8);
   const sunPosition=[-32,59,-38];dawn(root,sunPosition,sky);
   const dome=root.getObjectByName('ruins-morning-sky');

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const root=resolve(process.env.CF_PUBLIC_ROOT||fileURLToPath(new URL('../',import.meta.url)));
 const out=resolve(process.argv[2]||'artifacts/field-lobby');
 await mkdir(out,{recursive:true});
-const browser=await chromium.launch({channel:'chrome',headless:true});
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio']});
 try{
  const p=await browser.newPage({viewport:{width:1280,height:800}}),errors=[];
  const loaded=new Set(); p.on('request',r=>loaded.add(decodeURIComponent(new URL(r.url()).pathname).slice(1)));
@@ -69,6 +69,30 @@ try{
  await p.click('[data-tab-v=history]');assert.equal(await p.locator('.va-card').count(),10);
  await p.click('[data-tab-v=book]');await p.click('[data-gun=cfv_m4a1]');await pause(900);await shot('book');
  await p.click('[data-card="cfv_m4a1.thunder.6"]');await p.click('#vaForm');await shot('final');
+ // Production controls. Interrupt a reload with a draw before the first
+ // contact, then check the actual Zeus award offset in the shared bank.
+ const heard=await p.evaluate(()=>{
+   const s=__tactical.sfx,seen=[];
+   const orig=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+     for(const id of ['details','signatures','zeus_strike','zeus_arc','barrett_bolt'])
+       if(s._buffers.get(id)?.includes(this.buffer))seen.push([id,args[1]||0]);
+     return orig.apply(this,args);
+   };
+   try{
+     const press=i=>document.querySelector('#fwActions [data-action="'+i+'"]').click();
+     press(0);press(1);
+     const prior=[...s._scheduled].filter(h=>h.method==='reload');
+     press(2);
+     const draw=[...s._scheduled].filter(h=>h.method==='deploy');
+     press(3);
+     return {played:seen,reload:prior.length,draw:draw.length,stopped:prior.concat(draw).every(h=>h.stopped)};
+   }finally{AudioBufferSourceNode.prototype.start=orig}
+ });
+ console.log('Armory',JSON.stringify(heard));
+ assert(heard.stopped&&heard.draw===2&&heard.reload===3);
+ assert(heard.played.some(([key,offset])=>key==='signatures'&&Math.abs(offset-3.672)<.001));
+ for(const key of ['zeus_arc','zeus_strike','details'])assert(heard.played.some(([id])=>key===id));
  const gift={...original,owed:true,pity:[9,29,79]};
  await restore(gift);
  await p.evaluate(()=>{

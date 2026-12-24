@@ -50,7 +50,15 @@ for(const file of feedback) {
   const clip=bank[file];
   assert.equal(clip.recipe,'impact_feedback');
   assert.deepEqual(clip.sound.reels,['shard']);
-  assert.ok(clip.duration>0 && clip.duration<1);
+  const tier = file.startsWith('radio/') ? Number(file[6]) : 0;
+  const expected = tier ? 1.05 + .07*(tier-2) : file.endsWith('precision.wav') ? .54 : .96;
+  assert.ok(Math.abs(clip.duration-expected)<1/48000,file+' duration');
+  // Verify the added sustain is audible PCM, not silence padding.
+  const wave=raw('audio/original/'+file);
+  const end=Math.round(48000*(expected-.16));
+  let power=0;
+  for(let i=end-4800;i<end;i++)power+=(wave.readInt16LE(44+2*i)/32768)**2;
+  assert.ok(Math.sqrt(power/4800)>.002,file+' missing decay');
   assert.equal(clip.bytes,44+Math.round(clip.duration*48000)*2);
 }
 assert.equal(new Set(feedback.map(file=>bank[file].sha256)).size,feedback.length);

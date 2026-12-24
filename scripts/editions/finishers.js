@@ -30,112 +30,352 @@ function spray(b,count,color,reach,lift,gravity){
   }
 }
 
-// Fast descending cuts over a staggered eruption of brittle ice.
+// The fractional part carries local age per strip so several victims can
+// share one material and still run independent clocks.
+const brush=(b,k)=>k+.1+.4*b.t;
+function field(b,p,w,aspect,c,energy,opacity,type=5){
+  const [x,y,z]=p,h=w*aspect;
+  b.quad([x-w,y-h,z],[x+w,y-h,z],[x+w,y+h,z],[x-w,y+h,z],
+    c,energy,opacity,brush(b,type));
+}
+// Curved, two-sided strips. s = -1 and +1 trace the two moving edges.
+// U stays continuous across joints for the specular wave and etched ribs.
+function vane(b,n,at,c,power,cover,type=8){
+  let a=at(0,-1),d=at(0,1);
+  for(let i=1;i<=n;i++){
+    const l=at(i/n,-1),r=at(i/n,1);
+    b.quad(a,l,r,d,c,power,cover,brush(b,type),(i-1)/n,i/n);
+    a=l;d=r;
+  }
+}
+function glint(b,p,s,c,k){
+  b.spot(p,s,c,k*.63);
+  b.spot(p,s*1.32,white,k,3);
+}
+function shock(b,r,c,power,offset=0){
+  const wave=around(b.detail===1?56:30,a=>polar(r,a,.052+offset));
+  b.stroke(wave,.122,c,.49*power);
+  b.stroke(wave,.033,white,.74*power);
+  b.spot([0,.08+offset,0],r*1.2,c,.39*power,2,.17);
+}
+
+// A frozen wolf breaks out of an ice shelf. The mask is assembled in depth
+// from the ears through the cheeks, nose and fangs, then flies apart.
 function frost(b){
   const {t,random}=b;
-  const hit=beat(t,.108,10);
-  for(let i=0;i<17;i++){
-    const a=i*2.4,u=unit((t-.017*(i%5))/.88),r=.18+random[i]*.68;
-    const h=out(u*5)*(1-unit((u-.54)*2.2)**2);
-    const foot=polar(r,a,.01),tip=polar(r+h*(.46+.62*random[i+22]),a,h*(.76+random[i+42]*1.51));
-    const edge=mix(foot,tip,.38);edge[0]+=.17*h;
-    b.shard(foot,tip,.21*h,i%2?0x37caff:0xa9eaff,.91);
-    b.stroke([foot,edge,tip],.023,ice,.83*h);
-    if(i%3===1)b.spot(tip,.17,white,h,3);
+  const rise=out(t*4.5),breakup=unit((t-.54)*1.77),split=breakup*breakup;
+  const h=1.02+rise*.58+.10*sin(t*6),size=rise*(1+.08*beat(t,.2,6))*(1-.61*split);
+  const hit=beat(t,.17,9)+beat(t,.64,8);
+  field(b,[0,1.44,-.42],2.22,.92,0x218cff,1.26*rise,.7);
+  shock(b,2.24*out(t*2),ice,rise*(1-unit(t)));
+  for(let i=0;i<18*b.detail;i++){
+    const a=i*2.4,p=out((t-random[i]*.138)*4.8),v=random[30+i],r=.4+p*(.76+v);
+    const tip=polar(r,a,.12+p*(.38+v*1.87)*(1-.62*split));
+    const root=polar(.25+v*.42,a,.02);
+    b.shard(root,tip,.19*p,i%2?0x1783d5:0x3cdfff,.75);
+    b.stroke([root,tip],.042,ice,p*.83,.55);
+    glint(b,tip,.16,ice,p*(.51+hit));
   }
-  for(let i=-1;i<=1;i++){
-    const u=t-.05*(i+1),cut=out(u*5.9),tail=unit((u-.24)*2.45);
-    if(cut<=tail)continue;
-    const claw=path(21,k=>{
-      const f=tail+(cut-tail)*k;
-      return [1.52+i*.38-3.06*f-.22*sin(PI*f),3.34-3.14*f-i*.19,.74+.28*sin(f*PI)];
-    });
-    b.stroke(claw,.29,blue,.72,.96);
-    b.stroke(claw,.095,ice,1.53,.93);
-    b.stroke(claw,.031,white,1.42,.92);
-    b.spot(claw.at(-1),.44,ice,1-cut,3);
-  }
-  burst(b,[0,.36,.3],1.91,ice,hit);
-  spray(b,68,ice,2.5,3.6,5.7);
-}
-
-// A rising firebird. The outer primaries trail the wing root. The inner
-// feathers fold back up first as the tail and sparks break away.
-function firebird(b){
-  const {t}=b;
-  const open=out(t*3.62),fold=unit((t-.52)*1.86)**2;
-  const h=.62+.96*open+.83*fold;
-  const breast=[0,h,.18];
   for(const s of [-1,1]){
-    for(let i=0;i<11;i++){
-      const f=i/10,w=out((t-f*.071)*4.1);
-      const x=s*(2.67-1.48*f)*w*(1-fold*(.68-.38*f));
-      const y=h+w*(1.49-2.56*f+.55*cos(t*6.-f*.55))+.94*fold;
-      const end=[x,y,-.46+f*.59];
-      const root=[s*(.14+.25*(1-f)),h-.35*f,.09];
-      const elbow=[x*.42,h+(1.17-.74*f)*w,.23+f*.21];
-      const curve=path(13,g=>{
-        const v=mix(mix(root,elbow,g),mix(elbow,end,g),g);
-        v[1]+=.24*w*sin(g*tau)*(1-f);
-        return v;
-      });
-      for(let j=1;j<curve.length;j++){
-        const a=curve[j-1],c=curve[j],d=sin(PI*j/13)*(.25-.084*f)*w;
-        b.quad(a,c,[c[0]-.09*s,c[1]-d,c[2]],[a[0]-.09*s,a[1]-d,a[2]],i%2?0xea2304:0xff5504,.86,.53);
-      }
-      b.stroke(curve,.163,red,.91,.92);
-      b.stroke(curve,.041,gold,1.16,.86);
-      b.spot(end,.13,gold,.66,3);
+    const at=(x,y,z=0)=>[s*(x*size+split*x*1.31),h+y*size+split*(y-.13),z*size+.35];
+    const facet=(a,d,e,c,k)=>b.quad(at(...a),at(...d),at(...e),at(...e),c,k,.94);
+    const top=[0,.83],brow=[.52,.55,.1],temple=[.76,.24],outer=[.81,-.19,.08];
+    const nose=[0,-.56,.62],bridge=[0,.16,.39],cheek=[.57,-.44,.22],lip=[.27,-.66,.52];
+    const ear=[.78,1.17,-.15],tip=[.31,-.98,.37];
+    facet([.32,.58],ear,temple,0x3573ad,.87);
+    facet(brow,[.74,1.01],temple,0x030f23,.91);
+    facet([0,1.04],brow,bridge,0x2367b1,.88);
+    facet(top,temple,bridge,0x1a63ae,.93);facet(brow,top,bridge,0x3368af,.49);
+    facet(bridge,temple,cheek,0x02132c,1);facet(temple,cheek,outer,blue,.98);
+    facet(bridge,cheek,nose,0x3191cb,.94);facet(nose,cheek,lip,ice,.67);
+    facet(bridge,nose,[.17,-.39,.58],ice,.53);
+    facet([0,-.41,.63],[.16,-.43,.61],nose,0x020914,1);
+    facet(nose,lip,[0,-1.02,.37],0x04112e,1);
+    facet(lip,tip,[0,-1.02,.37],0x187db5,.66);
+    // Overlap the tufts, keeping the socket in shadow under a swept brow.
+    for(let i=0;i<(b.detail===1?15:9);i++){
+      const f=i/(b.detail===1?14:8);
+      const root=at(.39+.06*sin(i),.52-.78*f,.22);
+      const end=at(.78+.39*sin(f*PI)+.16*random[i],.69-1.59*f+.11*sin(i*7),-.24);
+      const lock=(u,v)=>{
+        const p=mix(root,end,u),w=v*.106*sin(u*PI);
+        return [p[0]+s*(.11*sin(u*PI)+w*.56),p[1]+w-.12*sin(u*PI),p[2]+.17*sin(u*PI)];
+      };
+      vane(b,8,lock,i%2?0x196cc8:0x399abf,.72,.82);
     }
-    for(let i=0;i<4;i++){
-      const tail=path(17,f=>[s*(.13+i*.19)*f*(1+.36*sin(t*8+6*f+i)),h-1.48*f+.28*f*i,-f*.21]);
-      b.stroke(tail,.23,red,.95,.91);
-      b.stroke(tail,.035,gold,1.26,.96);
+    for(let i=0;i<8;i++){
+      const a=at(.033*i,.16+.041*i,.37),c=at(.09+.068*i,.94-.061*i+.046*sin(7*i),.17);
+      vane(b,9,(u,v)=>{
+        const p=mix(a,c,u);
+        return [p[0]+s*(.074*v-.073)*sin(u*PI),p[1],p[2]+.14*sin(u*PI)];
+      },i%2?0x367ec4:0x1068b2,.61,.84);
     }
-    b.shard([0,h-.39,.2],[s*.15,h+.41,.27],.14,gold,1);
+    facet([.17,-.22,.5],[.56,.1,.37],[.32,-.4,.48],0x10355b,.89);
+    facet([.08,.04,.43],[.59,.31,.23],[.25,-.093,.44],0x001034,1);
+    b.shard(at(.072,.154,.42),at(.76,.42,.27),.09*size,0x538bb3,1.16);
+    b.stroke([at(.096,.143,.47),at(.39,.31,.34),at(.78,.41,.19)],.029,ice,1.42,.69);
+    for(let i=0;i<3;i++){
+      const fang=at(.21-.067*i,-.59,.66);
+      b.shard(fang,at(.16-.061*i,-.82+.061*i,.6),.041*size,ice,1.1);
+    }
+    for(let i=0;i<5;i++){
+      const end=at(.83+.12*cos(i)-.057*i,.16-i*.21,-.1);
+      const from=at(.38,.39-i*.12,.08);
+      b.shard(from,end,.146*size,i%2?0x26bbff:blue,.89);
+      b.stroke([from,end],.021,ice,1,.65);
+    }
+    b.stroke([at(...ear),at(...temple),at(...outer),at(...tip)],.045,ice,1.06,.25);
+    b.stroke([at(...ear),at(...brow),at(...bridge),at(...nose)],.031,ice,1.12,.28);
+    b.shard(at(.26,-.52,.47),at(.18,-.96,.61),.087*size,white,1.62);
+    const eye=at(.29,.062,.45);
+    b.stroke([at(.105,-.017,.42),eye,at(.59,.22,.22)],.061,ice,1.88,.94);
+    glint(b,eye,.17,ice,1.13+hit);
   }
-  b.stroke([[0,h-.26,.19],[.04,h+.33,.26],[-.116,h+.5,.27],[-.28,h+.4,.23]],.117,gold,1.2);
-  for(let i=0;i<3;i++)b.stroke([[-.12,h+.45,.24],[.06,h+.58,.23],[.18+i*.08,h+.89-i*.12,0]],.052,red,1.4,.82);
-  burst(b,breast,1.13,red,.84+beat(t,.17,8));
-  spray(b,88,gold,2.74,2.71,1.42);
+  for(let i=0;i<3;i++){
+    const p=out((t-.39-.045*i)*5.3),q=unit((t-.62-i*.035)*2.7);
+    if(p<=q)continue;
+    const slash=path(18,u=>{
+      const f=q+(p-q)*u;
+      return [2.06-3.24*f-.43*sin(PI*f)-i*.35,3.13-2.93*f+i*.12,1.04];
+    });
+    b.stroke(slash,.27,blue,.87,.98);b.stroke(slash,.057,ice,1.82,.92);
+  }
+  if(t>.54){
+    for(let i=0;i<57*b.detail;i++){
+      const u=unit((t-.54-.14*random[i])*1.6);
+      if(u<=0||u>=1)continue;
+      const a=i*2.4,r=.37+u*(1.21+random[i+52]);
+      const p=[r*cos(a),h+.78*r*sin(a)-u*u,.48+u*random[i+113]];
+      b.shard(p,[p[0]-.37*cos(a),p[1]-.28*sin(a),p[2]-.23],.066,ice,sin(PI*u));
+    }
+  }
+  burst(b,[0,1.24,.87],1.78,ice,hit);
+  spray(b,69,ice,2.1,3.6,5.1);
 }
 
-// Three offset whorls. Each petal has a curved keel and paired translucent
-// facets, with earlier outer whorls flattening as the inner ones rise.
+
+// A hot updraft lifts a phoenix. Secondary feathers open from the wrist;
+// the barbs burn away before the long tail curls unravel.
+function firebird(b){
+  const {t,random}=b,open=out(t*3.17),lift=out(t*1.84),fold=unit((t-.65)*1.63);
+  const h=.51+lift*.94+fold*.38,beatWing=cos(7*t-.16);
+  const fire=beat(t,.205,8)+beat(t,.77,6);
+  field(b,[0,h,-.64],2.24,.78,0xff2604,1.21*open,.68);
+  shock(b,2.37*out(t*1.84),red,open*(1-unit(t)));
+  for(const s of [-1,1]){
+    field(b,[1.28*s*open,h+.41,-.52],1.61,.77,0xff4204,.84*open,.62);
+    for(let i=0;i<(b.detail===1?16:9);i++){
+      const row=i>=10,f=(i%10)/(row?5:b.detail===1?9:8),w=out((t-.107*f)*4.36);
+      const span=(row?1.53:2.18)*(1-.51*f+.05*sin(5*i))*(1-.37*fold)*w;
+      const trail=unit((t-.76-.13*f)*2.73);
+      const at=(u,v)=>{
+        const q=u*(1-.32*trail),a=q*PI;
+        const width=.154*Math.pow(Math.max(0,sin(u*PI)),.7)*v*w;
+        const x=.037+span*q+width*(.58-f);
+        const y=h+.34*sin(a)+.17*w+(.36+beatWing*.23)*sin(PI*q*.79)
+          +(row?.72:1.17)*q*q*(1-1.74*f)+q*(.13*beatWing+fold*.32+.11*sin(i*8.9))+width;
+        return [x*s,y,(row?.31:.07)+.31*sin(a)-.42*q*(1-f)+.11*v*sin(a)];
+      };
+      const k=(1-.74*trail)*w;
+      vane(b,b.detail===1?14:10,at,row?0xfc7411:i%2?0xc32303:0xff5304,k*.76,.74,7);
+      if(!row){
+        const tip=at(1,0);
+        // Fire flows along the vane before detaching at the feather tip.
+        const flame=(u,v)=>{
+          const p=at(.61+.39*u,v*.64);
+          p[0]+=s*u*u*(.26+.17*random[i]);
+          p[1]+=.21*v*sin(PI*u)+u*u*(.2-f*.28+.096*sin(t*11+i+6*u));
+          return p;
+        };
+        vane(b,13,flame,0xff3803,k*.64,.23,9);
+        glint(b,tip,.13,gold,k*(.44+.31*cos(i*5+9*t)));
+      }
+    }
+    for(let i=0;i<5;i++){
+      const tail=(u,v)=>[s*open*(.08+(.28+i*.23)*u*(.76+.47*sin(5*u+t*7+i*.81))+.117*v*sin(PI*u)),
+        h+.1-u*(1.22-.13*i)+u*u*(.135*i-.31)+.08*v*sin(PI*u),.52-.5*u];
+      vane(b,17,tail,i%2?0xd82a04:0xff7c0f,open*.89,.6,i%2?9:7);
+    }
+    b.shard([0,h-.62,.42],[s*.19,h+.23,.53],.21*open,0xff5c0a,1.13);
+    b.stroke(path(21,u=>[s*(.19+1.71*u)*open,h+.21+.7*sin(u*PI*.8)+.04*sin(t*9+u*5),.42]),.064,gold,open,.94);
+  }
+  const head=(x,y)=>[x*open,h+y*open,.62];
+  vane(b,16,(u,v)=>head(-.16*u+.089*sin(u*4.7)+v*(.145-.092*u),-.39+1.07*u),gold,open,.78,7);
+  b.shard(head(-.39,.53),head(-.081,.61),.149*open,0xc12205,1.24);
+  b.stroke([head(-.41,.55),head(-.27,.66),head(-.078,.68),head(.34,.97)],.041,gold,1.63,.51);
+  b.shard(head(-.28,.57),head(-.53,.47),.056*open,0xffbe43,1.24);
+  for(let i=0;i<4;i++)b.stroke(path(11,u=>head(-.19+u*(.32+i*.13),.62+u*(.58-i*.12)+.065*sin(6*u+8*t))),.053,i%2?gold:red,open,.89);
+  glint(b,head(-.27,.58),.09,white,1.35);
+  burst(b,[0,h,.64],.79,red,.27*open+fire);
+  for(let i=0;i<52*b.detail;i++){
+    const u=(t*.74+random[i])%1,x=(random[56+i]-.5)*(1+3.71*u);
+    const p=[x+.23*sin(i+6*u),.16+u*2.87,random[112+i]];
+    glint(b,p,.045+random[168+i]*.09,i%2?red:gold,open*sin(u*PI));
+  }
+}
+
+// Interleaved layers bloom from an upright bud. Petals cup around a
+// faceted keel, release from the outer layer and ride a spiral of pollen.
 function lotus(b){
-  const {t}=b;
-  for(let layer=0;layer<3;layer++){
-    const n=12-layer*2,g=out((t-layer*.074)*3.27);
+  const {t,random}=b;
+  const rise=out(t*4.52),bloom=beat(t,.34,7),release=unit((t-.72)*1.57);
+  field(b,[0,1.37,-.34],2.14,.84,violet,.91*rise,.68);
+  for(let i=0;i<2;i++){
+    const k=out((t-i*.175)*1.71);
+    shock(b,k*2.35,ice,(1-k*.81)*rise,.07);
+  }
+  for(let row=0;row<3;row++){
+    const n=(b.detail===1?12:8)-2*row,g=out((t-.07*row)*2.52);
     if(!g)continue;
     for(let i=0;i<n;i++){
-      const a=tau*i/n+layer*.84+.34*t;
-      const rim=s=>path(9,u=>{
-        const w=.58*sin(PI*u)**.72*(1-layer*.17);
-        const r=(.19+u*(2.03-layer*.59)*g+.23*sin(PI*u))*g;
-        const y=.17+g*((.98+.53*layer)*u+.43*u**4+.65*w*(1-Math.abs(s))+.5*unit(t-.6));
-        return [r*cos(a)-s*w*sin(a)*g,y,r*sin(a)+s*w*cos(a)*g];
-      });
-      const vein=rim(0);
-      for(const s of [-1,1]){
-        const edge=rim(s);
-        for(let j=1;j<edge.length;j++){
-          const hue=s>0?[blue,violet,0xd048ef][layer]:[ice,0x84aaff,pink][layer];
-          b.quad(vein[j-1],vein[j],edge[j],edge[j-1],hue,(.23+.24*j/9)*g,.47);
+      const a=tau*i/n+row*.86+t*.73+release*1.12,ca=cos(a),sa=sin(a);
+      const breakOff=release*release*(1-row*.35),length=1.84-.32*row;
+      const at=(u,v)=>{
+        const w=sin(u*PI)**.78*(.52-.088*row)*v*g;
+        const r=(.055+(length-.16*row)*u*g+.34*sin(u*PI))*(1+.39*breakOff);
+        const y=.21+rise*(.92*row*.24+u*(2.35-1.74*g+row*.53)+.35*u**4-.21*sin(u*PI))
+          +.46*Math.abs(w)+breakOff*(1.16+sin(i)*.62);
+        return [ca*r-sa*w,y,sa*r+ca*w];
+      };
+      const c=[0x168fdd,0x6b4eea,0xee51af][row];
+      vane(b,13,at,c,.62*g,.79);
+      if(b.detail===1){
+        for(const side of [-1,1]){
+          const edge=path(10,u=>at(u,side*(.57+.14*sin(u*PI))));
+          b.stroke(edge,.018,row?pink:ice,.91*g,.87);
         }
-        b.stroke(edge,.036,layer===2?pink:ice,.84*g,.36);
       }
-      b.stroke(vein,.05,0xffd7ff,.62*g,.94);
-      b.spot(vein[9],.24,white,.83*g,3);
+      glint(b,at(1,0),.21,row===2?pink:ice,g*(.74+.22*cos(t*8+i)));
     }
   }
-  const cy=.55+out(t*2.2)*1.1+unit(t-.62)*1.5;
-  burst(b,[0,cy,.03],.84,pink,.67+beat(t,.36,7));
-  for(let i=0;i<38*b.detail;i++){
-    const u=unit((t-.1-b.random[i]*.28)*1.47);
-    const p=polar(.6+1.5*b.random[i+40],i*2.4+t,.44+u*(1+b.random[i+90]*1.72));
-    b.spot(p,.05+.09*sin(u*PI),i%3?ice:pink,1.37*sin(u*PI),3);
+  const h=.57+1.22*rise+.44*release;
+  for(let i=0;i<7;i++){
+    const a=t*3+i*tau/7,at=u=>polar(.34*rise*sin(u*PI),a+u*.96,h+(u-.5)*1.06*rise);
+    b.stroke(path(16,at),.038,i%2?ice:pink,rise,.84);
+    glint(b,at(.5+.41*sin(i+t*4)),.094,white,rise);
+  }
+  burst(b,[0,h,.17],.83,pink,.43*rise+bloom);
+  glint(b,[0,h+.54,.02],.35,ice,rise);
+  for(let i=0;i<40*b.detail;i++){
+    const u=unit((t-.14-random[i]*.36)*1.03),a=i*2.4+u*1.49;
+    const p=polar(.44+u*(.71+random[i+65]*1.21),a,.36+u*(1.38+random[i+120]*1.87));
+    if(i%3)glint(b,p,.111,ice,sin(u*PI));
+    else vane(b,6,(v,w)=>[p[0]+.21*v*cos(a)+.085*w*sin(v*PI)*sin(a),p[1]+.245*v+.04*sin(v*PI),p[2]+.24*v*sin(a)+.1*w*sin(PI*v)],i%2?pink:ice,.75*sin(PI*u),.39);
   }
 }
+
+
+// The accretion flow crosses the shadow on its way in. Rock fragments
+// stretch along the orbit, leaving only a short lens flare after collapse.
+function singularity(b){
+  const {t,random}=b;
+  const h=1.49,centre=[0,h,0],open=out(t*4.2),collapse=unit((t-.73)*2.25)**2;
+  const g=open*(1-collapse),flash=beat(t,1.17,12);
+  const tilt=(x,y,z)=>[x*.96-y*.28,h+.28*x+y*.96,z];
+  const debris=54*b.detail;
+  if(g>0){
+    field(b,[0,h,-.74],2.79,.66,0x4a18cb,g*1.17,.86);
+    for(let j=0;j<2;j++){
+      if(j===1)field(b,centre,2.31*g,1,0x7939ff,.94,1,6);
+      for(let i=0;i<13*b.detail;i++){
+        const weight=random[i+38],d=(.8+weight*1.78)*g;
+        const phi=t*(3+weight*2)+i*2.918;
+        const orbit=u=>{
+          const a=PI*(u+j),x=d*cos(a),z=d*sin(a);
+          const bend=j?.36:.74;
+          const y=j?z*(.075+.022*weight)-bend*g*exp(-3*x*x/(g*g))*Math.abs(sin(a)):
+            -z*.132+bend*g*exp(-4*x*x/(g*g))*sin(a);
+          return tilt(x,y,-z*.51);
+        };
+        const band=path(b.detail===1?35:20,orbit);
+        b.stroke(band,.018+.047*weight,i%3===0?pink:0x836aff,(.154+.135*cos(phi))*(1-weight*.63),.46);
+        const k=(phi%PI)/PI;
+        glint(b,orbit(k),.102,white,.62*sin(k*PI));
+      }
+      for(let i=0;i<debris;i++){
+        const u=(random[i]+t*(.42+.33*random[i+71])+.42*collapse)%1;
+        const theta=i*2.4+u*(2.38+3*u),d=(.61+2.02*(1-u))*g;
+        // Back-project anything crossing the shadow behind the disc.
+        const behind=sin(theta)>0||Math.abs(cos(theta))*d<.81*g;
+        if(behind!==(j===0))continue;
+        const at=v=>tilt((d+v*.27)*cos(theta-v),-(d+v*.27)*sin(theta-v)*(.157+.72*(1-u)**2),-d*sin(theta-v));
+        const tint=i%5?0xb477ff:0xff9aca;
+        b.shard(at(.089),at(0),.019+random[i+86]*.031,tint,sin(u*PI)*.95);
+        if(i%2)b.stroke(path(9,v=>at(v*.42)),.025,tint,1.29*sin(PI*u),.95);
+        glint(b,at(0),.08,tint,sin(PI*u)*1.15);
+      }
+    }
+    for(const s of [-1,1]){
+      const p=tilt(s*.81*g,0,.29);
+      glint(b,p,.39,pink,.64+.18*sin(21*t+s));
+    }
+  }
+  burst(b,centre,2.65,0xb291ff,flash);
+  if(flash>0)shock(b,2.46*out((t-1.13)*4),violet,flash,h);
+}
+
+// Forewings and two swallowtails hinge in depth about the thorax. Each
+// refracting cell has its own curvature and a travelling band of light.
+function refraction(b){
+  const {t,random}=b;
+  const open=out((t-.036)*4.08),escape=unit((t-.68)*1.63)**2;
+  const wing=.08+.89*sin(t*7.6+.98)**2;
+  const h=1.19+.33*open+.096*sin(t*8)+.61*escape;
+  const strength=1-escape;
+  const shimmer=beat(t,.22,7)+beat(t,.71,8);
+  field(b,[0,h,-.72],2.14,.82,0x503aff,1.24*open,.45);
+  for(const s of [-1,1]){
+    const lift=s*.18*sin(6*t);
+    const at=(x,y,z)=>[s*x*open*(1-.66*escape)*(.55+.45*wing),h+y*open+lift*x*.21,z+.34*x*(1-wing)+.27*sin(3*x+t*6)];
+    for(let row=0;row<2;row++){
+      const n=row?7:9;
+      const point=(a,u,v)=>{
+        const f=(a+v*.5)/n;
+        const x=row?(.86+1.06*sin(f*PI))*(1-.52*f):1.79+.39*sin(PI*f)-.89*f*f;
+        const y=row?.04-.94*f-.61*sin(f*PI):1.18*(1-f)**1.25+.12;
+        const scallop=.96+.04*sin((v+1)*PI*.5);
+        const bulge=sin(PI*u);
+        return at(.04+x*u*scallop+.20*bulge*(row?-1:1),y*u*scallop+(row?-.28:.29)*bulge*(1-f),.14+.36*bulge-.29*f);
+      };
+      for(let i=0;i<n;i++){
+        const cell=(u,v)=>point(i+.5,u,v);
+        const c=[0x162ace,0x3e22ac,0x00d1ee,0x31a6ff,0x6644d6][(i+row*3)%5];
+        vane(b,b.detail===1?13:7,cell,c,.76*strength,.83);
+        const end=cell(1,0);
+        b.stroke([cell(1,-1),end,cell(1,1)],.032,ice,.83);
+        if(i%2===0){
+          glint(b,end,.144,white,.87+shimmer);
+          const eye=cell(.78,0);
+          b.spot(eye,.135*open,0x0be1ff,.96);
+          b.shard(cell(.64,0),cell(.91,0),.056*open,0x34135c,.89);
+        }
+      }
+    }
+    for(let j=0;j<3;j++){
+      const tail=(u,v)=>at(.46+.57*u+.43*sin(u*PI+j*.24)+.066*v*sin(PI*u),-.33-.97*u+.18*j,.14*sin(u*6+t*9+j));
+      vane(b,16,tail,j?blue:ice,.86,.48);
+      glint(b,tail(1,0),.17,ice,.84);
+    }
+    b.stroke(path(12,u=>at(.13*u+.16*u*u,.19+.26*u+.03*sin(u*PI),.42)),.017,ice,open);
+  }
+  b.shard([0,h-.47*open,.49],[0,h+.29*open,.49],.11*open,ice,1.3);
+  burst(b,[0,h,.5],.89,ice,.49+shimmer);
+  for(let i=0;i<51*b.detail;i++){
+    const u=unit((t-random[i]*.29)*1.15);
+    const x=(i%2?1:-1)*(.28+random[i+57]*2.24)*out(u*1.64);
+    const p=[x+sin(i+u*4)*.21,h+u*(random[107+i]-.51)*3.16,random[180+i]];
+    if(i%3===0)b.shard(p,[p[0]-.084*sin(8*u+i),p[1]+.13,p[2]],.038,i%2?blue:ice,sin(u*PI));
+    if(i%6===0){
+      const q=.167*sin(PI*u);
+      for(const side of [-1,1]){
+        const wingTip=[p[0]+q*side*(.34+.85*Math.abs(sin(i+16*t))),p[1]+q,p[2]+q];
+        b.shard(p,wingTip,.064,ice,1.06*sin(PI*u));
+      }
+    }
+    glint(b,p,.062+random[i]*.068,i%2?ice:violet,sin(u*PI));
+  }
+}
+
 
 // The rifle retains the high-voltage channel and ceiling query. Follow its
 // three return strokes with ground leaders and a travelling blast front.
@@ -254,79 +494,6 @@ function sovereign(b){
   spray(b,62,gold,1.67,2.06,2.06);
 }
 
-// A dark occluding horizon. Draw the back half of the disc first and
-// lens it up over the shadow, leaving the near half across the silhouette.
-function singularity(b){
-  const {t,random}=b;
-  const collapse=unit((t-.64)*2.11)**2;
-  const r=out(t*4.6)*(1-collapse),h=1.42;
-  const centre=[0,h,0];
-  b.spot(centre,1.99*r,violet,.56);
-  for(let j=0;j<46*b.detail;j++){
-    const f=(random[j+103]+t*.79)%1,a=5.4*f+j*2.4;
-    const stone=u=>{
-      const d=r*(2.54-2.12*u);
-      return [d*cos(a+2.9*(u-f)),h+sin(a+2.9*(u-f))*d*.73,d*.34*cos(a)];
-    };
-    b.shard(stone(f-.058),stone(f),.054*r,j%2?pink:violet,1.26*sin(PI*f));
-  }
-  for(let half=0;half<2;half++){
-    if(half===1)b.spot(centre,1.05*r,0xbe6bff,1.62,4);
-    for(let j=0;j<14*b.detail;j++){
-      const radius=(.97+random[j]*1.11)*r;
-      const phase=t*(2+j*.18)+j*3;
-      const stream=path(28,f=>{
-        const a=(f-half)*PI;
-        const x=cos(a)*radius,y=sin(a)*radius*.19;
-        const lift=half?0:.95*r*Math.exp(-3.34*x*x)*sin(a);
-        return [x,h+x*.265-y+lift,sin(a)*radius];
-      });
-      b.stroke(stream,.032+random[63+j]*.05,j%4?violet:pink,.27+.22*sin(phase));
-    }
-    for(let j=0;j<18*b.detail;j++){
-      const u=(j*.61+t*.78)%1,angle=PI*(j*.615+t*.58+u*u*.7)%PI-half*PI;
-      const spiral=path(9,f=>{
-        const a=angle-.31*f,dist=(.65+1.98*(1-u)+f*.32)*r;
-        return [cos(a)*dist,h+cos(a)*dist*.267-sin(a)*dist*(.18+.52*(1-u)),dist*sin(a)];
-      });
-      b.stroke(spiral,.034,j%3?0x955aff:white,.91*sin(PI*u),.89);
-      b.spot(spiral[0],.078,pink,sin(PI*u));
-    }
-  }
-  burst(b,centre,1.87,0xc46cff,beat(t,1.07,24));
-}
-
-// Suspended octagonal prism. Eight faces separate along their normals,
-// sending a refracted fan through the opening rather than an expanding ring.
-function refraction(b){
-  const {t}=b;
-  const g=out(t*6),split=out((t-.25)*2.12);
-  const h=1.36+.31*g;
-  const face=(i,a,r,y)=>polar(r*g+.91*split,i*PI/4+t*1.36+a,h+y*g+.42*split*cos(i*3.1));
-  for(let i=0;i<8;i++){
-    const tip=face(i,0,.07,1.59),bottom=face(i,0,.04,-1.37);
-    const l=face(i,-.39,.68,.35),r=face(i,.39,.68,.35);
-    const lo=face(i,-.39,.56,-.33),ro=face(i,.39,.56,-.33);
-    const col=[0x126aff,0x3af5ff,0xb569ff,0xff6adc][i%4];
-    b.quad(l,tip,r,r,col,.63,.56);b.quad(lo,ro,bottom,bottom,col,.45,.64);
-    b.quad(l,lo,r,r,ice,.58,.44);b.quad(r,lo,ro,ro,col,.3,.58);
-    b.stroke([tip,l,lo,bottom,ro,r,tip],.031,ice,.94);
-    b.stroke([lo,r,l],.02,pink,.9);
-    b.spot(tip,.237,white,1.21,3);
-    if(split>0){
-      const x=(i%2?1:-1)*split*(1.88+.69*cos(i*3.1));
-      const p=[x,h+(Math.floor(i/2)-1.5)*1.06*split,.7*sin(i)];
-      b.shard(mix(p,[0,h,0],.42),p,.112,col,1.28);
-      b.stroke([[0,h,0],p],.045,col,1.14*(1-split));
-    }
-  }
-  const power=beat(t,.31,5);
-  for(let i=-2;i<=2;i++)
-    b.stroke([[0,h,.71],[3,h+i*.32-.23,.46]],.059,[red,gold,ice,blue,pink][i+2],power*1.22);
-  b.stroke([[-2.7,h+.24,.44],[0,h,.71]],.076,white,power);
-  burst(b,[0,h,.74],1.06,ice,.38+1.16*power);
-}
-
 function arc(b,a,c,key,w){
   const shift=Math.floor(b.t*24);
   const pts=path(14,u=>{
@@ -428,7 +595,7 @@ function sunEater(b){
 }
 
 const sequences=[null,frost,firebird,lotus,thunderfall,nova,sovereign,singularity,refraction,shortCircuit,sunEater];
-const lifetime=[0,.97,1.12,1.23,.86,1.09,1.04,1.24,1.02,.93,1.52];
+const lifetime=[0,1.24,1.38,1.48,.86,1.09,1.04,1.43,1.32,.93,1.52];
 
 export function finishers(scene,contact){
   const material=finishMaterial();
@@ -442,6 +609,7 @@ export function finishers(scene,contact){
   function play(id,pos,time,head,stage,intensity){
     if(!intensity||!pos||!sequences[id]||!Number.isFinite(time+pos.x+pos.y+pos.z))return;
     const b=pool[serial++%pool.length],mesh=b.mesh;
+    b.large=id===1||id===2||id===3||id===7||id===8;
     b.id=id;b.start=time;b.detail=intensity===1?.5:1;
     b.strength=intensity===1?.72:1;
     let seed=serial*1031+id;
@@ -469,7 +637,10 @@ export function finishers(scene,contact){
         b.mesh.rotation.y=Math.atan2(c.x-p.x,c.z-p.z);
         b.orient=false;
       }
-      b.t=t;b.begin(b.strength*out((d-t)/(.37*d)));
+      // Preserve world scale. Ease the brightest layers off as the player
+      // runs through the effect, without shrinking or reorienting the mesh.
+      const near=b.large?unit((camera.position.distanceTo(b.mesh.position)-1.6)/3):1;
+      b.t=t;b.begin(b.strength*out((d-t)/(.37*d))*(.32+.68*near));
       sequences[b.id](b);
       b.commit();
     }

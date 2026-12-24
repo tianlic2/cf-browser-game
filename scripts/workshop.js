@@ -188,7 +188,11 @@ function studio(canvas,sfx,tent,feedback){
     }
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
     renderer.autoClear=true;renderer.render(scene,camera);
-    fxCamera.position.z=lv===8?8.25:4;fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
+    // Keep the entire spread in frame, including the tips on a narrow canvas.
+    const formId=signature(id,skin,lv)?.id;
+    const wide=formId===1||formId===2||formId===3||formId===7||formId===8;
+    fxCamera.position.z=wide?Math.max(8.1,12.1/aspect):lv===8?8.25:4;
+    fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
     effects.update(t,fxCamera);sparks.update(t);
     renderer.clearDepth();renderer.autoClear=false;renderer.render(fxScene,fxCamera);
     raf=requestAnimationFrame(frame);

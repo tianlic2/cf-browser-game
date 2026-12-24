@@ -402,7 +402,7 @@ def objects():
         finish(path,[source])
 
 
-# Edit only the six isolated nonverbal impacts. Decouple the short, always
+# Edit only the six isolated nonverbal impacts. Keep the independent, always
 # audible confirmation from the interruptible streak resonance.
 def kill_feedback():
     def impact(index, length, speed=1, lo=35, hi=14000):
@@ -418,27 +418,33 @@ def kill_feedback():
         bank[path] = dict(recipe='impact_feedback',channels=1,duration=len(pcm)/SR)
         finish(path,['shard'])
 
+    # Keep the leading edge of the original strike. Lift the ringing metal
+    # after it clears the gunshot. The quieter, slower take carries the decay.
     def resonance(length, speed):
-        # Bring forward the metal decay without doubling the initial crack.
         tail = impact(5,length,speed,340,9500)
         t = np.arange(len(tail))/SR
-        return tail*np.clip((t-.014)/.037,0,1)*np.exp(-2.7*t)
+        return tail*np.clip((t-.018)/.052,0,1)*np.interp(t,
+            [0,.12,.32,.56,.87,1.4],[.73,.93,1.38,1.52,1.3,.66])
 
     for index,suffix in [(0,''),(2,'_b')]:
-        body = impact(index,.64,.92)
+        body = impact(index,.96,.92)
         export('interface/confirm'+suffix+'.wav',
-               body*3.4 + band(body,390,4800)*1.7 + resonance(.64,.52)*1.83)
-    export('interface/precision.wav',impact(4,.39,1.04,1700)*4.2)
+               body*3.8 + band(body,390,4800)*1.95 + resonance(.96,.55)*1.94)
+    export('interface/precision.wav',impact(4,.54,1.04,1700)*4.65)
 
-    # Different strikes, progressively broader and brighter reflections.
+    # The upper strike brightens across tiers. The lower ring arrives later
+    # and opens out, so the top tiers still carry after the first transient.
     for count,index in enumerate((1,2,3,4,2,4,5),2):
-        length = .59 + .06*(count-2)
+        tier = count-2
+        length = 1.05 + .07*tier
         punch = impact(index,length,1,65,13000)
-        metal = resonance(length,round(.57+.069*(count-1),2))
         rim = band(punch,1300,9700)
-        export(f'radio/{count}.wav',punch*3.1 + rim*1.45 + metal*(2.6+.22*count))
-
-
+        metal = resonance(length,.65+.06*tier)
+        bed = resonance(length,.5-.02*tier)
+        t = np.arange(len(bed))/SR
+        bed *= np.clip((t-.092)/.16,0,1)
+        export(f'radio/{count}.wav',punch*3.4 + rim*1.65 +
+               metal*(2.89+.092*tier) + bed*(1.58+.202*tier))
 
 def finish(path,reels):
     f=args.out/path

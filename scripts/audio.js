@@ -194,7 +194,7 @@ export class SFX {
   async _loadOne(dec, id, file) {
     const version = id==='music' ? '' :
       id==='kill_confirm'||id==='headshot_kill'||id.startsWith('cf_streak_')
-      ? '?v=impact-feedback-1' : id==='sw_scope_in'||id==='sw_scope_out'
+      ? '?v=impact-feedback-2' : id==='sw_scope_in'||id==='sw_scope_out'
       ? '?v=optic-seat-1' : '?v=sound-foley-1';
     const url = './audio/original/' + file + version;
     try {
@@ -806,7 +806,7 @@ export class SFX {
     if (!this.ready()) return;
     this._playMapped("kill", {
       id: "kill_confirm", kind: headshot ? "head" : streak ? "streak" : "normal",
-      vol: streak ? .33 : headshot ? .82 : .95, delay:.018,
+      vol: streak ? .51 : headshot ? 1.13 : 1.26, delay:.018,
       volJitter: 0, rateJitter: 0, wet: 0,
     }, () => this._killSynth());
   }
@@ -870,7 +870,7 @@ export class SFX {
 
   headshotKill() {
     if (!this.ready()) return;
-    this._playMapped("headshotKill", { id: "headshot_kill", vol:.38, delay:.03, wet:0, rateJitter:0, volJitter:0 },
+    this._playMapped("headshotKill", { id: "headshot_kill", vol:.57, delay:.03, wet:0, rateJitter:0, volJitter:0 },
       () => this._headshotKillSynth());
   }
 
@@ -1190,10 +1190,13 @@ export class SFX {
   streak(n) {
     if (!this.ready() || !Number.isFinite(n) || n < 2) return false;
     if (n > 8) return false;
-    this.cancelStreak();
-    const id = "cf_streak_" + Math.floor(n);
+    // Let the previous ring crossfade across the new attack. Pending
+    // cues in a simultaneous multi-kill still yield to the highest tier.
+    this.cancelScheduled("streak", .105);
+    const tier = Math.floor(n);
+    const id = "cf_streak_" + tier;
     const opts = {
-      id, kind: "streak", vol: .8, volJitter: 0,
+      id, kind: "streak", vol: 1.14 + .008*(tier-2), volJitter: 0,
       rate: 1, rateJitter: 0, wet: 0,
       delay: .018, schedule: "streak",
     };

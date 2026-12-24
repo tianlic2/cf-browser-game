@@ -2608,11 +2608,11 @@
     }
   },
   "interface/confirm.wav": {
-    "bytes": 61484,
+    "bytes": 92204,
     "channels": 1,
-    "duration": 0.64,
+    "duration": 0.96,
     "recipe": "impact_feedback",
-    "sha256": "294bd2234ed71c276f75bcefeed72b39b183d962242877b0df44e2059fd908e3",
+    "sha256": "3d37c5d0fa9b22ad1b4841dc062cb1f16a5e71c6d32e47bb5b11715d5d4a1c02",
     "sound": {
       "reels": [
         "shard"
@@ -2620,11 +2620,11 @@
     }
   },
   "interface/confirm_b.wav": {
-    "bytes": 61484,
+    "bytes": 92204,
     "channels": 1,
-    "duration": 0.64,
+    "duration": 0.96,
     "recipe": "impact_feedback",
-    "sha256": "ca325b3a6373bb83a103702d2ef0134dc3e951fa6609019c969c46043afbaf1a",
+    "sha256": "236a58012361c356294956ea35f9234bca67bb6677c566f4d8c0da1919216733",
     "sound": {
       "reels": [
         "shard"
@@ -2741,11 +2741,11 @@
     }
   },
   "interface/precision.wav": {
-    "bytes": 37484,
+    "bytes": 51884,
     "channels": 1,
-    "duration": 0.39,
+    "duration": 0.54,
     "recipe": "impact_feedback",
-    "sha256": "a4701e4bda93ee5663da3ac41ad955a886353f2120cb8574d67f46d77625096a",
+    "sha256": "29d0ff57a3f4a3030e755d35548a73f668d215401048ce2d6cacbe526a72e71e",
     "sound": {
       "reels": [
         "shard"
@@ -2825,11 +2825,11 @@
     }
   },
   "radio/2.wav": {
-    "bytes": 56684,
+    "bytes": 100844,
     "channels": 1,
-    "duration": 0.59,
+    "duration": 1.05,
     "recipe": "impact_feedback",
-    "sha256": "d3904d110215290b02928b9037d2f8f829200dc47ee663bb3280e604dd1d26e0",
+    "sha256": "d6e910f46cb324907d005b498cfb6a166fa7bd65358e95dd1e72f38130c10f6c",
     "sound": {
       "reels": [
         "shard"
@@ -2837,11 +2837,11 @@
     }
   },
   "radio/3.wav": {
-    "bytes": 62444,
+    "bytes": 107564,
     "channels": 1,
-    "duration": 0.65,
+    "duration": 1.12,
     "recipe": "impact_feedback",
-    "sha256": "6edb5c7b11db5c5115ae3880265248553b2b6a4ed1b8c8da2b8cc6782c32efe4",
+    "sha256": "3da11a1b9ef9ef5736df6a939002b4f4c27401386d70feeefece1c7f64acc1d6",
     "sound": {
       "reels": [
         "shard"
@@ -2849,11 +2849,11 @@
     }
   },
   "radio/4.wav": {
-    "bytes": 68204,
+    "bytes": 114284,
     "channels": 1,
-    "duration": 0.71,
+    "duration": 1.19,
     "recipe": "impact_feedback",
-    "sha256": "75551379bac4c5602963821aa2fe7883645536c94ebc0041d94470661f28f92f",
+    "sha256": "34765c3ce24bbc8f3e8d48eb5feedda742e1ce180a49590178735068cfa33a6a",
     "sound": {
       "reels": [
         "shard"
@@ -2861,11 +2861,11 @@
     }
   },
   "radio/5.wav": {
-    "bytes": 73964,
+    "bytes": 121004,
     "channels": 1,
-    "duration": 0.77,
+    "duration": 1.26,
     "recipe": "impact_feedback",
-    "sha256": "992649074064d8c414b15bf433e26a444809bb2b10a1b34c050b8edcb6b1c036",
+    "sha256": "d4d9f90bd102689b30ed015b8e9133c72cd33ee0d1f63893dd879d79007e498b",
     "sound": {
       "reels": [
         "shard"
@@ -2873,11 +2873,11 @@
     }
   },
   "radio/6.wav": {
-    "bytes": 79724,
+    "bytes": 127724,
     "channels": 1,
-    "duration": 0.83,
+    "duration": 1.33,
     "recipe": "impact_feedback",
-    "sha256": "8fd91d99c00507cecbce768cafb0639b323d6274d341d162926d6b989ba5d94e",
+    "sha256": "0c68931ccef159e1b53d3d424ec79e83dda621d992973a579a33957a3472ce56",
     "sound": {
       "reels": [
         "shard"
@@ -2885,11 +2885,11 @@
     }
   },
   "radio/7.wav": {
-    "bytes": 85484,
+    "bytes": 134444,
     "channels": 1,
-    "duration": 0.89,
+    "duration": 1.4,
     "recipe": "impact_feedback",
-    "sha256": "d05f92f2d5cc3bd242f0abcf93a811bcd5f9b9859fcbb356335d034c5e06bded",
+    "sha256": "992d89c642e3c46d65293e3067b036b79f4823ab977b9db20c13d203c15a7b01",
     "sound": {
       "reels": [
         "shard"
@@ -2897,11 +2897,11 @@
     }
   },
   "radio/8.wav": {
-    "bytes": 91244,
+    "bytes": 141164,
     "channels": 1,
-    "duration": 0.95,
+    "duration": 1.47,
     "recipe": "impact_feedback",
-    "sha256": "3375dd96e15ae36b713bae4966e8d507d51feaccf91644c91f8fe2d323e3336a",
+    "sha256": "771c00c77ec8a58e32fa83daa792f5b5d63e46c6aa9a24888f5a422d5ad26217",
     "sound": {
       "reels": [
         "shard"

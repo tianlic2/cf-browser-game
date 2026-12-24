@@ -292,7 +292,7 @@ export function createThunderStrike(scene,sfx,contact){
     if(reports.length>=3)reports.shift().stop(.06);
     for(const h of reports)h.gain.gain.setTargetAtTime(.12,now,.05);
     const voice=sfx._sample?.('zeus_strike',{
-      vol:ultimate?(head?.96:.87):.45,rate:ultimate?(head?1.02:.97):1.11,
+      schedule:'award',vol:ultimate?(head?.96:.87):.45,rate:ultimate?(head?1.02:.97):1.11,
       window:ultimate?0:.63,rateJitter:.03,volJitter:.02,wet:.06
     });
     if(voice)reports.push(voice);
@@ -313,10 +313,10 @@ export function createThunderStrike(scene,sfx,contact){
     return {mesh,path,uniforms,start:0};
   });
   let next=0,serial=0;
-  function award(feetPosition,time,head=false,ultimate=false,intensity=2){
-    if(ultimate)clap(head,true);
-    if(!intensity)return;
+  function award(feetPosition,time,head=false,ultimate=false,intensity=2,audible=true){
     if(!feetPosition||!Number.isFinite(time))return;
+    if(audible)clap(head,ultimate);
+    if(!intensity)return;
     const e=slots[next];next=(next+1)%slots.length;
     const key=Math.imul(++serial,0x9e3779b1)>>>0;
     const hit=ultimate?contact?.(feetPosition):null;
@@ -329,7 +329,6 @@ export function createThunderStrike(scene,sfx,contact){
     e.uniforms.age.value=0;
     e.uniforms.seed.value=key/4294967296;
     e.uniforms.accent.value=head?1:0;
-    if(!ultimate)clap(head,false);
   }
   // Camera-facing widths are derived from the current modelViewMatrix,
   // keeping the point of contact fixed under camera translation and rotation.
@@ -347,10 +346,10 @@ export function createThunderStrike(scene,sfx,contact){
       }
     }
   }
-  function clear(){
+  function clear(stopAudio=true){
     for(const e of slots)e.mesh.visible=false;
     light.intensity=0;
-    for(const h of reports)h.stop();reports.length=0;
+    if(stopAudio){for(const h of reports)h.stop();reports.length=0;}
   }
   // Prepare one complete set of shared shader programs behind the loading screen.
   function warmup(renderer,camera){renderer.compile(slots[0].mesh,camera,scene);}

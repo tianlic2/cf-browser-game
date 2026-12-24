@@ -54,6 +54,11 @@
     "sha256": "eb320ab3773c2ca3b5a9addf51ce6b9bd73de046366edfb6f70e3eee41f3fd86",
     "source": "OpenAI Sound"
   },
+  "shard": {
+    "seconds": 10.8,
+    "sha256": "abc77874cfab0f1acecceb33e3680496398ac979b8bb42fdeab0411f5effdd73",
+    "source": "OpenAI Sound"
+  },
   "signets": {
     "seconds": 27.0,
     "sha256": "dfca87bf95f08c734a4f8fa190d0e9a7c5acdd95ea78a0b0f6b881e704ede783",

@@ -55,4 +55,4 @@
 
 [地图与素材说明](PUBLIC_RELEASE.md) · [自制模型、声音与测试](ORIGINAL_BUILD.md)
 
-连杀播报选自 VoiceBosch 的 [WARLORD](https://voicebosch.itch.io/warlord-announcer-audio-pack)，经剪辑、均衡与电平调整，改编录音按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 共享。手雷喊话、受击与爆炸录音及制作说明见[声音署名](audio/original/README.md)。
+在军械库或对局设置中，可以分别开关击杀特效和击杀音效。默认击杀音使用无人声的金属冲击，二至八连杀逐级增强。手雷喊话、受击与爆炸录音及制作说明见[声音署名](audio/original/README.md)。

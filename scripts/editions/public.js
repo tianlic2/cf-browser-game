@@ -82,7 +82,7 @@ function bind(id,view,glass){
   };
 }
 
-export function publicEditions(scene,sound,contact){
+export function publicEditions(scene,sound,contact,feedback={visuals:true,audio:true}){
   installEditionCards();
   const glass=sceneGlass(),rigs=new Map(),rotation=new T.Matrix4();
   const burst=bursts(scene),ultimate=finishers(scene,contact);
@@ -112,17 +112,22 @@ export function publicEditions(scene,sound,contact){
     capture(renderer){if(current==='aurora')glass.capture(renderer)},
     award(id,skin,pos,time,head,lv=5,stage=0,intensity=2){
       const form=signature(id,skin,lv);
+      const detail=feedback.visuals?intensity:0;
+      if(form?.id===4||(!form&&skin==='thunder')){
+        fx.thunder.award(pos,time,head,!!form,detail,feedback.audio);
+      }else if(!form&&lv>=5&&feedback.audio){
+        sound?.skinCue?.(theme(id,skin),'kill');
+      }
+      if(!detail)return;
       if(form){
-        if(form.id===4)fx.thunder.award(pos,time,head,true,intensity);
-        ultimate.play(form.id,pos,time,head,stage,intensity);
+        ultimate.play(form.id,pos,time,head,stage,detail);
         return;
       }
-      if(!intensity)return;
-      if(lv>=5&&skin!=='thunder')sound?.skinCue?.(theme(id,skin),'kill');
-      effect(id,skin)?.award(pos,time,head);
-      burst.play(id,skin,pos,time,lv,stage,intensity,head);
+      if(skin!=='thunder')effect(id,skin)?.award(pos,time,head);
+      burst.play(id,skin,pos,time,lv,stage,detail,head);
     },
     update(time,camera){ultimate.update(time,camera);burst.update(time);for(const e of pool)e.update(time,camera)},
+    clearVisuals(){ultimate.clear();burst.clear();for(const e of pool)e.clear(false)},
     clear(){current=null;ultimate.clear();burst.clear();for(const e of pool)e.clear()},
   };
 }

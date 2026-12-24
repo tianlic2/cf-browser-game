@@ -2608,56 +2608,28 @@
     }
   },
   "interface/confirm.wav": {
-    "bytes": 42092,
+    "bytes": 61484,
     "channels": 1,
-    "dry": {
-      "interface/confirm.wav": "a98ab1bd929e723205fdf10166823bddace6ed052a6ff153d90c76083e87ad83"
-    },
-    "duration": 0.438,
-    "recipe": "field_mix",
-    "sha256": "b0123795c8a4471d22aaf3309b5e2aa4bb8bd4afb83fe9d9a89c356023ccd614",
+    "duration": 0.64,
+    "recipe": "impact_feedback",
+    "sha256": "294bd2234ed71c276f75bcefeed72b39b183d962242877b0df44e2059fd908e3",
     "sound": {
-      "base_sha256": "d552cae6dd0639eea83bb85779293c7065fd74f0d081c98b0033b1abc741e09c",
       "reels": [
-        "controls",
-        "signets"
+        "shard"
       ]
-    },
-    "takes": [
-      "555307",
-      "bolt_0",
-      "bolt_2",
-      "hitFlesh_2",
-      "magIn_2",
-      "qubodupImpactMetal",
-      "qubodupImpactWood"
-    ]
+    }
   },
   "interface/confirm_b.wav": {
-    "bytes": 42092,
+    "bytes": 61484,
     "channels": 1,
-    "dry": {
-      "interface/confirm.wav": "a98ab1bd929e723205fdf10166823bddace6ed052a6ff153d90c76083e87ad83"
-    },
-    "duration": 0.438,
-    "recipe": "field_mix",
-    "sha256": "2896e8e390bfed0e54b519a1db97f711d681a6e95362baa155afd05997a62ba6",
+    "duration": 0.64,
+    "recipe": "impact_feedback",
+    "sha256": "ca325b3a6373bb83a103702d2ef0134dc3e951fa6609019c969c46043afbaf1a",
     "sound": {
-      "base_sha256": "619434065377196b9cf14c5f10c44d3a0ed83049529a25c2fcdff17ca6c217af",
       "reels": [
-        "controls",
-        "signets"
+        "shard"
       ]
-    },
-    "takes": [
-      "555307",
-      "bolt_0",
-      "bolt_2",
-      "hitFlesh_2",
-      "magIn_2",
-      "qubodupImpactMetal",
-      "qubodupImpactWood"
-    ]
+    }
   },
   "interface/dry.wav": {
     "bytes": 14060,
@@ -2769,31 +2741,16 @@
     }
   },
   "interface/precision.wav": {
-    "bytes": 42092,
+    "bytes": 37484,
     "channels": 1,
-    "dry": {
-      "interface/precision.wav": "4d474e516651fa0c202cedc8f64c75ccf7be52829ab6fefe00f95580ed0ae42c"
-    },
-    "duration": 0.438,
-    "recipe": "field_mix",
-    "sha256": "a945b1ac1e124c1149f229e29399013127a679b7e126f5763577abfea8b9bf36",
+    "duration": 0.39,
+    "recipe": "impact_feedback",
+    "sha256": "a4701e4bda93ee5663da3ac41ad955a886353f2120cb8574d67f46d77625096a",
     "sound": {
-      "base_sha256": "f1135d59a9d234f4ab2abb8d6e4119f41fd16b35b854dacc9e20aed143bd35e9",
       "reels": [
-        "controls",
-        "signets"
+        "shard"
       ]
-    },
-    "takes": [
-      "555307",
-      "bolt_0",
-      "bolt_2",
-      "casing_1",
-      "hitFlesh_2",
-      "magIn_2",
-      "qubodupImpactMetal",
-      "qubodupImpactWood"
-    ]
+    }
   },
   "interface/signatures.mp3": {
     "bytes": 173996,
@@ -2868,81 +2825,88 @@
     }
   },
   "radio/2.wav": {
-    "bytes": 107564,
+    "bytes": 56684,
     "channels": 1,
-    "duration": 1.12,
-    "parameters": [
-      "03. Double Kill.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "14eef74f4a84de3f8368f6cc13e26000f5fae10b0ffe264fe15e9747a7fb6f6b"
+    "duration": 0.59,
+    "recipe": "impact_feedback",
+    "sha256": "d3904d110215290b02928b9037d2f8f829200dc47ee663bb3280e604dd1d26e0",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/3.wav": {
-    "bytes": 125804,
+    "bytes": 62444,
     "channels": 1,
-    "duration": 1.31,
-    "parameters": [
-      "04. Triple Kill.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "676115b0e201a744586943ea4a1392d893f67804b96931e57f206ffec6426d15"
+    "duration": 0.65,
+    "recipe": "impact_feedback",
+    "sha256": "6edb5c7b11db5c5115ae3880265248553b2b6a4ed1b8c8da2b8cc6782c32efe4",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/4.wav": {
-    "bytes": 97964,
+    "bytes": 68204,
     "channels": 1,
-    "duration": 1.02,
-    "parameters": [
-      "05. Dominating.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "fc1d5c9c1f13f609750574859fdc67ec69098c4d9b9b2c1935e5965b190fdddc"
+    "duration": 0.71,
+    "recipe": "impact_feedback",
+    "sha256": "75551379bac4c5602963821aa2fe7883645536c94ebc0041d94470661f28f92f",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/5.wav": {
-    "bytes": 124844,
+    "bytes": 73964,
     "channels": 1,
-    "duration": 1.3,
-    "parameters": [
-      "02. Rampage.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "8c275957f0ffff6a06158ebf903147f5d5b07b1bf918f7c52c92a68a77d21bec"
+    "duration": 0.77,
+    "recipe": "impact_feedback",
+    "sha256": "992649074064d8c414b15bf433e26a444809bb2b10a1b34c050b8edcb6b1c036",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/6.wav": {
-    "bytes": 138284,
+    "bytes": 79724,
     "channels": 1,
-    "duration": 1.44,
-    "parameters": [
-      "06. Unstoppable.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "59f34ae67f8bbe7dd08891759602e99d082a225cd33f5d227a20491034138346"
+    "duration": 0.83,
+    "recipe": "impact_feedback",
+    "sha256": "8fd91d99c00507cecbce768cafb0639b323d6274d341d162926d6b989ba5d94e",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/7.wav": {
-    "bytes": 145964,
+    "bytes": 85484,
     "channels": 1,
-    "duration": 1.52,
-    "parameters": [
-      "26. Eradication.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "b7788ae30e1e3133a9fa46b353fe2dc5fed82251c1dbd37e77664612830e7a7f"
+    "duration": 0.89,
+    "recipe": "impact_feedback",
+    "sha256": "d05f92f2d5cc3bd242f0abcf93a811bcd5f9b9859fcbb356335d034c5e06bded",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/8.wav": {
-    "bytes": 160364,
+    "bytes": 91244,
     "channels": 1,
-    "duration": 1.67,
-    "parameters": [
-      "24. Annihilation.wav",
-      "announcer"
-    ],
-    "recipe": "spoken",
-    "sha256": "c9c60a9aa7abf97adc1bc7d0423d165098840ee1ae66194f2bdc7c84a3e12823"
+    "duration": 0.95,
+    "recipe": "impact_feedback",
+    "sha256": "3375dd96e15ae36b713bae4966e8d507d51feaccf91644c91f8fe2d323e3336a",
+    "sound": {
+      "reels": [
+        "shard"
+      ]
+    }
   },
   "radio/pain.wav": {
     "bytes": 36602,

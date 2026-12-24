@@ -78,7 +78,7 @@ export class SFX {
     this._preloadDone = false;
     this._decoder = null;        // OfflineAudioContext，纯解码器（AudioBuffer 与创建它的 context 无关）
     this._scheduled = new Set(); // 可取消的排程句柄（换弹 / 拉栓）
-    this._strikeAfter = this._painAfter = this._radioUntil = -Infinity;
+    this._strikeAfter = this._painAfter = -Infinity;
     this._last = null;           // 最近一次发声尝试（?debug 读口）
     this._lpos = null;           // 听者位置（每帧由 updateListener 写）
     this._music = null;
@@ -192,7 +192,9 @@ export class SFX {
   }
 
   async _loadOne(dec, id, file) {
-    const version = id==='music' ? '' : id==='sw_scope_in'||id==='sw_scope_out'
+    const version = id==='music' ? '' :
+      id==='kill_confirm'||id==='headshot_kill'||id.startsWith('cf_streak_')
+      ? '?v=impact-feedback-1' : id==='sw_scope_in'||id==='sw_scope_out'
       ? '?v=optic-seat-1' : '?v=sound-foley-1';
     const url = './audio/original/' + file + version;
     try {
@@ -262,7 +264,7 @@ export class SFX {
   /**
    * 播一条采样。返回句柄 `{ src, gain, dur, at, delay, stop }` 或 null（没有这个槽位）。
    * `o` 支持：id/sample（槽位）、vol、rate、rateJitter、window、lowpass、wet、
-   *           delay、x/y/z（世界坐标 → panner）、schedule（可取消标签）、volJitter、hudBus
+   *           delay、x/y/z（世界坐标 → panner）、schedule（可取消标签）、volJitter
    */
   _sample(id, o = {}) {
     if (!this.ready()) return null;
@@ -308,10 +310,7 @@ export class SFX {
     const wet = o.report && id!=='distant_report' && id!=='zeus_arc'
       ? .35+.52*(this._room??0) : (o.wet??1);
     const output = o.report && this.reports ? this.reports : this.master;
-    if (o.hudBus) {
-      // 固定的界面人声不受距离、闪光低通或房间混响影响。
-      gain.connect(this.hf);
-    } else if (typeof o.x === "number") {
+    if (typeof o.x === "number") {
       // 有世界坐标 → 走 panner（左右 + 远近），这正是 FPS 里最关键的听觉信息
       const pn = this.panner(o.x, o.y == null ? 0 : o.y, o.z);
       spatial=pn;cleanupNodes.push(pn);
@@ -457,7 +456,7 @@ export class SFX {
     if (!this._scheduled.size) return;
     for (const h of Array.from(this._scheduled)) {
       if (method && h.method !== method) continue;
-      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice','brass','body','foot','sling','contact','prop','card'].includes(h.method)) h.cancelPending();
+      if (h.at>this.ctx.currentTime && ['flyby','enemyReport','bolt','reload','streak','playerVoice','brass','body','foot','sling','contact','award','prop','card'].includes(h.method)) h.cancelPending();
       else h.stop(fade);
     }
   }
@@ -481,7 +480,6 @@ export class SFX {
   }
   cancelStreak() {
     this.cancelScheduled("streak", .032);
-    this._radioUntil = -Infinity;
   }
   _makeSpeechSpace(voice) {
     if (!this.reports) return;
@@ -803,12 +801,12 @@ export class SFX {
       () => this._hitSynth());
   }
 
-  // The kill cue remains separate from the headshot and streak callouts.
+  // Keep each impact, even when rapid kills replace the resonance below.
   kill(headshot = false, streak = false) {
     if (!this.ready()) return;
     this._playMapped("kill", {
       id: "kill_confirm", kind: headshot ? "head" : streak ? "streak" : "normal",
-      vol: headshot ? .62 : streak ? .76 : .96, delay:.018,
+      vol: streak ? .33 : headshot ? .82 : .95, delay:.018,
       volJitter: 0, rateJitter: 0, wet: 0,
     }, () => this._killSynth());
   }
@@ -824,7 +822,7 @@ export class SFX {
     const strike = this._playMapped('hurt', {
       id:'hurt', vol:.48 + .27*force, wet:.04, rateJitter:.035, volJitter:.045,
     }, () => this._hurtSynth());
-    if (now >= this._painAfter && now >= this._radioUntil && this._voices < this.maxVoices) {
+    if (now >= this._painAfter && this._voices < this.maxVoices) {
       const voice = this._sample('pain', {delay:.038, schedule:'playerVoice',
         vol:.36 + .17*force, rateJitter:0, volJitter:.04, wet:.05});
       if (voice) this._painAfter = now + Math.max(.78, voice.dur + .14);
@@ -872,7 +870,7 @@ export class SFX {
 
   headshotKill() {
     if (!this.ready()) return;
-    this._playMapped("headshotKill", { id: "headshot_kill", vol:.78, delay:.042, wet:.11 },
+    this._playMapped("headshotKill", { id: "headshot_kill", vol:.38, delay:.03, wet:0, rateJitter:0, volJitter:0 },
       () => this._headshotKillSynth());
   }
 
@@ -1047,9 +1045,9 @@ export class SFX {
       vol:.64, wet:.07, rateJitter:.035, volJitter:.05}, () => this._throwGrenadeSynth());
   }
 
-  // Only frag grenades have a spoken warning. Don't talk over a streak.
+  // Only frag grenades have a spoken warning.
   fireInTheHole() {
-    if (!this.ready() || this.ctx.currentTime < this._radioUntil) return false;
+    if (!this.ready()) return false;
     this.cancelScheduled('playerVoice', .035);
     const opts = {id:'fireinthehole', kind:'nade', schedule:'playerVoice',
       vol:.69, volJitter:0, rate:1, rateJitter:0, wet:.07};
@@ -1119,7 +1117,7 @@ export class SFX {
       if(now-(this._lastFinishAt??-Infinity)<.072)return false;
       this._lastFinishAt=now;
       return this._detail('finish',14+i,.45,{
-        kind:event,schedule:'contact',vol:.35,delay:.034,wet:.24,rate:.88,quiet:true,
+        kind:event,schedule:'award',vol:.35,delay:.034,wet:.24,rate:.88,quiet:true,
       });
     }
     const slot=upgrade?19:(shot?9:14)+i;
@@ -1185,27 +1183,21 @@ export class SFX {
   }
 
   // ==========================================================================
-  // 连杀人声 / 奖励音调
+  // 连杀金属余响
   // ==========================================================================
 
-  // One announcer at a time. Same-frame multikills coalesce within 40 ms.
+  // Only replace the previous tail. Never duck gunfire or interrupt a frag warning.
   streak(n) {
     if (!this.ready() || !Number.isFinite(n) || n < 2) return false;
     if (n > 8) return false;
     this.cancelStreak();
     const id = "cf_streak_" + Math.floor(n);
     const opts = {
-      id, kind: "streak", vol: 0.56, volJitter: 0,
-      rate: 1, rateJitter: 0, wet: 0, hudBus: true,
-      delay: 0.04, schedule: "streak",
+      id, kind: "streak", vol: .8, volJitter: 0,
+      rate: 1, rateJitter: 0, wet: 0,
+      delay: .018, schedule: "streak",
     };
-    // 独立单声道人声不受枪声池抢占；前一句已收掉，不会持续叠加声部。
     const h = this._sample(id, opts);
-    if (h) {
-      this.cancelScheduled('playerVoice', .035);
-      this._radioUntil = h.at + h.dur;
-      this._makeSpeechSpace(h);
-    }
     this._note("streak", opts, h ? "sample" : "missing", h ? h.dur : 0);
     return !!h;
   }

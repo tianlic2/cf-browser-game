@@ -1,10 +1,10 @@
 # 公开版音库
 
-《暗潮行动》的游戏音效在制作时混音，浏览器直接播放成品。游戏无须安装 Sound，也不向生成服务发送音频。175 个文件包括 169 个预加载文件和 6 个按区域加载的双声道环境循环。详见 [成品清单](manifest.json)。
+《暗潮行动》的游戏音效在制作时混音，浏览器直接播放成品。游戏无须安装 Sound，也不向生成服务发送音频。181 个文件包括 175 个预加载文件和 6 个按区域加载的双声道环境循环。详见 [成品清单](manifest.json)。
 
 ## Sound 混音
 
-15 组 OpenAI Sound 生成素材经过筛选、剪辑和分层，生成部分属于拟音。枪口起音、巴雷特的靶场录音和七段掠过气流保留了底版的特征。共重新混合 156 个原文件，新增 7 个文件。原先的 11 个语音文件与大厅音乐保持原样。原录音署名和各自的使用条件见下文。成品的 `sound.reels` 对应[素材摘要](../../tools/sound_sources.json)，`sound.base_sha256` 标记本轮混音前的输入。
+16 组 OpenAI Sound 生成素材经过筛选、剪辑和分层，生成部分属于拟音。枪口起音、巴雷特的靶场录音和七段掠过气流保留了底版的特征。手雷喊话、受击语音与大厅音乐保持原样。原录音署名和各自的使用条件见下文。成品的 `sound.reels` 对应[素材摘要](../../tools/sound_sources.json)，`sound.base_sha256` 标记本轮混音前的输入。
 
 - AK、M4A1、沙鹰、巴雷特的装卸、枪机和弹壳接触保留动画时点。枪口压力、机件、持握和余音分别调节。石、木、金属、砂砾和浅水各有脚步变体。近处飞来子弹的弹着声在解码后复用对应材质的碎屑声。
 - `arms/details.mp3` 为 20 个单声道片段，每格 800 毫秒，依次用于 9 个技能阶段、5 个系列的开火、5 个系列的出枪或检视和 1 个升级动作。`interface/signatures.mp3` 为 9 个立体声击杀片段，每格 1.2 秒，按终极形态 ID 取样。两组都保留编码缓冲区，切枪或离开预览时取消等待的动作。
@@ -14,7 +14,7 @@
 
 ## 从上一版重建与验证
 
-使用公开版提交 `13bd9ff` 中的 168 个原文件和当时的清单作为底版。15 个 WAV 母带仅在制作环境保存，文件名与摘要清单中的键相同。仅凭成品或摘要不能恢复母带。输出到新目录，避免叠加混音。依赖 Python、NumPy、SciPy 和带 libmp3lame 的 FFmpeg 7.1。
+使用公开版提交 `13bd9ff` 中的 168 个原文件和当时的清单作为底版。16 个 WAV 母带仅在制作环境保存，文件名与摘要清单中的键相同。仅凭成品或摘要不能恢复母带。输出到新目录，避免叠加混音。依赖 Python、NumPy、SciPy 和带 libmp3lame 的 FFmpeg 7.1。
 
 ```sh
 python3 tools/build_sound_mix.py --base ../previous/audio/original --masters ../masters --out ../remix
@@ -61,7 +61,8 @@ python3 tools/mix_field_audio.py --barrett-only --base audio/original --sources 
 
 - **宙斯雷击**采用 Infinita08 的 [Lightning Thunder Crack](https://freesound.org/people/Infinita08/sounds/729539/)，[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。将[高质量 MP3](https://cdn.freesound.org/previews/729/729539_7818039-hq.mp3) 保存为 `thunder.mp3`。取 7.292 秒开始的立体声片段，均衡并混入放电、回击和低频冲击，输出 `impacts/zeus.wav`。单发放电声 `arms/zeus_arc.wav` 由本项目程序合成，叠加在宙斯 M4 和沙鹰的原枪声上。
 
-- **连杀播报**由 VoiceBosch 录制和制作，选自 [WARLORD – Announcer Audio Pack](https://voicebosch.itch.io/warlord-announcer-audio-pack)。原作与本目录的改编音频 `radio/2.wav` 至 `radio/8.wav` 均按 [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) 发布。按顺序采用 03 Double Kill、04 Triple Kill、05 Dominating、02 Rampage、06 Unstoppable、26 Eradication、24 Annihilation。改动包括转单声道、重采样、裁剪、均衡、电平匹配及尾音淡出。运行时不变调。此许可适用于这些改编录音。
+- **击杀反馈**取自 OpenAI Sound 生成的六次独立金属冲击（`shard.wav`）。`interface/confirm*.wav` 是两种确认音，`interface/precision.wav` 是爆头附加音。`radio/2.wav` 至 `radio/8.wav` 使用不同冲击与滤波后的残响，保留文件名以兼容既有事件。成品不含连杀人声。
+- **历史底版**的连杀播报由 VoiceBosch 录制和制作，选自 [WARLORD – Announcer Audio Pack](https://voicebosch.itch.io/warlord-announcer-audio-pack)。原作与旧版的改编音频 `radio/2.wav` 至 `radio/8.wav` 均按 [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/) 发布。按顺序采用 03 Double Kill、04 Triple Kill、05 Dominating、02 Rampage、06 Unstoppable、26 Eradication、24 Annihilation。改动包括转单声道、重采样、裁剪、均衡、电平匹配及尾音淡出。运行时不变调。此许可适用于这些改编录音。
 - **破片手雷喊话**来自 Kenney 的 [Voiceover Pack](https://opengameart.org/content/voiceover-pack-40-lines)，男声 Jeffrey M. Smith，CC0。将 [war_fire_in_the_hole.ogg](https://github.com/kapishdima/soundcn/blob/7cbfbb3f56e8548b81fb26410bdcea657447d087/assets/kenney_voiceover-pack/Male/war_fire_in_the_hole.ogg) 保存为 `throw.ogg`。裁剪、滤波、匹配音量后生成 `radio/throw.wav`。
 - **受击短声**选自 megaboots 的 [Male Grunt/Yelling sounds](https://opengameart.org/content/male-gruntyelling-sounds)，CC0。使用 3grunt1、3grunt3、2yell1 三条剪辑，源文件依次为 `pain_5.mp3`、`pain_6.mp3`、`pain_4.mp3`。裁剪、均衡、匹配音量后输出 `radio/pain.wav`、`pain_2.wav`、`pain_3.wav`。
 - **爆炸**采用 qubodup 的 [M67 Fragmentation Grenade Explosion 3](https://freesound.org/s/67472/)，CC0。以 `explosion_2.mp3` 为底，叠加低频冲击、散落碎屑与短反射，输出 `arms/frag.wav`。
@@ -76,7 +77,7 @@ python3 tools/build_original_audio.py --recordings ../takes --out ../audio-dry
 python3 tools/mix_field_audio.py --base ../audio-dry --sources ../field-sources --download --out ../audio-rebuilt
 ```
 
-若已有仓库历史，也可将提交 `f55f99e` 的 `audio/original` 导出到独立目录作为底版，直接运行第二步。已有底版可以使用 `--field-only` 或 `--combat-only` 增量重建，再运行第二步。两步均可指定 `--ffmpeg`。不要把成品作为底版重复混音。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。
+若已有仓库历史，也可将提交 `f55f99e` 的 `audio/original` 导出到独立目录作为底版，直接运行第二步。已有底版可以使用 `--field-only` 或 `--combat-only` 增量重建，再运行第二步。两步均可指定 `--ffmpeg`。不要把成品作为底版重复混音。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、手雷喊话与连杀提示并行与暂停恢复。
 
 ### 宙斯 · 神铸
 

@@ -15,7 +15,7 @@ from scipy.io import wavfile
 SR = 48000
 BED = 24000
 FAMILIES = ('ak','m4','side','heavy')
-MASTERS = 'kit stride contact reports courts lanes signets tackle windage puddle field controls relics clay ocular'.split()
+MASTERS = 'kit stride contact reports courts lanes signets tackle windage puddle field controls relics clay ocular shard'.split()
 
 
 def digest(p):
@@ -402,6 +402,44 @@ def objects():
         finish(path,[source])
 
 
+# Edit only the six isolated nonverbal impacts. Decouple the short, always
+# audible confirmation from the interruptible streak resonance.
+def kill_feedback():
+    def impact(index, length, speed=1, lo=35, hi=14000):
+        start = max(0, index*1.8-.008)
+        return fade(cut('shard',start,(length+.001),speed,lo,hi)[:round(length*SR)],.00025,.08)
+
+    def export(path, clip):
+        pcm = fade(.88*np.tanh(clip), .0002, .19)
+        assert np.isfinite(pcm).all() and .035 < rms(pcm) < .24
+        dest = args.out/path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        wavfile.write(dest,SR,np.rint(pcm*32768).astype('<i2'))
+        bank[path] = dict(recipe='impact_feedback',channels=1,duration=len(pcm)/SR)
+        finish(path,['shard'])
+
+    def resonance(length, speed):
+        # Bring forward the metal decay without doubling the initial crack.
+        tail = impact(5,length,speed,340,9500)
+        t = np.arange(len(tail))/SR
+        return tail*np.clip((t-.014)/.037,0,1)*np.exp(-2.7*t)
+
+    for index,suffix in [(0,''),(2,'_b')]:
+        body = impact(index,.64,.92)
+        export('interface/confirm'+suffix+'.wav',
+               body*3.4 + band(body,390,4800)*1.7 + resonance(.64,.52)*1.83)
+    export('interface/precision.wav',impact(4,.39,1.04,1700)*4.2)
+
+    # Different strikes, progressively broader and brighter reflections.
+    for count,index in enumerate((1,2,3,4,2,4,5),2):
+        length = .59 + .06*(count-2)
+        punch = impact(index,length,1,65,13000)
+        metal = resonance(length,round(.57+.069*(count-1),2))
+        rim = band(punch,1300,9700)
+        export(f'radio/{count}.wav',punch*3.1 + rim*1.45 + metal*(2.6+.22*count))
+
+
+
 def finish(path,reels):
     f=args.out/path
     meta=bank[path]
@@ -431,6 +469,8 @@ if __name__=='__main__':
         assert sr==SR and x.dtype==np.int16 and x.shape[1]==2
         masters[key]=x.astype(float)/32768
     for path,meta in bank.items():
+        if re.fullmatch(r'(radio/[2-8]|interface/(confirm(_b)?|precision))\.wav',path):
+            continue  # These are replaced in full, including legacy announcer files.
         name=args.base/path
         assert digest(name)==meta['sha256'], path
         dest=args.out/path
@@ -447,6 +487,7 @@ if __name__=='__main__':
             if path in ('interface/zoom.wav','interface/unzoom.wav'):
                 meta.update(duration=len(pcm)/SR,slots=len(pcm)//(SR//4),recipe='optic')
             finish(path,used)
+    kill_feedback()
     landscape()
     signets()
     objects()

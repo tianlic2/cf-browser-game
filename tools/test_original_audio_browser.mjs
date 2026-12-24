@@ -248,10 +248,14 @@ try {
     event(()=>s.land(.8,'wood'),'step_wood');
     s.cancelFlybys();
     check(!active('foot').length&&!active('brass').length,'pause cancels delayed contacts');
+    s.cancelCombatVoices();
+    event(()=>s.fireInTheHole(),'fireinthehole');
+    const warning=active('playerVoice')[0];
     for(let n=2;n<=8;n++)event(()=>s.streak(n),'cf_streak_'+n);
     check(!s.streak(9),'streak cap');
     check(active('streak').length===1 && active('streak')[0].src.buffer===s._buffers.get('cf_streak_8')[0],'rapid streak priority');
-    check(!active('playerVoice').length&&!s.fireInTheHole(),'suppress competing speech');
+    check(warning && !warning.stopped,'a streak must not interrupt the frag warning');
+    s.cancelCombatVoices();
     // The muted headless device can start several render quanta after
     // the JS task. Assert the same deadlines on the sound device's clock.
     const waitAudio=async seconds=>{
@@ -262,8 +266,11 @@ try {
       }
       return s.reports.gain.value;
     };
-    result.ducked=await waitAudio(.12);
-    check(result.ducked<.82,'gun report ducking '+result.ducked);
+    await waitAudio(.22);
+    event(()=>s.streak(3),'cf_streak_3');
+    result.reportGain=await waitAudio(.12);
+    check(result.reportGain>.98,'streak must not duck gunfire '+result.reportGain);
+    check(s.fireInTheHole(),'frag warning available during streak');
     s.cancelCombatVoices();
     result.restored=await waitAudio(.22);
     check(!active('streak').length&&result.restored>.98,'pause restores the mix');

@@ -45,7 +45,7 @@ assert.equal(voiceGate.reason, "capped");
 assert.equal(fallbackCount, 0);
 
 const onKill = main.slice(main.indexOf("function onKill("), main.indexOf("function refillEnemies()"));
-assert.match(onKill, /sfx\.kill\(!!headshot, streakCount >= 2\);/,
+assert.match(onKill, /sfx\.kill\(!!headshot, streakCount >= 2 && streakCount <= 8\);/,
   "onKill must request a confirmation for every kill, including non-streak kills");
 const beginDeath = main.slice(main.indexOf("function beginDeath("), main.indexOf("function cancelDeath()"));
 assert.doesNotMatch(beginDeath, /sfx\.cancelStreak\(/,

@@ -8,7 +8,7 @@ import {supplyDrop,resonance} from './vault_combat.js';
 import {createProgress, weapons as tracks,cardFor,combat,grades,colors as gradeColors,title as evolutionName} from './progression.js';
 import {hue,theme,evolutionMotion} from './evolution.js';
 import {cue} from './evolution_effects.js';
-import {installWorkshop,notifyProgress,showRewards,displayModel} from './workshop.js';
+import {createKillFeedback,installWorkshop,notifyProgress,showRewards,displayModel} from './workshop.js';
 import {editionPacks} from './editions/catalog.js';
 import { createMouseSensitivity, bindMouseSensitivity } from './mouse_sensitivity.js?v=jump-sensitivity-1';
 import { createFullscreenKeyboardGuard } from './fullscreen_keyboard.js?v=edge-stability-1';
@@ -1659,8 +1659,20 @@ function lockReason(index){
   return b&&!progress.packOpen(index)?'在军械库获得 '+tracks[b.primary].name+' · '+tracks[b.primary].paths[b.skin][0]+' 系列':'';
 }
 const sfx = new SFX();
+const feedback=createKillFeedback(graphicsStorage,name=>{
+  if(name==='visuals'){
+    editions?.clearVisuals();
+    hideStreakCallout();
+    killIconEl?.classList.remove('show');
+    fxLayer.querySelectorAll('.hitmark.kill').forEach(el=>el.remove());
+  }else{
+    clearSignatures(sfx);
+    sfx.cancelStreak();
+    sfx.cancelScheduled('award');
+  }
+});
 const editions = PUBLIC_DEPLOY
-  ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx,strikeContact)
+  ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx,strikeContact,feedback)
   : null;
 const enemyManager = new EnemyManager(scene, 60);
 const floorAt=(x,y,z)=>mapData?.footMaterialAt?.(x,y,z)??'stone';
@@ -1998,7 +2010,7 @@ function pushKillFeed(killer, weapon, victim, headshot, foe, weaponId, weaponSki
   setTimeout(() => row.remove(), 6500);
 }
 
-// Match the recorded calls. The HUD counter continues above the last clip.
+// HUD titles are independent of the audio layers.
 const STREAK_TITLES = {
   2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "DOMINATING", 5: "RAMPAGE",
   6: "UNSTOPPABLE", 7: "ERADICATION", 8: "ANNIHILATION", 9: "9 KILLS",
@@ -2017,7 +2029,7 @@ function cnNumber(n) {
   return String(n);
 }
 
-// 超出录音范围后继续显示实际连杀数。
+// 超出预设标题范围后继续显示实际连杀数。
 function streakLabel(n) {
   if (!(n >= 2)) return "";
   if (n <= STREAK_TITLE_MAX) return STREAK_TITLES[n];
@@ -2033,7 +2045,6 @@ function showStreak(n) {
   streakEl.textContent = label;
   void streakEl.offsetWidth;
   streakEl.classList.add("show");
-  sfx.streak(n);
 }
 function hideStreakCallout() {
   streakEl.className = "streak";
@@ -4682,13 +4693,13 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   if(state==='playing'&&tracks[id]){
     const lv=appearance(id,skin);
     const form=signature(id,skin,lv);
-    if(form)awardSignature(sfx,form,headshot,streakCount>=2);
+    if(form&&feedback.audio)awardSignature(sfx,form,headshot,streakCount>=2);
     const event=progress.kill(id,headshot,penetratedWood,streakCount,skin,trialActive(id,skin),lv);
     const stage=lv>=7?progress.stage():0;
     if(mythic(id,skin)){
       const ammo=owned[id].state;
       if(id==='ak'&&streakCount%3===0){
-        supply.overdrive=time+5;showToast('狂暴　·　5 秒无限弹药');cue(sfx,'eclipse','wake');
+        supply.overdrive=time+5;showToast('狂暴　·　5 秒无限弹药');if(feedback.audio)cue(sfx,'eclipse','wake');
       }else if(headshot&&id==='cfv_deagle'){
         ammo.mag=ammo.magSize;supply.charged=true;showToast('审判　·　下一发强化');
       }else if(headshot&&id==='cfv_m4a1'&&skin==='imperial'){
@@ -4698,35 +4709,35 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
     const stars=trialActive(id,skin)?0:progress.entry(cardFor(id,skin,lv))?.star||0;
     if(position){
       editions?.award(id,skin,position,time,headshot,lv,stage,progress.fx);
-      if(!form&&stars>=3&&progress.fx)for(let i=0;i<9;i++){
+      if(feedback.visuals&&!form&&stars>=3&&progress.fx)for(let i=0;i<9;i++){
         const a=i*Math.PI*2/9;
         emit(position.clone().add(new THREE.Vector3(0,.94,0)),hue(id,skin,lv)||0xdafaff,false,
           new THREE.Vector3(Math.cos(a)*2,1.5+Math.sin(a*3),Math.sin(a)*2),4,.4);
       }
       if(stars===5){
-        if(!form&&(lv<5||!progress.fx))cue(sfx,theme(id,skin),'wake');
-        if(progress.fx&&!isForged(id,skin,lv))matchNotice('巅峰击杀',gunDisplayName(id,skin));
+        if(feedback.audio&&!form&&lv<5)cue(sfx,theme(id,skin),'wake');
+        if(feedback.visuals&&progress.fx&&!isForged(id,skin,lv))matchNotice('巅峰击杀',gunDisplayName(id,skin));
       }
     }
-    if(event)notifyProgress(event,progress,stage,sfx);
+    if(event)notifyProgress(event,progress,stage,feedback.audio?sfx:null);
   }
   // 敌人的反应。三档互斥，按「连杀 > 爆头 > 普通击杀」只挑一档入场 ——
   // chat 的优先级队列本来也能合并，但在这里先选一次更省，也让意图更直白。
   chat.taunt(streakCount >= 2 ? "multikill" : headshot ? "headshot" : "kill", { name: enemyName });
-  addHitMark("kill", { golden: golden });
-  if (streakCount === 1) hideStreakCallout();
-  showKillIcon(headshot, golden, killDetails);
-  // 每次击杀都给一声参考视频里的确认音；爆头/连杀时音量稍低，英文播报仅在 2～8 杀播放。
-  sfx.kill(!!headshot, streakCount >= 2);
-  // 爆头击杀的确认音**只在「这一杀没有续上连杀」时播**（用户定的口径）。判据落在
-  // `streakCount === 1` 上：它在上面 `streakCount++` 之后，等于 1 就意味着**这一杀计时器
-  // 是刚起算的**（上一串已经断了、或本局第一杀）—— 也就是「不处于连杀判定中」。到了
-  // 2 以上交给人声播报，额外的爆头长音会抢开头；通用确认音则每杀都保留。
-  // 注意它与 `sfx.headshot()`（命中头就响、含没打死的那些）是两件事，这一枪上两声音都会响。
-  if (headshot && streakCount === 1) sfx.headshotKill();
+  if(feedback.visuals){
+    addHitMark("kill", { golden });
+    showKillIcon(headshot,golden,killDetails);
+    if(streakCount===1)hideStreakCallout();
+    else showStreak(streakCount);
+  }
+  // A hit on the head still has its own impact cue, lethal or otherwise.
+  if(feedback.audio){
+    sfx.kill(!!headshot, streakCount >= 2 && streakCount <= 8);
+    if(headshot&&streakCount===1)sfx.headshotKill();
+    if(streakCount>=2)sfx.streak(streakCount);
+  }
   pushKillFeed("你", weaponName || WEAPON_DEFS[currentId].name, enemyName || "敌人",
                !!headshot, false, currentId, activeSkinId(currentId));
-  if (streakCount >= 2) showStreak(streakCount);
   updateScoreHud();
   if (!bombMode() && state === "playing" && blueScore() >= TDM_LIMIT) endTDM("win");
 }
@@ -5173,7 +5184,7 @@ function beginDeath(killer, byEnemy = true) {
   // 0s 击杀 → 0.2s 阵亡 → 3.2s 复活 → 4s 再击杀会播「双杀!」，中间明明死过一次。
   // 与 gameStart() 里那两行同源，两处都是「明确的段落边界」；窗口过期（onKill 与
   // 主循环各一处）是**时间**上的边界，这两处是**事件**上的边界，互不替代。
-  // 已在播放的击杀确认音与连杀播报不因阵亡被截断；这里只重置连杀状态。
+  // 已在播放的击杀确认音与连杀提示音不因阵亡被截断；这里只重置连杀状态。
   streakCount = 0;
   lastKillAt = -Infinity;
   // 当帧就收起进度条：`updateStreakHud()` 在 update() 里排在敌人开枪**之前**
@@ -5495,6 +5506,7 @@ function updateGameMenu() {
   document.getElementById("gameMenuPause").textContent = matchPaused ? "继续游戏" : "暂停游戏";
   document.getElementById("gameMenuReset").disabled = dead;
 }
+feedback.mount(document.getElementById('killSettings'));
 bindMouseSensitivity(document.getElementById('gameMenuSettings'),mouseSensitivity);
 // The preference is an upper bound. Keep the existing slow-frame
 // hysteresis and context-loss recovery as the final budget authority.
@@ -7740,7 +7752,7 @@ async function init() {
     // 那个模块不许 import 音频对象，而且声音只许挂在页签的 click 上、不许进 show()。
     onUiSound: (kind) => sfx.ui(kind),
   });
-  installWorkshop({progress,sfx,
+  installWorkshop({progress,sfx,feedback,
     photo:(id,skin,lv)=>weaponPreview(renderer,displayModel(id,skin,lv),'supply:'+id+':'+skin+':'+lv,scene.environment),
     refresh:()=>{resetLoadout();lobby.refresh()},onAwaken:awakenLoadouts,
     packs:()=>({current:curBp,open:BACKPACKS.map((_,i)=>progress.packOpen(i))}),

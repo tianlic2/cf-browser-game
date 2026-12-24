@@ -23,7 +23,7 @@
     <link rel="preload" as="image" href="./assets/ui/field/palace-load.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
     <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-e2974ba8bbb2" />
-    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-ebbc45077fdd" />
+    <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-faaadf9e3eb1" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-dbf1f819c226" />
     <link rel="stylesheet" href="./styles/demolition.css?v=undertow-06e93daf1035" />
     <script defer src="./scripts/operations.js?v=undertow-0749592af35f"></script>
@@ -329,7 +329,7 @@
         <div id="gameMenuHome">
         <div class="game-menu-actions">
           <button id="gameMenuResume" type="button">返回游戏</button>
-          <button id="gameMenuSettingsOpen" type="button">设置<span>画质、技能与准心</span></button>
+          <button id="gameMenuSettingsOpen" type="button">设置<span>画质、击杀反馈与准心</span></button>
           <button id="gameMenuPause" type="button">暂停游戏</button>
           <button id="gameMenuReset" type="button">刷新位置<span>返回复活点</span></button>
           <button id="gameMenuEnd" class="game-menu-end" type="button">结束游戏<span>返回主界面</span></button>
@@ -343,6 +343,7 @@
             <div class="mouse-sensitivity-row"><label for="mouseSensitivitySniper">狙击开镜</label><output id="mouseSensitivitySniperValue" for="mouseSensitivitySniper">1.00×</output><input id="mouseSensitivitySniper" type="range" min="0.10" max="3" step="0.01" value="1" aria-describedby="mouseSensitivityHint"></div>
             <p id="mouseSensitivityHint">独立调节，自动保存。1.00× 为原有手感；狙击一级、二级镜保留各自倍率差异。</p>
           </section>
+          <section id="killSettings" class="kill-preferences" aria-label="击杀反馈"></section>
           <section id="estateQuality" aria-labelledby="estateQualityTitle" hidden>
             <h3 id="estateQualityTitle">霜林遗宫 · 光影画质</h3>
             <div role="group" aria-labelledby="estateQualityTitle">
@@ -597,16 +598,16 @@
     <script type="importmap">
       {
         "imports": {
-          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-64ba5bffec11",
+          "./scripts/audio.js?v=pass-field-4": "./scripts/audio.js?v=pass-field-4&build=undertow-efca3579c930",
           "./scripts/chat.js": "./scripts/chat.js?build=undertow-60f914effa1c",
           "./scripts/cf_vanilla_catalog.js": "./scripts/cf_vanilla_catalog.js?build=undertow-c0b666062e12",
           "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2": "./scripts/cf_vanilla_catalog.js?v=cfv-awp-name-2&build=undertow-c0b666062e12",
-          "./scripts/editions/thunder_strike.js": "./scripts/editions/thunder_strike.js?build=undertow-00e2aaab0437",
+          "./scripts/editions/thunder_strike.js": "./scripts/editions/thunder_strike.js?build=undertow-7bc69c108f0a",
           "./scripts/enemy_tracer_material.js?v=muzzle-ray-3": "./scripts/enemy_tracer_material.js?v=muzzle-ray-3&build=undertow-cd0d7889349d",
           "./scripts/editions/atelier.js": "./scripts/editions/atelier.js?build=undertow-1dad47814f1b",
           "./scripts/editions/catalog.js": "./scripts/editions/catalog.js?build=undertow-f9f7441f91c7",
           "./scripts/editions/series.js": "./scripts/editions/series.js?build=undertow-f5fd6f022e96",
-          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-f6f3dbab8500",
+          "./scripts/editions/public.js?v=atelier-1": "./scripts/editions/public.js?v=atelier-1&build=undertow-bb2e0c554834",
           "./scripts/editions/service.js": "./scripts/editions/service.js?build=undertow-adc469fd36da",
           "./scripts/editions/service_art.js": "./scripts/editions/service_art.js?build=undertow-e6135d3d04d5",
           "./scripts/editions/service_fittings.js": "./scripts/editions/service_fittings.js?build=undertow-49619b0807d6",
@@ -672,7 +673,7 @@
           "./scripts/editions/finish_geometry.js": "./scripts/editions/finish_geometry.js?build=undertow-d9990d1bed26",
           "./scripts/evolution.js": "./scripts/evolution.js?build=undertow-5c9f84050035",
           "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-477a1669d6ea",
-          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-57b2097a1ef2",
+          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-6a952b364f9b",
           "./scripts/editions/intaglio.js": "./scripts/editions/intaglio.js?build=undertow-562cdc3ffbe9",
           "./scripts/editions/legends.js": "./scripts/editions/legends.js?build=undertow-31383bde07a5",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-307bd7118bb6",
@@ -721,6 +722,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-36eea8b15219"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-60e51d7cd552"></script>
   </body>
 </html>

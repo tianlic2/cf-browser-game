@@ -40,11 +40,20 @@ assert.equal(cues.size,175);
 for(const {file} of Object.values(FIELD_LOOPS))cues.add(file);
 assert.equal(cues.size,181);
 assert.deepEqual(cues,new Set(Object.keys(bank)));
-for (const n of [2,3,4,5,6,7,8]) {
-  const clip=bank['radio/'+n+'.wav'];
-  assert.equal(clip.recipe,'spoken');
-  assert.ok(main.includes(n+': "'+clip.parameters[0].slice(4,-4).toUpperCase()+'"'));
+const feedback = ['interface/confirm.wav','interface/confirm_b.wav','interface/precision.wav'];
+for(let n=2;n<=8;n++) {
+  const file='radio/'+n+'.wav';
+  assert.deepEqual(SAMPLES['cf_streak_'+n],[file]);
+  feedback.push(file);
 }
+for(const file of feedback) {
+  const clip=bank[file];
+  assert.equal(clip.recipe,'impact_feedback');
+  assert.deepEqual(clip.sound.reels,['shard']);
+  assert.ok(clip.duration>0 && clip.duration<1);
+  assert.equal(clip.bytes,44+Math.round(clip.duration*48000)*2);
+}
+assert.equal(new Set(feedback.map(file=>bank[file].sha256)).size,feedback.length);
 for(const file of cues)assert.ok(Object.hasOwn(bank,file),'Missing audio cue '+file);
 assert.equal(Object.keys(bank).length,sounds);
 assert.equal(cards,13);

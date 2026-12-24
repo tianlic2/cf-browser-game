@@ -91,6 +91,16 @@ try{
    await tap('menu');await p.waitForFunction(()=>__tactical.gameMenuState().paused);
    await shot('menu');
    await hit('#gameMenuSettingsOpen');await shot('settings');
+   for(const name of ['visuals','audio']){
+     const selector='#killSettings [data-kill-feedback="'+name+'"]';
+     assert.equal(await p.getAttribute(selector,'aria-pressed'),'true');
+     await hit(selector);
+     assert.equal(await p.getAttribute(selector,'aria-pressed'),'false');
+     assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem('undertow.kill-feedback.v1'))[k],name),false);
+     await hit(selector);
+     assert.equal(await p.getAttribute(selector,'aria-pressed'),'true');
+   }
+   console.log('PASS touch kill settings');
    await hit('#tcEdit');await shot('layout');
    const b=await point('fire',1);
    await input('Start',b);await input('Move',{...b,x:b.x-45});await input('End');

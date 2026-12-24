@@ -11,6 +11,44 @@ import {cue,bursts} from './evolution_effects.js';
 import {weapons,ids,grades,colors,title,stats,packFor,stages,collection as cards,catalog,form,maxLook,combat,goal,welcomeDraws} from './progression.js';
 
 const el=id=>document.getElementById(id);
+// Browser preferences, independent of weapon progression and save imports.
+export function createKillFeedback(storage,onDisable){
+  const key='undertow.kill-feedback.v1';
+  const settings={visuals:true,audio:true};
+  try{
+    const saved=JSON.parse(storage?.getItem(key)??'null');
+    for(const name of Object.keys(settings))if(typeof saved?.[name]==='boolean')settings[name]=saved[name];
+  }catch{}
+  function sync(){
+    for(const button of document.querySelectorAll('[data-kill-feedback]')){
+      const enabled=settings[button.dataset.killFeedback];
+      button.setAttribute('aria-pressed',String(enabled));
+      button.querySelector('strong').textContent=enabled?'开启':'关闭';
+    }
+  }
+  return {
+    get visuals(){return settings.visuals},
+    get audio(){return settings.audio},
+    mount(container){
+      container.innerHTML=`<div class="kill-options" role="group" aria-label="击杀反馈">
+        <button type="button" data-kill-feedback="visuals" aria-label="击杀特效"><span>击杀特效</span><strong></strong></button>
+        <button type="button" data-kill-feedback="audio" aria-label="击杀音效"><span>击杀音效</span><strong></strong></button>
+      </div><p class="kill-hint">特效包括武器演出和勋章，音效包括确认音和连杀提示音。关闭后仍显示击杀记录。</p>`;
+      sync();
+      container.onclick=e=>{
+        const button=e.target.closest('[data-kill-feedback]');
+        if(!button)return;
+        const name=button.dataset.killFeedback;
+        settings[name]=!settings[name];
+        sync();
+        if(!settings[name])onDisable(name);
+        try{storage?.setItem(key,JSON.stringify(settings))}catch{}
+      };
+    }
+  };
+}
+
+
 const models=new Map();
 export function displayModel(id,skin,lv){
   const key=[id,skin,lv].join('-');
@@ -36,7 +74,7 @@ export function notifyProgress(event,progress,stage,sfx){
   if(!progress.saved)node.innerHTML+='<span>未能写入本机，请在军械库导出存档</span>';
   node.hidden=false;node.getAnimations().forEach(a=>{a.cancel();a.play()});
   clearTimeout(timer);timer=setTimeout(()=>node.hidden=true,2550);
-  cue(sfx,'imperial',core?'upgrade':'wake');
+  if(sfx)cue(sfx,'imperial',core?'upgrade':'wake');
 }
 
 export function showRewards(rows,sfx){
@@ -74,12 +112,12 @@ function studioReflection(){
   tex.needsUpdate=true;
   return tex;
 }
-function studio(canvas,sfx,tent){
+function studio(canvas,sfx,tent,feedback){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
   renderer.setClearColor(0,0);
   const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
   const fxScene=new T.Scene(),fxCamera=new T.PerspectiveCamera(32,1,.01,40);
-  const sparks=bursts(fxScene),effects=publicEditions(fxScene,sfx),pivot=new T.Group(),views=new Map();
+  const sparks=bursts(fxScene),effects=publicEditions(fxScene,sfx,null,feedback),pivot=new T.Group(),views=new Map();
 
   scene.add(pivot,new T.HemisphereLight(0xf3f8ff,0xb5a794,1.92));
   for(const [x,y,z,power,color] of [[4,3,-2,3.2,0xfff6de],[-3,1,3,4.8,0x89cfff],[1,-2,2,1.2,0xacc6ff]]){
@@ -190,10 +228,12 @@ function studio(canvas,sfx,tent){
         weaponId:id,forged:isForged(id,skin,lv),selectDur:v.duration('select'),drawTheme:lv>=5&&intensity?theme(id,skin):undefined
       });
       if(index===3){
-        sfx.kill(true);
-        awardSignature(sfx,signature(id,skin,lv),true,false);
+        if(feedback.audio){
+          sfx.kill(true);
+          awardSignature(sfx,signature(id,skin,lv),true,false);
+        }
         const at=new T.Vector3(0,-1.6,0);
-        if(lv<5)sparks.play(id,skin,at,start,6,0,intensity,true);
+        if(lv<5){if(feedback.visuals)sparks.play(id,skin,at,start,6,0,intensity,true);}
         else effects.award(id,skin,at,start,true,lv,wake?4:0,intensity);
       }
       if(index===4){
@@ -207,6 +247,7 @@ function studio(canvas,sfx,tent){
       }
       return wake;
     },
+    clearAwards(){effects.clearVisuals();sparks.clear()},
     stop(){endPreview();cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
     reset:home
   };
@@ -237,7 +278,7 @@ const perks={ak:'狂暴　每三连杀触发 5 秒无限弹药',barrett:'天罚�
   cfv_deagle:'审判　爆头击杀补满弹匣，强化下一发',
   imperial:'裁决　爆头击杀回复 8 发弹药',aurora:'冰魄　命中减速，击杀绽放冰晶',thunder:'雷霆　连续命中同一敌人两次触发电弧'};
 const bonus=['弹匣 +5','换弹速度 +10% · 专属动作','弹匣再 +5 · 击杀特效','后坐力 −15%','巅峰觉醒 · F 键检视'];
-export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken}){
+export function installWorkshop({progress,sfx,feedback,refresh,equip,photo,packs,onAwaken}){
   const dialog=el('forge');
   dialog.innerHTML=`
     <header class="va-head"><h2 id="forgeTitle"><em></em>军械库</h2>
@@ -332,6 +373,12 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       '<option value="'+i+'" '+(suggested===i?'selected':'')+'>背包 '+(i+1)+(current===i?' · 当前':'')+'</option>':'').join('');
     return '<div class="va-equip"><select id="fwPack" aria-label="装备到背包">'+options+'</select><button id="fwEquip">装备</button></div>';
   }
+  function syncKillPreview(){
+    const button=main.querySelector('#fwActions [data-action="3"]');
+    if(!button||tab!=='inspect')return;
+    const unlocked=previewLevel(selected)>=4||entry(selected)?.star>=3;
+    button.disabled=!unlocked||(!feedback.audio&&(!feedback.visuals||!progress.fx));
+  }
   // One card, three preview states. Only the selected look is equipped.
   const previewLevel=c=>final&&c.tier===6?(final===8?8:7):c.tier;
   function inspect(c,back){
@@ -346,7 +393,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
         <section id="fwInfo"><small>近身武器</small><h2>战斧涂装</h2>
         <p>在军械补给中抽取。重复获得时转为 1 枚通用核心。</p>
         ${equipControls(c,e,'尚未获得')}</section><div id="fwActions"><button id="fwReset">重置视角</button></div>`;
-      canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,5,progress.fx);
+      canvas.hidden=false;viewer??=studio(canvas,sfx,tent,feedback);viewer.reset();viewer.show(c.id,c.skin,5,progress.fx);
       return;
     }
     const lv=previewLevel(c),star=e?.star||0,a=combat(c,star),full=star===5;
@@ -371,8 +418,9 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       <i style="--fill:${full?100:100*(e?.combat||0)/goal(star)}%"></i>
       <button id="vaAwake" ${!e||full||!(e.cores||state().universal)?'disabled':''}>${full?'觉醒完成':e?.cores?'觉醒　·　专属核心 × '+e.cores:'觉醒　·　通用核心 × '+state().universal}</button>
       ${equipControls(c,ok,e?(canForge?'五星解锁神铸形态':'五星解锁终极形态'):'尚未获得',destination)}
-      </section><div id="fwActions">${(forged?[...labels,'检视']:labels).map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&i<5&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
-    canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
+      </section><div id="fwActions">${(forged?[...labels,'检视']:labels).map((l,i)=>'<button data-action="'+i+'" '+(i===4&&(lv<7||!progress.fx)?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
+    syncKillPreview();
+    canvas.hidden=false;viewer??=studio(canvas,sfx,tent,feedback);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
   }
   function report(arrival=false){
     reset('results',colors[Math.max(...batch.map(r=>r.c.tier))-1]);
@@ -415,7 +463,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       <h1>${label(c)}</h1>${top?'<p>'+ (perks[c.id]||perks[c.skin])+'</p>':''}</div>
       <button id="vaSkip">跳过动画　≫</button><button id="vaNext" hidden>${last?'查看结果':'下一件'}　›</button>`;
     el('vaSkip').focus({preventScroll:true});
-    viewer??=studio(canvas,sfx,tent);viewer.reset();
+    viewer??=studio(canvas,sfx,tent,feedback);viewer.reset();
     // Warm the actual model in a correctly sized canvas before starting
     // the clock. The reveal's three-dimensional sweep replaces the kill FX.
     canvas.hidden=false;viewer.show(c.id,c.skin,c.tier,progress.fx);viewer.stop();canvas.hidden=true;
@@ -446,11 +494,16 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       <div class="va-options">${cards.filter(c=>c.tier===6).map(c=>'<button data-wish="'+c.key+'" aria-pressed="'+(d.wish===c.key)+'" '+(owned(c)?'disabled':'')+'>'+label(c)+(owned(c)?'　✓':'')+'</button>').join('')}</div><button data-wish="">取消心愿</button>`:
       `<h2>军械设置</h2><p>关闭神话能力后，保留枪械外观与觉醒属性。</p>
       <button id="vaPerks">神话能力　${d.perks?'开启':'关闭'}</button>
-      <label>　特效　<select id="fwFX"><option value="2">完整</option><option value="1">精简</option><option value="0">关闭</option></select></label>
+      <label>　武器特效　<select id="fwFX"><option value="2">完整</option><option value="1">精简</option><option value="0">关闭</option></select></label>
+      <div id="vaKillSettings" class="kill-preferences"></div>
       <p>军械库、心愿和保底进度保存在当前浏览器。支持导入旧版工坊存档。</p>
       <button id="fwSave">导出存档</button> <button id="fwRead">导入存档</button>`;
     panel.innerHTML='<section><button id="vaDismiss" aria-label="关闭面板">×</button>'+body+'</section>';
-    panel.hidden=false;if(el('fwFX'))el('fwFX').value=progress.fx;
+    panel.hidden=false;
+    if(el('fwFX')){
+      el('fwFX').value=progress.fx;
+      feedback.mount(el('vaKillSettings'));
+    }
     el('vaDismiss').focus();
   }
   el('openForge').onclick=()=>{dialog.showModal();home()};
@@ -481,7 +534,10 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       else if(k==='vaNext')next();
       return}
     sfx.ui('click');
-    if(k==='fwClose')dialog.close();
+    if(d.killFeedback){
+      if(!feedback.visuals)viewer?.clearAwards();
+      syncKillPreview();
+    }else if(k==='fwClose')dialog.close();
     else if(k==='vaDismiss')panel.hidden=true;
     else if(k==='vaSettings')overlay('settings');
     else if(k==='vaPerks'){progress.toggle();overlay('settings')}

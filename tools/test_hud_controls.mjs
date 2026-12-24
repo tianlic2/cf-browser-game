@@ -14,7 +14,7 @@ function node(id) {
       setAttribute(k, v) { this.attrs[k] = v; },
       appendChild(child) { child.parentElement = this; },
       addEventListener(type, handler) { this.listeners[type] = handler; },
-      focus() {}, blur() {},
+      querySelectorAll(){return []}, focus() {}, blur() {},
     });
   }
   return nodes.get(id);
@@ -33,7 +33,9 @@ const context = vm.createContext({ document, console, state: 'playing', matchPau
   clearBackpackInput() { inputClears++; }, requestLock() { lockRequests++; }, showToast() {},
   cancelFoldingCoverPreview() {}, cancelAllSkillPreviews() {},
   releasePointerLock() { document.exitPointerLock(); },
-  sfx: { muted: false, cancelStreak() {}, setMuted(value) { this.muted = value; return value; } },
+  feedback:{mount(container){assert.equal(container,node('killSettings'))}},
+  bindMouseSensitivity(){},mouseSensitivity:{},touch:false,graphicsStorage:null,
+  sfx: { muted: false, cancelFlybys(){}, cancelCombatVoices(){},  cancelStreak() {}, setMuted(value) { this.muted = value; return value; } },
 });
 vm.runInContext(main.slice(main.indexOf('function gameMenuOpen()'), main.indexOf('function toggleMatchPause()')) +
   main.slice(main.indexOf('function toggleMatchPause()'), main.indexOf('\n}', main.indexOf('function toggleMatchPause()')) + 2), context);
@@ -41,10 +43,14 @@ vm.runInContext(main.slice(main.indexOf('function bindHudAction('), main.indexOf
 node('hud').appendChild(node('hudUtility'));
 document.pointerLockElement = node('viewport');
 vm.runInContext('openGameMenu()', context);
+assert.match(html, /id="killSettings"/);
+vm.runInContext('showGameMenuSettings()',context);
+assert.equal(node('gameMenuSettings').classList.contains('hidden'),false);
+vm.runInContext('showGameMenuHome()',context);
 assert.equal(exitLocks, 1, 'Esc menu releases the cursor');
 assert.equal(node('hudUtility').parentElement, node('gameMenu'), 'buttons belong to the modal, not the covered HUD');
 assert.equal(context.matchPaused, false, 'Esc alone does not pause');
-assert.match(main, /querySelectorAll\("#gameMenu button"\)/, 'relocated controls join existing focus loop');
+assert.match(main, /querySelectorAll\("#gameMenu button, #gameMenu input, #gameMenu select"\)/, 'relocated controls join existing focus loop');
 
 function click(id) {
   let prevented = false, stopped = false;

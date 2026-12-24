@@ -69,6 +69,11 @@
     "sha256": "135bdbf28b87a50e9e308a8350f4fe97d0c664541318ba62d1cff09342c42855",
     "source": "OpenAI Sound"
   },
+  "strike": {
+    "seconds": 7.2,
+    "sha256": "a07aa3c9417bf8d28f87f77470ee3b15d8accbb98b12143ecd486c0833d48378",
+    "source": "OpenAI Sound"
+  },
   "tackle": {
     "seconds": 24.0,
     "sha256": "dd5e18c381fda86a7dabbd98b0fb59ae36930d998f07a8f1f18ae69535396e02",

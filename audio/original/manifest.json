@@ -1770,11 +1770,12 @@
     },
     "duration": 0.243,
     "recipe": "field_mix",
-    "sha256": "9942da7c215ac84c9e373b8367c7737acb5984ec06e22e8cb8e47cced2199dc5",
+    "sha256": "0b1b6da7311b0b55e16a84977bdb19cbbffc2299fd634b36b34adfd376a6996d",
     "sound": {
       "base_sha256": "3bb74caf513b1eb3e90c44eb53a0717c97eb3351b2c90b4a61493e1fa8751bfc",
       "reels": [
-        "tackle"
+        "tackle",
+        "strike"
       ]
     },
     "takes": [
@@ -1790,11 +1791,12 @@
     },
     "duration": 0.243,
     "recipe": "field_mix",
-    "sha256": "39a3004571e2749dc73414990ea26f6f38c02f957374a13900afe1852c2ea9ea",
+    "sha256": "25510101a904ab7fcd67cd451cee1c0ca16411b73119a39c7a0b36ef379f812c",
     "sound": {
       "base_sha256": "946ed3a9f7db974b4cf2e13c6b256b5f1282bc4eec47fc7202867fabd827da91",
       "reels": [
-        "tackle"
+        "tackle",
+        "strike"
       ]
     },
     "takes": [
@@ -1810,11 +1812,12 @@
     },
     "duration": 0.243,
     "recipe": "field_mix",
-    "sha256": "a0676154d08beb758f72047bc3da8424fdb7af822592215cf65b748b0d0f3ece",
+    "sha256": "5749c74abaf5b7ba6375544b00c2753925025a36ef07f4c111c38e6e3398abb6",
     "sound": {
       "base_sha256": "1c73a184f90563e75275b0e39b4096387b7b21503bef89fdf12d63e6d16e91e1",
       "reels": [
-        "tackle"
+        "tackle",
+        "strike"
       ]
     },
     "takes": [
@@ -2668,11 +2671,12 @@
     },
     "duration": 0.147,
     "recipe": "field_mix",
-    "sha256": "96312839cc35b0e0d0d18d3da3ea1d01efcb13f9c8174dbd1769ec2f9814c86d",
+    "sha256": "ccfeaf8688d7951734ba3c2b7e80121e9d02757e06d96806064237f439fdae3e",
     "sound": {
       "base_sha256": "d2ae1bc70959a731336b8e9d14e1c6c3ec1196c525f34c757afa996202632415",
       "reels": [
-        "controls"
+        "controls",
+        "strike"
       ]
     },
     "takes": [
@@ -2690,11 +2694,12 @@
     },
     "duration": 0.147,
     "recipe": "field_mix",
-    "sha256": "85bfabf654e142c7d7dae038e701a526b42d2951b57f6bc193afe95e6a2f16c8",
+    "sha256": "52245eedb3a1357f91d96b46d201312edcf44f0033638b033c4622d63c94f9c4",
     "sound": {
       "base_sha256": "32262c819a5bce10f2d2bbcb5878c95e56f5def83c437f4e5cfe1cc127185f8a",
       "reels": [
-        "controls"
+        "controls",
+        "strike"
       ]
     },
     "takes": [
@@ -2711,11 +2716,12 @@
     },
     "duration": 0.147,
     "recipe": "field_mix",
-    "sha256": "c96cfd6ddc07913bc6ac1328b1d468c3672b932764afa565475e27ccdd330a0a",
+    "sha256": "dfa796b867bb715ea5017a44d8ad2e016bfb0549d5b766e3aa02d1da71e15df1",
     "sound": {
       "base_sha256": "ca1dd57ca59dd2ea5b705c9cda71ab8eecad04609a36be6fd147b567918a914b",
       "reels": [
-        "controls"
+        "controls",
+        "strike"
       ]
     },
     "takes": [

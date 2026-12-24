@@ -26,8 +26,11 @@ const ENGAGE_FAR = 16;    // 比这更远就压上
 const CORPSE_GROUND_HOLD = 1.0; // 死亡动作落地后平躺约 1 秒，再瞬间回收
 const CORPSE_FALL = 0.4;  // 普通击杀前扑用时
 const NATIVE_DEATH_FALL = 0.70; // Fox 原生死亡片段在 fox_soldier.js 中固定为 .70s
-const HEADSHOT_KNOCKBACK = 0.72; // 致命爆头只向身后推出小半步（场景米）
-const HEADSHOT_KNOCKBACK_TIME = 0.28;
+// Displacements in metres, timed against the rig's first ground contact.
+// The second segment starts with residual speed and stops under friction.
+const headFall = {flight:.94, slide:.16, stop:.25, lift:.395};
+const heavyFall = {flight:1.86, slide:.86, stop:.58, lift:.295};
+const heavyHeadFall = {flight:2.04, slide:.94, stop:.62, lift:.45};
 const HEADSHOT_FALL = 0.40; // 后仰腾空到仰面落地，一条连续动作
 const HEADSHOT_LIFT = 0.80;
 
@@ -172,6 +175,10 @@ export class Enemy {
     this.deathPushX = 0;
     this.deathPushZ = -1;
     this.corpseT = 0;
+    this.deathProfile = null;
+    this.deathStartHeight = 0;
+    this.onFallContact = null;
+    this.fallCramped = false;
     this.headshotPushCurve = 0;
     this.headshotPushDistance = 0;
     this.headshotPushBlocked = false;
@@ -263,6 +270,7 @@ export class Enemy {
     // 假影同样要归位：池子里捞出来的实例还带着上一具尸体「拉长 + 下沉收缩」的变换
     this.blob.visible = true;
     this.blob.position.set(0, BLOB_Y, 0);
+    this.blob.rotation.y=0;
     this.blob.scale.set(BLOB_W, 1, BLOB_D);
     this.group.visible = true;
     this.group.position.set(x, 0, z);
@@ -1028,7 +1036,7 @@ export class Enemy {
   }
 
   // 击杀 → 进入倒地状态（先不销毁：尸身要留在场上）
-  takeDamage(amount, headshot = false, impactDir = null) {
+  takeDamage(amount, headshot = false, impactDir = null, shot = null) {
     if (this.dead) return false;
     this.health -= amount;
     this.setFlash();
@@ -1041,6 +1049,8 @@ export class Enemy {
       // 地上的掉落枪由 onEnemyDeath 单独生成；尸体不再保留胸前的持枪模型。
       this.rig.mount.visible = false;
       this.deathHeadshot = !!headshot;
+      this.deathProfile = shot?.sniper ? (headshot ? heavyHeadFall : heavyFall) : headshot ? headFall : null;
+
       const yaw = this.group.rotation.y;
       this.deathDirection = selectFoxDeathDirection(impactDir, yaw);
       const x = Number(impactDir?.x), z = Number(impactDir?.z);
@@ -1054,6 +1064,11 @@ export class Enemy {
       this.applyFlash(0); // 清掉受击闪红，尸体不该继续发光
       if (this.deathHeadshot) this.launchHelmet();
       return true;
+    }
+    if(shot && impactDir){
+      this.rig.reactToShot(shot.point,impactDir,this.group.rotation.y,amount,headshot);
+      this.flinch=0;
+      this.flashAmt=.38;
     }
     return false;
   }
@@ -1131,6 +1146,64 @@ export class Enemy {
     this.helmetDrop = null;
   }
 
+  // If there is no room behind the head, collapse along the wall instead
+  // of completing the extension through it. Keep the bullet vector intact.
+  selectFallSpace(){
+    const pos=this.group.position, yaw=this.group.rotation.y;
+    const c=Math.cos(yaw),s=Math.sin(yaw);
+    const clear=(x,z)=>this.fallClear(pos.x+x*.94,pos.z+z*.94,pos.y);
+    const lateral=this.deathDirection==='left'||this.deathDirection==='right';
+    const sign=this.deathDirection==='right'||this.deathDirection==='back'?-1:1;
+    if(lateral ? clear(sign*c,-sign*s) : clear(sign*s,sign*c))return;
+    this.fallCramped=true;
+    const side=this.rig.seed<.5?1:-1;
+    for(const k of [side,-side]){
+      if(lateral ? clear(k*s,k*c) : clear(k*c,-k*s)){
+        this.deathDirection=lateral ? (k>0?'forward':'back') : (k>0?'left':'right');
+        return;
+      }
+    }
+    this.deathDirection=lateral ? (sign>0?'right':'left') : (sign>0?'back':'forward');
+  }
+
+  fallClear(x,z,y){
+    const bounds=this.bounds;
+    if(bounds && (Math.abs(x)>bounds.hw-.45 || Math.abs(z)>bounds.hl-.45))return false;
+    const floor=this.navigation?.heightAt?.(x,z,y)??y;
+    return Number.isFinite(floor) && Math.abs(floor-y)<=.21 && !this.blockedAt(x,z,y,.21,false);
+  }
+
+  sweepFall(delta) {
+    const pos=this.group.position, ax=this.deathPushX, az=this.deathPushZ;
+    const count=Math.ceil(delta/.065), distance=delta/count;
+    // Reserve room for the shoulders in front of the travelling root. Do
+    // not step onto a crate, slip through a thin wall or snap between floors.
+    const yaw=this.group.rotation.y;
+    const side=this.deathDirection==='left'?1:this.deathDirection==='right'?-1:0;
+    const fwd=side?0:this.deathDirection==='forward'?1:-1;
+    const sx=.94*(side*Math.cos(yaw)+fwd*Math.sin(yaw));
+    const sz=.94*(fwd*Math.cos(yaw)-side*Math.sin(yaw));
+    for(let i=0;i<count;i++){
+      const x=pos.x+ax*distance, z=pos.z+az*distance;
+      const floor=this.navigation?.heightAt?.(x,z,pos.y)??pos.y;
+      if(!Number.isFinite(floor) || Math.abs(floor-pos.y)>.21 ||
+         this.blockedAt(x,z,pos.y,.21,false) ||
+         !this.fallClear(x+sx,z+sz,floor)){
+        this.headshotPushBlocked=true;
+        break;
+      }
+      const x0=pos.x,z0=pos.z;
+      this.moveBy(ax*distance,az*distance);
+      if(Math.hypot(pos.x-x,pos.z-z)>1e-4){
+        pos.x=x0;pos.z=z0;
+        this.headshotPushBlocked=true;
+        break;
+      }
+      pos.y=floor;
+      this.headshotPushDistance+=distance;
+    }
+  }
+
   get corpseFallDuration() {
     if (this.rig.nativeDeath === true) return NATIVE_DEATH_FALL;
     return this.deathHeadshot ? HEADSHOT_FALL : CORPSE_FALL;
@@ -1144,36 +1217,31 @@ export class Enemy {
   updateCorpse(dt) {
     this.corpseT += dt;
     this.updateHelmetDrop(dt);
-    if (this.deathHeadshot && !this.headshotPushBlocked && this.headshotPushCurve < HEADSHOT_KNOCKBACK) {
-      // 用累计时间算目标路程，再只移动本帧增量：起跳后向后飞出小半步，
-      // 30/60/144 fps 最终距离相同。每小段都走存活敌人的碰撞与边界判定。
-      const p = Math.min(this.corpseT / HEADSHOT_KNOCKBACK_TIME, 1);
-      const target = HEADSHOT_KNOCKBACK * (1 - Math.pow(1 - p, 3));
-      const delta = target - this.headshotPushCurve;
-      this.headshotPushCurve = target;
-      const backX = this.deathPushX;
-      const backZ = this.deathPushZ;
-      const steps = Math.max(1, Math.ceil(delta / 0.08));
-      for (let i = 0; i < steps; i++) {
-        const distance = delta / steps;
-        const pos = this.group.position;
-        const x = backX * distance, z = backZ * distance;
-        if (this.blockedAt(pos.x, pos.z) || this.blockedAt(pos.x + x, pos.z + z)) {
-          this.headshotPushBlocked = true;
-          break;
-        }
-        const beforeX = pos.x, beforeZ = pos.z;
-        this.moveBy(x, z);
-        const moved = (pos.x - beforeX) * backX + (pos.z - beforeZ) * backZ;
-        this.headshotPushDistance += Math.max(0, moved);
-        if (moved < distance - 1e-4) {
-          this.headshotPushBlocked = true;
-          break;
+    if(this.airborne){
+      if(this.navigation?.heightAt){
+        const p=this.group.position, floor=this.navigation.heightAt(p.x,p.z,p.y);
+        if(Number.isFinite(floor) && floor<p.y){
+          this.deathStartHeight=p.y-floor;
+          p.y=floor;
         }
       }
-      if (this.navigation) this.group.position.y = this.navigation.heightAt(
-        this.group.position.x, this.group.position.z, this.group.position.y
-      );
+      this.airborne=false;
+    }
+    const profile=this.deathProfile;
+    if(profile && this.corpseT===dt)this.selectFallSpace();
+    if(profile && !this.headshotPushBlocked){
+      // The neck takes load before the centre of mass on a head hit.
+      const delay=this.deathHeadshot ? .041 : .012;
+      const air=Math.min(Math.max(0,this.corpseT-delay)/(SoldierRig.fallContact-delay),1);
+      const skid=Math.max(0,Math.min((this.corpseT-SoldierRig.fallContact)/profile.stop,1));
+      const target=profile.flight*air*(1.22-.22*air)+profile.slide*skid*(2-skid);
+      const delta=target-this.headshotPushCurve;
+      this.headshotPushCurve=target;
+      if(delta>0)this.sweepFall(delta);
+    }
+    if(this.onFallContact && this.corpseT>=SoldierRig.fallContact-.16){
+      this.onFallContact(this);
+      this.onFallContact=null;
     }
     const nativeDeath=this.rig.nativeDeath===true;
     const restHeight=nativeDeath?0:((this.deathHeadshot ? this.rig.corpseHeightBack : this.rig.corpseHeight) || .26);
@@ -1185,7 +1253,12 @@ export class Enemy {
       // the existing gameplay knockback above.
       fallEase=Math.min(this.corpseT/.55,1);
       this.tilt.rotation.set(0,0,0);this.tilt.position.y=BODY_PIVOT;
-      this.blob.scale.set(BLOB_W*(1-.10*fallEase),1,BLOB_D*(1+.55*fallEase));
+      const side=this.deathDirection==='left'?1:this.deathDirection==='right'?-1:0;
+      const front=side?0:this.deathDirection==='forward'?1:-1;
+      this.blob.rotation.y=side*Math.PI*.5;
+      this.blob.position.x=side*.33*fallEase;
+      this.blob.position.z=front*.33*fallEase;
+      this.blob.scale.set(BLOB_W*(1-.10*fallEase),1,BLOB_D*(1+.73*fallEase));
     } else if (this.deathHeadshot) {
       const p = Math.min(this.corpseT / HEADSHOT_FALL, 1);
       const airborne = Math.sin(Math.PI * p);
@@ -1207,12 +1280,13 @@ export class Enemy {
     }
     this.tilt.rotation.z = 0;
     // 假影留在甲板；只有落地时才随尸体拉长。每帧从基准尺寸重设，避免帧率漂移。
-    this.blob.position.z = nativeDeath?0:(this.deathHeadshot ? -0.30 : 0.30) * fallEase;
+    if(!nativeDeath)this.blob.position.z = (this.deathHeadshot ? -0.30 : 0.30) * fallEase;
     // 骨架同步进入瘫倒姿势：膝盖跪折、上身塌下、双手松开
     // （所以尸体是「瘫下去」的，而不是一整块板子拍在甲板上）
     const headSnap = this.deathHeadshot ? Math.max(0, 1 - this.corpseT / 0.18) : 0;
     this.rig.animate(dt, { moved: 0, speed: 0, aim: 0, aimPitch: 0, blind: 0,
-      flinch: headSnap, dead: true, deathDirection: this.deathDirection });
+      flinch: headSnap, dead: true, deathDirection: this.deathDirection,
+      headshot:this.deathHeadshot, variation:Math.sin(this.seed), lift:this.fallCramped ? .16 : (profile?.lift||0), startHeight:this.deathStartHeight });
   }
 
   get corpseDone() {

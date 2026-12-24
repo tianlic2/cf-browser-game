@@ -15,7 +15,7 @@ from scipy.io import wavfile
 SR = 48000
 BED = 24000
 FAMILIES = ('ak','m4','side','heavy')
-MASTERS = 'kit stride contact reports courts lanes signets tackle windage puddle field controls relics clay ocular shard'.split()
+MASTERS = 'kit stride contact reports courts lanes signets tackle windage puddle field controls relics clay ocular shard strike'.split()
 
 
 def digest(p):
@@ -446,6 +446,32 @@ def kill_feedback():
         export(f'radio/{count}.wav',punch*3.4 + rim*1.65 +
                metal*(2.89+.092*tier) + bed*(1.58+.202*tier))
 
+def strike_mix(path, dry):
+    """Layer recorded impacts in the existing mono slots. No additional voices."""
+    take = {'impacts/flesh_1.wav':0, 'impacts/flesh_2.wav':1,
+            'impacts/flesh_3.wav':2, 'interface/marker.wav':3,
+            'interface/marker_b.wav':4, 'interface/hit.wav':5}.get(path)
+    if take is None:
+        return dry
+    n = len(dry)
+    def layer(i, speed, gain, lo, hi, offset=0):
+        delay = round(offset*SR)
+        x = cut('strike', max(0, i*1.2-.003), n/SR+.004, speed, lo, hi)[:n-delay]
+        x = fade(x, .00028, .019)
+        return np.pad(x*gain/max(peak(x),1e-6), (delay,0))
+    if take < 3:
+        # One fabric-covered thud, without a second, late hit in the texture.
+        tail = np.interp(np.arange(n)/SR, [0,.073,.135,.21],[1,.86,.11,0])
+        x = .5*dry*tail+layer(take, .83+.03*take, .80, 63, 7100)
+    elif take == 5:
+        x = .50*dry + layer(5,1.07,.84,380,14500)+layer(2,.73,.56,91,3500,.006)
+    else:
+        x = .60*dry + layer(take,.87,.69,142,8200)+layer(5,.78,.29,1700,9300,.009)
+    x = fade(np.tanh(x*1.48),.0003,.015)
+    return fit(x,.119 if take<3 else .148,.88)
+
+
+
 def finish(path,reels):
     f=args.out/path
     meta=bank[path]
@@ -498,6 +524,15 @@ if __name__=='__main__':
     signets()
     objects()
     details()
+    for path in ('impacts/flesh_1.wav','impacts/flesh_2.wav','impacts/flesh_3.wav',
+                 'interface/marker.wav','interface/marker_b.wav','interface/hit.wav'):
+        dest=args.out/path
+        sr,pcm=wavfile.read(dest)
+        assert sr==SR and pcm.ndim==1
+        pcm=strike_mix(path,pcm.astype(float)/32768)
+        wavfile.write(dest,SR,np.rint(pcm*32768).astype('<i2'))
+        bank[path]['sound']['reels'].append('strike')
+        bank[path].update(bytes=dest.stat().st_size,sha256=digest(dest))
     (args.out/'manifest.json').write_text(json.dumps(bank,indent=2,sort_keys=True)+'\n')
     print(len(bank),'clips,',sum('sound' in m for m in bank.values()),'Sound mixes,',
           sum(m['bytes'] for m in bank.values()),'audio bytes')

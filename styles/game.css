@@ -61,67 +61,64 @@ body {
     background: radial-gradient(ellipse at center, transparent 52%, rgba(180, 20, 20, 0) 60%);
   }
 }
-/* 命中标记：CF 的白色四斜线（中间留缺口），爆头红、击杀金 */
+/* The inner bevels leave the centre of the optic unobstructed. */
 .fx-layer .hitmark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
-  opacity: 0;
-  color: #ffffff;
+  position:absolute; left:50%; top:50%; pointer-events:none;
+  font-size:clamp(13px,1.86vmin,19px);
+  --length:.63em; --weight:2px; --tail:#d2ecff;
+  color:#fff;
+  animation:confirmImpact 180ms ease-out both;
+  filter:drop-shadow(0 1px 1px #0b101b) drop-shadow(0 0 1px #030710);
 }
-.fx-layer .hitmark.head { color: #ff4d4d; }
-.fx-layer .hitmark.kill { color: #ffd24a; }
-/* 黄金爆头那一下：金，并多一圈收拢的环（下面 kill/gold 共用）。
-   用 `outline` + `outline-offset` 而不是再套一个元素 —— 只需要两圈伪元素来画斜线，
-   再多一层环就得改 DOM 结构；outline 会跟着 `border-radius` 走，一圈正好。 */
-.fx-layer .hitmark.gold { color: #ffd24a; }
-.fx-layer .hitmark.show {
-  animation: hitmarkAnim 0.24s ease-out forwards;
+.fx-layer .hitmark i {
+  display:block; position:absolute; transform:rotate(45deg);
 }
-@keyframes hitmarkAnim {
-  0% { opacity: 1; transform: scale(1.3); }
-  100% { opacity: 0; transform: scale(0.85); }
+.fx-layer .hitmark i:nth-child(2){transform:rotate(135deg)}
+.fx-layer .hitmark i:nth-child(3){transform:rotate(225deg)}
+.fx-layer .hitmark i:nth-child(4){transform:rotate(315deg)}
+.fx-layer .hitmark i::before,.fx-layer .hitmark i::after{
+  content:""; position:absolute; left:.46em; top:0;
+  width:var(--length);height:var(--weight);transform:translateY(-50%);
+  background:linear-gradient(90deg,#fff 0%,currentColor 27%,var(--tail));
+  clip-path:polygon(0 50%,20% 0,100% 0,85% 100%,20% 100%);
 }
-.fx-layer .hitmark::before,
-.fx-layer .hitmark::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 22px;
-  height: 2px;
-  border-radius: 1px;
-  background: linear-gradient(90deg, currentColor 0 36%, transparent 36% 64%, currentColor 64% 100%);
-  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95));
+.fx-layer .hitmark i::after{display:none}
+.fx-layer .hitmark.precision{
+  color:#ffda76;--tail:#ff8e36;--length:.76em;--weight:3px;
+  animation-duration:225ms;
 }
-.fx-layer .hitmark::before { transform: translate(-50%, -50%) rotate(45deg); }
-.fx-layer .hitmark::after { transform: translate(-50%, -50%) rotate(-45deg); }
-.fx-layer .hitmark.kill::before,
-.fx-layer .hitmark.kill::after { height: 3px; width: 28px; }
-/* 击杀 / 黄金爆头额外套一圈环。动画是容器自带的 hitmarkAnim（scale 1.3 → 0.85），
-   所以这圈环读作「往准星收拢」而不是「扩散开」—— 收拢更像「这一下定了」。 */
-.fx-layer .hitmark.kill,
-.fx-layer .hitmark.gold {
-  outline: 2px solid currentColor;
-  outline-offset: 5px;
-  border-radius: 50%;
-  filter: drop-shadow(0 0 6px currentColor);
+.fx-layer .hitmark.kill{
+  color:#ff5b3d;--tail:#ff321f;--length:.91em;--weight:clamp(3px,.42vmin,4px);
+  animation-duration:310ms;
 }
-.fx-layer .hitmark.gold::before,
-.fx-layer .hitmark.gold::after { height: 3px; width: 30px; }
-/* 击杀那一下的四斜线**砸得比普通命中狠**：起手 1.9 倍（普通命中是 1.3），落点更小（0.72）。
-   方向与屏幕上的冲击波相反 —— 这个是往准星里收（「定了」），冲击波是往外炸（「爆了」），
-   两下叠起来才有体量。跟 ring 一起放大也顺带说明：`outline` 自己会跟着 scale 走。 */
-.fx-layer .hitmark.kill.show,
-.fx-layer .hitmark.gold.show { animation: hitmarkKillAnim 0.32s cubic-bezier(0.2, 0.9, 0.25, 1) forwards; }
-@keyframes hitmarkKillAnim {
-  0% { opacity: 1; transform: scale(1.9); }
-  32% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.72); }
+.fx-layer .hitmark.gold{color:#ffe7a0;--tail:#ffa023}
+.fx-layer .hitmark.precision::before,.fx-layer .hitmark.precision::after{
+  content:"";position:absolute;top:-1.08em;left:-.23em;
+  width:.46em;height:.29em;background:currentColor;
+  clip-path:polygon(0 0,50% 47%,100% 0,50% 100%);
 }
+.fx-layer .hitmark.precision::after{top:-1.38em;opacity:.77}
+.fx-layer .hitmark.kill i::after{
+  display:block;left:1.48em;width:.42em;height:2px;
+  animation:confirmShard 222ms ease-out both;
+}
+@keyframes confirmImpact{
+  0%{transform:scale(1.34);opacity:1}
+  21%{transform:scale(.92)}
+  42%{transform:scale(1.04);opacity:1}
+  68%{opacity:.97}
+  100%{transform:scale(.94);opacity:0}
+}
+@keyframes confirmShard{
+  0%,19%{transform:translate(-.27em,-50%) scaleX(.4);opacity:0}
+  32%{opacity:1}
+  100%{transform:translate(.76em,-50%) scaleX(.3);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  .fx-layer .hitmark{transform:none!important}
+  .fx-layer .hitmark.kill i::after{display:none}
+}
+
 
 /* Passive eyepiece over the game camera. The bore stays at the same size
    in both positions. Only the glass and erector move during acquisition. */

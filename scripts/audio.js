@@ -193,6 +193,7 @@ export class SFX {
 
   async _loadOne(dec, id, file) {
     const version = id==='music' ? '' :
+      id==='hit_marker'||id==='headshot'||id==='impact_flesh' ? '?v=strike-1' :
       id==='kill_confirm'||id==='headshot_kill'||id.startsWith('cf_streak_')
       ? '?v=impact-feedback-2' : id==='sw_scope_in'||id==='sw_scope_out'
       ? '?v=optic-seat-1' : '?v=sound-foley-1';
@@ -795,9 +796,10 @@ export class SFX {
   }
 
   // 命中敌人（奖励标记音 —— 与 impact 的肉体采样同时响，CF 的手感就靠这一声）
-  hit() {
+  hit(damage=32) {
     if (!this.ready()) return;
-    this._playMapped('hit', {id:'hit_marker',vol:.59,wet:0,rateJitter:.02,volJitter:.04},
+    const vol=.68+Math.min(1,damage/50)*.19;
+    this._playMapped('hit', {id:'hit_marker',vol,delay:.009,wet:0,rateJitter:.015,volJitter:.025},
       () => this._hitSynth());
   }
 
@@ -870,9 +872,9 @@ export class SFX {
       this._crackLayer(profile.crack, x, y, z, this._absorb(dist));
   }
 
-  headshot() {
+  headshot(lethal=false) {
     if (!this.ready()) return;
-    this._playMapped("headshot", { id: "headshot", vol:.73, wet:.08 },
+    this._playMapped("headshot", { id: "headshot", vol:lethal ? .58 : .89, delay:lethal ? .021 : .007, wet:.045, rateJitter:.01, volJitter:.018 },
       () => this._headshotSynth());
   }
 
@@ -957,7 +959,8 @@ export class SFX {
     else if (kind === 'metal') slot = 'impact_metal';
     else if (kind === 'wood' || kind === 'cloth') slot = 'impact_wood';
     if(kind==='cloth')vol=.36;
-    if (kind === "flesh" || kind === "knife_flesh") vol = 0.9;
+    if (kind === "flesh") vol = .74;
+    if (kind === "knife_flesh") vol = .9;
     const dist=this._dist3(x,y,z);
     if(incoming && dist>10 && this._voices>=this.maxVoices-10)return;
     // A barrier can be between the ear and the hit even at arm's length.
@@ -1022,13 +1025,13 @@ export class SFX {
   }
 
   // Body meets the ground partway through the fall, on the victim's floor.
-  enemyDeath(x, z, head, floorY=0) {
+  enemyDeath(x, z, head, floorY=0, lead=.265) {
     if (!this.ready()) return;
     const y=floorY+.2,dist=this._dist3(x,y,z);
     const blocked=this._field?.blocked(this._lpos,x,y,z,dist);
     this._playMapped("enemyDeath", {
       id: "bodyfall", kind: head ? "head" : "body", schedule:'body',
-      x,y,z, delay:.265+dist/343, lowpass:blocked?1280:this._absorb(dist),
+      x,y,z, delay:lead+dist/343, lowpass:blocked?1280:this._absorb(dist),
       vol:blocked?.33:.86, wet:.43, rateJitter:.035,
     }, () => this._bodyfallSynth(x, y, z));
   }

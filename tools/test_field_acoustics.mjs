@@ -145,10 +145,15 @@ const {takes}=json('./field_recordings.json');
 const manifest=json('../audio/original/manifest.json');
 const masters=json('./sound_sources.json');
 const reels=new Set();
-assert.equal(Object.values(manifest).filter(m=>m.sound).length,163);
+assert.equal(Object.values(manifest).filter(m=>m.sound).length,170);
+assert.deepEqual(Object.keys(manifest).filter(k=>manifest[k].sound?.reels.includes('strike')).sort(),[
+  'impacts/flesh_1.wav','impacts/flesh_2.wav','impacts/flesh_3.wav',
+  'interface/hit.wav','interface/marker.wav','interface/marker_b.wav'
+]);
 for(const [name,m] of Object.entries(manifest)){
   if(!m.sound){
-    assert(name.startsWith('radio/')||name==='interface/heist_menu.mp3');
+    assert(name.startsWith('radio/')||name==='interface/heist_menu.mp3'||
+      (/^arms[/](aegis|dragon|ravine|ravine_b|scales|tempest)[.]wav$/.test(name) && m.recipe && m.sha256.length===64));
     continue;
   }
   assert(m.sound.reels.length>0);

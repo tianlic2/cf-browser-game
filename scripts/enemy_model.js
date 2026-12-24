@@ -114,7 +114,14 @@ function restorePatrol(renderer,scene,camera,g){
 
 const stepCycle=Object.freeze({duration:1});
 let count=0;
+// A short positive impulse followed by a smaller counter-movement.
+function recoilWave(seconds){
+  return seconds>0 ? 1.89*Math.sin(23*seconds)*Math.exp(-11*seconds)*(1-smoothstep(seconds,.24,.37)) : 0;
+}
+
 export class SoldierRig{
+  static fallContact=.54;
+
   constructor(rifle){
     this.source='sentinel-patrol';
     this.nativeDeath=true;
@@ -187,6 +194,8 @@ export class SoldierRig{
     this.baseAction={time:0,getClip:()=>stepCycle};
     this.fallBones=[...this.bones,this.spine];
     this.preFall=this.fallBones.map(Q);
+    this.impulses=Array.from({length:3},()=>({age:1}));
+    this.response={};
     this.fallStart=V();this.focus=Q();
     this.reset();
   }
@@ -228,6 +237,8 @@ export class SoldierRig{
     this.motionForward=1;this.kick=this.flashLife=0;
     this.blind=0;
     this.deathTime=0;this.dying=false;
+    this.nextImpulse=0;
+    for(const hit of this.impulses)hit.age=1;
     this.setFlash(0);
     this.animate(0,{});
   }
@@ -276,6 +287,44 @@ export class SoldierRig{
     return {group,radius};
   }
 
+  reactToShot(point,dir,yaw,damage,head){
+    const h=this.impulses[this.nextImpulse++%this.impulses.length];
+    const c=Math.cos(yaw),s=Math.sin(yaw),chest=this.chest.matrixWorld.elements;
+    const lever=point ? clamp(((point.x-chest[12])*c-(point.z-chest[14])*s)/.26,-1,1) : 0;
+    h.leg=!head && point && point.y<this.pelvis.matrixWorld.elements[13]+.03;
+    h.head=head;
+    h.x=c*dir.x-s*dir.z;
+    h.z=s*dir.x+c*dir.z;
+    h.torque=.46*h.x-h.z*lever;
+    h.gain=clamp(.46+damage*.013,.50,1.2);
+    h.age=0;
+  }
+
+  stepResponse(dt){
+    let pitch=0,roll=0,turn=0,sink=0,nod=0,tip=0;
+    for(const h of this.impulses){
+      if(h.age>=.41)continue;
+      const t=h.age+=dt;
+      const body=recoilWave(t-(h.head ? .029 : 0))*h.gain;
+      const neck=recoilWave(t-(h.head?0:.027))*h.gain*(h.head ? .31 : h.leg ? .037 : .093);
+      const force=body*(h.leg ? .052 : .148);
+      pitch+=force*h.z;
+      roll-=force*h.x;
+      turn+=body*h.torque*(h.leg ? .07 : .19);
+      sink+=Math.max(0,body)*(h.leg ? .106 : .027);
+      nod+=neck*h.z;
+      tip-=neck*h.x;
+    }
+    const r=this.response;
+    r.pitch=clamp(pitch,-.22,.22);
+    r.roll=clamp(roll,-.22,.22);
+    r.turn=clamp(turn,-.26,.26);
+    r.sink=Math.min(.12,sink);
+    r.nod=clamp(nod,-.37,.37);
+    r.tip=clamp(tip,-.37,.37);
+    return r;
+  }
+
   animate(dt,s){
     dt=Math.max(0,dt);
     this.clock+=dt;
@@ -285,8 +334,9 @@ export class SoldierRig{
       this.muzzleFlash.visible=this.flashLife>0;
       this.muzzleFlash.material.opacity=this.flashLife/.075;
     }
-    if(s.dead)return this.fall(dt,s.deathDirection);
+    if(s.dead)return this.fall(dt,s.deathDirection,s);
     if(this.dying)this.reset();
+    const r=this.stepResponse(dt);
     this._lastPose=s;
     stepClock(this,dt,s);
     this.blind+=((s.blind||0)-this.blind)*-Math.expm1(-14*dt);
@@ -317,6 +367,7 @@ export class SoldierRig{
       // stride. Lower the hips enough to leave the knee slightly flexed.
       hipY=Math.min(hipY,.04+leg.target.y+Math.sqrt(Math.max(0,.816**2-dx*dx-dz*dz)));
     }
+    hipY-=r.sink*(1-.61*c)*(1-this.air);
     this.pelvis.position.set(sideShift,hipY,z);
     this.pelvis.rotation.set(0,yaw,0);
     const pelvisInv=this.focus.copy(this.pelvis.quaternion).invert();
@@ -341,6 +392,14 @@ export class SoldierRig{
     this.head.rotation.set(-lean*.26+pitch*.4-.15*flinch-.61*(s.glide||0)+check*.22+.05*run,
       .17*aim+.083*(1-aim)+turn*.52+.126*(s.scan||0)*Math.sin(s.scanPhase||0),
       .077*aim-.48*sway-.24*roll+.027*shift);
+    this.spine.rotation.x+=.47*r.pitch;
+    this.spine.rotation.z+=.47*r.roll;
+    this.chest.rotation.x+=.53*r.pitch;
+    this.chest.rotation.z+=.53*r.roll;
+    this.chest.rotation.y+=r.turn;
+    this.neck.rotation.x+=r.nod;
+    this.neck.rotation.z+=r.tip;
+    this.head.rotation.y-=.42*r.turn;
     if(s.unarmed)this.visitPose(s);
     else this.weaponPose(s,aim,run,breath);
   }
@@ -408,6 +467,10 @@ export class SoldierRig{
         .025*swayGain*Math.sin(2*this.phase-.77)+.033*this.landing,
       .17*reload+.30*(1-aim)+.17*carry-.035*swayGain*arc-.028*free*this.pivot,
       -.27*reload-.074*swayGain*arc-.156*carry-.038*this.bank,'YXZ');
+    const response=this.response;
+    this.mount.rotation.x+=.54*response.pitch+response.sink;
+    this.mount.rotation.y+=.75*response.turn;
+    this.mount.rotation.z+=response.roll+.37*response.turn;
     this.mount.quaternion.premultiply(chestInv);
     this.magazinePose(p);
     for(const arm of this.arms){
@@ -431,7 +494,7 @@ export class SoldierRig{
     this.mount.updateMatrix();
   }
 
-  fall(dt,direction='back'){
+  fall(dt,direction='back',state={}){
     if(!this.dying){
       this.dying=true;
       this.mount.visible=false;
@@ -443,7 +506,17 @@ export class SoldierRig{
     const t=this.deathTime/.7;
     const dx=direction==='left'?1:direction==='right'?-1:0;
     const dz=dx?0:direction==='forward'?1:-1;
-    const wave=Math.sin(Math.PI*t),rotation=smoothstep(t,.045,.94);
+    const seconds=this.deathTime,heavy=state.lift>0,head=state.headshot;
+    const p=Math.min(1,seconds/SoldierRig.fallContact);
+    const rise=smoothstep(seconds,.033,.115);
+    const release=smoothstep(seconds,.04,.19)*(1-smoothstep(seconds,.27,.51));
+    const variation=state.variation??(this.seed*2-1);
+    const rollSide=variation>0?1:-1;
+    const wave=Math.sin(Math.PI*(heavy?p:t));
+    const rotation=heavy ? smoothstep(p,head ? .115 : .055,1) : smoothstep(t,.045,.94);
+    const snap=heavy ? smoothstep(seconds,0,.075)*(1-smoothstep(seconds,.09,.31)) : 0;
+    const whip=heavy ? smoothstep(seconds,.034,.16)*(1-smoothstep(seconds,.16,.46)) : 0;
+    const land=heavy ? Math.sin(Math.PI*smoothstep(seconds,SoldierRig.fallContact,.70)) : 0;
     this.pelvis.rotation.set(dz*(Math.PI/2-.025),.04,-dx*(Math.PI/2-.03),'ZXY');
     this.spine.rotation.set((dz<0?-.043:.096*dz)+.17*wave,-.11,-.08*dx);
     this.chest.rotation.set(-.024*dz,.06,.16*wave);
@@ -463,13 +536,60 @@ export class SoldierRig{
       arm.el.rotation.set(dx?(dx===sign?-.77:-.84):(dz>0?.30:-.19),0,dx?(dx===sign?.043:.0)*dx:sign*.21);
       arm.hd.rotation.set(-.47,.91*sign,-.15);
     }
+    // Vary the resting silhouette before blending, so even a running or
+    // crouched victim starts exactly from the last visible pose.
+    if(!dx){
+      this.head.rotation.y+=.29*variation;
+      for(const arm of this.arms){
+        arm.sh.rotation.z+=variation*.24;
+        arm.el.rotation.z+=arm.side*.15*variation;
+      }
+      for(const leg of this.legs){
+        const bend=.095*leg.side*variation;
+        leg.hip.rotation.x-=bend;
+        leg.knee.rotation.x+=2*bend;
+        leg.hip.rotation.z+=.09*variation;
+      }
+    }
     for(let i=0;i<this.fallBones.length;i++){
       const bone=this.fallBones[i];
-      const f=bone===this.pelvis?rotation:smoothstep(t,0,.71);
+      const f=bone===this.pelvis?rotation:smoothstep(heavy?p:t,0,.71);
       bone.quaternion.slerp(this.preFall[i],1-f);
+    }
+    if(heavy){
+      // Head leads the shoulder girdle. The pelvis lags, limbs trail and
+      // the chin comes back in on the first ground contact.
+      const lead=snap*(head ? .46 : .10);
+      this.head.rotation.x+=dz*lead*.38;
+      this.neck.rotation.x+=dz*lead*.62+.13*land;
+      this.neck.rotation.z-=dx*lead;
+      this.spine.rotation.x+=dz*.19*whip;
+      this.spine.rotation.z-=dx*.19*whip;
+      this.chest.rotation.x+=dz*(.14*whip+(head ? .05 : .17)*snap);
+      this.chest.rotation.z-=dx*(.14*whip+(head ? .05 : .17)*snap);
+      this.chest.rotation.y+=rollSide*(.19*whip-.042*land);
+      for(const leg of this.legs){
+        const side=leg.side*rollSide;
+        leg.hip.rotation.x+=side*.31*release-.095*land+.22*dz*release;
+        leg.hip.rotation.z+=.18*dx*release+leg.side*.12*wave;
+        leg.ankle.rotation.x+=.26*release*side;
+        leg.knee.rotation.x+=(.10-.28*side)*release+(.14+.09*side)*land;
+      }
+      for(const arm of this.arms){
+        const spread=arm.side*rollSide;
+        arm.sh.rotation.z+=arm.side*((.43+.14*spread)*whip+.07*land);
+        arm.sh.rotation.x+=(.31+.17*spread)*release;
+        arm.hd.rotation.z+=arm.side*(.32*release+.16*land);
+        arm.el.rotation.x-=.28*wave*(1+.38*arm.side*rollSide);
+      }
     }
     this.pelvis.position.copy(this.fallStart);
     this.pelvis.position.x+=dx*rotation*.46;
+    if(heavy){
+      // Lag the hips slightly while the upper body takes the load.
+      this.pelvis.position.x-=dx*.055*whip;
+      this.pelvis.position.z-=dz*.055*whip;
+    }
     this.pelvis.position.z+=dz*rotation*.42;
     // Follow the contact envelope throughout the fall. Compute the exact
     // minimum once at rest, then preserve it through the corpse hold.
@@ -483,9 +603,17 @@ export class SoldierRig{
       const n=full?m.geometry.attributes.position.count:indices.length;
       for(let j=0;j<n;j++)low=Math.min(low,m.getVertexPosition(full?j:indices[j],a).y);
     }
-    this.pelvis.position.y+=(t===1?.002:.009)-low;
+    const grounded=this.pelvis.position.y+(t===1?.002:.009)-low;
+    // Follow a ballistic arc until the support envelope takes over.
+    const initial=state.startHeight||0;
+    const height=(state.lift||0)*(.72+.28*clamp(this.fallStart.y/.91,0,1));
+    const flight=(this.fallStart.y+initial)*(1-p)+.20*p+4*height*p*(1-p);
+    const lifted=initial>0 ? flight : this.fallStart.y+(flight-this.fallStart.y)*rise;
+    this.pelvis.position.y=heavy ? Math.max(grounded,lifted) :
+      grounded+initial*(1-p*p);
+    const clearance=this.pelvis.position.y-grounded;
     this.contact.count=3;
-    this.contact.visible=true;
+    this.contact.visible=clearance<.075;
     const angle=Math.atan2(dx,dz);
     patch(this.contact,0,dx*rotation*.55,dz*rotation*.55,angle,.64,.64+rotation*.78);
     patch(this.contact,1,dx*rotation*1.05,dz*rotation*1.05,angle,.49,.62);

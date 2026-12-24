@@ -75,8 +75,6 @@
 #hud:has(.death:not(.hidden)) #matchNotice { z-index:4; }
 #hud .match-strip { text-shadow:none; }
 body:has(#scoreboard:not(.hidden)) .fx-layer .hitmark { visibility:hidden; }
-.fx-layer .hitmark.kill,.fx-layer .hitmark.gold { border:0; box-shadow:none; color:#ff5a40; }
-.fx-layer .hitmark::before,.fx-layer .hitmark::after { background:linear-gradient(90deg,currentColor 0 35%,transparent 35% 65%,currentColor 65%); }
 
 /* A single replaceable medal below the reticle. All motion is local to
    this element and independent of camera, aim, and weapon recoil. */

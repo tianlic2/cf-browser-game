@@ -1695,21 +1695,30 @@ const raycaster = new THREE.Raycaster();
 // 顺带一提：正因为共用一份来源，敌人手里的枪才能**带皮肤**（旧版只能是裸 AK）。
 
 // ---------- 命中 / 受击反馈 ----------
-function addHitMark(kind, opts) {
-  // kind: "hit" | "head" | "kill"；opts = { golden }（黄金爆头那一下加一层金环）
-  const el = document.createElement("div");
-  el.className = "hitmark " + kind + (opts && opts.golden ? " gold" : "");
+let currentMark = null;
+function addHitMark(kind, opts = {}) {
+  // Keep the sight picture clear even when one shot crosses several actors.
+  const golden = kind === 'kill' && !!opts.golden;
+  const precision = kind === 'head' || !!opts.headshot;
+  if (currentMark?.isConnected && lastHitMark.at === time && lastHitMark.kind === 'kill' &&
+      (kind !== 'kill' || lastHitMark.golden || !precision)) return;
+  currentMark?.remove();
+  const el = currentMark = document.createElement('div');
+  el.className = 'hitmark show ' + kind + (precision ? ' precision' : '') + (golden ? ' gold' : '');
+  el.setAttribute('aria-hidden','true');
+  for(let i=0;i<4;i++)el.appendChild(document.createElement('i'));
+  el.onanimationend = e => {
+    if(e.target !== el)return;
+    el.remove();
+    if(currentMark===el)currentMark=null;
+  };
   fxLayer.appendChild(el);
-  el.offsetWidth;
-  el.classList.add("show");
-  // lastHitMark 只给 __tactical.hitMark() 读（DOM 查 class 也能查，但读口要能报「刚才是哪种」）。
-  lastHitMark = { kind: kind, golden: !!(opts && opts.golden), at: time };
-  setTimeout(() => el.remove(), 280);
+  lastHitMark = {kind,golden,at:time};
 }
 
-function damageEnemyByPlayer(enemy, amount, headshot = false, impactDir = null) {
+function damageEnemyByPlayer(enemy, amount, headshot = false, impactDir = null, shot = null) {
   const before = Number(enemy?.health) || 0;
-  const killed = enemy.takeDamage(amount, headshot, impactDir);
+  const killed = enemy.takeDamage(amount, headshot, impactDir, shot);
   const dealt = Math.max(0, before - (Number(enemy.health) || 0));
   if (dealt > 0) playerSkills.addDamage(dealt);
   return killed;
@@ -1873,6 +1882,10 @@ function bindRoster(e) {
 // 敌人阵亡：先记名册，再走原有的击杀结算。
 // 必须**当场解开绑定**：敌人对象是池化的，下一条命会复用同一个对象，
 // 若旧条目还攥着它，就会出现两个条目指向同一具身体、战绩串号。
+function playFallContact(enemy) {
+  const p=enemy.group.position;
+  sfx.enemyDeath(p.x,p.z,enemy.deathHeadshot,p.y,0);
+}
 function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   killDetails={...killDetails,position:enemy.group.position.clone()};
   if (enemy.roster) {
@@ -1891,9 +1904,10 @@ function onEnemyDeath(enemy, headshot, weaponName, golden, killDetails = {}) {
   // 掉枪挂在这里：它是三条伤害路径（手雷 / 近战 / 子弹）唯一的汇合点，
   // 也正是「一次阵亡只记一次」的那个函数 —— 挂别处会走漏其中一条路径。
   dropEnemyGun(enemy);
-  // 落地声使用 enemy.group.position 作为世界坐标。
-  // —— `enemy.root` 只是内层模型，位置是零（见 AGENTS.md 的敌人四层结构）。
-  sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot, enemy.group.position.y);
+  // Bodyfall has ~160 ms of gear movement before its main transient.
+  if(enemy.deathProfile)enemy.onFallContact=playFallContact;
+  else
+    sfx.enemyDeath(enemy.group.position.x, enemy.group.position.z, headshot, enemy.group.position.y);
   onKill(headshot, enemy.name, weaponName, golden, killDetails);
 }
 
@@ -4595,6 +4609,7 @@ function fire() {
   // 而 `aimPunch` 可能刚被这一帧的 `decayPunch()` 改过 —— 保证相机与射线读的是同一份。
   syncRecoil();
   const hipShot = def.type === "sniper" && !scoped;
+  let confirmDamage=0, confirmedHead=false, confirmedKill=false;
   const spreadRadius = nextShotSpread(def, skillCombat);
   for (let pellet = 0; pellet < (def.pellets || 1); pellet++) {
   const offset = sampleShotOffset(spreadRadius,
@@ -4641,15 +4656,13 @@ function fire() {
         if(ionised)impactVfx.ionFlash(h.point,dir,-1,ionised);
         // 空间中的命中声按距离传播，中央确认声即时响应。
         sfx.impact(h.point, "flesh");
-        if(head)sfx.headshot();
-        if (damageEnemyByPlayer(enemy,dmg,head,dir)) {
+        confirmedHead ||= head;
+        confirmDamage=Math.max(confirmDamage,dmg);
+        if (damageEnemyByPlayer(enemy,dmg,head,dir,{point:h.point,sniper:def.type==='sniper'})) {
+          confirmedKill=true;
           if(head)spawnHeadshotBurst(h.point,dir);
           onEnemyDeath(enemy, head, gunDisplayName(def.id), golden,
             { penetratedWood:h.penetratedWood||h.throughEnemy,sourceId:def.id,sourceSkin:activeSkinId(def.id) });
-        }
-        else {
-          addHitMark(head ? "head" : "hit", { golden: golden });
-          if(!head)sfx.hit();
         }
       }
     } else {
@@ -4662,6 +4675,11 @@ function fire() {
     discharge.strike(theme(def.id,shotSkin),impacts[0],enemyManager.enemies,time,progress.fx);
   }
   }
+
+  // One local transient per trigger. Spatial impacts still follow each target.
+  if(confirmedHead)sfx.headshot(confirmedKill);
+  else if(confirmDamage&&!confirmedKill)sfx.hit(confirmDamage);
+  if(confirmDamage&&!confirmedKill)addHitMark(confirmedHead?'head':'hit');
 
   // Commit once per trigger pull, after all pellets and hit events have used
   // the pre-shot state. Even a miss produces the same kick and bloom.
@@ -4755,7 +4773,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
   // chat 的优先级队列本来也能合并，但在这里先选一次更省，也让意图更直白。
   chat.taunt(streakCount >= 2 ? "multikill" : headshot ? "headshot" : "kill", { name: enemyName });
   if(feedback.visuals){
-    addHitMark("kill", { golden });
+    addHitMark("kill", { golden, headshot });
     showKillIcon(headshot,golden,killDetails);
     if(streakCount===1)hideStreakCallout();
     else showStreak(streakCount);
@@ -5055,8 +5073,9 @@ function squadShot(a,b,actors){
   if(!hit)return;
   if(b===player){damagePlayer(a.damage,true,a);return}
   sfx.impact(aim,'flesh');
-  if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir))return;
-  sfx.enemyDeath(q.x,q.z,false,q.y);
+  if(!b.takeDamage(a.objective.friendly?a.damage/ENEMY_TUNING.dmg:a.damage,false,dir,{point:aim,sniper:!!a.sniperCadence}))return;
+  if(b.deathProfile)b.onFallContact=playFallContact;
+  else sfx.enemyDeath(q.x,q.z,false,q.y);
   a.roster.kills++;b.roster.deaths++;b.roster.enemy=null;
   if(canalMode()){if(!a.objective.friendly)enemyScore++;updateScoreHud()}
   pushKillFeed(a.name,a.weaponName,b.name,false,!a.objective.friendly,a.gunId,a.gunSkin);

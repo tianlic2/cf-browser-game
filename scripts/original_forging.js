@@ -11,7 +11,7 @@ const layouts={ // front station, length, upper datum, total elevation, width
   cfv_deagle:[211,267,98,172,40],barrett:[1080,1390,212,385,114],knife:[385,497,103,215,40],
 };
 const cache=new Map();
-function build(id,hi,splitMagazine) {
+function build(id,hi,splitMagazine,zeus=false) {
   const root=new T.Group(), batches=new Map();
   const firearm=hi&&['ak','cfv_m4a1','barrett','cfv_deagle'].includes(id);
   const satin=id==='cfv_deagle',precision=satin||id==='cfv_m4a1'||id==='barrett';
@@ -444,6 +444,104 @@ function build(id,hi,splitMagazine) {
       pin(black,2.6,112,96,51.4,.9,6);
     }
     if(hi)for(let i=0;i<5;i++)block(black,16.7,106+i*3,95,1.5,10.6,.35,42);
+  }
+  // Zeus uses its own three moving assemblies. Mounting datums are shared
+  // with the field rig so no second arm skeleton or gameplay offsets are needed.
+  function olympian(){
+    const gilt=0xeab563,carbon=0x192644,titanium=0x94a4c5;
+    handle(rubber,gilt);fingerBow(12,68,39,4,carbon);
+    surface=zoneId.rear;
+    // Forked butt with an open heel, cheek rest and a compressible recoil pad.
+    ring(black,15,-217,-10);
+    plate(carbon,42,[-233,99,-213,110,-139,110,-76,97,-76,70,-131,51,-218,43,-234,51],2.2,0,true);
+    plate(iron,46,[-232,103,-207,111,-139,111,-84,101,-110,98,-213,99],1.1);
+    pierced(black,35,[-237,8,-237,81,-213,73,-206,24,-127,54,-91,58,-108,42,-197,6],
+      [[-207,16,16,6,2]],.84);
+    plate(rubber,48,[-246,14,-245,95,-240,106,-231,104,-230,8,-240,6],2);
+    for(let i=0;i<14;i++)block(iron,45,-245,15+6*i,2.6,2,.48);
+    for(const s of [-1,1]){
+      plate(gilt,2.1,[-219,19,-199,16,-123,48,-105,48,-119,41,-199,10,-219,13],.45,18*s);
+      pin(black,6,-223,28,s*18,5);pin(gilt,2.6,-223,28,s*21,1,8);
+    }
+    for(let i=0;i<4;i++)ring(i===0?gilt:steel,17,-74+5*i,-71+5*i);
+    collar(-55,24,21);
+    surface=zoneId.frame;
+    plate(carbon,43,[-36,97,-15,106,150,102,163,86,151,44,95,31,74,16,61,38,20,41,-23,30,-36,57],2,0,true);
+    plate(iron,50,[63,57,78,66,154,64,151,17,142,9,73,9,69,34],1.8,0,true);
+    plate(gilt,53,[68,16,149,16,152,10,145,7,70,7],.65);
+    block(black,52,110,6,87,4,.8);
+    ring(steel,21,-33,160,90);
+    block(carbon,44,62,99,193,18,2.5);
+    screws(48,[[-25,54],[11,59],[49,63],[145,72]],3);
+    for(const s of [-1,1]){
+      plate(black,2.3,[15,94,22,101,118,100,129,92,116,80,17,80],.68,22*s);
+      block(titanium,2,70,91,93,8,.66,23*s);
+      ring(gilt,1.4,18,124,78,23*s);
+      for(let i=0;i<3;i++)pin(i===1?gilt:steel,2.2,81+27*i,27,25*s,2,8);
+    }
+    // Raised optical bridge, clear bore and sapphire dial mount.
+    surface=zoneId.cover;
+    pierced(carbon,31,[-36,104,-33,154,-20,158,126,151,152,144,155,104],
+      [[77,125,120,21,7]],1.05);
+    block(iron,35,62,109,190,9,1);
+    plate(carbon,28,[-38,114,-42,126,-39,141,-34,156,-16,151,-15,115],1.4,0,true);
+    for(const s of [-1,1]){
+      tube(gilt,1.2,-42,130,-37,157,s*13,1.9,10);
+      tube(iron,1.65,-37,154,-19,157,s*14,1.45,10);
+    }
+    pin(steel,11,-12,128,0,37);
+    // The reflex saddle sits in the bridge directly above the wing shaft.
+    plate(carbon,33,[6,153,18,158,63,158,92,151,81,148,16,149],.86);
+    for(const s of [-1,1]){
+      plate(iron,3,[14,152,27,159,54,159,68,154,57,151],.52,17*s);
+      pin(black,2.5,34,155,18*s,3,12);
+    }
+    // Twin open-work carriers around a fluted floating barrel. No muzzle cage.
+    surface=zoneId.fore;
+    ring(black,10,152,552);collar(153,22,27);collar(347,12,24);
+    block(black,28,259,109,175,7,1);
+    block(steel,25,259,62,175,8,.7);
+    for(const sign of [-1,1]){
+      const vents=Array.from({length:7},(_,i)=>[190+i*23,92,16,12,3]);
+      pierced(carbon,7,[173,65,174,108,344,108,347,67,324,62,200,62],vents,1,20*sign);
+      for(let i=0;i<7;i++){
+        const a=177+23*i;
+        plate(steel,3,[a,104,a+4,104,a+13,72,a+9,69],.6,25*sign);
+        plate(gilt,2,[a+5,85,a+8,83,a+13,70,a+10,71],.45,27*sign);
+        pin(black,2.38,a+3,101,27*sign,2,8);
+      }
+      ring(gilt,1.4,178,342,65,23*sign);
+      ring(steel,1.1,178,342,105,23*sign);
+    }
+    for(let i=0;i<13;i++)block(i%4===0?steel:iron,27,181+13*i,114,7,4,.5);
+    block(carbon,36,286,53,49,12,1.4);
+    pin(gilt,4,286,51,0,39,10);
+    tube(iron,19,286,48,286,34,0,15);
+    tube(rubber,15,286,34,286,-52,0,14);
+    for(let i=0;i<12;i++)tube(black,15.2,286,25-i*6,286,22-i*6,0,15.1);
+    tube(gilt,15,286,-48,286,-51);tube(black,15,286,-51,286,-56,0,12);
+    surface=zoneId.bare;
+    collar(359,23,16);frontSight(396,85,false);
+    ring(carbon,11,402,536);
+    for(const a of [405,423,509,533,544])ring(a===423||a===533?gilt:steel,12,a,a+4);
+    pierced(iron,24,[551,73,584,73,591,78,591,92,584,97,551,97],[[570,85,21,6,2]]);
+    ring(black,11,588,591.7);ring(deep,7,591.7,592);
+    zone='magazine';surface=zoneId.mag;
+    plate(carbon,30,[75,27,142,27,145,-32,157,-96,93,-112,79,-49],1.65);
+    for(const sign of [-1,1]){
+      plate(iron,2.25,[76,6,84,6,89,-47,99,-105,93,-109,81,-48],.46,sign*15);
+      plate(gilt,2,[137,4,142,3,146,-41,156,-94,152,-95,141,-40],.31,sign*15);
+    }
+    plate(steel,36,[88,-102,157,-90,160,-98,91,-114],.86);
+    mouth(108.5,28.8,66,29,10.2);
+    zone='action';surface=zoneId.bare;
+    block(black,18,3,114,94,6,.81);
+    block(steel,44,-46,113,10,8,1.45);
+    for(const sign of [-1,1]){
+      plate(carbon,12,[-54,108,-42,106,-27,115,-32,120,-54,118],.72,sign*22);
+      pin(gilt,3,-44,114,sign*28,1.1,8);
+      for(let j=0;j<5;j++)block(iron,12,-50+j*3.5,114,1.25,9,.26,sign*22);
+    }
   }
   function carbine(){
     handle(); fingerBow(12,68,39,4);
@@ -1266,7 +1364,7 @@ function build(id,hi,splitMagazine) {
     }
   }
   if(id==='ak')ak();
-  else if(id==='cfv_m4a1')carbine();
+  else if(id==='cfv_m4a1')zeus?olympian():carbine();
   else if(id==='barrett')antiMateriel();
   else if(id==='cfv_deagle')pistol();
   else if(id==='knife')axe();
@@ -1292,6 +1390,23 @@ function build(id,hi,splitMagazine) {
     root.add(mesh);
   }
   return root;
+}
+// Share only immutable vertex streams. Each rig keeps its own empty-magazine range.
+export function zeusFrame(parts){
+  const key='olympian';
+  if(!cache.has(key))cache.set(key,build('cfv_m4a1',true,true,true));
+  const stock=cache.get(key);
+  return parts.map(mesh=>{
+    const source=stock.getObjectByName(mesh.name);
+    const frame=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(source.geometry.attributes))frame.setAttribute(name,attr);
+    frame.name='zeus-'+mesh.name;
+    const base=mesh.geometry,count=mesh.userData.emptyCount;
+    return enabled=>{
+      mesh.geometry=enabled?frame:base;
+      if(count)mesh.userData.emptyCount=enabled?source.userData.emptyCount:count;
+    };
+  });
 }
 export function forge(id,hi,splitMagazine=false) {
   const key=id+(hi?'-view':splitMagazine?'-separate':'-world');

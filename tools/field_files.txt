@@ -140,6 +140,7 @@ assets/ui/room-bl.svg
 assets/ui/room-gr.svg
 assets/ui/room-metal.svg
 audio/original/README.md
+audio/original/arms/aegis.wav
 audio/original/arms/ak_rack.wav
 audio/original/arms/ak_rack_b.wav
 audio/original/arms/ak_release.wav
@@ -197,6 +198,7 @@ audio/original/arms/side_shot_3.wav
 audio/original/arms/side_shot_4.wav
 audio/original/arms/side_shot_5.wav
 audio/original/arms/smoke.wav
+audio/original/arms/tempest.wav
 audio/original/arms/zeus_arc.wav
 audio/original/impacts/bell.mp3
 audio/original/impacts/blade_1.wav
@@ -349,6 +351,7 @@ scripts/classic_soldier.js
 scripts/combat_silhouettes.js
 scripts/demolition.js
 scripts/distributed_spawns.js
+scripts/editions/aegis.js
 scripts/editions/atelier.js
 scripts/editions/aurora.js
 scripts/editions/cards.js
@@ -567,6 +570,7 @@ tools/sound_sources.json
 tools/test_actor_collision.mjs
 tools/test_admitted_gamebanana_weapons.mjs
 tools/test_admitted_gamebanana_weapons_browser.mjs
+tools/test_aegis.mjs
 tools/test_ak_select.mjs
 tools/test_approved_weapon_export_browser.mjs
 tools/test_approved_weapon_tuning.mjs

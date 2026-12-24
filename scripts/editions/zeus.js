@@ -1,6 +1,7 @@
 // The M4's thunder eagle. Dimensions are millimetres from the grasping
 // hand. +station points to the flash hider. The open space in the handle,
 // front of the barrel nut and magazine mouth belong to the base forging.
+import {corona,diadem,reflexHood} from './aegis.js';
 import * as T from 'three';
 import {rolled,chase,cutStone,lustre} from './relief.js';
 
@@ -148,15 +149,22 @@ export function thunderEagle(body,mag,wire){
   ridge(gold,19,1.83,[[-34,156,.11],[-20,155,2.93],[-2,150,1.86],[13,149,.09]]);
   ridge(silver,19.1,1.9,[[-33,150,.1],[-24,147,2.1],[-10,145,1.76],[9,147,.1]]);
   line(wire,20,[[-32,153,.04],[-16,151,.85],[3,148,.1]],.56);
-  // Two narrow lathed bezels, on the casing rather than over the aperture.
-  for(const [m,a,h,r,t] of [[gold,-40.3,149,8.51,.93],[wire,-40.64,149,6.88,.34],
+  // Engraved saddle on the back of the optic, visible on axis.
+  for(const s of hands){
+    for(let i=0;i<3;i++){
+      const feather=new T.OctahedronGeometry(1).scale(1.3-i*.16,5.6-i*.61,1.14);
+      body.add(feather,i===1?silver:gold,s*(4.75+i*2),147+4.2*i,40-i*.85,.16,0,-s*.92);
+    }
+  }
+  body.add(new T.OctahedronGeometry(1).scale(3.18,6.54,2.38),crystal,0,151,39.44,.18);
+  reflexHood(body,midnight,gold,silver);
+  // Recessed calibration dial below the optic.
+  for(const [m,a,h,r,t] of [
     [gold,-45.84,126,5.52,.65],[blue,-46,126,4.44,.45]]){
     body.add(new T.TorusGeometry(r,t,6,40),m,0,h,-a);
   }
-  for(const s of hands){
-    body.add(new T.TorusGeometry(2.02,.39,5,14),gold,14*s,151,38.2);
-    body.add(new T.CylinderGeometry(1.32,1.32,.62,12),wire,14*s,151,38.16,Math.PI/2);
-  }
+  plate(midnight,21.6,3.2,[15,154,32,164,47,164,78,152,57,151,37,157],.36,1.05);
+  line(gold,21.8,[[14,154,.08],[32,161,1.54],[46,162,1.1],[75,152,.09]],.88);
 
   // A pinned pivot rather than a floating set of feathers. The rear
   // housing is below the peep sight and above the charging handle.
@@ -168,6 +176,26 @@ export function thunderEagle(body,mag,wire){
   for(const [m,r,d,z] of [[midnight,9.28,2.8,44.76],[bronze,8.51,1.34,46.42]])
     body.add(new T.CylinderGeometry(r,r,d,12),m,0,126,z,Math.PI/2);
   body.add(new T.TorusGeometry(8.22,.94,6,32),gold,0,126,47.32);
+  // Polished steps and laurel leaves frame the elevation housing.
+  for(const sign of hands){
+    for(let i=0;i<5;i++){
+      const leaf=new T.OctahedronGeometry(1).scale(1.65,3.94,1.31);
+      body.add(leaf,i%2?gold:silver,sign*(8.1+1.54*i),115+i*4.32,47.36,0,0,-sign*(.87-.122*i));
+    }
+    for(let i=0;i<3;i++)
+      body.add(new T.OctahedronGeometry(1).scale(1.8,2.55,1.34),wire,sign*(13.45+2.65*i),123+i*4.4,47.92);
+  }
+  // Gold crest, faceted lateral bearing and sapphire at the wing pivot.
+  rim(silver,29.66,43,146.7,9.73,.8);
+  for(let i=0;i<12;i++){
+    const a=i*Math.PI/6;
+    stud(body,gold,30.36,43+9.72*Math.cos(a),146.7+9.72*Math.sin(a),.86,1.65,6);
+  }
+  // Inlaid stepped key around the stock window, centred on the same engraving.
+  for(let i=0;i<7;i++){
+    const u=-228+11*i,h=101.3+.015*(u+228);
+    line(gold,30.1,[[u,h,.24],[u+1,h+2.1,.65],[u+6.7,h+2.1,.63],[u+7.5,h-.35,.15]],.62);
+  }
   // The fixed throat and removable box have a small dark reveal. No
   // geometry spans the joint. Keep the taper of the original curved mag.
   plate(blue,28.22,2.28,[75,17,78,49,137,61,147,55,147,16],.54,1.65);
@@ -196,8 +224,12 @@ export function thunderEagle(body,mag,wire){
   flute(gold,21,1.2,[[90,-42,.14],[98,-62,2.65],[115,-79,2.52],[129,-93,.04]]);
   flute(gold,21,1.2,[[142,-34,.1],[141,-65,2.5],[135,-80,2],[129,-93,.1]]);
   shoe(midnight,22.9,2.25,[97,3,131,3,132,-31,124,-54,116,-58,100,-32],.53,2);
-  shoe(gold,23.81,1.51,[128,4,116,-20,130,-16,110,-56,116,-29,101,-33,115,3],.48,.71);
-  shoe(wire,24.06,.59,[124,3,113,-24,124,-21,113,-47,119,-26,106,-29,117,3],.22,.5);
+  cutStone(mag,crystal,23.9,114,-17,8.4,15,2.45);
+  for(const sign of hands){
+    const curl=(m,x,w,list)=>flute(m,x,w,list.map(([a,h,r])=>[114+sign*a,h,r]));
+    curl(gold,24.2,1.75,[[13,1,.07],[10,-20,1.76],[5,-32,2.04],[0,-45,.09]]);
+    curl(silver,24.45,1.1,[[15,-12,.12],[13,-25,1.48],[7,-37,1.51],[0,-53,.15]]);
+  }
   vein(wire,21.26,[[144,-19,.09],[143,-59,1.19],[137,-84,.82],[129,-97,.13]],.7);
   // A compact bevelled shoe instead of a second box below the magazine.
   mag.add(rolled([86,-105,159,-89,165,-93,168,-108,161,-118,104,-131,91,-126],39,1.2,3.4),midnight,-19.5,0,0);
@@ -206,6 +238,15 @@ export function thunderEagle(body,mag,wire){
   vein(silver,22,[[92,-116,.2],[108,-125,2.5],[151,-115,2.31],[165,-103,.3]],1.52);
   vein(wire,22,[[98,-114,.1],[114,-116,1.26],[153,-107,1.2],[161,-100,.18]],.74);
 
+  // Suit the removable box on its narrow rear face as well. These bands
+  // travel with the magazine, never the receiver or the hand controller.
+  for(let j=0;j<3;j++){
+    const h=-23-j*19,a=79+3.9*j;
+    for(const s of hands){
+      mag.add(new T.BoxGeometry(14,2.2,1.7),gold,s*6,h,a*-1+1.9,0,0,s*.32);
+      mag.add(new T.BoxGeometry(13,1.18,1.8),wire,s*6,h-3.3,a*-1+2,0,0,s*.32);
+    }
+  }
   return (time,wake,kick,reload,draw,fx)=>{
     wire.emissiveIntensity=.42+fx*(.075*Math.sin(time*3.4)+.44*wake+1.23*kick+.22*draw);
     crystal.emissiveIntensity=.29+fx*(.28*wake+.47*draw+.09*reload+1.25*kick);
@@ -275,6 +316,11 @@ function pinionFinish(storm){
         finishMetal=mix(finishMetal,goldLeaf,edging);
         float cut=1.-smoothstep(.035,.055,abs(fract(15.*u+.78*v)-.5));
         finishMetal*=1.-.38*cut*step(.42,tooth)*(1.-edging);
+        // Satin barbs radiate from the spine, separated by polished edges.
+        float comb=.5+.5*cos((u-.045*tooth)*153.);
+        float vaneBand=smoothstep(.39,.55,tooth)*(1.-edging);
+        finishMetal=mix(finishMetal,vec3(.93,.69,.28),.54*storm.z*vaneBand);
+        finishMetal*=1.-.31*comb*vaneBand;
         diffuseColor.rgb=finishMetal;
         roughnessFactor=.19+.105*plume+.043*cut;`)
       .replace('#include <opaque_fragment>',`
@@ -296,6 +342,7 @@ function pinionFinish(storm){
         outgoingLight=outgoingLight/(.91+.29*outgoingLight);
         outgoingLight+=edging*goldLeaf*(.13+.16*wave*storm.y+.27*glint)+
           bright*(.38*glint+.55*edgeLine)*(.7+.3*crown);
+        outgoingLight+=vaneBand*vec3(.16,.55,1.)*comb*(.18+flux*.44);
         outgoingLight+=fire+vein*wave*storm.y*vec3(.012,.069,.234);
         outgoingLight+=vec3(.48,.81,1.)*smoothstep(.98,1.,u)*(.3+flux);
         #include <opaque_fragment>`);
@@ -329,7 +376,8 @@ function stormLens(storm){
   return m;
 }
 
-export function eagleCrown(group){
+export function eagleCrown(group,front){
+  const dial=diadem(group),halo=corona(group,front);
   const storm={value:new T.Vector4()};
   const lens=new T.Mesh(new T.IcosahedronGeometry(7.45,1),stormLens(storm));
   lens.name='zeus-storm-eye';lens.position.set(0,126,46.65);lens.scale.z=.4;
@@ -337,7 +385,7 @@ export function eagleCrown(group){
   const material=pinionFinish(storm),vanes=[];
   for(const side of hands)for(let i=0;i<3;i++){
     const span=[105,84,62][i];
-    const mesh=new T.Mesh(pinion(span,[10,8.65,6.9][i],side),material);
+    const mesh=new T.Mesh(pinion(span,[11.5,9.1,7.2][i],side),material);
     mesh.name='zeus-pinion-'+(side<0?'L':'R')+i;
     mesh.position.set(side*(21.3+i*2.3),148.4-i*2.6,-43+i*2.1);
     const point=new T.Vector3(side*span,span*.12,span*.062);
@@ -347,7 +395,7 @@ export function eagleCrown(group){
   const contacts={vanes,power:0,surge:0};
   const {smoothstep:fade,clamp}=T.MathUtils;
   let lastStage=0,raisedAt=-10,previous=-1;
-  function update(time,clip,phase,stage,wake,kick,fx){
+  function update(time,clip,phase,stage,wake,kick,fx,display,aim){
     const drawing=clip==='select',loading=clip==='reload';
     const contiguous=time>=previous&&time-previous<.5;
     if(!contiguous||!fx||!stage||drawing)raisedAt=-10;
@@ -356,17 +404,21 @@ export function eagleCrown(group){
     const elapsed=time-raisedAt;
     const up=fade(elapsed,0,.14)*(1-fade(elapsed,.21,.76));
     const flare=drawing?fade(phase,.46,.65)*(1-fade(phase,.74,.99)):0;
-    const flash=clamp(.96*up+.94*flare+kick*.88,0,1);
+    const lock=loading?fade(phase,.456,.525)*(1-fade(phase,.529,.69)):0;
+    const flash=clamp(lock+.96*up+.94*flare+kick*.88+display,0,1);
+    dial.rotation.z=.782*wake+.64*display+.13*flash+lock*1.31-front.value.y*.26;
+    halo((1-aim)*fx*clamp(.88*flare+display+.81*up,0,1));
+    front.value.w=fx*flash;
     const on=Number(fx>0);
     const breathe=on*.018*Math.sin(time*2.45);
-    const resting=.45+.345*wake+breathe;
+    const resting=.45+.345*wake+breathe+.105*front.value.y;
     const clear=loading?1-.88*fade(phase,.01,.19)*(1-fade(phase,.83,.995)):clip==='lower'?1-fade(phase,0,.55):1;
     for(const {i,side,mesh,point,contact} of vanes){
       // The first clutch releases at the top of the charging stroke.
       // The three pins open in sequence, then settle against their stops.
       const open=drawing?fade(phase,.43+i*.045,.65+i*.045):1;
-      const step=clear*open*clamp(resting+on*((.82-.22*wake)*(flare+up)+.15*kick),0,1);
-      const pitch=.034-i*.066+step*(.712-i*.223);
+      const step=(1-aim)*clear*open*clamp(resting+on*((.82-.22*wake)*(flare+up+display)+.15*kick),0,1);
+      const pitch=.018-i*.091+step*(.704-i*.247)+display*(.22-.11*i);
       const rake=-1.4+(.9+.054*i)*fade(step,0,.61)+.166*fade(step,.64,1);
       mesh.rotation.set(0,side*rake,side*pitch,'YZX');
       contact.copy(point).applyQuaternion(mesh.quaternion).add(mesh.position);
@@ -375,7 +427,7 @@ export function eagleCrown(group){
     }
     storm.value.set(on*time,fx,wake,flash);
     contacts.surge=fx*clear*flash;
-    contacts.power=fx*clear*(.23+.61*wake+.81*flash)*(drawing?fade(phase,.55,.72):1);
+    contacts.power=fx*(1-aim)*clear*(.23+.61*wake+.81*flash)*(drawing?fade(phase,.55,.72):1);
   }
   return {contacts,update};
 }

@@ -9,7 +9,7 @@ const {chromium} = await import(process.env.CF_PLAYWRIGHT || 'playwright-core');
 const root = process.cwd();
 const bank = JSON.parse(await readFile('audio/original/manifest.json','utf8'));
 const entries = Object.entries(bank);
-assert.equal(entries.length,175);
+assert.equal(entries.length,177);
 assert.deepEqual(Object.keys(bank).filter(k=>k.startsWith('steps/')).sort(),
   Object.entries({stone:6,wood:4,metal:4,water:4,grit:4,lift:3,sling:3})
     .flatMap(([key,length])=>Array.from({length},(_,i)=>'steps/'+key+'_'+(i+1)+'.wav')).sort());
@@ -57,7 +57,7 @@ try {
     if(state.failed.length)throw Error(JSON.stringify(state.failed));
     const test=(ok,what)=>{if(!ok)throw Error(what)};
     const buffers=[...s._buffers.values()].flat();
-    test(loaded.length===buffers.length && buffers.length===169 && Object.keys(FIELD_LOOPS).length===6 && buffers.length+6===Object.keys(bank).length,'unexpected decodes');
+    test(loaded.length===buffers.length && buffers.length===171 && Object.keys(FIELD_LOOPS).length===6 && buffers.length+6===Object.keys(bank).length,'unexpected decodes');
     const {FieldAmbience}=await import('./scripts/field_ambience.js');
     const beds=new FieldAmbience('ruins',null,null);
     for(const [name,{file,seconds}] of Object.entries(FIELD_LOOPS)){
@@ -277,6 +277,7 @@ try {
         calls.length=0;
         s.shoot(type,id,skin,level);
         check(calls.includes(id+':shot'),'missing base shot');
+        check(calls.includes('tempest')===(id==='cfv_m4a1'&&skin==='thunder'&&level===7),'forged report on wrong form');
         check(calls.includes('zeus_arc')===(skin==='thunder'&&level===7),'discharge on wrong form');
       }
     }

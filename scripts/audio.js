@@ -1,6 +1,6 @@
 import {FieldAmbience} from './field_ambience.js';
 import {closeImpact, fieldAcoustics, roomResponse} from './field_acoustics.js';
-import {isZeus} from './editions/catalog.js';
+import {isZeus,isForged} from './editions/catalog.js';
 import { FIELD_TIMING, reloadCueTimes } from './field_timing.js';
 import { SAMPLES, eventKey as cfSample, weaponSpec as cfSpec } from './original_audio_bank.js';
 
@@ -669,6 +669,14 @@ export class SFX {
     if (!this.ready()) return;
     this._clearForeground();
     const profile = weaponShotProfile(kind,id,skin);
+    const forged=isForged(id,skin,rank);
+    // Retain the room response and variation of the mechanism beneath the
+    // exclusive close report. Use the existing voice budget during bursts.
+    if(forged&&!this.muted){
+      profile.options.vol=.32;
+      this._playMapped('thunderclap',{id:'tempest',report:true,localReport:true,vol:.86,
+        rate:.965,rateJitter:.023,volJitter:.022,window:.63});
+    }
     profile.options.localReport=true;
     const ear=this._lpos;
     if(feet && ear && this._field && Number.isFinite(this._yaw) && !this.muted && this._voices<28){
@@ -681,7 +689,7 @@ export class SFX {
     this._playMapped("shoot", profile.options,
       profile.syntheticFallback ? () => this._shootSynth(kind) : undefined);
     if(isZeus(id,skin,rank)&&!this.muted){
-      this._playMapped('discharge',{id:'zeus_arc',quiet:true,report:true,vol:.91,wet:.065,volJitter:.045,rateJitter:.055});
+      this._playMapped('discharge',{id:'zeus_arc',quiet:true,report:true,vol:forged?.55:.91,wet:.065,volJitter:.045,rateJitter:.055});
     }
     const spec = cfSpec(id);
     if (spec?.fireEvents.length) this.cfEvents(id, spec.fireEvents, 'bolt');
@@ -718,12 +726,22 @@ export class SFX {
 
   // Contacts are animation-relative. Within a sample the time to the
   // contact is absolute, so recompute the offset after scaling the action.
-  reload({id, dur}={}) {
+  // Dry clasp excerpt from the inspection recording. Share cancellation
+  // with the gesture that operates it, including holster interruption.
+  eagleLatch(lane,delay,rate,vol){
+    this._sample('aegis',{offset:.011,window:.177/rate,rate,vol,rateJitter:0,volJitter:0,
+      wet:.035,schedule:lane,delay:Math.max(0,delay-.016/rate)});
+  }
+  reload({id, dur,forged=false}={}) {
     if (!this.ready() || !FIELD_TIMING[id]) return;
     const spec = cfSpec(id);
     const duration = dur ?? spec?.reloadDuration ?? (id==='barrett' ? 3.85 : 2.43);
     const delays = reloadCueTimes(id,duration);
     const ids = reloadSamples(id);
+    if(forged){
+      this.eagleLatch('reload',duration*.148,1.26,.46);
+      this.eagleLatch('reload',duration*.525,.81,.68);
+    }
     const emittedAt = this.ctx.currentTime;
     const hits = ids.map((sample,i) => this._sample(sample,{
       emittedAt, delay:delays[i], vol:[.72,.88,.82,.78][i], wet:id==='ak' ? .12 : 0,
@@ -1231,6 +1249,10 @@ export class SFX {
     const spec = cfSpec(id);
     // selectDur starts when the new model is committed, after holstering.
     const duration = options.selectDur ?? spec?.selectDuration ?? (id==='ak' ? .855 : 1.371429);
+    if(options.forged){
+      this.eagleLatch('deploy',duration*.59,.91,.61);
+      this.eagleLatch('deploy',duration*.73,1.39,.41);
+    }
     const explicit = id==='ak' ? options.akSelectAt : id==='barrett' ? options.selectBoltAt : undefined;
     const delay = Number.isFinite(explicit) ? explicit : duration*cue.select;
     const sample = spec ? cfSample(spec,spec.selectEvents[0].audio)
@@ -1240,6 +1262,12 @@ export class SFX {
       id:sample, delay, kind:type || null, vol:.8, volJitter:0, rate:1, rateJitter:0,
       wet:id==='ak' ? .2 : 0, schedule:'deploy',
     });
+  }
+
+  eagleInspection(){
+    if(!this.ready()||this.muted)return;
+    this.cancelScheduled('inspection',.025);
+    this._playMapped('inspect',{id:'aegis',vol:.69,rate:1,volJitter:0,rateJitter:0,wet:.035,schedule:'inspection'});
   }
 
   // Each action has two distinct takes in guarded 250 ms slots. Abort

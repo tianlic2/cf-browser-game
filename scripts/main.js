@@ -1,7 +1,7 @@
 import {engraveScope} from './optic.js';
 import {canalTeams} from './canal_teams.js';
 import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
-import {isZeus} from './editions/catalog.js';
+import {isZeus,isForged,zeusOptic} from './editions/catalog.js';
 import {demolition, rules as bombRules} from './demolition.js';
 import {collectionGloves} from './field_gloves.js';
 import {supplyDrop,resonance} from './vault_combat.js';
@@ -1597,6 +1597,10 @@ function appearance(id,skin){
   return packLevel(BACKPACKS[curBp],id,skin);
 }
 const supply={loan:null,overdrive:0,charged:false,inspect:0};
+function stopInspection(){
+  if(supply.inspect)sfx.cancelScheduled('inspection',.024);
+  supply.inspect=0;
+}
 const airdrop=supplyDrop(scene);
 const discharge=resonance(scene,grenadeExposure,(enemy,amount,direction)=>{
   if(state!=='playing')return;
@@ -1605,7 +1609,7 @@ const discharge=resonance(scene,grenadeExposure,(enemy,amount,direction)=>{
 },emit);
 function resetSupply(){
   airdrop.clear();discharge.reset();
-  supply.loan=null;supply.overdrive=0;supply.charged=false;supply.inspect=0;
+  supply.loan=null;supply.overdrive=0;supply.charged=false;stopInspection();cloudAt=-1;
 }
 function mythic(id,skin=activeSkinId(id)){
   return progress.vault.perks&&appearance(id,skin)>=6;
@@ -2674,6 +2678,7 @@ function commitWeaponVisual(id) {
   sfx.deploy(WEAPON_DEFS[id]&&WEAPON_DEFS[id].type,{
     skin:ironbeastSkin?'ironbeastgold':undefined,
     drawTheme:tracks[id]&&progress.fx&&appearance(id,activeSkinId(id))>=5?theme(id,activeSkinId(id)):undefined,
+    forged:id==="cfv_m4a1"&&hasPrism(),
     m4c:m4cSkin,
     weaponId:id,
     meleeSkin,
@@ -2772,6 +2777,7 @@ function updateMinimap(dt) {
 // 否则 debug 钩子 switchWeapon("m4") 这类调用会悄悄改掉玩家的背包。
 function switchWeapon(id, force, opts) {
   if (!owned[id] || (id === currentId && !force)) return;
+  stopInspection();
   if(touch)touch.focus=false;
   kn57InspectT = null;
   // The outgoing weapon's authored draw/select clip ends here. Cancel only
@@ -3134,7 +3140,7 @@ function updateBackpackLoadout() {
     const card = document.createElement("div");
     card.className = "bp-weapon-card bp-slot-" + slot + (absent ? " is-empty" : "");
     card.dataset.weapon = id;
-    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label + (tracks[id]?"  ·  "+grades[lv-1]:"");
+    const type = document.createElement("div");type.className = "bp-slot-label";type.textContent = label + (tracks[id]?"  ·  "+(isForged(id,skin,lv)?"神铸":grades[lv-1]):"");
     const name = document.createElement("div");name.className = "bp-weapon-name";
     name.textContent = absent ? (slot === "throwable" ? "已使用" : "未装备") : gunDisplayName(id, skin,lv);
     card.append(type, name);
@@ -3718,7 +3724,7 @@ function lobbyStorageRows() {
       gun: gunDisplayName(gunId,skinId,lv),
       // `skinLabel` 对原厂返回「原厂」、对皮肤返回它的中文名，与右下角 HUD 的
       // `gunDisplayName`（「AK-47-老兵」）是同一份数据的两种排版，不会打架。
-      skin: tracks[gunId]?grades[lv-1]:skinLabel(gunId, skinId),
+      skin: isForged(gunId,skinId,lv)?'神铸':tracks[gunId]?grades[lv-1]:skinLabel(gunId, skinId),
       // 「模型」徽章的判据是 `modelOf` 有没有值，**不是**「skinId ≠ stock」——
       // 原厂也是 stock，但原厂确实有对应的 GLB（见 AGENTS.md「原厂必须留着」）。
       model: !!modelOf(gunId, skinId),
@@ -3743,7 +3749,7 @@ function lobbyInventoryData() {
     }catch{ /* Names still allow equipping while models load. */ }
     const gradeIndex=id==='knife'?(skin===STOCK?0:4):lv-1;
     return {id,skin,lv,name:gunDisplayName(id,skin,lv),image,
-      grade:grades[gradeIndex],color:gradeColors[gradeIndex],star:progress.entry(cardFor(id,skin,lv))?.star};
+      grade:isForged(id,skin,lv)?'神铸':grades[gradeIndex],color:isForged(id,skin,lv)?'#ffe3a0':gradeColors[gradeIndex],star:progress.entry(cardFor(id,skin,lv))?.star};
   };
   const choices={primary:[],secondary:[],melee:[]};
   for(const {id,skin,lv} of progress.inventory())choices[WEAPON_DEFS[id].slot].push(describe(id,skin,lv));
@@ -3785,9 +3791,15 @@ function lobbyData() {
 // 用 scopeStage 记 0/1/2，scoped 只是它的布尔视图，别处照旧读 scoped。
 engraveScope(scopeEl,SCOPE_FOV,SCOPE_FOV2,BASE_FOV);
 let scopeStage = 0;
+let zeusAds=false;
+function hasPrism(){
+  return currentId==='cfv_m4a1'&&isForged(currentId,activeSkinId(currentId),appearance(currentId,activeSkinId(currentId)));
+}
 function applyScope(stage, audioWeaponId = currentId) {
   const def = WEAPON_DEFS[currentId];
-  if (stage > 0 && !(def.stats && def.stats.zoom)) stage = 0;
+  const prism=stage>0&&hasPrism();
+  if(prism)stage=1;
+  else if (stage > 0 && !(def.stats && def.stats.zoom)) stage = 0;
   if (currentId === 'scar' && stage > 0) stage = 1;
   // 拉栓中不许开镜（AWM 的栓动循环）。退镜（stage 0）永远允许，否则拉栓开始时
   // 那次强制退镜会被自己挡掉 —— 那不是「开镜」而是「离开镜」，两回事。
@@ -3798,11 +3810,13 @@ function applyScope(stage, audioWeaponId = currentId) {
   // switchWeapon 开头那次强制退镜正是走这条路，被自己挡掉就麻烦了。
   if (stage > 0 && switchBlocking()) stage = 0;
   const previousStage = scopeStage;
+  const wasPrism=zeusAds;
+  zeusAds=prism&&stage>0;
   scopeStage = stage;
   scoped = stage > 0;
   scopeEl.classList.toggle('sun-scope',scoped&&currentId==='barrett'&&appearance(currentId,activeSkinId(currentId))===7);
   const scarReflex = scoped && currentId === 'scar';
-  scopeEl.classList.toggle("hidden", !scoped || scarReflex);
+  scopeEl.classList.toggle("hidden", !scoped || zeusAds || scarReflex);
   scopeEl.classList.toggle("x2", !scarReflex && stage === 2); // 二级镜切换到对应的角度分划
   // 白虎遮罩的显隐由 animateWeapon 的同一条 0..1 缓动驱动；开镜只负责把元素放进场，
   // 退镜不能立刻 display:none，否则枪在回落、准星层却会先一帧消失。
@@ -3812,16 +3826,18 @@ function applyScope(stage, audioWeaponId = currentId) {
   // 用**屏幕上那把**而不是 cur()：切枪收枪段里开镜（本作已挡住，但 setScoped 还能从别处
   // 进来）时若去改逻辑枪的 visible，会把还没提交的新枪提前点亮。
   const c = vizWeapon();
-  if (c) c.group.visible = !scoped || scarReflex;
+  if (c) c.group.visible = !scoped || zeusAds || scarReflex;
   // 每一次真正升倍率都响一声，包括一级 → 二级；被拉栓/换弹/切枪挡下的输入没有声音。
-  if (stage > previousStage) sfx.scopeIn(audioWeaponId, stage);
+  if(zeusAds||wasPrism){
+    if(zeusAds!==wasPrism)sfx.grip(zeusAds);
+  }else if (stage > previousStage) sfx.scopeIn(audioWeaponId, stage);
   else if (stage === 0 && previousStage > 0) sfx.scopeOut(audioWeaponId);
 }
 // 兼容既有调用点（换枪 / 复活 / 失焦 / 开火后）——一律按「进一级镜 / 退镜」处理
 function setScoped(v) { applyScope(v ? (scopeStage > 0 ? scopeStage : 1) : 0); }
 // 白虎只在开/关之间切换；栓动狙仍是退镜 → 一级镜 → 二级镜 → 退镜。
 function cycleScope() {
-  if (currentId === 'scar') applyScope(scoped ? 0 : 1);
+  if (currentId === 'scar'||hasPrism()) applyScope(scoped ? 0 : 1);
   else applyScope(scoped ? (scopeStage >= 2 ? 0 : 2) : 1);
 }
 
@@ -4553,6 +4569,7 @@ function fire() {
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
   if (playerTracerEnabled(def))
     pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),style:progress.fx?signature(def.id,shotSkin,shotRank)?.id:0});
+  const ionised=progress.fx&&isForged(def.id,shotSkin,shotRank);
   for (const h of impacts) {
     if(state!=='playing')break;
     if (h.object.userData.enemy) {
@@ -4568,6 +4585,7 @@ function fire() {
         const dmg = Math.max(1, Math.round(baseDamage * (charged?1.65:1) * (h.damageMultiplier ?? 1)));
         enemy.combatAt = time;   // 挨打即暴露（小地图），见 enemiesShoot 那条
         spawnBlood(h.point,dir);
+        if(ionised)impactVfx.ionFlash(h.point,dir,-1);
         // 空间中的命中声按距离传播，中央确认声即时响应。
         sfx.impact(h.point, "flesh");
         if(head)sfx.headshot();
@@ -4583,7 +4601,7 @@ function fire() {
       }
     } else {
       mapData?.siteEvents?.hit(h,time);
-      const contact=impactVfx.surface(h,true,dir);
+      const contact=impactVfx.surface(h,true,dir,ionised);
       sfx.impact(h.point,contact);
     }
   }
@@ -4675,7 +4693,7 @@ function onKill(headshot, enemyName, weaponName, golden, killDetails = {}) {
       }
       if(stars===5){
         if(!form&&(lv<5||!progress.fx))cue(sfx,theme(id,skin),'wake');
-        if(progress.fx)matchNotice('巅峰击杀',gunDisplayName(id,skin));
+        if(progress.fx&&!isForged(id,skin,lv))matchNotice('巅峰击杀',gunDisplayName(id,skin));
       }
     }
     if(event)notifyProgress(event,progress,stage,sfx);
@@ -4793,14 +4811,14 @@ function startReload() {
     WEAPON_STATE.shellReload = { phase:'reload_0', elapsed:0 };
     sfx.cfEvents(currentId, admittedViews[currentId].events.reload_0 || [], 'reload');
   } else WEAPON_STATE.shellReload = null;
-  if (WEAPON_DEFS[currentId].stats.zoom) {
+  if (WEAPON_DEFS[currentId].stats.zoom||zeusAds) {
     // 已在镜中换弹要立刻退镜；若上一枪还在拉栓，也不能让它稍后自动回镜。
     WEAPON_STATE.reScope = false;
     if (scoped) setScoped(false);
   }
   // 三段 foley（弹匣出 / 入 / 拉栓）按 `reloadDur` **等比排程** —— 绝不拉伸采样
   // （0.7 s 的段落拉到 2.4 s 就是 0.29× 慢放，像卡带）。AK 2.43s → 0.39/1.41/1.94。
-  if (!WEAPON_STATE.shellReload) sfx.reload({ id: currentId, dur: WEAPON_STATE.reloadDur, skin: activeSkinId(currentId), empty: WEAPON_STATE.mag === 0 });
+  if (!WEAPON_STATE.shellReload) sfx.reload({ forged:hasPrism(), id: currentId, dur: WEAPON_STATE.reloadDur, skin: activeSkinId(currentId), empty: WEAPON_STATE.mag === 0 });
   showToast("");
 }
 function updateReload(dt) {
@@ -5125,7 +5143,7 @@ function normAngle(a) {
 // 进入死亡视角：**不再当帧瞬移**。先把镜头交给击杀者，DEATH_DELAY 秒后才真正复活。
 function beginDeath(killer, byEnemy = true) {
   touch?.reset();
-  progress.death();discharge.reset();supply.inspect=0;supply.overdrive=0;supply.charged=false;
+  progress.death();discharge.reset();stopInspection();supply.overdrive=0;supply.charged=false;
   sfx.cancelFlybys();
   kn57InspectT = null;
   cancelMelee();cancelGrenade();
@@ -5409,7 +5427,10 @@ document.addEventListener("keydown", (e) => {
   if (!e.repeat && e.code === "KeyF") {
     const c=cardFor(currentId,activeSkinId(currentId),appearance(currentId,activeSkinId(currentId)));
     if(progress.entry(c)?.star===5&&!scoped&&!switchBlocking()&&!WEAPON_STATE.reloading){
-      supply.inspect=time+1.68;cue(sfx,theme(c.id,c.skin),'wake');
+      stopInspection();supply.inspect=time+1.68;
+      if(isForged(currentId,c.skin,appearance(currentId,c.skin))){
+        if(progress.fx)sfx.eagleInspection();
+      }else cue(sfx,theme(c.id,c.skin),'wake');
     }else rackHarborRifle();
   }
   if (e.code === "KeyR") startReload();
@@ -5888,7 +5909,7 @@ document.addEventListener("mousemove", (e) => {
   const moveY = Math.max(-160, Math.min(160, rawY));
   // 开镜灵敏度照抄 CS 的 `zoomSens: [40/90, 10/90]`（CS 的 zoom_sensitivity_ratio = 1），
   // 即按 FOV 等比缩放：一级 0.444、二级 0.111（原值 0.35 / 0.22 是拍脑袋定的）。
-  const zoomScale = scopeStage === 2 ? 10 / 90
+  const zoomScale = zeusAds?1:scopeStage === 2 ? 10 / 90
     : scoped && currentId === 'scar' ? SCAR_SCOPE_FOV / BASE_FOV
     : scoped ? 40 / 90 : 1;
   const sens = mouseSensitivity.radiansPerPixel(scoped && WEAPON_DEFS[currentId]?.type==='sniper',zoomScale);
@@ -5949,7 +5970,7 @@ document.addEventListener("keydown", (e) => {
     kn57InspectT = 0;
     return;
   }
-  if (!(WEAPON_DEFS[currentId].stats || {}).zoom) return;
+  if (!(WEAPON_DEFS[currentId].stats || {}).zoom&&!hasPrism()) return;
   e.preventDefault();
   cycleScope();
 });
@@ -6287,6 +6308,20 @@ function placePlayerAtClearSpawn() {
 
 // Find the highest supporting surface under the player, including underground slabs.
 // 只取够得着的（c.h <= 脚底 + 一个台阶）—— 远高于脚底的平台不该在当前帧接住你。
+// A single, throttled sunlight query at the eye. Never reuse the ballistic
+// raycaster: its range and direction may still belong to a shot this frame.
+const cloudRay=new THREE.Raycaster(undefined,undefined,.04,48);
+let cloudAt=-1,cloudCover=0;
+function stormCover(){
+  if(time>=cloudAt||time<cloudAt-.18){
+    cloudAt=time+.16;
+    cloudRay.ray.origin.copy(camera.position);
+    cloudRay.ray.direction.subVectors(sun.position,sun.target.position).normalize();
+    cloudCover=occludedByMeshes(cloudRay,obstacleFlat)?1:0;
+  }
+  return cloudCover;
+}
+
 function strikeContact({x,y,z}){
   const floor=supportAt(x,z,y,.1),head=floor+1.25;
   let ceiling=mapData?.ceilingSurfaceAt?.(x,z,head,floor+28,.05);
@@ -6575,7 +6610,7 @@ function movePlayer(dt) {
   const playerMoveScale = weaponMoveScale(currentId);
   let speed = (player.crouching ? CROUCH_SPEED : player.sneaking ? SNEAK_SPEED : RUN_SPEED)
     * playerMoveScale;
-  if (scoped && currentId !== 'scar') speed *= 0.42; // 栓动狙开镜时明显拖慢；白虎不额外改移动规则
+  if (scoped && !zeusAds && currentId !== 'scar') speed *= 0.42; // 栓动狙开镜时明显拖慢；白虎不额外改移动规则
 
   const hasMoveInput = move.lengthSq() > 0;
   const target = move.multiplyScalar(speed);
@@ -7054,7 +7089,7 @@ function animateWeapon(dt) {
   c.gun.visible=false;viewArms.root.visible=false;
   // 开镜 / 阵亡都不显示枪模。火光跟着一起收：Sprite 挂在武器组上，组虽然隐藏了，
   // 但 muzzleT 会停在半路（这个早退不推进它），退镜/复活时会补闪一下。
-  if ((scoped && vid !== 'scar') || dead) {
+  if ((scoped && !zeusAds && vid !== 'scar') || dead) {
     c.group.visible = false;
     muzzleT = Infinity;
     updateMuzzleFlash(0);
@@ -7148,13 +7183,45 @@ function animateWeapon(dt) {
     const lv=appearance(vid,skin);
     evolutionMotion(v,skin,lv);
     const star=progress.entry(cardFor(vid,skin,lv))?.star||0;
-    if(reloading&&star>=2)v.body.rotation.z+=Math.sin(reloadP*Math.PI*2)*Math.sin(reloadP*Math.PI)*.112;
+    if(reloading&&star>=2&&!isForged(vid,skin,lv))v.body.rotation.z+=Math.sin(reloadP*Math.PI*2)*Math.sin(reloadP*Math.PI)*.112;
+  }
+  const forged=vid==='cfv_m4a1'&&isForged(vid,activeSkinId(vid),appearance(vid,activeSkinId(vid)));
+  if(vid==='cfv_m4a1'){
+    // A true 1x optical axis. Aim with the glass on the actual weapon,
+    // retaining projectile direction, recoil, movement and world FOV.
+    v.zeusAim=forged&&!reloading&&!deploy&&!lowering?
+      THREE.MathUtils.damp(v.zeusAim||0,zeusAds?1:0,25,dt):0;
+    if(v.zeusAim>.001){
+      const a=THREE.MathUtils.smoothstep(v.zeusAim,0,.983);
+      const recoil=clip.startsWith('fire')?Math.sin(Math.PI*clock/v.duration(clip)):0;
+      v.root.position.multiplyScalar(1-a);
+      v.root.rotation.set(lookInertia.pitch*(1-a),lookInertia.yaw*(1-a),lookInertia.roll*(1-a));
+      v.body.position.lerp(_prismPose.set(0,-zeusOptic.height*.001,-.170+.006*recoil),a);
+      v.body.quaternion.slerp(_prismAxis,a);
+      v.root.updateMatrixWorld(true);
+    }
+    v.zeusDisplay=0;
+    v.zeusShade=forged&&progress.fx?stormCover():0;
   }
   if(supply.inspect>time){
-    if(clip!=='idle_0'||scoped||fireEnabled||switchState)supply.inspect=0;
+    if(clip!=='idle_0'||scoped||fireEnabled||switchState)stopInspection();
     else{
       const p=1-(supply.inspect-time)/1.68,t=Math.sin(Math.PI*p)**2;
-      v.root.rotation.z+=t*(.48+.24*Math.cos(6*p));v.root.rotation.y+=t*.28;
+      if(forged){
+        // Open the vanes after lifting the grip, then roll the eagle
+        // past the eye. Both hands are sampled from this same frame.
+        const smooth=THREE.MathUtils.smoothstep;
+        const turn=smooth(p,.04,.41)*(1-smooth(p,.64,.99));
+        const returnRoll=smooth(p,.48,.73)*(1-smooth(p,.73,1));
+        v.zeusDisplay=smooth(p,.09,.34)*(1-smooth(p,.64,.9));
+        v.root.rotation.z+=.39*turn-.135*returnRoll;
+        v.root.rotation.y+=.43*turn+.075*returnRoll;
+        v.root.rotation.x+=.052*turn;
+        v.root.position.x-=.032*turn;
+        v.root.position.z-=.041*turn;
+      }else{
+        v.root.rotation.z+=t*(.48+.24*Math.cos(6*p));v.root.rotation.y+=t*.28;
+      }
       v.root.position.y+=t*.041;v.root.position.x-=t*.054;
     }
   }
@@ -7177,6 +7244,7 @@ function animateWeapon(dt) {
   }
   updateMuzzleFlash(dt);
 }
+const _prismPose=new THREE.Vector3(),_prismAxis=new THREE.Quaternion();
 const _muzzleLocal = new THREE.Vector3();
 const _invGroup = new THREE.Matrix4(); // 武器组矩阵的逆（相机空间 → 组局部），换弹时手臂用
 const _authoredLeft = new THREE.Vector3();
@@ -7291,7 +7359,7 @@ function update(dt, rawDt) {
 
   // Interpolate the displayed FOV. The firing cone is projected using this frame's camera.
   const skillCamera = playerSkills.cameraProfile(player.yaw);
-  const baseTargetFov = scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
+  const baseTargetFov = zeusAds?BASE_FOV:scoped && currentId === 'scar' ? SCAR_SCOPE_FOV
     : scopeStage === 2 ? SCOPE_FOV2 : scoped ? SCOPE_FOV : touch?.focus ? 57 : BASE_FOV;
   const targetFov = baseTargetFov + (scoped ? 0 : skillCamera.fovBoost);
   curFov += (targetFov - curFov) * Math.min(1, 12 * dt);
@@ -7304,7 +7372,7 @@ function update(dt, rawDt) {
   updateHeading(player.yaw);
   camera.rotation.y = player.yaw + recoilYaw + deathCam.yawOff + shotView.yaw;
   // 开镜呼吸与开枪 roll 都是显示层；射线不读取 camera.rotation。
-  camera.rotation.z = (scoped && currentId !== 'scar' ? Math.sin(time * 1.6) * 0.006 : 0) + shotView.roll + skillCamera.roll;
+  camera.rotation.z = (scoped && !zeusAds && currentId !== 'scar' ? Math.sin(time * 1.6) * 0.006 : 0) + shotView.roll + skillCamera.roll;
   updateDeathKillerMarker();
 
   movePlayer(dt);
@@ -7505,7 +7573,7 @@ function loop(now) {
     // 注意方向：lobbyCover 为真是「大厅在遮挡」，那时**要**音乐，所以直接传它，别取反。
     sfx.setMusic(lobbyCover);
     sfx.setAmbience(state==='playing' && !lobbyCover && !mapLoading && !matchPaused && !gameMenuOpen() && !document.hidden);
-    if (!lobbyCover && !mapLoading && !dead && !scoped) {
+    if (!lobbyCover && !mapLoading && !dead && (!scoped||zeusAds)) {
       renderer.clearDepth();
       editions?.capture(renderer);
       film.render(camera,fieldViews[vizId()]?.gun.material,rawDt,matchPaused,scene,mapData?.outdoor,renderBudget.scale);
@@ -7579,7 +7647,7 @@ function touchAction(action,down,cancelled){
     case 'aim':{
       const def=WEAPON_DEFS[currentId];
       if(def.type==='melee'){knifeHeavyHeld=true;fireEnabled=false;meleeAttack(true);}
-      else if(def.stats?.zoom)cycleScope();
+      else if(def.stats?.zoom||hasPrism())cycleScope();
       else if(def.type!=='grenade'&&!WEAPON_STATE.reloading&&!switchBlocking())touch.focus=!touch.focus;
       break;
     }
@@ -7604,7 +7672,7 @@ function touchAction(action,down,cancelled){
 function touchLook(dx,dy){
   if(!touchPlaying()||dead)return;
   // Radians, normalized by the touch surface rather than the GPU buffer.
-  const gain=scoped?(scopeStage===2?SCOPE_FOV2:currentId==='scar'?SCAR_SCOPE_FOV:SCOPE_FOV)/BASE_FOV:
+  const gain=zeusAds?1:scoped?(scopeStage===2?SCOPE_FOV2:currentId==='scar'?SCAR_SCOPE_FOV:SCOPE_FOV)/BASE_FOV:
     touch.focus ? .72 : 1;
   player.yaw-=dx*gain;
   player.pitch=THREE.MathUtils.clamp(player.pitch-dy*gain,-Math.PI/2+.05,Math.PI/2-.05);

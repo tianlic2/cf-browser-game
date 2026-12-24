@@ -383,10 +383,13 @@ export class FirstPersonFilm {
       if(!mesh.castShadow&&!mat.isMeshStandardMaterial){
         u.extent.value.set(-1,1);return;
       }
-      let record=this.proxies.get(mesh);
+      // The same animated node can carry two independently forged meshes.
+      let variants=this.proxies.get(mesh);
+      if(!variants)this.proxies.set(mesh,variants=new WeakMap());
+      let record=variants.get(mesh.geometry);
       if(!record){
         record=movingPart(mesh,u);
-        this.proxies.set(mesh,record);
+        variants.set(mesh.geometry,record);
         this.vectors.add(record.mesh);
       }
       record.mesh.visible=true;this.active.push(record);

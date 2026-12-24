@@ -67,6 +67,8 @@ export const SAMPLES = {
   knife_flesh:variants('impacts/slice'),
   bodyfall:variants('impacts/body',2),
   zeus_arc:wav('arms/zeus_arc'),
+  aegis:wav('arms/aegis'),
+  tempest:wav('arms/tempest'),
   zeus_strike:wav('impacts/zeus'),
   whiz:variants('impacts/wake',7),
   distant_report:variants('arms/distant_shot',5),

@@ -90,6 +90,8 @@ export function createImpactMarks(limit){
   geometry.setAttribute('markState',state);
   const baked=new THREE.InstancedBufferAttribute(new Float32Array(limit*3),3).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute('markBaked',baked);
+  const heat=new THREE.InstancedBufferAttribute(new Float32Array(limit),1).setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('markHeat',heat);
   const receiverLight={value:null};
   const maps=pigmentMaps();
   const material=new THREE.MeshStandardMaterial({map:maps.color,normalMap:maps.response,
@@ -102,22 +104,24 @@ export function createImpactMarks(limit){
       #include <common>
       uniform highp sampler2D uMarkShape;
       uniform sampler2D uReceiverLight;
-      attribute float instanceTile,instanceOpacity;
+      attribute float instanceTile,instanceOpacity,markHeat;
       attribute vec4 markState;
       attribute vec3 markBaked;
       varying float vInstanceOpacity;
+      varying vec3 vScorch;
       varying vec3 vReceiverLight;
       varying vec3 vMarkLight;`).replace('#include <uv_vertex>',`
       #include <uv_vertex>
       vec3 contactVertex=texelFetch(uMarkShape,ivec2(gl_VertexID,int(markState.x)),0).xyz;
       vMapUv=(contactVertex.xy+.5+vec2(mod(instanceTile,4.),floor(instanceTile/4.)))/vec2(4.,8.);
-      vNormalMapUv=vMapUv;
+      vNormalMapUv=vMapUv;vScorch=vec3(contactVertex.xy,markHeat);
       vInstanceOpacity=instanceOpacity;vMarkLight=markState.yzw;
       vReceiverLight=texture2D(uReceiverLight,markBaked.xy).rgb*markBaked.z;`)
       .replace('#include <begin_vertex>','vec3 transformed=contactVertex;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`
       #include <common>
       varying float vInstanceOpacity;
+      varying vec3 vScorch;
       varying vec3 vReceiverLight;
       varying vec3 vMarkLight;`)
       .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vInstanceOpacity; if (diffuseColor.a<.002) discard;')
@@ -126,6 +130,16 @@ export function createImpactMarks(limit){
       .replace('#include <metalnessmap_fragment>','float metalnessFactor=relief.b;')
       .replace('#include <normal_fragment_maps>',`vec2 slope=relief.rg*2.-1.;
         normal=normalize(tbn*vec3(slope,sqrt(max(.001,1.-dot(slope,slope)))));`)
+      .replace('#include <opaque_fragment>',`
+        if(vScorch.z>0.){
+          vec2 p=vScorch.xy;
+          float r=length(p)+.023*sin(atan(p.y,p.x+.0001)*7.)+.013*sin(68.*p.x+51.*p.y);
+          float rim=exp(-abs(r-.134)*23.);
+          vec3 arc=mix(vec3(.98,.36,.064),vec3(.12,.56,1.6),smoothstep(.32,.79,vScorch.z));
+          outgoingLight*=mix(vec3(.42,.54,.69),vec3(1.),smoothstep(.11,.34,r));
+          outgoingLight+=arc*rim*(vScorch.z-.08)*3.4;
+        }
+        #include <opaque_fragment>`)
       .replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
         irradiance*=mix(.18,1.,vMarkLight.x);
         irradiance+=vReceiverLight+vec3(1.78,1.40,.87)*vMarkLight.y;
@@ -134,7 +148,7 @@ export function createImpactMarks(limit){
           radiance*=mix(.15,1.,vMarkLight.x);
         #endif`);
   };
-  material.customProgramCacheKey=()=>'deformed-impact-receiver-v2';
+  material.customProgramCacheKey=()=>'deformed-impact-receiver-v3';
   const pose=new THREE.Object3D();
   function stamp(mark,slot,hit,q,size,surface,finish,wet,lighting,normal,stretch){
     if(!maps.loaded)return false;
@@ -173,5 +187,5 @@ export function createImpactMarks(limit){
   }
   const world=new THREE.Matrix4();
   function hitWorld(hit){hit.object.getMatrixAt(hit.instanceId??0,world);return world.premultiply(hit.object.matrixWorld);}
-  return {geometry,material,state,baked,stamp,ready:maps.ready};
+  return {geometry,material,state,baked,heat,stamp,ready:maps.ready};
 }

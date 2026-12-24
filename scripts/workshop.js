@@ -1,5 +1,5 @@
 import {signature,awardSignature,clearSignatures} from './ultimate.js';
-import {isZeus} from './editions/catalog.js';
+import {isZeus,isForged} from './editions/catalog.js';
 import {hangar} from './vault_stage.js';
 import {score,settle} from './vault_audio.js';
 import * as T from 'three';
@@ -97,13 +97,13 @@ function studio(canvas,sfx,tent){
   const eagle=(gun,finish,rank)=>gun==='cfv_m4a1'&&isZeus(gun,finish,rank);
   function home(){
     const crown=eagle(id,skin,lv);
-    angle=crown?.52:.17;tilt=crown?.218:.08;zoom=1;orbited=false;
+    angle=crown?.52:.17;tilt=crown?.218:.08;zoom=isForged(id,skin,lv)?1.17:1;orbited=false;
   }
   let previewing=false;
   function endPreview(){
     if(!previewing)return;
     previewing=false;
-    for(const lane of ['reload','bolt','deploy','brass'])sfx.cancelScheduled(lane);
+    for(const lane of ['reload','bolt','deploy','brass','inspection'])sfx.cancelScheduled(lane);
     clearSignatures(sfx);
   }
   const now=()=>performance.now()/1000;
@@ -118,7 +118,7 @@ function studio(canvas,sfx,tent){
     const aspect=w/h,len=sizes[id],scale=len*Math.max(.62,(id==='cfv_deagle'?.478:id==='knife'?.54:.245)*aspect)/zoom;
     camera.left=-scale;camera.right=scale;camera.top=scale/aspect;camera.bottom=-camera.top;camera.updateProjectionMatrix();
     const speed=action==='reload'?1+speedBonus/100:1;
-    const clip=action&&age*speed<v.duration(action)?action:'idle_0';
+    const clip=action&&action!=='inspect'&&age*speed<v.duration(action)?action:'idle_0';
     v.sample(clip,clip==='idle_0'?0:age*speed,{span:v.duration(clip)/speed});
     v.body.position.set(0,0,0);v.body.rotation.set(0,0,0);
     evolutionMotion(v,skin,lv);
@@ -138,6 +138,16 @@ function studio(canvas,sfx,tent){
     v.root.position.set(0,-len*.042+len*.08*reload,v.anchors.muzzle.position.z*-1-len*.5+shot*len*.032);
     if(id==='knife')v.root.position.set(0,-.136,0);
     flash.visible=shot>.32;flash.scale.set(.02*len,.03*len,.09*len).multiplyScalar(shot);
+    if(id==='cfv_m4a1'){
+      const inspect=action==='inspect'?Math.min(1,age/1.68):0;
+      const smooth=T.MathUtils.smoothstep;
+      v.zeusDisplay=smooth(inspect,.09,.34)*(1-smooth(inspect,.64,.90));
+      v.zeusShade=wake?1:0;
+      if(inspect){
+        pivot.rotation.y+=.78*v.zeusDisplay;
+        pivot.rotation.z-=.18*v.zeusDisplay;
+      }
+    }
     effects.pose(id,skin,t,camera,0,lv,wake?4:0,intensity);
     renderer.autoClear=true;renderer.render(scene,camera);
     fxCamera.aspect=aspect;fxCamera.updateProjectionMatrix();
@@ -175,9 +185,9 @@ function studio(canvas,sfx,tent){
         if(id==='barrett')sfx.bolt(id);
         if(lv>=5&&intensity&&!isZeus(id,skin,lv))cue(sfx,theme(id,skin),'shot');
       }
-      if(index===1)sfx.reload({id,dur:v.duration('reload')/(1+speedBonus/100)});
+      if(index===1)sfx.reload({id,forged:isForged(id,skin,lv),dur:v.duration('reload')/(1+speedBonus/100)});
       if(index===2)sfx.deploy(type,{
-        weaponId:id,selectDur:v.duration('select'),drawTheme:lv>=5&&intensity?theme(id,skin):undefined
+        weaponId:id,forged:isForged(id,skin,lv),selectDur:v.duration('select'),drawTheme:lv>=5&&intensity?theme(id,skin):undefined
       });
       if(index===3){
         sfx.kill(true);
@@ -186,7 +196,15 @@ function studio(canvas,sfx,tent){
         if(lv<5)sparks.play(id,skin,at,start,6,0,intensity,true);
         else effects.award(id,skin,at,start,true,lv,wake?4:0,intensity);
       }
-      if(index===4){wake=!wake;cue(sfx,theme(id,skin),'wake')}
+      if(index===4){
+        wake=!wake;
+        if(isForged(id,skin,lv))el('vaHangar').dataset.eclipse=String(wake);
+        cue(sfx,theme(id,skin),'wake');
+      }
+      if(index===5&&isForged(id,skin,lv)){
+        action='inspect';
+        if(intensity)sfx.eagleInspection();
+      }
       return wake;
     },
     stop(){endPreview();cancelAnimationFrame(raf);raf=0;effects.clear();sparks.clear();drag=null},
@@ -248,7 +266,7 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       '<span title="'+name+'">'+icon(k)+n.toLocaleString()+'<small>'+name+'</small></span>').join('');
   }
   function reset(page,tint='#ffbb64'){
-    tab=page;dialog.dataset.page=page;dialog.style.setProperty('--accent',tint);
+    tab=page;dialog.dataset.page=page;delete dialog.dataset.forged;dialog.style.setProperty('--accent',tint);
     dialog.classList.remove('legend','rising','featured','encore');
     el('vaScenery').className='';dialog.dataset.fx=progress.fx;
     panel.hidden=true;canvas.hidden=true;
@@ -287,10 +305,11 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
   function card(c,i,result){
     const e=entry(c),stamp=result?result.isNew?'NEW':result.universal?'通用核心 +1':'核心 +1':e?(c.id==='knife'?'已获得':'★ '+e.star):'未收录';
     const lv=e?form(c,e.star):c.tier;
+    const forged=isForged(c.id,c.skin,lv);
     const {style,plate}=backdrop(c);
     return `<button data-style="${style}" data-grade="${c.tier}" class="va-card ${e?'':'va-locked'}" data-card="${c.key}" style="--t:${colors[c.tier-1]};--i:${Math.min(i,10)}">
       ${plate?'<i class="va-scene '+plate+' '+style+'"></i>':''}
-      <div><small>${grades[c.tier-1]}</small><strong>${stamp}</strong></div>${pic(c,lv)}
+      <div><small>${forged?'神铸':grades[c.tier-1]}</small><strong>${stamp}</strong></div>${pic(c,lv)}
       <em aria-hidden="true">${'<i></i>'.repeat(c.tier)}</em>
       <span>${weaponName(c.id)}</span><b>${c.id==='knife'?c.name:title(c.id,lv,c.skin)}</b></button>`;
   }
@@ -329,10 +348,18 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       return;
     }
     const lv=final&&c.tier===6?7:c.tier,star=e?.star||0,a=combat(c,star),full=star===5;
+    const forged=isForged(c.id,c.skin,lv),canForge=isForged(c.id,c.skin,7)&&c.tier===6;
+    if(forged){
+      dialog.dataset.forged='true';
+      const backdrop=el('vaHangar');
+      backdrop.dataset.eclipse='false';
+      stage??=hangar(backdrop,tent);stage.throne(progress.fx);
+      dialog.style.setProperty('--accent','#ffe1a3');
+    }
     const ok=e&&lv<=form(c,star),max=c.tier===6,info=perks[c.id]||perks[c.skin];
-    main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
+    main.innerHTML=`<section class="va-inspect"><button id="vaBack">‹　返回</button><small>${forged?'神铸':grades[c.tier-1]}　 /　${weapons[c.id].name}</small>
       <h1>${title(c.id,lv,c.skin)}</h1><p>${e?'★'.repeat(star)+'☆'.repeat(5-star):'未收录　/　外观预览'}</p>
-      ${max?`<button id="vaForm">${final?'查看初始形态':'预览终极形态'}　↻</button><h4>${info}</h4>`:''}
+      ${max?`<button id="vaForm">${final?'查看初始形态':canForge?'预览神铸形态':'预览终极形态'}　↻</button><h4>${info}${forged?'<br>雷眼　右键举镜<br>日冕 / 夜幕　随光影切换<br>连杀展翼　3 · 5 · 8 · 10':''}</h4>`:''}
       <small>拖动旋转　·　滚轮缩放</small></section>
       <section id="fwInfo"><small>AWAKENING　 /　${pad(star)}</small><h2>武器觉醒</h2>
       <div class="va-stats"><span>弹匣　<b>${a.mag}</b></span><span>换弹　<b>+${a.handling}%</b></span><span>后坐力　<b>−${a.recoil}%</b></span></div>
@@ -340,8 +367,8 @@ export function installWorkshop({progress,sfx,refresh,equip,photo,packs,onAwaken
       <p>${full?'已满星　重复获得转为通用核心':'实战核心进度　'+(e?.combat||0)+' / '+goal(star)}</p>
       <i style="--fill:${full?100:100*(e?.combat||0)/goal(star)}%"></i>
       <button id="vaAwake" ${!e||full||!(e.cores||state().universal)?'disabled':''}>${full?'觉醒完成':e?.cores?'觉醒　·　专属核心 × '+e.cores:'觉醒　·　通用核心 × '+state().universal}</button>
-      ${equipControls(c,ok,e?'五星解锁终极形态':'尚未获得',destination)}
-      </section><div id="fwActions">${labels.map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
+      ${equipControls(c,ok,e?(canForge?'五星解锁神铸形态':'五星解锁终极形态'):'尚未获得',destination)}
+      </section><div id="fwActions">${(forged?[...labels,'检视']:labels).map((l,i)=>'<button data-action="'+i+'" '+(i===4&&lv<7||i===3&&lv<4&&star<3||i>=3&&i<5&&!progress.fx?'disabled':'')+'>'+l+'</button>').join('')}<button id="fwReset">重置视角</button></div>`;
     canvas.hidden=false;viewer??=studio(canvas,sfx,tent);viewer.reset();viewer.show(c.id,c.skin,lv,progress.fx,false,a.handling);
   }
   function report(arrival=false){

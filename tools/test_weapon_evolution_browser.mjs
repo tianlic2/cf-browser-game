@@ -75,7 +75,7 @@ try{
    const s=__tactical.sfx,seen=[];
    const orig=AudioBufferSourceNode.prototype.start;
    AudioBufferSourceNode.prototype.start=function(...args){
-     for(const id of ['details','signatures','zeus_strike','zeus_arc','barrett_bolt'])
+     for(const id of ['details','signatures','zeus_strike','zeus_arc','barrett_bolt','aegis','tempest'])
        if(s._buffers.get(id)?.includes(this.buffer))seen.push([id,args[1]||0]);
      return orig.apply(this,args);
    };
@@ -86,11 +86,15 @@ try{
      press(2);
      const draw=[...s._scheduled].filter(h=>h.method==='deploy');
      press(3);
-     return {played:seen,reload:prior.length,draw:draw.length,stopped:prior.concat(draw).every(h=>h.stopped)};
+     const latch=h=>s._buffers.get('aegis').includes(h.src.buffer);
+     return {played:seen,clamps:[prior.filter(latch).length,draw.filter(latch).length],
+       reload:prior.filter(h=>!latch(h)).length,draw:draw.filter(h=>!latch(h)).length,stopped:prior.concat(draw).every(h=>h.stopped)};
    }finally{AudioBufferSourceNode.prototype.start=orig}
  });
  console.log('Armory',JSON.stringify(heard));
  assert(heard.stopped&&heard.draw===2&&heard.reload===3);
+ assert.deepEqual(heard.clamps,[2,2]);
+ assert.equal(heard.played.filter(([k])=>k==='tempest').length,1);
  assert(heard.played.some(([key,offset])=>key==='signatures'&&Math.abs(offset-3.672)<.001));
  for(const key of ['zeus_arc','zeus_strike','details'])assert(heard.played.some(([id])=>key===id));
  const gift={...original,owed:true,pity:[9,29,79]};

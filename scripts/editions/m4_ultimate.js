@@ -1,3 +1,4 @@
+import {stormEnamel} from './aegis.js';
 import * as T from 'three';
 import {thunderEagle,eagleCrown} from './zeus.js';
 import {chaseFinish} from './intaglio.js';
@@ -261,7 +262,9 @@ export function m4Ultimate(view,skin,assembly){
   const materials=new Set();
   for(const part of [group,badge])part.traverse(o=>{if(o.isMesh)materials.add(o.material)});
   const polish=skin==='imperial'?null:chaseFinish(skin==='thunder'?'zeus-m4':'genesis-m4',materials,plasma,pink,view);
-  const crown=skin==='thunder'?eagleCrown(group):null;
+  const front={value:new T.Vector4()};
+  const crown=skin==='thunder'?eagleCrown(group,front):null;
+  if(crown)stormEnamel(materials,front);
   view.body.add(group);view.body.getObjectByName('magazine').add(badge);
   let charge=0,lastTime;
   return {group,badge,contacts:crown?.contacts,step(time,stage,fx){
@@ -274,7 +277,13 @@ export function m4Ultimate(view,skin,assembly){
     charge=dt>=0&&dt<.5&&stage>0?T.MathUtils.damp(charge,target,10,dt):target;
     const clip=view.clip,phase=T.MathUtils.clamp(view.seconds/view.duration(clip),0,1);
     const kick=clip.startsWith('fire')?Math.exp(-view.seconds*16):0;
-    crown?.update(time,clip,phase,stage,charge,kick,fx*.5);
+    if(crown){
+      const display=view.zeusDisplay||0;
+      const shade=fx?(view.zeusShade||0):0;
+      const dusk=dt>=0&&dt<.5&&fx?T.MathUtils.damp(front.value.y,shade,6,dt):shade;
+      front.value.set(fx?time:0,dusk,charge*fx*.5,0);
+      crown.update(time,clip,phase,stage,charge,kick,fx*.5,display,view.zeusAim||0);
+    }
     animate(time,charge,kick,clip==='reload'?Math.sin(Math.PI*phase):0,
       clip==='select'?(1-phase)**2:0,fx*.5);
   }};

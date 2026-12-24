@@ -1,4 +1,16 @@
 {
+  "arms/aegis.wav": {
+    "bytes": 322604,
+    "channels": 2,
+    "duration": 1.68,
+    "recipe": "Zeus inspection",
+    "sha256": "883fafc59c102214c9d43e07f90c1e7a3ea35434fe09ead235878aca76f95263",
+    "sources": {
+      "OpenAI Sound clasp": "5bdd08aed59f808cd75caa5c525ae89cb7c4ca4fa6cb5606cd577eb0e5e252a4",
+      "arms/zeus_arc.wav": "79cfc8a1c333e6e44e6e17092d6c879798c8ca70a8feca46088f3b619c0e1f21",
+      "impacts/zeus.wav": "ef20b1df253c7498e5fb6ed0043a30d4c267e9ea133758423834798ee3b1fc7a"
+    }
+  },
   "arms/ak_rack.wav": {
     "bytes": 36908,
     "channels": 1,
@@ -1444,6 +1456,13 @@
         "controls"
       ]
     }
+  },
+  "arms/tempest.wav": {
+    "bytes": 230444,
+    "channels": 2,
+    "duration": 1.2,
+    "recipe": "OpenAI Sound single rifle report",
+    "sha256": "a1732d47d1b9e5e357f4e887bf04b1c2e2fe9608c909ffab9e9e7f43ac63d0c8"
   },
   "arms/zeus_arc.wav": {
     "bytes": 13868,

@@ -76,7 +76,7 @@ function channel(){
     const scale=top/sky;
     core[128].set(signed()*3.2*scale,top,signed()*3.2*scale);
     split(core,0,128,1.96*scale,false);
-    strip(core,128,ultimate?.18:.242,1.,0);
+    strip(core,128,ultimate?.405:.242,1.,0);
     if(ultimate){
       // A faint adjacent channel follows the ionised path on the return stroke.
       for(let i=0;i<=128;i++){
@@ -148,7 +148,9 @@ const wireFragment=`
     if(zeus>.5){
       float retrace=step(3.5,arc.z);
       onset*=mix(1.,smoothstep(.18,.2,age),retrace);
-      power=(energy()+.42*sweep+.28*leader+.09*exp(-age*4.))*
+      // A short ionised afterglow bridges the return strokes.
+      float tail=.37*exp(-max(age-.21,0.)*9.)*smoothstep(.044,.08,age);
+      power=(energy()+.58*sweep+.26*leader+tail)*
         (1.-branch*(.18+.32*smoothstep(.11,.24,age)));
     }
     float brightness=arc.y*power*(1.+.14*accent);
@@ -160,7 +162,9 @@ const wireFragment=`
     vec3 color=mix(blue,violet,tint)+ice*blueBand*.89;
     color=mix(color,vec3(.025,.22,1.)+ice*blueBand*.92,zeus);
     color=mix(color,hot,core);
-    float alpha=(glow*.34+blueBand*1.46+core)*brightness;
+    float column=zeus*(1.-step(.5,arc.z));
+    float alpha=(glow*(.34+.32*column)+blueBand*1.46+core)*brightness;
+    color+=column*ice*blueBand*.39;
     float cool=fade(.26,.55+.16*ground,age);
     float close=mix(.52,1.,smoothstep(.42,1.52,1./gl_FragCoord.w));
     gl_FragColor=vec4(color,min(1.,alpha)*onset*cool*close);

@@ -1,3 +1,5 @@
+import {zeusFrame} from './original_forging.js';
+import {isForged} from './editions/catalog.js';
 import {signature,present} from './ultimate.js';
 import {legend} from './editions/legends.js';
 import {m4Ultimate,m4Forms} from './editions/m4_ultimate.js';
@@ -59,9 +61,15 @@ export function evolutionRig(view,frame){
   if(!fittings[id])return null;
   const stock=view.parts.map(m=>m.material),cache=new Map();
   const receiver=view.gun;
-  let active;
+  let active,frames,forged=false;
   return (skin,lv,time,stage,fx)=>{
     const key=skin+'-'+lv;
+    const next=isForged(id,skin,lv);
+    if(next!==forged){
+      frames??=zeusFrame(view.parts);
+      for(const bind of frames)bind(next);
+      forged=next;
+    }
     if(receiver?.userData?.flatTopCount){
       const count=lv===7&&skin==='aurora'?receiver.userData.flatTopCount:Infinity;
       if(receiver.geometry.drawRange.count!==count)receiver.geometry.setDrawRange(0,count);
@@ -95,6 +103,22 @@ export function evolutionMotion(view,skin,lv){
   const form=signature(view.id,skin,lv);
   if(form&&view.clip==='select'){
     present(view.body,form,t);
+    view.root.updateMatrixWorld(true);
+    return;
+  }
+  if(isForged(view.id,skin,lv)){
+    // Rotate the well into the off hand. The shoe seats at .525 and
+    // the receiver rocks back into the shoulder on the rack stroke.
+    const ramp=(a,b)=>T.MathUtils.smoothstep(t,a,b);
+    const tilt=ramp(.018,.157)*(1-ramp(.52,.752));
+    const seat=ramp(.463,.525)*(1-ramp(.525,.613));
+    const rack=ramp(.601,.722)*(1-ramp(.74,.934));
+    const body=view.body;
+    body.rotation.z+=.237*tilt-.084*seat-.119*rack;
+    body.rotation.y-=.092*tilt+.036*rack;
+    body.rotation.x+=.047*seat-.041*rack;
+    body.position.x-=.026*tilt;body.position.y+=.018*tilt+.012*seat;
+    body.position.z-=.022*tilt-.011*rack;
     view.root.updateMatrixWorld(true);
     return;
   }

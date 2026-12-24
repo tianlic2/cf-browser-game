@@ -435,7 +435,7 @@ if __name__=='__main__':
         assert digest(name)==meta['sha256'], path
         dest=args.out/path
         dest.parent.mkdir(parents=True,exist_ok=True)
-        if path.startswith('radio/') or path.endswith('heist_menu.mp3'):
+        if path.startswith('radio/') or path.endswith('heist_menu.mp3') or path in ('arms/aegis.wav','arms/tempest.wav'):
             if not dest.exists():dest.write_bytes(name.read_bytes())
             assert digest(dest)==digest(name)
         elif path.endswith('.wav'):

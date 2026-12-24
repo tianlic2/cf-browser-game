@@ -142,30 +142,46 @@ function lotus(b){
 function thunderfall(b){
   const {t,random}=b;
   const power=beat(t,.064,11)+beat(t,.114,17)+beat(t,.211,8);
-  const wave=out((t-.06)*1.73);
-  if(wave>0){
-    b.stroke(around(56,a=>polar(2.63*wave,a,.084)),.12,ice,1.1*(1-wave));
-    for(let i=0;i<14*b.detail;i++){
-      const a=i*2.4;
-      const crack=path(12,f=>polar((1.25+random[i]*1.48)*f*out((t-.05)*6),a+.24*random[i+Math.floor(12*f)],.083+.08*sin(PI*f)));
-      b.stroke(crack,.047,blue,1.18*power,.67);
-      b.stroke(crack,.016,ice,power,.54);
-      const u=out((t-.08-random[i]*.08)*3.34);
-      const end=polar(.66+u*(.5+random[48+i]),a,.09+(1.1+random[28+i])*(4*t-5*t*t));
-      if(end[1]>.09){
-        b.shard(mix(crack[6],end,.53),end,.082,0x8bb0ff,.81);
-        b.spot(end,.114,ice,.76,3);
-      }
+  // The channel above the victim lives in thunder_strike. Ground leaders
+  // propagate outwards from its root, throwing short side-streamers.
+  if(t<.052)return;
+  for(let i=0;i<12*b.detail;i++){
+    const u=t-.052-random[i]*.068;
+    if(u<=0)continue;
+    const a=i*2.39996+random[20+i]*.6;
+    const spread=out(u*(3.7+random[40+i]*3));
+    const r=(.85+1.72*random[60+i])*spread;
+    const pathTo=f=>polar(r*f,a+(random[80+i*12+Math.round(f*12)]-.5)*.32,.037+.041*sin(f*PI));
+    const line=path(12,pathTo);
+    const k=(.8*power+.88*exp(-u*4.1))*(.6+.4*random[42+i]);
+    b.stroke(line,.078,0x235aff,k*.82,.8);
+    b.stroke(line,.023,ice,k*1.54,.66);
+    const tip=line[12];
+    b.spot(tip,.105,ice,k*.78);
+    const fork=path(7,f=>polar((.54+.39*f)*r,a+(i%2?-1:1)*(.33*f+.12*random[223+i+Math.round(f*7)]),
+      .043+(.14+.35*random[252+i])*sin(f*PI)*exp(-3*u)));
+    fork[0]=line[6];
+    b.stroke(fork,.025,0x83baff,k,.82);
+  }
+  // Lift dust at the foot of the strike. The low blue flash cools first,
+  // leaving drifting pinpoints of hot ejecta with gravity-curved tails.
+  for(let i=0;i<32*b.detail;i++){
+    const u=t-.066-.15*random[i];
+    if(u<=0)continue;
+    const a=i*2.4,r=.24+random[i+128]*1.85;
+    const at=v=>polar(r*(1-exp(-4*v)),a,.025+v*(.91+3.38*random[i+190]-5.8*v));
+    const p=at(u);
+    if(p[1]<.025)continue;
+    const fade=1-unit(u*1.55),tint=i%3?0xffa352:0xffe5bd;
+    b.stroke([at(Math.max(0,u-.032)),p],.012,tint,fade,.14);
+    b.spot(p,.047,tint,1.52*fade,3);
+    if(i<9){
+      const dust=polar(.16+r*(1-exp(-u*3.1)),a,.07+.46*u);
+      b.spot(dust,.38+.82*u,0x8294ac,.11*fade+.14*power,2,.58);
     }
   }
-  if(t>.13&&t<.61)for(let i=0;i<3;i++){
-    const rise=out((t-.13)*1.96);
-    const coil=path(26,u=>polar(.12+(.53+.48*u)*rise,i*tau/3+t*10+u*4.8,.094+u*rise*2.74));
-    b.stroke(coil,.069,blue,1.43*(1-rise),.83);
-    b.stroke(coil,.023,ice,1.6*(1-rise),.8);
-  }
-  burst(b,[0,.15,0],1.4,blue,power*.67);
-  spray(b,54,ice,1.81,5.12,6.4);
+  b.spot([0,.28,0],1.51,0x3679ff,power*.54,2,.44);
+  b.spot([0,.13,0],.65,white,power*.93,2,.57);
 }
 
 // A brass astronomical instrument snaps into alignment and releases a

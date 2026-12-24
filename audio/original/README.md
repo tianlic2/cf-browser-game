@@ -77,3 +77,9 @@ python3 tools/mix_field_audio.py --base ../audio-dry --sources ../field-sources 
 ```
 
 若已有仓库历史，也可将提交 `f55f99e` 的 `audio/original` 导出到独立目录作为底版，直接运行第二步。已有底版可以使用 `--field-only` 或 `--combat-only` 增量重建，再运行第二步。两步均可指定 `--ffmpeg`。不要把成品作为底版重复混音。浏览器测试使用 Chrome 和 playwright-core，支持用 CF_PLAYWRIGHT 指定入口路径。测试检查解码、空间声、同帧连杀、连续受击、语音优先级与暂停恢复。
+
+### 宙斯 · 神铸
+
+`arms/aegis.wav` 是 M4 宙斯检视专用的 1.68 秒立体声混音。以 OpenAI Sound 生成的机械扣响配合已有的电弧和落雷声，展翼时加入电流，收翼时反向声像的短扣响落在回位动作上。原料摘要记录在 manifest.json 中。播放独占 inspection 通道，动作被打断时淡出。
+
+M4 宙斯神铸形态使用 OpenAI Sound 生成的专用近场枪声 arms/tempest.wav。保留枪机细节、房间早反射与短电弧。切枪和换弹的机械锁止声取自 aegis.wav 开头。

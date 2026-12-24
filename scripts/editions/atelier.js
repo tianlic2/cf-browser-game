@@ -141,8 +141,8 @@ const base=`
     float lower=guard*step(52.,heightMm)*step(heightMm,66.);
     float blade=guard*step(66.,heightMm)*step(heightMm,92.)*side;
     float rail=guard*step(66.,heightMm)*step(heightMm,105.);
-    float tooth=mod(station-176.,14.)-7.;
-    float web=smoothstep(26.5,28.,abs(vMill.x));
+    float tooth=mod(station-172.,23.)-11.5;
+    float web=smoothstep(24.,25.6,abs(vMill.x));
     float lathe=abs(vMill.x);
     float bar=smoothstep(4.,6.,abs(tooth));
     float nick=abs(heightMm-81.2+tooth*.91);
@@ -179,10 +179,7 @@ const base=`
     // sight. Ice-blued steel inside, warm gold index at the outside.
     float heel=step(-55.,station)*step(station,153.)*step(108.,heightMm);
     float comb=step(138.,heightMm)*step(-28.,station)*step(station,145.);
-    float ringRadius=length(vec2(vMill.x,vMill.y-149.));
-    float disk=step(-43.,station)*step(station,-24.)*step(136.,heightMm);
-    float rims=clamp(heel*(fillet(lathe-12.,1.)*comb+fillet(heightMm-113.,1.1))+
-      disk*fillet(ringRadius-8.5,.82),0.,1.);
+    float rims=heel*(fillet(lathe-12.,1.)*comb+fillet(heightMm-113.,1.1));
     finish=mix(finish,mix(blued,cut,.58*face.y+.07),heel);
     finish=mix(finish,gold,rims);
     inlayLight=mix(inlayLight,plasma*comb*fillet(lathe-7.9,.59)*face.y*(.37+.68*railPulse),heel);

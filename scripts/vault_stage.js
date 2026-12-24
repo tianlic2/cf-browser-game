@@ -1,3 +1,4 @@
+import {vapour} from './editions/aegis.js';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -373,5 +374,101 @@ export function hangar(canvas,environment){
     }
     frame(start);
   }
-  return {show,stop};
+  let dais;
+  function throne(fx){
+    stop();canvas.hidden=false;
+    dais??=olympus(environment);
+    const start=performance.now();
+    let value=0,last=-100;
+    function draw(now){
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h){stop();return}
+      const ratio=Math.min(devicePixelRatio,1,1536/w);
+      if(canvas.width!==Math.floor(w*ratio)||canvas.height!==Math.floor(h*ratio))renderer.setSize(w*ratio,h*ratio,false);
+      if(now-last>=48){
+        value=T.MathUtils.damp(value,canvas.dataset.eclipse==='true'?1:0,6,(now-last)*.001);
+        dais(renderer,fx?(now-start)*.001:0,w/h,value);
+        last=now;
+      }
+      if(fx)raf=requestAnimationFrame(draw);
+    }
+    draw(start);
+  }
+  return {show,stop,throne};
+}
+
+// A separate storm sanctuary for Zeus, rendered through the existing vault
+// context. The studio still owns the gun, so dragging never moves the horizon.
+function olympus(environment){
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.1,80);
+  scene.name='zeus-olympus';
+  scene.environment=environment;scene.environmentIntensity=.23;
+  const clock={value:0},shade={value:0};
+  const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+    uniforms:{cloud:{value:vapour()},clock,shade},depthWrite:false,depthTest:false,
+    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+    fragmentShader:`uniform sampler2D cloud;uniform float clock,shade;varying vec2 v;
+      void main(){
+        vec2 q=v*vec2(1.31,1.)+vec2(clock*.004,0.);
+        float n=texture2D(cloud,q).r*.62;
+        n+=.26*texture2D(cloud,q*2.8+n+.005*clock).r;
+        n+=.12*texture2D(cloud,q*8.-clock*.007).r;
+        float horizon=exp(-abs(v.y-.43)*6.);
+        float haze=smoothstep(.16,.89,n+horizon*.18);
+        float light=exp(-3.7*length((v-vec2(.439,.552))*vec2(1.54,1.)));
+        float shaft=pow(.5+.5*cos((v.x+.22*v.y)*36.+.32*clock),6.);
+        vec3 ink=mix(vec3(.004,.011,.041),vec3(.063,.139,.30),haze);
+        vec3 dawn=mix(vec3(1.,.65,.31),vec3(.21,.37,1.),shade);
+        ink+=light*(.55+haze)*(.29+.71*horizon)*mix(vec3(.18,.37,.68),dawn,horizon);
+        ink+=shaft*light*.092*dawn;
+        gl_FragColor=vec4(ink*.61,1.);
+        #include <colorspace_fragment>
+      }`
+  }));
+  sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
+  const stone=new T.MeshStandardMaterial({color:0x394967,roughness:.38,metalness:.42});
+  const brass=new T.MeshStandardMaterial({color:0xe8b863,roughness:.29,metalness:.86});
+  const light=new T.MeshBasicMaterial({color:0xeeb96a});
+  const groups=new Map([[stone,[]],[brass,[]],[light,[]]]);
+  function drum(x,y,z,r,h,mat,taper=1,n=48){
+    groups.get(mat).push(new T.CylinderGeometry(r*taper,r,h,n).translate(x,y,z));
+  }
+  // Stepped circular podium with concentric inlaid edges and ribbed columns.
+  for(let j=0;j<4;j++){
+    const y=.21*j,r=4.76-.39*j;
+    drum(0,y,0,r,.205,stone,1,112);
+    drum(0,y+.079,0,r+.012,.026,j===3?light:brass,1,112);
+  }
+  for(const r of [2.58,2.62,3.24]){
+    groups.get(brass).push(new T.TorusGeometry(r,.018,6,120).rotateX(Math.PI/2).translate(0,.735,0));
+  }
+  for(let j=0;j<5;j++)for(const sign of [-1,1]){
+    const x=sign*(4.62+j*.62),z=1.45-3.1*j;
+    drum(x,4.06,z,.51,7.12,stone,.85,28);
+    for(let i=0;i<20;i++){
+      const a=i*Math.PI/10;
+      drum(x+.468*Math.cos(a),4.06,z+.468*Math.sin(a),.063,6.38,stone,.65,8);
+    }
+    for(const [y,r,h,m] of [[.32,.92,.56,stone],[.65,.76,.19,brass],[.84,.64,.22,stone],
+      [1,.59,.06,brass],[1.14,.58,.02,light],[7.12,.58,.12,brass],[7.3,.78,.22,stone],[7.47,.92,.1,brass]])
+      drum(x,y,z,r,h,m);
+  }
+  for(const [mat,list] of groups)scene.add(new T.Mesh(mergeGeometries(list),mat));
+  // Soft contact under the suspended display, much wider than its depth.
+  const shadow=new T.Mesh(new T.PlaneGeometry(6.8,2.52),new T.MeshBasicMaterial({
+    map:radial(),color:0x020613,transparent:true,depthWrite:false,opacity:.91
+  }));
+  shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.749,.26);scene.add(shadow);
+  const sun=new T.DirectionalLight(0xffcb82,1.34);
+  sun.position.set(-3,6,-7);
+  const rim=new T.PointLight(0x628cff,62,15);rim.position.set(0,3,-2);
+  scene.add(sun,rim,new T.HemisphereLight(0xadc9ff,0x333860,.86));
+  return function draw(renderer,t,aspect,night){
+    shade.value=night;clock.value=t;
+    rim.intensity=18+21*night+6*Math.cos(1.7*t);
+    camera.aspect=aspect;camera.updateProjectionMatrix();
+    camera.position.set(.4+.17*Math.sin(t*.23),3.68,10);
+    camera.lookAt(.49,2.86,0);
+    renderer.render(scene,camera);
+  };
 }

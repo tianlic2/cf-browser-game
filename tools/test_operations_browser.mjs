@@ -118,7 +118,8 @@ try{
   assert.equal(await page.locator('[data-tab="storage"]').getAttribute('aria-selected'),'true');
   await click('.inventory-slot[data-slot="secondary"]');
   assert.equal(await page.locator('.inventory-slot.active').getAttribute('data-slot'),'secondary');
-  for(const tab of ['arsenal','manual','play']){await click('[data-tab="'+tab+'"]');if(tab!=='play')await shot(tab)}
+  assert.deepEqual(await page.locator('#lobbyTabs button').allTextContents(),['游戏大厅','我的仓库','军械库']);
+  await click('[data-tab="play"]');
   for(const [width,height] of [[1280,720],[1024,640],[820,480],[390,844],[1920,1080]]){
     await page.setViewportSize({width,height});await shot('width-'+width);
     const view=report.steps['width-'+width];

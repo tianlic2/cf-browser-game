@@ -40,8 +40,9 @@ try{
  await p.waitForTimeout(450);
  console.log(w,h,'start',await rect('#startBtn'),'battle',await rect('[data-battle='+mode+']'));
  await shot('lobby');
+ assert.deepEqual(await p.locator('#lobbyTabs button').evaluateAll(bs=>bs.map(b=>b.textContent.trim())),['游戏大厅','我的仓库','军械库']);
  if(!desktop){
-   for(const tab of ['storage','manual','arsenal','play']){
+   for(const tab of ['storage','play']){
      await hit('#lobbyTabs [data-tab='+tab+']');await p.waitForTimeout(140);
      if(tab!=='play')await shot(tab);
    }
@@ -59,6 +60,7 @@ try{
  await p.evaluate(()=>{const t=__tactical;t.freezeEnemies(true);t.player.invuln=500});
  await p.waitForFunction(()=>!__tactical.switchState().active);await p.waitForTimeout(320);
  const state=()=>p.evaluate(()=>{const t=__tactical;return {...t.gameMenuState(),map:t.mapState().id,ground:!!t.scene.getObjectByName('ruins-grounds'),y:t.player.pos.y,x:t.player.pos.x,z:t.player.pos.z,yaw:t.player.yaw,pitch:t.player.pitch,ammo:t.WEAPON_STATE?.mag,gun:t.curId(),ads:t.isScoped(),fov:t.fov(),canvas:[t.renderer.domElement.width,t.renderer.domElement.height],touch:document.querySelector('#touchPad')?.hidden,errors:t.loopErrors()}});
+ assert.deepEqual(await p.evaluate(()=>[0,.5,1].map(r=>__tactical.headshotDamage('cfv_deagle',r))),[108,120,132]);
  console.log('game',await state());
  await shot('game');
  const control=id=>'[data-control="'+id+'"]';

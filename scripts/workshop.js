@@ -358,7 +358,7 @@ export function installWorkshop({progress,sfx,feedback,refresh,equip,photo,packs
     reset(history?'history':'book');
     const list=history?state().history.map(k=>catalog[k]):cards.filter(c=>c.id===group);
     const n=cards.filter(owned).length;
-    main.innerHTML=`<div class="va-book"><header><h1>${history?'抽取记录':'武器图鉴'}</h1><span>${history?'最近 50 抽 · 最新在前':'已收录 '+n+' / '+cards.length+'　·　集齐枪系赠凭证、称号、徽记与手套'}</span></header>
+    main.innerHTML=`<div class="va-book"><header><h1>${history?'抽取记录':'收藏与觉醒'}</h1><span>${history?'最近 50 抽 · 最新在前':'已收录 '+n+' / '+cards.length+'　·　集齐枪系赠凭证、称号、徽记与手套'}</span></header>
       ${history?'':'<nav>'+[...ids,'knife'].map(id=>{
         const all=cards.filter(c=>c.id===id);
         return '<button data-gun="'+id+'" aria-pressed="'+(group===id)+'">'+weaponName(id)+'　'+all.filter(owned).length+' / '+all.length+'</button>';

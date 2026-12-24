@@ -92,7 +92,10 @@ assert.match(main, /const modeLabel = bombMode\(\)\?'爆破模式':'团队竞技
   'HUD identifies local team deathmatch');
 assert.match(audio, /setMuted\(muted\)[\s\S]*setTargetAtTime/,
   'mute control changes the real audio buses');
-assert.match(lobby, /play: "大厅"[\s\S]*arsenal: "武器图鉴"[\s\S]*storage: "仓库"/,
-  'navigation labels match the modern lobby');
+for(const attr of ['data-tab','data-pane']){
+  assert.deepEqual([...html.matchAll(new RegExp(attr+'="([^"]+)"','g'))].map(m=>m[1]),['play','storage']);
+}
+assert.match(html,/id="openForge"/);
+assert.doesNotMatch(lobby+main,/lobbyArsenalRows|_renderManual|_renderArsenal/);
 
 console.log('PASS: Frostfall Palace and Canal team deathmatch, lobby controls, loading screen, nickname flow and match HUD.');

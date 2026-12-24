@@ -14,6 +14,7 @@ export const HEADSHOT_DAMAGE_AVERAGES = Object.freeze({
   kn57: WEAPON_TUNING.kn57.stats.head,
   barrett: WEAPON_TUNING.barrett.stats.head,
   deagle: WEAPON_TUNING.deagle.stats.head,
+  cfv_deagle: WEAPON_TUNING.deagle.stats.head,
 });
 
 export const BODYSHOT_DAMAGE_AVERAGES = Object.freeze({

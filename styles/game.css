@@ -2233,82 +2233,6 @@ body {
   min-width: 260px;
 }
 
-/* ---------- 只读信息表（武器库）---------- */
-.lv-table {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(16, 17, 20, 0.72);
-}
-.lv-tr {
-  display: grid;
-  grid-template-columns: 1.4fr 0.8fr 0.7fr 0.7fr 0.9fr 0.7fr 0.7fr;
-  gap: 8px;
-  align-items: center;
-  padding: 9px 14px;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #b7bcc4;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.lv-tr:last-child { border-bottom: none; }
-.lv-tr.lv-th {
-  background: rgba(255, 155, 26, 0.1);
-  border-bottom: 1px solid rgba(255, 155, 26, 0.3);
-  color: #ffb64d;
-  font-weight: 700;
-  letter-spacing: 3px;
-}
-.lv-tr > .lv-name { color: #e7ebf0; font-weight: 700; letter-spacing: 2px; }
-.lv-tr.lv-th > .lv-name { color: #ffb64d; }
-.lv-tr > .lv-num { font-family: "Consolas", "Courier New", monospace; }
-
-/* ---------- 作战手册的键位表 ---------- */
-.lv-keys {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
-  gap: 8px 14px;
-}
-.lv-key-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  background: rgba(16, 17, 20, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #b7bcc4;
-}
-.lv-key-row > .lv-key-cap { flex: 0 0 auto; display: flex; gap: 4px; align-items: center; }
-.lv-key-row > .lv-key-txt { flex: 1 1 auto; min-width: 0; }
-/* 键帽：抄 .bp-idx / .bp-hint kbd 那套。**必须是键帽而不是纯文本** —— 这条最早是给
-   `[` `]` 那两个键立的（6.6px 宽、笔画极细，混在 11px 灰字里会被读成「按 / 换皮肤」，
-   实测用户报过）；键位表里现在是 `+` `−` 这类符号键，同样只有键帽才认得出来。 */
-.lv-key-row kbd {
-  display: inline-block;
-  min-width: 20px;
-  padding: 3px 6px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-bottom-width: 2px;
-  border-radius: 2px;
-  color: #e7ebf0;
-  font-family: "Consolas", "Courier New", monospace;
-  font-size: 11px;
-  line-height: 1.1;
-  text-align: center;
-  /* letter-spacing 必须在键帽里归零，否则单个字符被推开、不像一个键 */
-  letter-spacing: 0;
-}
-.lv-key-plus { color: #6b727c; font-size: 10px; }
-.lv-hint {
-  margin-top: 16px;
-  font-size: 11px;
-  line-height: 1.9;
-  letter-spacing: 1px;
-  color: #7c828b;
-}
-.lv-hint b { color: #ffb64d; font-weight: 700; }
-
 /* ---------- 个人仓库 ---------- */
 .inventory-layout {
   display: grid;
@@ -2627,10 +2551,6 @@ body {
   .lobby-tab { padding: 12px 12px 12px 16px; font-size: 13px; letter-spacing: 2px; }
   .lobby-content { padding: 16px 16px 20px; }
   .lp-cols { grid-template-columns: 1fr; }
-  /* 武器库七列在窄屏挤成一团：这里先砍掉「类型」与「皮肤」两列（剩 5 列） */
-  .lv-tr { grid-template-columns: 1.3fr 0.7fr 0.7fr 0.7fr 0.9fr; }
-  .lv-tr > .lv-c-kind,
-  .lv-tr > .lv-c-skin { display: none; }
 }
 @media (max-width: 480px) {
   .lobby-title { font-size: 17px; letter-spacing: 4px; }
@@ -2658,11 +2578,6 @@ body {
   .lobby-content { padding: 12px 12px 16px; }
   .lp-h2 { font-size: 16px; letter-spacing: 3px; }
   .lp-desc { margin-left: 0; }
-  /* 480 下再砍「弹匣」与「换弹」，只剩 武器 / 伤害 / 备弹 三列 */
-  .lv-tr { grid-template-columns: 1.2fr 0.8fr 0.8fr; padding: 8px 10px; }
-  .lv-tr > .lv-c-mag,
-  .lv-tr > .lv-c-reload { display: none; }
-  .lv-keys { grid-template-columns: 1fr; }
   .lv-cards { grid-template-columns: 1fr; }
   .menu.lobby .menu-btn { min-width: 0; width: 100%; }
   .lobby-ticker { padding: 8px 12px; }
@@ -2922,11 +2837,9 @@ body {
 #menu .room-chat-compose button { color: #c7d8c5; background: linear-gradient(#435b5e,#223637); border: 1px solid #7c9187; border-radius: 2px; padding: 3px 10px; font-size: 11px; cursor: pointer; }
 #menu .lobby-pane:not([data-pane="play"]) { padding: 22px; min-height: 441px; box-sizing: border-box; background: #111b17cf; }
 #menu .lp-h2 { color: #e0dfbb; }
-#menu .lp-desc, #menu .lv-hint { color: #a3b4aa; }
-#menu .lv-tr.lv-th { background: #43554488; color: #c5d1b9; }
-#menu .lv-tr.lv-th > .lv-name, #menu .lv-card-slot em { color: #d3dcad; }
+#menu .lp-desc { color: #a3b4aa; }
+#menu .lv-card-slot em { color: #d3dcad; }
 #menu .lv-card.lv-cur { border-color: #8faaa0; }
-#menu .lv-key-row kbd { background: #263e37; border-color: #6f887d; color: #dbe5c8; }
 @media (max-width: 820px) {
   #menu.lobby { padding: 12px; }
   #menu .room-team-title h2 { font-size: 36px; }

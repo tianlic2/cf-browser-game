@@ -15,7 +15,7 @@ const {
 } = await import(damageModuleUrl);
 
 const expected = { ak: 140, m4: 104, ironbeast: 120, scar: 115, m200: 500,
-  akgold: 130, kn57: 200, awm_nature: 1000, barrett: 750, deagle: 120 };
+  akgold: 130, kn57: 200, awm_nature: 1000, barrett: 750, deagle: 120, cfv_deagle: 120 };
 assert.deepEqual({ ...HEADSHOT_DAMAGE_AVERAGES }, expected, 'configured averages');
 assert.equal(HEADSHOT_DAMAGE_MIN_FACTOR, .9, 'minimum factor');
 assert.equal(HEADSHOT_DAMAGE_MAX_FACTOR, 1.1, 'maximum factor');
@@ -58,13 +58,13 @@ assert.equal(rollBodyshotDamage('ak', .5), null,
 
 const main = readFileSync(new URL('../scripts/main.js', import.meta.url), 'utf8');
 const fire = main.slice(main.indexOf('function fire()'), main.indexOf('// 黄金爆头'));
-assert.match(main, /import \{ rollHeadshotDamage, rollBodyshotDamage \} from "\.\/headshot_damage\.js\?v=awm-nature-1";/,
+assert.match(main, /import \{ HEADSHOT_DAMAGE_AVERAGES, rollHeadshotDamage, rollBodyshotDamage \} from "\.\/headshot_damage\.js\?v=awm-nature-1";/,
   'game imports the shared headshot and Barrett body rollers');
 assert.match(main, /function bodyshotDamage\(def, dist, randomValue = Math\.random\(\)\)[\s\S]*rollBodyshotDamage\(def\.id, randomValue\)[\s\S]*rolled \?\? damageAt\(def, dist\)/,
   'only authored body values bypass ordinary distance falloff');
 assert.match(fire, /const baseDamage = head \? headshotDamage\(def\) : bodyshotDamage\(def, h\.distance\);/,
   'live Barrett body hits use the independent random damage');
-assert.match(fire, /baseDamage \* \(h\.damageMultiplier \?\? 1\)/,
+assert.match(fire, /baseDamage \* \(charged\?1\.65:1\) \* \(h\.damageMultiplier \?\? 1\)/,
   'wood penetration attenuation is applied after headshot/body randomization');
 assert.doesNotMatch(fire, /Math\.max\(enemy\.maxHealth, directDamage\)|directDamage \* \(head \? 2\.2 : 1\)/,
   'legacy guaranteed-kill and bio 2.2x headshot rules are removed');

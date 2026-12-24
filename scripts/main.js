@@ -66,7 +66,7 @@ import { Lobby } from "./lobby.js?v=room-ui-1";
 import { occludedByMeshes } from './transport_geometry_index.js';
 import { silhouettes } from './combat_silhouettes.js';
 import { weaponPreview } from "./weapon_preview.js?v=atelier-1";
-import { rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
+import { HEADSHOT_DAMAGE_AVERAGES, rollHeadshotDamage, rollBodyshotDamage } from "./headshot_damage.js?v=awm-nature-1";
 import { movementSpreadTangent, shotSpreadTangent, sampleShotOffset, bloomAfterShot, recoverShotBloom } from "./shot_spread.js?v=firing-range-1";
 import { applyShotRecoil, stepShotRecoil, resetShotRecoil } from "./shot_recoil.js?v=firing-range-1";
 import { isHeadshotIntersection } from "./head_hit.js?v=ruins-1";
@@ -903,7 +903,8 @@ for (const spec of CF_VANILLA.filter(spec=>!PUBLIC_DEPLOY || PUBLIC_CF_WEAPONS[s
     fullAuto:!pistol && !sniper && spec.sourceId !== 'm3', woodPenetration:.75,
     pellets:shotgun?8:1,
     stats:{magSize:spec.magSize,reserve:spec.magSize*3,interval:shotgun?(spec.sourceId==='m3'?1:.38):pistol?.23:sniper?(bolt?1.4:.35):.1,
-      dmg:shotgun?13:pistol?35:sniper?85:33,head:shotgun?20:pistol?90:sniper?150:100,
+      dmg:shotgun?13:pistol?35:sniper?85:33,
+      head:HEADSHOT_DAMAGE_AVERAGES[spec.id] ?? (shotgun?20:pistol?90:sniper?150:100),
       reload:spec.reloadDuration,rangeMod:shotgun?.82:.98,...(sniper?{zoom:true,boltTime:bolt?1.4:0}:{})},
     pattern:sniper?BARRETT_LIVE_PATTERN:pistol?DEAGLE_LIVE_PATTERN:M4_LIVE_PATTERN,
     recoilReset:.4,punchHold:.15,viewTrack:1,punchDecay:{exp:5,lin:2},
@@ -3683,54 +3684,9 @@ function activateMap(selected) {
 }
 
 // ---------- 大厅数据（喂给 scripts/lobby.js）----------
-// 这一节是**唯一**把游戏数据翻译成大厅文案的地方：`lobby.js` 只负责排版、一个数字都不重算，
-// 所以「武器库里印着 36、`WEAPON_DEFS` 里改成 40」这类漂移在结构上不可能发生。
-//
 // 数据是**每次渲染现调**的（不是构造时快照一份）：`BACKPACKS` / `GEAR_SKIN` 会被
 // `__tactical.setSkin` 就地改写 —— 快照会让「个人仓库」一直停留在打开页面那一刻。
 // （对局中捡到的枪**不进**这张表：它只活一条命、记在 `lifePickup` 里，不是玩家的配装。）
-const LOBBY_KIND = { rifle: "步枪", sniper: "狙击枪", pistol: "手枪", melee: "近战", grenade: "投掷物" };
-
-function lobbyArsenalRows() {
-  const rows = [];
-  for (const id of Object.keys(WEAPON_DEFS)) {
-    const def = WEAPON_DEFS[id];
-    if (def.slot === 'primary' && !PRIMARY_IDS.includes(id)) continue;
-    const st = def.stats || {};
-    // 不适用的格子一律写「—」而不是空串：这几列是等宽数字列，留空会让整行的基线跳一格。
-    const row = {
-      name: def.name,
-      kind: LOBBY_KIND[def.type] || def.type,
-      dmg: "—", mag: "—", res: "—", reload: "—",
-      skins: String(skinsFor(id).length),
-    };
-    if (def.type === "grenade") {
-      // 投掷物没有弹匣与备弹，借用这两列放「携带量」与「引信」。伤害列写各自真正的作用量
-      // —— 手雷是伤害、闪光弹是致盲秒数、烟雾弹是烟幕持续，比硬凑一个「伤害 0」有用。
-      // 皮肤列写「—」而不是 `skinsFor()` 那个真实的 **0**：投掷物**故意不做皮肤**
-      // （三件套纯靠 def.tint 配色区分，见 AGENTS.md），一个 0 读起来像「这一项缺了」，
-      // 而「不适用」才是实话。
-      row.skins = "—";
-      row.mag = st.count + " 枚";
-      if (id === "frag") row.dmg = String(st.dmg);
-      else if (id === "flash") row.dmg = "致盲 " + st.blind + "s";
-      else row.dmg = "烟幕 " + st.life + "s";
-      row.reload = "引信 " + st.fuse + "s";
-    } else if (def.type === "melee") {
-      row.dmg = "轻 " + st.light.dmg + " / 重 " + st.heavy.dmg;
-      row.res = st.range + "m";   // 备弹列借来放攻击距离（表头写的是「备弹/射程」）
-      row.reload = st.light.interval + "s / " + st.heavy.interval + "s";
-    } else {
-      row.dmg = String(st.dmg);
-      row.mag = String(st.magSize);
-      row.res = String(st.reserve);
-      row.reload = st.reload.toFixed(2) + "s";
-    }
-    rows.push(row);
-  }
-  return rows;
-}
-
 function lobbyStorageRows() {
   const card = (slot, gunId, skinId, cur,pack=BACKPACKS[curBp]) => {
     const lv=packLevel(pack,gunId,skinId);
@@ -3797,7 +3753,6 @@ function lobbyData() {
     },
     ticker: bombMode()?"爆破模式 · "+MAP_META.name+" · "+(bomb.allies.length+1)+" 对 "+enemyTarget+(touchDevice?" · 长按交互键":" · 长按 E")+" 安装或拆除 · 先赢 4 回合": "团队竞技 · " + MAP_META.name + " · 先到 " + TDM_LIMIT + " 击杀获胜 · 回合时限 " +
         Math.round(TDM_TIME / 60) + " 分钟 · 按 Enter 打开战场聊天",
-    arsenal: lobbyArsenalRows(),
     storage: lobbyStorageRows(),
     get inventory() { return lobbyInventoryData(); },
   };
@@ -5358,12 +5313,6 @@ function respawnPlayer() {
 }
 
 // ---------- 控制 ----------
-//
-// ⚠️ **改键位时要同时改 `scripts/lobby.js` 顶上那张 `KEYBINDS` 表**（大厅「作战手册」页
-// 展示的就是它）。那张表是**手写的、故意不自动生成** —— 这里的键位是一堆带状态守卫的
-// `if (e.code === …)` 分支，同一个物理键在不同状态下语义不同（`Digit1` 在背包面板开着时
-// 是「选第几个背包」、否则是「切到主武器」；`Space` 与方向键
-// 在死亡态被吞掉），照代码生成出来的必然是一张会撒谎的表。
 const fullscreenKeyboard=createFullscreenKeyboardGuard(document,navigator);
 const browserShortcutGuard=installBrowserShortcutGuard(window,
   ()=>state==='playing'&&locked&&!gameMenuOpen()&&!backpackOpen(),()=>chat.isTyping());

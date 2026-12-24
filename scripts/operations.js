@@ -5,8 +5,6 @@
   const paths = {
     play: 'M3 5l9-3 9 3v7l-9 10-9-10z M8 10l4-3 4 3 M8 14l4-3 4 3',
     storage:'M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M7 10v5 M17 10v5',
-    manual:'M4 3h12l4 4v14H4z M15 3v5h5 M8 12h8 M8 16h6',
-    arsenal:'M2 8h9l2-2h4v2h5v3h-8l2 5-3 1-2-5H8l-2 6H3l1-7H2z M6 5h4',
     rank:'M2 4l10 5 10-5v4l-10 5L2 8z M2 12l10 5 10-5v3l-10 6-10-6z',
     edit:'M5 14L17 2l4 4-12 12-5 1z M14 5l4 4 M13 21h9',
     group:'M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20v-2c0-5 16-5 16 0v2 M17 5q5 3 0 6 M19 14q4 1 3 6',

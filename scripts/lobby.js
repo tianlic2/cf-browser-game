@@ -1,4 +1,4 @@
-// ===== 大厅（经典双阵营房间 + 四页签 + 本地房间消息）=====
+// ===== 大厅（经典双阵营房间 + 大厅与仓库 + 本地房间消息）=====
 //
 // 与 `scripts/chat.js` / `scripts/minimap.js` 同一套独立性约定：
 //   · 不 import THREE、不碰任何游戏状态；
@@ -11,44 +11,7 @@
 //
 // 仓库通过 onEquip 提交配装，实际归属和背包权限由游戏统一校验。
 
-/**
- * 作战手册的键位表。
- *
- * ⚠️ **这张表与 `scripts/main.js` 里 `document.addEventListener("keydown", …)` 那个
- * handler 一一对应，改键位时两边必须一起改。**
- *
- * 它**故意不自动生成**：键位在代码里是一堆带状态守卫的 `if (e.code === …)` 分支，
- * 同一个物理键在不同状态下语义不同（`Digit1` 在背包面板开着时是「选第 N 个背包」、
- * 否则是「切到主武器」；`Space`/方向键在死亡态被吞掉）。
- * 拿代码生成出来的是一张会撒谎的表。
- */
-const KEYBINDS = [
-  { keys: ["W", "A", "S", "D"], label: "移动（默认奔跑）" },
-  { keys: ["Shift"], label: "静步潜行（不触发脚步声）" },
-  { keys: ["Ctrl"], label: "按住下蹲" },
-  { keys: ["Space"], label: "跳跃" },
-  { keys: ["鼠标左键"], label: "开火 / 按住拉环、松开投掷" },
-  { keys: ["鼠标右键"], label: "开镜或近战重击" },
-  { keys: ["V"], label: "开镜（备用键）" },
-  { keys: ["R"], label: "换弹" },
-  { keys: ["1"], label: "切换到主武器" },
-  { keys: ["2"], label: "切换到副武器" },
-  { keys: ["3"], label: "切换到近战武器" },
-  { keys: ["4"], label: "循环切换手雷 / 闪光弹 / 烟雾弹" },
-  { keys: ["Q"], label: "切回上一把武器（与当前武器往返切换）" },
-  { keys: ["Z"], label: "开启或关闭飞行" },
-  { keys: ["X"], label: "按住预览折叠掩体，松开部署" },
-  { keys: ["C"], label: "按住瞄准落点，松开投放禁闭笼" },
-  { keys: ["Esc"], label: "游戏菜单：暂停 / 结束对局 / 刷新位置" },
-  { keys: ["B"], label: "打开背包，悬停预览，按对应数字或点击确认" },
-  { keys: ["G"], label: "丢弃当前武器" },
-  { keys: ["Tab"], label: "按住查看战绩" },
-  { keys: ["Enter"], label: "聊天（再按一次发送）" },
-  { keys: ["+", "−"], label: "对局中增减敌人数量" },
-  { keys: ["Space", "Ctrl", "Shift"], label: "飞行时上升、下降、加速" },
-];
-
-const TAB_NAMES = { play: "大厅", manual: "作战手册", arsenal: "武器图鉴", storage: "仓库" };
+const TAB_NAMES = { play: "大厅", storage: "仓库" };
 
 /** 建一个元素。cls 可省，text 可省（0 与 "" 要能正常写入，所以判的是 null/undefined）。 */
 function el(tag, cls, text) {
@@ -65,7 +28,7 @@ export class Lobby {
    *   tabsEl    #lobbyTabs
    *   tickerEl  #lobbyTicker（跑马灯内容容器）
    *   startBtn  #startBtn（mid-match 回大厅时要换文案）
-   *   getData   () => ({ ticker, arsenal, storage, match })
+   *   getData   () => ({ ticker, storage, match })
    *   onUiSound (kind) 可选。页签被**玩家点击**时回调一次（kind 目前只有 "switch"）。
    *            走注入而不是让本模块 import `scripts/audio.js`：这个模块的纪律是
    *            「不 import THREE、不碰游戏状态」，音频对象显然属于游戏状态那一侧。
@@ -85,7 +48,7 @@ export class Lobby {
     this._panes = new Map(); // data-pane -> element
     this._tabs = new Map();  // data-tab  -> button
     this._resume = false;
-    this._rendered = { play: false, manual: false, arsenal: false, storage: false };
+    this._rendered = { play: false, storage: false };
 
     // 节点缺失 = 浏览器缓存了旧的 index.html（http.server 不发缓存头，实测踩过）。
     // 缺任何一个就整体禁用，绝不能抛 —— 大厅在模块级加载路径上，抛了整局都起不来。
@@ -233,9 +196,7 @@ export class Lobby {
     }
     const data = this._getData() || {};
     pane.replaceChildren();
-    if (tab === "manual") pane.append(this._renderManual());
-    else if (tab === "arsenal") pane.append(this._renderArsenal(data.arsenal));
-    else if (tab === "storage") pane.append(this._renderInventory(data.inventory));
+    if (tab === "storage") pane.append(this._renderInventory(data.inventory));
     this._rendered[tab] = true;
   }
 
@@ -305,96 +266,6 @@ export class Lobby {
       const tab = el("span", row.cur ? "on" : "", String(index + 1));
       tabs.append(tab);
     });
-  }
-
-  _renderManual() {
-    const frag = document.createDocumentFragment();
-    frag.append(
-      this._head(
-        "作战手册",
-        "单人对局的飞行、折叠掩体和禁闭笼可在游戏设置里开启。"
-      )
-    );
-    const grid = el("div", "lv-keys");
-    const touch=document.documentElement.classList.contains('is-touch');
-    const controls=touch?[
-      ['左摇杆','轻推慢走，推到底快跑。也可以在左侧空白处起步'],
-      ['右侧滑动','拖动视角。瞄准时可以单独调节灵敏度'],
-      ['左开火','保持右手自由瞄准，左手按住持续射击'],
-      ['右开火','按住射击，同时拖动压枪或追踪目标'],
-      ['准镜','轻点精瞄。狙击枪依次切换两级倍率与裸眼'],
-      ['跳跃 / 下蹲','轻点跳跃或切换蹲姿，飞行时按住升降'],
-      ['循环箭头','更换弹匣'],
-      ['底部武器栏','轻点切换武器，持近战武器时瞄准键变为重击'],
-      ['投掷物','重复点按切换，按住开火瞄准，松手投掷'],
-      ['手形键','站在目标区域内，长按安装或拆除装置'],
-      ['背包','在复活点、首次开火前点击编号切换配装'],
-      ['向下箭头','丢弃当前武器，靠近地面武器拾取'],
-      ['柱形图','按住查看战绩'],
-      ['右上菜单','暂停、调整触控布局、灵敏度与画质']
-    ].map(([key,label])=>({keys:[key],label})):KEYBINDS;
-    for (const k of controls) {
-      const row = el("div", "lv-key-row");
-      const caps = el("div", "lv-key-cap");
-      k.keys.forEach((key, i) => {
-        if (i) caps.append(el("span", "lv-key-plus", "+"));
-        caps.append(el("kbd", null, key));
-      });
-      row.append(caps, el("span", "lv-key-txt", k.label));
-      grid.append(row);
-    }
-    frag.append(grid);
-
-    const hint = el("div", "lv-hint");
-    if(touch)hint.textContent="开启技能后，轻点飞行，按住掩体或禁闭笼进行预览，松手部署。";
-    else hint.append(
-      el("div", null, "· 在复活点换弹后仍可按 B 更换背包，开火后会锁定配装。"),
-      el("div", null, "· 打开背包面板后，数字键用来选择背包编号。"),
-      el("div", null, "· 输入消息时无法移动或射击，对局仍会继续。")
-    );
-    frag.append(hint);
-    return frag;
-  }
-
-  _renderArsenal(rows) {
-    const frag = document.createDocumentFragment();
-    frag.append(
-      this._head("武器图鉴", "枪械伤害按命中躯干的基础值列出，实际伤害会受距离影响。")
-    );
-    const table = el("div", "lv-table");
-    const head = el("div", "lv-tr lv-th");
-    head.append(
-      el("span", "lv-name", "武器"),
-      el("span", "lv-c-kind", "类型"),
-      el("span", null, "伤害"),
-      el("span", "lv-c-mag", "弹匣/弹量"),
-      el("span", "lv-c-res", "备弹/射程"),
-      el("span", "lv-c-reload", "换弹/间隔"),
-      el("span", "lv-c-skin", "皮肤")
-    );
-    table.append(head);
-    for (const w of rows || []) {
-      const tr = el("div", "lv-tr");
-      tr.append(
-        el("span", "lv-name", w.name),
-        el("span", "lv-c-kind", w.kind),
-        el("span", "lv-num", w.dmg),
-        el("span", "lv-num lv-c-mag", w.mag),
-        el("span", "lv-num lv-c-res", w.res),
-        el("span", "lv-num lv-c-reload", w.reload),
-        el("span", "lv-num lv-c-skin", w.skins)
-      );
-      table.append(tr);
-    }
-    frag.append(table);
-    frag.append(
-      el(
-        "div",
-        "lv-hint",
-        rows && rows.length ? "· 皮肤数含「原厂」。带「模型」标记的那几款会整把换掉武器模型。" : ""
-      )
-    );
-    return frag;
   }
 
   _renderStorage(rows) {

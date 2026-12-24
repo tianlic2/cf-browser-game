@@ -64,7 +64,7 @@ export function createTouchControls(game){
   document.querySelector('meta[name=viewport]').content+=', viewport-fit=cover';
   const css=document.createElement('link');
   css.rel='stylesheet';
-  css.href=new URL('../styles/touch.css?v=undertow-b47483a81212',import.meta.url);
+  css.href=new URL('../styles/touch.css?v=undertow-f09ab51c66c5',import.meta.url);
   document.head.append(css);
   const pad=document.createElement('div');
   pad.id='touchPad';pad.hidden=true;

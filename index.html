@@ -10,7 +10,7 @@
     <!-- 路径一律用「相对当前文档」的写法：本地 http.server 与 GitHub Pages 的项目页
          （tianlic2.github.io/cf-browser-game/）两种根目录深度都能跑。写成 /styles/… 这种
          绝对路径在项目页上会去根域找，整站 404。 -->
-    <link rel="stylesheet" href="./styles/game.css?v=undertow-50e34f123f6b" />
+    <link rel="stylesheet" href="./styles/game.css?v=undertow-811b76cb04f9" />
     <link rel="stylesheet" href="./styles/match-hud.css?v=undertow-5518a2821e35" />
     <link rel="stylesheet" href="./styles/boot.css?v=undertow-56e27774485e" />
     <link rel="stylesheet" href="./styles/room.css?v=undertow-ecb5a052da0f" />
@@ -22,11 +22,11 @@
     <link rel="preload" as="image" href="./assets/ui/field/palace-lobby.webp" />
     <link rel="preload" as="image" href="./assets/ui/field/palace-load.webp" fetchpriority="low" />
     <link rel="stylesheet" href="./styles/operations.css?v=undertow-5433f6819685" />
-    <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-e2974ba8bbb2" />
+    <link rel="stylesheet" href="./styles/ops-armory.css?v=undertow-aab9cf6b0fb9" />
     <link rel="stylesheet" href="./styles/ops-match.css?v=undertow-faaadf9e3eb1" />
     <link rel="stylesheet" href="./styles/workshop.css?v=undertow-dbf1f819c226" />
     <link rel="stylesheet" href="./styles/demolition.css?v=undertow-06e93daf1035" />
-    <script defer src="./scripts/operations.js?v=undertow-0749592af35f"></script>
+    <script defer src="./scripts/operations.js?v=undertow-88a484abd1c6"></script>
   </head>
   <body>
     <div id="bootScreen" class="boot-screen" aria-label="游戏资源加载中">
@@ -315,11 +315,11 @@
       </div>
     </div>
 
-    <!-- 开始菜单 = 经典双阵营房间大厅（四页签，金属框与底部本地消息区）。
+    <!-- 开始菜单 = 经典双阵营房间大厅（金属框与底部本地消息区）。
          注意：#menu 与 #gameover **共用** .menu / .menu-panel / .menu-title / .menu-sub /
          .menu-btn / .gameover-stats 这几个类，所以本大厅的样式一律另起 .lobby* 作用域
          （见 styles/game.css 末尾那一段），绝不能去改那几个共用的规则。
-         页签 2/3/4 的正文由 scripts/lobby.js 生成；页签 1 里的对局设置是**原样搬家**，
+         仓库页的正文由 scripts/lobby.js 生成；大厅里的对局设置是**原样搬家**，
          id 一个都没动（buildMenuMatch / init 里的步进器要靠它们）。 -->
     <!-- Esc 对局菜单独立于大厅和 HUD，失去指针锁后仍可操作。 -->
     <div id="gameMenu" class="game-menu hidden" role="dialog" aria-modal="true" aria-labelledby="gameMenuTitle" aria-describedby="gameMenuStatus">
@@ -422,8 +422,6 @@
             <button type="button" class="lobby-tab active" data-tab="play" role="tab" aria-selected="true">游戏大厅</button>
             <button type="button" class="lobby-tab" data-tab="storage" role="tab" aria-selected="false">我的仓库</button>
             <button type="button" class="lobby-tab" id="openForge" aria-haspopup="dialog" data-symbol="edit">军械库</button>
-            <button type="button" class="lobby-tab" data-tab="manual" role="tab" aria-selected="false">作战手册</button>
-            <button type="button" class="lobby-tab" data-tab="arsenal" role="tab" aria-selected="false">武器图鉴</button>
           </nav>
           <div class="lobby-profile"><span class="lobby-rank" aria-hidden="true" data-symbol="rank"></span><span id="lobbyNickname">新兵</span><button id="renameNicknameBtn" class="lobby-rename" type="button" title="修改游戏昵称" aria-label="修改游戏昵称" data-symbol="edit"></button></div>
         </header>
@@ -510,8 +508,6 @@
                 </div>
               </div>
             </div>
-            <div class="lobby-pane hidden" data-pane="manual"></div>
-            <div class="lobby-pane hidden" data-pane="arsenal"></div>
             <div class="lobby-pane hidden" data-pane="storage"></div>
           </section>
         </div>
@@ -633,7 +629,8 @@
           "./scripts/guncatalog.js?v=approach-1": "./scripts/guncatalog.js?v=approach-1&build=undertow-15a2afca8b6c",
           "./scripts/guncatalog.js?v=enemy-eight-guns-1": "./scripts/guncatalog.js?v=enemy-eight-guns-1&build=undertow-15a2afca8b6c",
           "./scripts/impact_vfx.js?v=muzzle-ray-3": "./scripts/impact_vfx.js?v=muzzle-ray-3&build=undertow-77b70ddd5483",
-          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-4c2c6b92e5d7",
+          "./scripts/headshot_damage.js?v=awm-nature-1": "./scripts/headshot_damage.js?v=awm-nature-1&build=undertow-acba7cb11489",
+          "./scripts/lobby.js?v=room-ui-1": "./scripts/lobby.js?v=room-ui-1&build=undertow-725ca24085d5",
           "./scripts/match_hud.js": "./scripts/match_hud.js?build=undertow-7ad3180de3fb",
           "./scripts/ruins_daylight.js?v=palace-3": "./scripts/ruins_daylight.js?v=palace-3&build=undertow-e62e1616648b",
           "./scripts/ruins_finish.js?v=palace-3": "./scripts/ruins_finish.js?v=palace-3&build=undertow-283e1ef5b599",
@@ -655,7 +652,7 @@
           "./scripts/npc_gait.js": "./scripts/npc_gait.js?build=undertow-beccfd3ec682",
           "./scripts/npc_ranks.js?v=1": "./scripts/npc_ranks.js?v=1&build=undertow-0ccbc3d574e4",
           "./scripts/player_flight.js": "./scripts/player_flight.js?build=undertow-7d907b1b88ad",
-          "./scripts/touch_controls.js": "./scripts/touch_controls.js?build=undertow-c08ff6fa830b",
+          "./scripts/touch_controls.js": "./scripts/touch_controls.js?build=undertow-1732db397ee6",
           "./scripts/field_acoustics.js": "./scripts/field_acoustics.js?build=undertow-bae74c95589e",
           "./scripts/ruins_events.js?v=palace-2": "./scripts/ruins_events.js?v=palace-2&build=undertow-20f065f27edd",
           "./scripts/field_ambience.js": "./scripts/field_ambience.js?build=undertow-f485a504c307",
@@ -673,7 +670,7 @@
           "./scripts/editions/finish_geometry.js": "./scripts/editions/finish_geometry.js?build=undertow-d9990d1bed26",
           "./scripts/evolution.js": "./scripts/evolution.js?build=undertow-5c9f84050035",
           "./scripts/evolution_effects.js": "./scripts/evolution_effects.js?build=undertow-477a1669d6ea",
-          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-6a952b364f9b",
+          "./scripts/workshop.js": "./scripts/workshop.js?build=undertow-7c5db4e44809",
           "./scripts/editions/intaglio.js": "./scripts/editions/intaglio.js?build=undertow-562cdc3ffbe9",
           "./scripts/editions/legends.js": "./scripts/editions/legends.js?build=undertow-31383bde07a5",
           "./scripts/editions/m4_ultimate.js": "./scripts/editions/m4_ultimate.js?build=undertow-307bd7118bb6",
@@ -722,6 +719,6 @@
         document.getElementById("bootRetry").hidden = false;
       });
     </script>
-  <script type="module" src="./scripts/main.js?v=undertow-60e51d7cd552"></script>
+  <script type="module" src="./scripts/main.js?v=undertow-1ca99523c78c"></script>
   </body>
 </html>

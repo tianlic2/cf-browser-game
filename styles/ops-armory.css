@@ -53,7 +53,7 @@
   transform: skewX(-13deg);
   background: var(--arm-hot);
 }
-#menu .lp-desc, #menu .lv-hint {
+#menu .lp-desc {
   color: var(--arm-muted);
   font-size: clamp(12px, .96vw, 15px);
   line-height: 1.65;
@@ -68,14 +68,6 @@
   letter-spacing: .2em;
 }
 #menu [data-pane="storage"] .lp-head::after { content: "LOADOUT"; }
-#menu [data-pane="arsenal"] .lp-head::after { content: "ARMORY"; }
-#menu [data-pane="manual"] .lp-head::after { content: "FIELD MANUAL"; }
-#menu .lv-hint {
-  margin-top: clamp(14px, 2.4vh, 28px);
-  padding: 10px 16px;
-  border-left: 2px solid var(--arm-cold);
-  background: linear-gradient(90deg, #172b37bc, transparent);
-}
 
 /* Loadout rail. Wrapping keeps two-digit pack numbers usable on narrow screens. */
 #menu .inventory-layout {
@@ -280,27 +272,7 @@
   font-size: clamp(12px, .94vw, 15px);
 }
 
-/* Field manual and the weapon comparison table. Preserve all seven columns. */
-#menu .lv-keys {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 clamp(12px, 1.45vw, 28px);
-}
-#menu .lv-key-row, #menu .lv-tr {
-  border: 0;
-  border-bottom: 1px solid var(--arm-rule);
-  background: #0e1922d9;
-  color: #d1dee5;
-  font-size: clamp(13px, 1vw, 17px);
-  line-height: 1.5;
-  letter-spacing: .02em;
-}
-#menu .lv-key-row {
-  gap: 12px;
-  padding: clamp(8px, 1.2vh, 16px) clamp(10px, 1.15vw, 20px);
-}
-#menu .lv-key-cap { flex-wrap: wrap; max-width: 49%; }
-#menu .lv-key-txt { text-align: right; text-wrap: pretty; }
-#menu .lv-key-row kbd, #backpack kbd {
+#backpack kbd {
   min-width: 2.15em;
   padding: 0 .48em;
   border: 1px solid #b5d8ef4d;
@@ -311,34 +283,6 @@
   font: 600 clamp(12px, .95vw, 16px)/1.85 var(--ops-mono);
   white-space: nowrap;
 }
-#menu .lv-key-plus { color: var(--arm-muted); }
-#menu .lv-table { border: 0; background: #09101785; min-width: 780px; }
-#menu .lv-tr {
-  grid-template-columns: 1.9fr .78fr 1.1fr .85fr .85fr 1.14fr .52fr;
-  min-height: clamp(40px, 6vh, 70px);
-  padding: 8px clamp(12px, 1.6vw, 28px);
-  text-align: center;
-}
-#menu .lv-tr > span { display: block; }
-#menu .lv-tr > .lv-name { color: var(--arm-ink); text-align: left; letter-spacing: .025em; }
-#menu .lv-tr > .lv-num { font-family: var(--ops-mono); }
-#menu .lv-tr > .lv-c-kind { color: var(--arm-muted); }
-#menu .lv-tr > .lv-num:nth-child(3) { color: var(--arm-cold); font-weight: 700; }
-#menu .lv-tr:nth-child(odd) { background: #172530ca; }
-#menu .lv-key-row:hover, #menu .lv-tr:not(.lv-th):hover {
-  background: #213544ec;
-  box-shadow: inset 2px 0 var(--arm-cold);
-}
-#menu .lv-tr.lv-th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  color: #d6e1e9;
-  background: #243340;
-  border-bottom: 1px solid #a8cde24d;
-  box-shadow: inset 3px 0 var(--arm-hot);
-}
-#menu .lv-tr.lv-th > :is(.lv-name, .lv-c-kind) { color: inherit; }
 
 /* Battle loadout. Orange marks the preview. A separate underline tracks
    the currently equipped pack as focus moves through the numbers. */
@@ -441,7 +385,6 @@
   #menu .inventory-item { grid-template-rows: clamp(56px, 8.8vh, 70px) 1fr auto; padding: 7px 10px; }
 }
 @media (max-width: 1100px) {
-  #menu .lv-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #menu .inventory-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr) 40%; }
   #menu .inventory-focus-copy::before { display: none; }
@@ -462,7 +405,6 @@
   #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr) 36%; }
 }
 @media (max-width: 680px) {
-  #menu .lv-keys { grid-template-columns: 1fr; }
   #menu .inventory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #menu .inventory-focus-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: 140px auto; }
   #menu .inventory-focus-stage::before { inset: 0; }

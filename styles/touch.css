@@ -80,7 +80,6 @@
 }
 .is-touch .hud-utility-hint{display:none!important}
 .is-touch #menu .lobby-top,.is-touch #menu .ops-footer{padding-left:max(3vw,env(safe-area-inset-left));padding-right:max(3vw,env(safe-area-inset-right))}
-.is-touch #menu .lv-key-cap kbd{white-space:nowrap;min-width:6.5em}
 .is-touch #nicknameInput,.is-touch #roomChatInput{font-size:16px}
 @media (orientation:landscape) and (max-height:599px){
   .is-touch #hud #ammoPanel{display:grid;grid-template-columns:1fr;white-space:nowrap;--number:36px;row-gap:4px;min-width:116px}
@@ -92,7 +91,6 @@
   .is-touch #gameMenuSettings .game-menu-settings-actions{margin:5px 0}
   .is-touch #gameMenuSettings #gameMenuSettingsBack{height:42px;min-height:42px}
   .is-touch #gameMenuSettings #tcGuide{display:none}
-  .is-touch #menu .lv-keys{grid-template-columns:1fr}
   .is-touch #menu .ops-play{margin-left:max(0px,env(safe-area-inset-left) - 3vw);margin-right:max(0px,env(safe-area-inset-right) - 3vw)}
 }
 /* Keep navigation and the deploy action visible above short browser toolbars. */

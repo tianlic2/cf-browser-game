@@ -512,9 +512,15 @@ export async function buildQuarter(scene,report=()=>{}){
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,
     stepHeight:.56,navigationMaxHeight:20,navigationStep:.85,groundSnap:.56,
-    // Preserve launch speed. Use the rendered shell for jump contacts only.
+    // Metres above takeoff. Only retract the legs at a reachable lip.
+    jumpProfile:Object.freeze({
+      rise:1.05,tuck:.46,
+      speed(gravity){return Math.sqrt(2*gravity*this.rise)},
+      // Leave a small time window to clear the edge near the apex.
+      liftFor(height){return Math.max(0,Math.min(this.tuck,height-this.rise+.08))}
+    }),
     flatFooting,headroom,hasVerticalClearance,strictAirborneSupport:true,exactJumpMotion:true,
-    jumpHeightScale:1.2,smoothGroundTransitions:true,downhillViewRecovery:5.2,
+    smoothGroundTransitions:true,downhillViewRecovery:5.2,
     background:sky,environment:sky,fog:new T.FogExp2(0xb2c6da,.0126),
     renderLook:{sunPosition:sun,sunIntensity:4.78,sunColor:0xffe1c1,exposure:1.075,
       hemiSky:0xc2dcff,hemiGround:0xbfada1,hemiIntensity:1.78}};

@@ -1448,7 +1448,7 @@ const player = {
   sneaking: false,
   crouching: false,
   airDuckLift: 0,
-  jumpTucked:false, jumpDriveX:0, jumpDriveZ:0, jumpContact:false,windowShift:0,windowX:0,windowZ:0,
+  jumpOriginY:0, jumpTucked:false, jumpDriveX:0, jumpDriveZ:0, jumpContact:false,windowShift:0,windowX:0,windowZ:0,
   eyeH: EYE,
   viewDip: 0,   // 落地缓冲：独立于 eyeH，否则会破坏蹲伏过渡
   landingView: 0,
@@ -6746,7 +6746,8 @@ function fitJumpOpening(dt,target,actors){
   const look=(.23+Math.min(.18,dt*Math.hypot(player.vel.x,player.vel.z)))/speed;
   const px=x+target.x*look,pz=z+target.z*look;
   const apex=y+Math.max(0,player.vel.y)**2/(2*GRAVITY);
-  const lip=mapData.flatFooting(px,pz,y-1.05,Math.min(apex+.47,y+1.02),PLAYER_RADIUS);
+  const {rise,tuck}=mapData.jumpProfile;
+  const lip=mapData.flatFooting(px,pz,y-1.05,Math.min(apex+tuck,player.jumpOriginY+rise+tuck,y+1.02),PLAYER_RADIUS);
   if(!Number.isFinite(lip))return;
   // Probe from the lip, not from the knees. A projecting beam can stop a
   // standing jump before the feet reach even a low crate.
@@ -6770,12 +6771,17 @@ function fitJumpOpening(dt,target,actors){
   }
   // Under a low beam lower the head first. With open sky keep the head on
   // its trajectory and pull the knees up near the apex.
-  if(!tight&&lip-y>.47)return;
+  if(!tight&&lip-y>tuck)return;
   if(player.vel.y<0 && lip>y+.02)return;
-  const lift=tight?Math.max(0,Math.min(.47,lip-apex+.08)):Math.max(0,lip-y+.003);
+  const lift=mapData.jumpProfile.liftFor(lip-player.jumpOriginY);
   const feet=y+lift;
   applyDuckTransition(player,{feetY:feet,delta:lift,crouching:true,lift});
   player.jumpTucked=true;
+}
+
+function playerJumpVelocity(){
+  return mapData?.jumpProfile ? mapData.jumpProfile.speed(GRAVITY)
+    : jumpVelocityForHeightScale(JUMP_VEL,mapData?.jumpHeightScale);
 }
 
 function movePlayer(dt) {
@@ -6871,7 +6877,8 @@ function movePlayer(dt) {
   const exactVertical=!flying && !!mapData?.exactJumpMotion;
   if(!flying && !exactVertical)player.vel.y -= GRAVITY * dt;
   if (canAct && !flying && player.jumpBuf > 0 && player.coyote > 0) {
-    player.vel.y = jumpVelocityForHeightScale(JUMP_VEL, mapData?.jumpHeightScale);
+    player.jumpOriginY = player.pos.y;
+    player.vel.y = playerJumpVelocity();
     player.onGround = false;
     player.jumpBuf = 0;
     player.coyote = 0;
@@ -8186,7 +8193,7 @@ async function init() {
       grenadeExposure, detonateFlash, classicNades,
       ready: () => gameReady,
       mouseSensitivity:()=>mouseSensitivity.get(),
-      jumpProfile:()=>({gravity:GRAVITY,velocity:jumpVelocityForHeightScale(JUMP_VEL,mapData?.jumpHeightScale),airDuck:!!mapData?.airDuck,standHeight:PLAYER_TOP,duckHeight:CROUCH_TOP}),
+      jumpProfile:()=>({gravity:GRAVITY,velocity:playerJumpVelocity(),airDuck:!!mapData?.airDuck,standHeight:PLAYER_TOP,duckHeight:CROUCH_TOP}),
       browserShortcuts:()=>({...browserShortcutGuard.stats(),keyboardLock:fullscreenKeyboard.status()}),
       graphicsState:()=>({...graphicsRecovery.status(),recoveryBoot:graphicsRecoveryBoot}),
       demolitionState:()=>bombMode()?bomb.result():null,

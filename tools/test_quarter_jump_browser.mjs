@@ -72,18 +72,20 @@ try{
    await p.keyboard.down('Space');
    const row=await p.evaluate(({route,hz})=>{
     const t=__tactical,a=t.player,[x,z,y,u,v,top,depth]=route;
-    let landed=false,through=false,tucked=false,jumps=0;
+    let landed=false,through=false,tucked=false,jumps=0,rise=0,advance=0;
     for(let i=0;i<1.25*hz;i++){
      const grounded=a.onGround;
      t.movementStep(1/hz);
      if(grounded&&a.vel.y>0)jumps++;
      const f=(a.pos.x-x)*u+(a.pos.z-z)*v;
+     advance=Math.max(f,advance);
+     rise=Math.max(rise,a.pos.y-y);
      if(top!==null&&a.onGround&&Math.abs(a.pos.y-top)<.01&&f>.51)landed=true;
      if(depth&&f>=depth)through=true;
      tucked||=a.crouching;
      if(!Number.isFinite(f+a.pos.y))throw Error('Nonfinite position');
     }
-    return {hz,x,z,landed,through,tucked,jumps};
+    return {hz,x,z,landed,through,tucked,jumps,high:top!==null&&top-y>1.51,rise,advance};
    },{hz,route});
    await p.keyboard.up('Space');await p.keyboard.up('w');
    rows.push(row);
@@ -93,29 +95,37 @@ try{
  // on walking contact, and no extra lift in an unassisted vertical jump.
  const controls=await p.evaluate(()=>{
    const t=__tactical,a=t.player;
-   function run(x,z,y,walk,jump){
+   function run(x,z,y,walk,jump,runup=false,duck=false){
      a.pos.set(x,t.supportAt(x,z,y+.01,0),z);
      a.vel.set(0,0,0);
      Object.assign(a,{yaw:-Math.PI/2,onGround:true,crouching:false,jumpBuf:0,coyote:0,eyeH:1.62});
      const key=(code,d)=>document.dispatchEvent(new KeyboardEvent(d?'keydown':'keyup',{code,bubbles:true}));
      if(walk)key('KeyW',true);
+     if(runup)for(let i=0;i<20;i++)t.movementStep(1/120);
+     const takeoffSpeed=a.vel.x;
      if(jump)key('Space',true);
      let rise=0,peak=0;
      for(let i=0;i<144;i++){
+       if(duck&&i===17)t.setCrouch(true);
        t.movementStep(1/120);
        rise=Math.max(rise,a.pos.y-y);peak=Math.max(peak,a.pos.x-x);
      }
+     if(duck)t.setCrouch(false);
      key('Space',false);key('KeyW',false);
-     return {rise,peak};
+     return {rise,peak,takeoffSpeed};
    }
    return [run(-5.021,-36.1188,1.372,true,false),run(4.2452,-7.3456,-1.554,true,true),
-     run(-5.021,-36.1188,1.372,false,true)];
+     run(-5.021,-36.1188,1.372,false,true),
+     run(-6.321,-36.1188,1.372,true,true,true),
+     run(-5.021,-36.1188,1.372,true,true,false,true)];
  });
  assert.ok(controls[0].peak<.1 && controls[0].rise<.01);
  assert.ok(controls[1].peak<.1 && controls[1].rise<1.62);
- assert.ok(Math.abs(controls[2].rise-1.607)<.003 && controls[2].peak<.001);
- console.log({controls});
- const failed=rows.filter(r=>!(r.landed||r.through)||r.jumps!==1);
+ assert.ok(Math.abs(controls[2].rise-1.05)<.003 && controls[2].peak<.001);
+ assert.ok(controls[3].takeoffSpeed>2 && controls[3].peak>1.25 && controls[3].peak<1.4 && controls[3].rise<1.06);
+ assert.ok(controls[4].peak<.1 && controls[4].rise<1.06);
+ console.log({controls,high:rows.filter(r=>r.high).length,landed:rows.filter(r=>r.landed).length,windows:rows.filter(r=>r.through).length});
+ const failed=rows.filter(r=>r.jumps!==1||(r.high ? r.landed||r.advance>.11||r.rise>1.051 : !(r.landed||r.through)));
  console.log({checked:rows.length,failed,errors});
  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
 }finally{await browser.close()}

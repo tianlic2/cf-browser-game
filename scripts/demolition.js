@@ -1,3 +1,4 @@
+import {quarterTactics} from './quarter_tactics.js';
 import * as T from 'three';
 import {updateAwareness} from './npc_tactics.js';
 
@@ -64,7 +65,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
     }
   }
   const pin=Array.from({length:7},()=>markers.appendChild(document.createElement('span')));
-  let defense,paths,mid;
+  let defense,paths,mid,tactics;
   let map,score=[0,0],round,attacking,phase,clock,elapsed,planted,carrier,loose,site,task,work,operator,
       route,reason,beep,watch,clockStep,all,team,attack,defend,blueLive,redLive;
   const eye=new T.Vector3(),aim=new T.Vector3(),proj=new T.Vector3();
@@ -95,6 +96,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       return result;
     };
     defense=map.sites.map(s=>[[-5,3],[6,-4],[1,6],[-6,-2],[6,4]].map(([dx,dz])=>anchor(s.x+dx,s.z+dz,s.y)));
+    tactics=quarterTactics(map,defense,anchor,clear);
     paths=map.sites.map(s=>[anchor(s.x*.7,22,5),anchor(s.x,3,4),anchor(s.x,-22,s.y)]);
     mid=[anchor(0,15,3),anchor(0,4),anchor(5,-13),anchor(6,-25)];
     for(const a of allies){a.kills=0;a.deaths=0}
@@ -120,6 +122,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
         a.group.rotation.y=map.headings?map.headings[friendly===attacking?0:1][friendly?i+1:i]+pi:
           friendly===attacking?Math.PI:0;
         a.objective={friendly,slot:friendly?i+1:i,target:null,way:0,seen:0};
+        tactics.assign(a,round);
         manager.enemies.push(a);
       }
     }
@@ -218,7 +221,7 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       if(!alive(b))continue;
       const q=at(b),d=distance(p,q);
       if(d>best||d>a.fireRange||d>5&&(Math.sin(a.group.rotation.y)*(q.x-p.x)+Math.cos(a.group.rotation.y)*(q.z-p.z))/d<-.24)continue;
-      const h=p.y+1.52,k=q.y+(b.crouching?1.1:1.49);
+      const h=p.y+(a.crouching?1.1:1.52),k=q.y+(b.crouching?1.1:1.49);
       if(!clear(eye.set(p.x,h,p.z),aim.set(q.x,k,q.z))||smoke(p.x,h,p.z,q.x,k,q.z))continue;
       best=d;choice=b;
     }
@@ -264,6 +267,17 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
   }
   function simulate(dt){
     assignRunner();
+    // Process each loss once, before the corpse is released back to the pool.
+    if(!planted && clock>10){
+      for(const b of all)if(b.dead&&!b.objective.reported){
+        b.objective.reported=true;
+        tactics.casualty(at(b),b.objective.friendly,all,carrier,runner,operator);
+      }
+      if(!alive(player)&&!fallen.has(player)){
+        fallen.add(player);
+        tactics.casualty(at(player),true,all,carrier,runner,operator);
+      }
+    }
     const actors=all.filter(alive);
     if(alive(player))actors.push(player);
     const peers=actors.filter(a=>a!==player);
@@ -271,7 +285,8 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       if(a.dead)continue;
       const meta=a.objective;
       const foes=meta.friendly?red.enemies:team;
-      if(meta.seen<=0||meta.target&&!alive(meta.target)){
+      if(a.blindT>0){meta.target=null;meta.seen=0}
+      else if(meta.seen<=0||meta.target&&!alive(meta.target)){
         meta.target=targetFor(a,foes);meta.seen=.12+meta.slot*.016;
       }
       meta.seen-=dt;
@@ -282,13 +297,19 @@ export function demolition({scene,player,red,blue,sfx,clear,smoke,fire,blast,not
       updateAwareness(a.awareness,dt,foe?at(foe):null,null);
       const inCombat=foe&&operator!==a;
       const urgent=clock<8&&(a===carrier||!!planted&&goal===planted);
-      const move=inCombat&&!urgent?null:goal;
-      if(move!==at(a))map.navigation.update(move||at(foe));
-      a.update(dt,{pos:foe?at(foe):goal,eyeH:foe?.crouching?1.1:1.54},peers,true,!!inCombat,move);
-      if(!a.airborne)at(a).y=map.navigation.heightAt(at(a).x,at(a).z,at(a).y);
-      if(operator===a)a.wantShoot=false;
-      if(!foe&&!a.airborne&&distance(at(a),goal)<1&&operator!==a){
-        const angle=(meta.friendly===attacking?pi:0)+Math.sin(elapsed*.66+meta.slot)*1.18;
+      const priority=operator===a||a===runner||a===carrier||clock<9;
+      const plan=tactics.decide(a,dt,goal,foe?at(foe):null,all,meta.friendly===attacking,priority,!!planted);
+      const crossing=meta.crossing;
+      const move=!crossing&&inCombat&&!urgent&&(priority||planted)?null:plan;
+      if(!crossing&&move!==at(a))map.navigation.update(move||at(foe));
+      a.update(dt,{pos:foe?at(foe):move||goal,eyeH:foe?.crouching?1.1:1.54},peers,true,!!inCombat,move);
+      if(!a.airborne&&!crossing)at(a).y=map.navigation.heightAt(at(a).x,at(a).z,at(a).y);
+      if(operator===a||crossing&&crossing.stage!=='watch')a.wantShoot=false;
+      if(!foe&&!a.airborne&&move&&distance(at(a),move)<1&&operator!==a&&
+          (!crossing||crossing.stage==='watch')){
+        const point=meta.help?.incident||meta.search;
+        const angle=point?Math.atan2(point.x-at(a).x,point.z-at(a).z):
+          (meta.friendly===attacking?pi:0)+Math.sin(elapsed*.66+meta.slot)*1.18;
         a.group.rotation.y+=Math.atan2(Math.sin(angle-a.group.rotation.y),Math.cos(angle-a.group.rotation.y))*Math.min(1,dt*3);
       }
       if(foe&&a.wantShoot&&alive(foe))fire(a,foe,actors);

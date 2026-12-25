@@ -465,6 +465,7 @@ scripts/public_weapons.js
 scripts/quarter_finishes.js
 scripts/quarter_joinery.js
 scripts/quarter_masonry.js
+scripts/quarter_tactics.js
 scripts/render_budget.js
 scripts/ruins_bell.js
 scripts/ruins_court.js
@@ -678,6 +679,7 @@ tools/test_public_editions_browser.mjs
 tools/test_public_ordinary_browser.mjs
 tools/test_quarter_finishes.mjs
 tools/test_quarter_jump_browser.mjs
+tools/test_quarter_tactics_browser.mjs
 tools/test_render_budget.mjs
 tools/test_respawn_draw_browser.mjs
 tools/test_ruins_outdoors.mjs

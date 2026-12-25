@@ -145,6 +145,7 @@ export class Enemy {
   // 复用（对象池）或首次出生都走这里
   reset(x, z, opts = {}) {
     this.clearHelmetDrop();
+    this.objective=null;
     this.health = ENEMY_HP;
     this.maxHealth = ENEMY_HP;
     this.damage = (opts.damage ?? ENEMY_DAMAGE) * ENEMY_TUNING.dmg;
@@ -354,7 +355,8 @@ export class Enemy {
     this.animT += dt * 8;
     this.aimHoldT = Math.max(0, this.aimHoldT - dt);
     this.stanceT = Math.max(0, this.stanceT - dt);
-    const landed=this._updateJump(dt);
+    const crossing=this.objective?.crossing;
+    let landed=crossing?false:this._updateJump(dt);
     if (this.blindT > 0) this.blindT -= dt;
     if (this.flinch > 0) this.flinch = Math.max(0, this.flinch - dt * 4);
     if (this.reloadT > 0) {
@@ -442,7 +444,7 @@ export class Enemy {
     let route = null;
     this.routeWaypointT = Math.max(0, this.routeWaypointT - dt);
     const held = this.routeWaypoint;
-    if (!blind && walkingDist > .75 && this.navigation?.steer) {
+    if (!crossing && !blind && walkingDist > .75 && this.navigation?.steer) {
       if (held && this.routeWaypointT > 0 &&
           Math.hypot(walkingTo.x-held.goalX,walkingTo.z-held.goalZ) < 1.5 &&
           Math.hypot(gp.x-held.x,gp.z-held.z) > .28) {
@@ -604,7 +606,7 @@ export class Enemy {
     this.vel.x += (tx - this.vel.x) * acceleration;
     this.vel.z += (tz - this.vel.z) * acceleration;
 
-    if (!this.airborne && this.travelPauseT <= 0 && walkingDist > 2.5)
+    if (!crossing && !this.airborne && this.travelPauseT <= 0 && walkingDist > 2.5)
       this._tryJump(this.vel.x, this.vel.z);
 
     // ---------- ④ 同伴分离 ----------
@@ -624,12 +626,15 @@ export class Enemy {
     const before = gp.clone();
     const rawX = this.vel.x * dt + (this.airborne ? 0 : sepX);
     const rawZ = this.vel.z * dt + (this.airborne ? 0 : sepZ);
-    const [sx, sz] = this.airborne ? [rawX, rawZ] : this.avoid(rawX, rawZ);
-    this.moveBy(sx, sz);
+    if(crossing)landed=crossing.step(this,dt);
+    else{
+      const [sx, sz] = this.airborne ? [rawX, rawZ] : this.avoid(rawX, rawZ);
+      this.moveBy(sx, sz);
+    }
     // The stabilising step goes through the real movement sweeps. Don't
     // redirect a hit around a corner via the navigation steering system.
     const force=this.rig.balance;
-    if(force.ticks&&!this.airborne&&Math.abs(force.stepX)+Math.abs(force.stepZ)>.055){
+    if(!crossing&&force.ticks&&!this.airborne&&Math.abs(force.stepX)+Math.abs(force.stepZ)>.055){
       const x=gp.x,z=gp.z;
       const delta=-Math.expm1(-7.8*dt)/7.8;
       this.moveBy(force.stepX*delta,force.stepZ*delta);
@@ -691,7 +696,7 @@ export class Enemy {
     // 端枪程度：进入交战距离就据枪，退远了回到低姿
     const wantAim = (canSee || this.awareness.memory > 0) && dist < this.fireRange ? 1 : 0;
     this.aimLevel += (wantAim - this.aimLevel) * k(1.6);
-    this.crouching = !this.airborne && ((this.reloadT > 0 && speedNow < 1.25) ||
+    this.crouching = !!(crossing && this.airborne && crossing.tuck>.2) || !this.airborne && ((this.reloadT > 0 && speedNow < 1.25) ||
       (this.stanceT > 0 && canSee && speedNow < .72));
     // 瞄准俯仰：>0 = 目标比自己低（骨架把它加在枪的俯仰上，身体朝向不受影响）
     const wantPitch = Math.atan2((gp.y + (this.crouching ? 1.08 : 1.50)) - (player.pos.y + (player.eyeH ?? 1.62)), Math.max(dist, 1));
@@ -703,7 +708,8 @@ export class Enemy {
       speed: speedNow,
       crouching: this.crouching,
       airborne: this.airborne,
-      jumpPhase: this.jumpPhase,
+      jumpPhase: crossing?crossing.phase:this.jumpPhase,
+      kneeLift: crossing?.tuck||0,
       moveSide,
       moveForward,
       aim: this.aimLevel,
@@ -735,7 +741,7 @@ export class Enemy {
     // ---- 点射：3~5 连发 + 停顿，替代原来的「2 秒一发」----
     // 致盲时不推进点射：updateBurst 结尾会把 wantShoot 置回 true，
     // 而旧写法在致盲分支直接 return，根本走不到这里（main.js 的 enemiesShoot 也有 blindT 守卫，是双保险）
-    if (!blind && canSee && !this.braceT && this.rig.balance.instability<.78 && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0 &&
+    if ((!crossing||crossing.stage==='watch') && !blind && canSee && !this.braceT && this.rig.balance.instability<.78 && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0 &&
         !this.adjustmentGoal)
       this.updateBurst(dt, dist);
     else this.wantShoot = false;
@@ -745,7 +751,8 @@ export class Enemy {
   }
 
   get jumpPhase() {
-    const duration = ENEMY_JUMP_VELOCITY * 2 / ENEMY_JUMP_GRAVITY;
+    const velocity = this.objective?.jumpProfile?.speed(ENEMY_JUMP_GRAVITY) ?? ENEMY_JUMP_VELOCITY;
+    const duration = velocity * 2 / ENEMY_JUMP_GRAVITY;
     return this.airborne ? Math.max(0, Math.min(1, this.jumpTime / duration)) : 0;
   }
 
@@ -764,7 +771,9 @@ export class Enemy {
     const top = Number(blocker.h);
     const rise = top - p.y;
     const climb = this.navigation?.climb ?? ENEMY_STEP_H;
-    if (!Number.isFinite(top) || rise <= climb + .04 || rise > ENEMY_JUMP_HEIGHT - .08)
+    const profile = this.objective?.jumpProfile;
+    const maxRise = profile?.rise ?? ENEMY_JUMP_HEIGHT;
+    if (!Number.isFinite(top) || rise <= climb + .04 || rise > maxRise - .08)
       return false;
     if (!forced && this.traits.vault < .16) return false;
 
@@ -782,7 +791,7 @@ export class Enemy {
     if (!landing) return false;
 
     this.airborne = true;
-    this.jumpVelocity = ENEMY_JUMP_VELOCITY;
+    this.jumpVelocity = profile?.speed(ENEMY_JUMP_GRAVITY) ?? ENEMY_JUMP_VELOCITY;
     this.jumpTime = 0;
     this.jumpCooldown = ENEMY_JUMP_COOLDOWN + this.traits.vault * .45;
     this.jumpX = ux;
@@ -800,9 +809,13 @@ export class Enemy {
     const p = this.group.position;
     this.jumpTime += dt;
     this.jumpVelocity -= ENEMY_JUMP_GRAVITY * dt;
-    let nextY = p.y + this.jumpVelocity * dt;
-    const ground = this.navigation?.heightAt(p.x, p.z,
-      Math.max(this.jumpStartY, p.y)) ?? this.jumpStartY;
+    // Black Town uses the player's ballistic arc. The walking step allowance
+    // must not pull a falling soldier up onto a higher surface.
+    const exact = !!this.objective?.jumpProfile;
+    let nextY = p.y + this.jumpVelocity * dt + (exact ? .5 * ENEMY_JUMP_GRAVITY * dt * dt : 0);
+    const ground = exact
+      ? this.navigation.heightAt(p.x,p.z,p.y-this.navigation.climb+.001)
+      : this.navigation?.heightAt(p.x, p.z,Math.max(this.jumpStartY, p.y)) ?? this.jumpStartY;
     if (this.jumpVelocity <= 0 && nextY <= ground + .015) {
       p.y = ground;
       this.onFootstep?.(p.x,p.z,p.y,0,Math.min(1,-this.jumpVelocity/9));
@@ -1000,6 +1013,7 @@ export class Enemy {
     const colliders = this.colliders || [];
     const surfaceAt = this.navigation?.surfaceAt;
     const blockerAt = this.navigation?.blockerAt;
+    const height=ENEMY_HEAD_ROOM-(this.airborne?this.objective?.crossing?.tuck||0:0);
     const actorX = this.dead || this.airborne ? x : sweepActorAxis(gp.x, x, gp.z, gp.y,
       this.actorBodies || [], this, 'x');
     const nx = gp.x + actorX;
@@ -1007,7 +1021,7 @@ export class Enemy {
     if ((this.airborne || floorX >= gp.y - step - .05) &&
         (this.airborne || !this.navigation?.canMoveSegment || this.navigation.canMoveSegment(gp.x,gp.z,nx,gp.z,gp.y,ENEMY_RADIUS,ENEMY_HEAD_ROOM)) &&
         canMoveThroughBrushes(colliders,gp.x,gp.z,nx,gp.z,gp.y,ENEMY_RADIUS,
-          step,ENEMY_HEAD_ROOM,surfaceAt,blockerAt) &&
+          step,height,surfaceAt,blockerAt) &&
         (this.dead || !overlapsActors(nx, floorX, gp.z, this.actorBodies || [], this))) gp.x = nx;
     const actorZ = this.dead || this.airborne ? z : sweepActorAxis(gp.z, z, gp.x, gp.y,
       this.actorBodies || [], this, 'z');
@@ -1016,7 +1030,7 @@ export class Enemy {
     if ((this.airborne || floorZ >= gp.y - step - .05) &&
         (this.airborne || !this.navigation?.canMoveSegment || this.navigation.canMoveSegment(gp.x,gp.z,gp.x,nz,gp.y,ENEMY_RADIUS,ENEMY_HEAD_ROOM)) &&
         canMoveThroughBrushes(colliders,gp.x,gp.z,gp.x,nz,gp.y,ENEMY_RADIUS,
-          step,ENEMY_HEAD_ROOM,surfaceAt,blockerAt) &&
+          step,height,surfaceAt,blockerAt) &&
         (this.dead || !overlapsActors(gp.x, floorZ, nz, this.actorBodies || [], this))) gp.z = nz;
     // 甲板边界：与玩家同一道夹紧（bounds 由 EnemyManager 每帧灌进来），
     // 免得被绕行逻辑推出舷外。

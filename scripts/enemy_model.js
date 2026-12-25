@@ -392,6 +392,9 @@ export class SoldierRig{
       hipY=Math.min(hipY,.04+leg.target.y+Math.sqrt(Math.max(0,.816**2-dx*dx-dz*dz)));
     }
     hipY-=((s.duck||0)*.125+r.sink)*(1-.61*c)*(1-this.air);
+    // The physical foot origin rises during a tuck. Fold the hips around
+    // the tucked knees so the torso keeps following its ballistic arc.
+    hipY-=s.kneeLift||0;
     this.pelvis.position.set(sideShift,hipY,z);
     this.pelvis.rotation.set(0,yaw,0);
     const pelvisInv=this.focus.copy(this.pelvis.quaternion).invert();

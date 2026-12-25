@@ -8,7 +8,7 @@ import {cargoJoinery,closeCrateEdges} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {outdoorBatches} from './ruins_outdoors.js';
 import {dawn} from './ruins_dawn.js?v=palace-3';
-import {indexStaticBrushes} from './brush_collision.js?v=ruins-1';
+import {indexStaticBrushes,brushCandidates,brushBottom} from './brush_collision.js?v=ruins-1';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
 
 import {grainMap,packDetails} from './ruins_finish.js?v=palace-3';
@@ -412,6 +412,18 @@ export async function buildQuarter(scene,report=()=>{}){
   // The player has a separately filtered array. Both bot squads share
   // this exact static prefix; later dynamic cover stays outside the grid.
   indexStaticBrushes(colliders,bounds);
+  // A broad soffit may have no vertical wall triangle near the player.
+  // Check the actual lower plane before standing up or entering a window.
+  function headroom(x,z,feet,radius){
+    let gap=Infinity;
+    for(const c of brushCandidates(colliders,x,z,radius)){
+      if(!c.planes||c.active===false||c.h<=feet)continue;
+      const bottom=brushBottom(c,x,z,radius);
+      if(bottom>feet+.001)gap=Math.min(gap,bottom-feet);
+    }
+    return gap;
+  }
+  const hasVerticalClearance=(x,z,y,h,r)=>headroom(x,z,y,r)>=h-.001;
   sky.colorSpace=T.SRGBColorSpace;
   const footings=[];
   const materialType=key=>{
@@ -447,7 +459,7 @@ export async function buildQuarter(scene,report=()=>{}){
       facadePanels(s,facades.get(key));
     }
   }
-  const {surfaceAt,surfacesAt,blockerAt,footMaterialAt}=buildWalkSurfaces(walk,footings);
+  const {surfaceAt,surfacesAt,blockerAt,footMaterialAt,flatFooting}=buildWalkSurfaces(walk,footings);
   const district=kit.flush('district',true,(geo,key)=>{
     if(facades.has(key))geo.userData.facades=facades.get(key);
     const uv=charts.get(key);
@@ -500,6 +512,8 @@ export async function buildQuarter(scene,report=()=>{}){
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,
     stepHeight:.56,navigationMaxHeight:20,navigationStep:.85,groundSnap:.56,
+    // Preserve launch speed. Use the rendered shell for jump contacts only.
+    flatFooting,headroom,hasVerticalClearance,strictAirborneSupport:true,exactJumpMotion:true,
     jumpHeightScale:1.2,smoothGroundTransitions:true,downhillViewRecovery:5.2,
     background:sky,environment:sky,fog:new T.FogExp2(0xb2c6da,.0126),
     renderLook:{sunPosition:sun,sunIntensity:4.78,sunColor:0xffe1c1,exposure:1.075,

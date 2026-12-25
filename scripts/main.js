@@ -1448,6 +1448,7 @@ const player = {
   sneaking: false,
   crouching: false,
   airDuckLift: 0,
+  jumpTucked:false, jumpDriveX:0, jumpDriveZ:0, jumpContact:false,windowShift:0,windowX:0,windowZ:0,
   eyeH: EYE,
   viewDip: 0,   // 落地缓冲：独立于 eyeH，否则会破坏蹲伏过渡
   landingView: 0,
@@ -2651,8 +2652,7 @@ function swapBlockReason() {
 // ---------- 切枪：目标武器直接出枪 ----------
 // `currentId` / 弹药 HUD / 退镜仍在 switchWeapon 里即时更新；画面也在同一帧切到目标武器，
 // 原创 HBR-7 用单独的收枪段，把枪交给背带后再挂目标武器。
-// 普通切换在目标武器出枪完成前继续封锁开火与开镜；出生/复活的 `{ draw:true }` 仍沿用
-// 缩短时长且不封锁开火的既有例外。
+// 开局和复活省略收枪段，开火和开镜都要等目标武器出枪完毕。
 const SWITCH_DEPLOY = { rifle: 0.34, sniper: 0.46, pistol: 0.26, melee: 0.24, grenade: 0.20 };
 // 炫金雷神的切枪上膛完整写在 320 帧、400fps 的 select.smd 里；不能压进
 // 通用步枪的 .34 秒，否则第 120～190 帧的手部/枪机动作会短到几乎看不见。
@@ -2753,11 +2753,11 @@ let switchHoldP = null;    // 调试定格，对齐换弹的 reloadHoldP
 function vizId() { return switchVisible && owned[switchVisible] ? switchVisible : currentId; }
 function vizWeapon() { return owned[vizId()]; }
 
-// 出枪期间封锁开火（出生/复活那一次 draw 不算）。三个开火入口各判一次 ——
+// 出枪期间封锁开火（包括开局和复活）。三个开火入口各判一次 ——
 // `meleeAttack` 必须**在函数内部**也判：右键重击那条路是**直调** `meleeAttack(true)`，
 // 只堵 fire() 会漏掉它。
 function switchBlocking() {
-  return switchState !== null && (switchState.kind !== "draw" || switchState.to === "hbr7");
+  return switchState !== null;
 }
 
 // 把「屏幕上挂着哪把枪」落到实处：可见性 + 模型 + 枪口火光 + 手臂 + 上漆。
@@ -2878,7 +2878,7 @@ function updateMinimap(dt) {
 // force=true：即使 id 已经是当前武器也重做一遍显示与挂载。
 // 开局/复活必须走 force —— 否则 currentId 恰好就是目标枪时会提前 return，
 // 武器组可见性与枪口火光挂载都不会刷新（枪口火光会留在世界原点）。
-// opts.draw=true：出生/复活的「凭空出枪」（无收枪段、时长短、不封锁开火）。
+// opts.draw=true：出生/复活的「凭空出枪」（只省略收枪段）。
 // 注意：这里**不写** BACKPACKS[curBp].primary —— 配装只在开始菜单改，
 // 否则 debug 钩子 switchWeapon("m4") 这类调用会悄悄改掉玩家的背包。
 function switchWeapon(id, force, opts) {
@@ -2949,7 +2949,7 @@ function switchWeapon(id, force, opts) {
     sfx.cancelBolt();   // 拉栓声同理：快切把它取消掉，否则切走之后还在响
   }
   updateAmmoHud();
-  // Use the full authored pickup on spawn. The ready gate is unchanged.
+  // Use the full authored pickup on spawn. The same clock gates firing and drives the select pose.
   const authoredDraw = id === "hbr7" || id === "barrett" || id === "knife" || id === "deagle" || id === "scar" ||
     !!FIELD_ACTIONS[id] ||
     (id === "ak" && usesClassicAk());
@@ -4548,8 +4548,7 @@ function fire() {
   // dead 是兜底闸门：死亡视角期间左键、自动连发（走这条）、__tactical.forceFire 全部到此为止
   if (state !== "playing" || dead) return;
   // 收/出枪期间不许开火（CF 同此）。放在守卫之后、actedThisLife 之前 ——
-  // 被动画挡下的这一发不该把本回合的背包切换锁掉。出生/复活那次是 kind==="draw"，
-  // switchBlocking() 对它返回 false，所以开局第一枪不会被吃掉。
+  // 被动画挡下的这一发不该把本回合的背包切换锁掉。
   if (switchBlocking()) return;
   if (def.type === "melee") { meleeAttack(); return; }
   if (def.type === "grenade") { primeGrenade(); return; }
@@ -4882,8 +4881,7 @@ function startReload() {
   if (switchState && currentId==='hbr7') return;
   // Hold one R press until the shoulders settle. Retargeting or dying
   // discards this request along with the unequipped weapon's timeline.
-  if (switchState?.kind==='swap') {switchState.pendingReload=true;return;}
-  if (switchState?.kind==='draw') {sfx.cancelPendingDeploy();switchState=null;}
+  if (switchState) {switchState.pendingReload=true;return;}
   if (currentId==='barrett') sfx.cancelBolt();
   if (currentId === 'hbr7' && WEAPON_STATE.boltT > 0) {
     WEAPON_STATE.harborReloadQueued = true;
@@ -5422,7 +5420,7 @@ function respawnPlayer() {
   // 复活装备「当前背包」的主武器。这里历史上硬编码 "ak"，而 AK 的 slot 是 primary，
   // 旧版 switchWeapon 会顺手把「已选主武器」也改成 "ak" —— 于是「选了 AWM，死一次再按 1
   // 就跳回 AK」，症状看起来像 1 键轮换，真正的触发点却是死亡。force=true 见 switchWeapon 注释。
-  // 复活走「凭空出枪」：清掉可能还在飞的收枪时间线，再挂一次（draw 无收枪段、不封锁开火）。
+  // 复活走「凭空出枪」：清掉可能还在飞的收枪时间线，再挂一次（draw 无收枪段）。
   resetSwitchState();
   lastWeaponId = null;
   switchWeapon(equippedPrimary(), true, { draw: true, rememberPrevious: false });
@@ -6188,7 +6186,7 @@ function gameStart(nextRound=false) {
   // 新一局沿用玩家选的背包主武器（CF 也是开局带自己的背包）。
   // force=true 保证即使 currentId 已经是它，可见性与枪口火光挂载也会重做，
   // 否则第一条命的枪口火光会留在世界原点。
-  // { draw: true }：开局只走出枪、且不封锁开火（见 switchWeapon 那段）。
+  // { draw: true }：开局只走出枪，完成后才能开火。
   resetSwitchState();
   lastWeaponId = null;
   switchWeapon(equippedPrimary(), true, { draw: true, rememberPrevious: false });
@@ -6441,6 +6439,9 @@ function actorSupportAt(x, z, feetY, actors) {
 }
 
 function placePlayerAtClearSpawn() {
+  player.jumpDriveX=player.jumpDriveZ=0;
+  player.jumpContact=player.jumpTucked=false;
+  player.windowShift=0;
   player.airDuckLift = 0;
   const bodies = liveActorBodies();
   if (!bodies.length) return;
@@ -6717,6 +6718,66 @@ function triggerSkyCage() {
   return commitSkyCage(skyCagePlacementAtCrosshair());
 }
 
+// A blocked axis cannot store world velocity. While pressing into the same
+// face during a jump, retain a bounded push for the first unblocked frame.
+function jumpDrive(speed,wish,previous,dt){
+  if(wish*previous<=0)return speed;
+  const drive=Math.min(Math.abs(wish),3.5,Math.abs(previous)+dt*14);
+  return speed*wish>=0&&Math.abs(speed)<drive?Math.sign(wish)*drive:speed;
+}
+
+// In a recessed opening the usable gap can be slightly off the visual
+// centre. Allow a shoulder-width correction only along the same low sill.
+// The actual displacement still goes through both movement sweeps.
+function windowShoulder(px,pz,lip,tx,tz,actors){
+  const x=px+tx,z=pz+tz,y=lip+.004;
+  if(!Number.isFinite(mapData.flatFooting(x,z,lip-.006,lip+.006,PLAYER_RADIUS)))return false;
+  const gap=mapData.headroom(x,z,y,PLAYER_RADIUS);
+  return gap>=CROUCH_TOP && gap<PLAYER_TOP &&
+    !blockedBy(x,z,y,0,false,CROUCH_TOP)&&!overlapsActors(x,y,z,actors);
+}
+
+// Tuck only against a reachable lip in the input direction. The smaller
+// hull stays entirely inside the existing body and never adds vertical speed.
+function fitJumpOpening(dt,target,actors){
+  const {x,y,z}=player.pos;
+  const speed=Math.hypot(target.x,target.z);
+  if(speed<.01||player.crouching||player.vel.y< -6)return;
+  const look=(.23+Math.min(.18,dt*Math.hypot(player.vel.x,player.vel.z)))/speed;
+  const px=x+target.x*look,pz=z+target.z*look;
+  const apex=y+Math.max(0,player.vel.y)**2/(2*GRAVITY);
+  const lip=mapData.flatFooting(px,pz,y-1.05,Math.min(apex+.47,y+1.02),PLAYER_RADIUS);
+  if(!Number.isFinite(lip))return;
+  // Probe from the lip, not from the knees. A projecting beam can stop a
+  // standing jump before the feet reach even a low crate.
+  const clearanceY=Math.max(lip+.004,y);
+  const high=lip>apex-.035;
+  const gap=mapData.headroom(px,pz,clearanceY,PLAYER_RADIUS);
+  const tight=gap<PLAYER_TOP||!!blockedBy(px,pz,clearanceY,0,false,PLAYER_TOP);
+  if(!high&&!tight)return;
+  if(overlapsActors(px,clearanceY,pz,actors))return;
+  if(gap<CROUCH_TOP||blockedBy(px,pz,clearanceY,0,false,CROUCH_TOP)){
+    if(lip<y || lip>y+1.02 || player.vel.y<=0)return;
+    const tx=-target.z/speed,tz=target.x/speed;
+    if(Math.abs(player.vel.x*tx+player.vel.z*tz)>.5)return;
+    const left=windowShoulder(px,pz,lip,tx*.23,tz*.23,actors);
+    const right=windowShoulder(px,pz,lip,-tx*.23,-tz*.23,actors);
+    if(left===right)return;
+    const side=left?1:-1;
+    player.windowX=side*tx;
+    player.windowZ=side*tz;
+    player.windowShift=.23;
+  }
+  // Under a low beam lower the head first. With open sky keep the head on
+  // its trajectory and pull the knees up near the apex.
+  if(!tight&&lip-y>.47)return;
+  if(player.vel.y<0 && lip>y+.02)return;
+  const lift=tight?Math.max(0,Math.min(.47,lip-apex+.08)):Math.max(0,lip-y+.003);
+  const feet=y+lift;
+  applyDuckTransition(player,{feetY:feet,delta:lift,crouching:true,lift});
+  player.jumpTucked=true;
+}
+
 function movePlayer(dt) {
   const stepX=player.pos.x,stepZ=player.pos.z;
   const startedGrounded = player.onGround;
@@ -6726,6 +6787,11 @@ function movePlayer(dt) {
   if(playerSkills.flight.active && (!playerSkillsRuntimeEnabled()||dead))playerSkills.cancelTransient(player);
   const flying=playerSkills.flight.active;
   if(flying)player.onGround=false;
+  if(player.onGround || flying || !canAct || !mapData?.flatFooting){
+    player.jumpDriveX=player.jumpDriveZ=0;
+    player.jumpTucked=player.jumpContact=false;
+    player.windowShift=0;
+  }
   if(player.onGround || flying || !mapData?.airDuck)player.airDuckLift=0;
   const actors = dead ? [] : liveActorBodies();
   // 前 = player.yaw（与渲染、射击同源，保证 W 始终朝准星正前方）
@@ -6740,7 +6806,7 @@ function movePlayer(dt) {
     if (move.lengthSq() > 0) move.normalize();
     if (touch) move.addScaledVector(fwd,touch.forward).addScaledVector(right,touch.strafe).clampLength(0,1);
 
-    const wantsCrouch = !flying && !!keys[IS_CROUCH];
+    const wantsCrouch = !flying && (!!keys[IS_CROUCH] || player.jumpTucked);
     if(mapData?.airDuck&&!flying){
       const duckPose=duckTransition(player,wantsCrouch,true,PLAYER_TOP,CROUCH_TOP);
       if(duckPose?.crouching)applyDuckTransition(player,duckPose);
@@ -6809,14 +6875,33 @@ function movePlayer(dt) {
     player.onGround = false;
     player.jumpBuf = 0;
     player.coyote = 0;
+    player.jumpContact=!!mapData?.flatFooting;
     sfx.jump();
   }
 
   // 分轴移动 + 碰撞（高度感知）。爬阶容差只属于脚踏实地的移动；空中若仍把箱顶下方
   // 0.5m 当成“可迈上去”，跳跃擦到箱侧时会在脚底尚未越过箱顶前提前放行横移。
+  if(player.jumpContact && hasMoveInput){
+    player.vel.x=jumpDrive(player.vel.x,target.x,player.jumpDriveX,dt);
+    player.vel.z=jumpDrive(player.vel.z,target.z,player.jumpDriveZ,dt);
+    fitJumpOpening(dt,target,actors);
+  }
+  player.jumpDriveX=player.jumpDriveZ=0;
   const staticStepHeight = player.onGround ? (mapData?.stepHeight ?? STEP_H) : 0;
   const actorHeight = player.crouching ? CROUCH_TOP : PLAYER_TOP;
-  const dx = sweepActorAxis(player.pos.x, player.vel.x * dt, player.pos.z,
+  let shiftX=0,shiftZ=0;
+  if(player.windowShift){
+    if(!hasMoveInput||player.vel.y< -1||
+       Math.abs(player.windowX*target.x+player.windowZ*target.z)>.25||
+       player.windowX*player.vel.x+player.windowZ*player.vel.z<-.25)player.windowShift=0;
+    else{
+      const step=Math.min(player.windowShift,1.9*dt);
+      shiftX=player.windowX*step;
+      shiftZ=player.windowZ*step;
+      player.windowShift-=step;
+    }
+  }
+  const dx = sweepActorAxis(player.pos.x, player.vel.x * dt+shiftX, player.pos.z,
     player.pos.y, actors, null, 'x');
   const nx = player.pos.x + dx;
   const nextXFloor = player.onGround ? Math.max(
@@ -6831,10 +6916,13 @@ function movePlayer(dt) {
         mapData.canMoveSegment(player.pos.x, player.pos.z, nx, player.pos.z, player.pos.y,
           staticStepHeight, actorHeight, PLAYER_RADIUS, player.onGround)) &&
       !overlapsActors(nx, nextXFloor, player.pos.z, actors)) player.pos.x = nx;
-  else player.vel.x = 0;
-  if (Math.abs(dx - player.vel.x * dt) > 1e-5) player.vel.x = 0;
+  else {
+    if(player.jumpContact && target.x*player.vel.x>0)player.jumpDriveX=player.vel.x;
+    player.vel.x=0;
+  }
+  if (Math.abs(dx - shiftX - player.vel.x * dt) > 1e-5) player.vel.x = 0;
 
-  const dz = sweepActorAxis(player.pos.z, player.vel.z * dt, player.pos.x,
+  const dz = sweepActorAxis(player.pos.z, player.vel.z * dt+shiftZ, player.pos.x,
     player.pos.y, actors, null, 'z');
   const nz = player.pos.z + dz;
   const nextZFloor = player.onGround ? Math.max(
@@ -6849,8 +6937,11 @@ function movePlayer(dt) {
         mapData.canMoveSegment(player.pos.x, player.pos.z, player.pos.x, nz, player.pos.y,
           staticStepHeight, actorHeight, PLAYER_RADIUS, player.onGround)) &&
       !overlapsActors(player.pos.x, nextZFloor, nz, actors)) player.pos.z = nz;
-  else player.vel.z = 0;
-  if (Math.abs(dz - player.vel.z * dt) > 1e-5) player.vel.z = 0;
+  else {
+    if(player.jumpContact && target.z*player.vel.z>0)player.jumpDriveZ=player.vel.z;
+    player.vel.z=0;
+  }
+  if (Math.abs(dz - shiftZ - player.vel.z * dt) > 1e-5) player.vel.z = 0;
 
   player.pos.x = Math.max(-bounds.hw, Math.min(bounds.hw, player.pos.x));
   player.pos.z = Math.max(-bounds.hl, Math.min(bounds.hl, player.pos.z));
@@ -6863,6 +6954,12 @@ function movePlayer(dt) {
   const supportStep = flying || (mapData?.strictAirborneSupport && !player.onGround) ?
     .001 : (mapData?.stepHeight ?? STEP_H);
   player.groundY = supportAt(player.pos.x, player.pos.z, player.pos.y, supportStep);
+  // A toe may land before the body centre crosses the edge. Never use
+  // the horizontal step allowance to pull the feet up to an unreached top.
+  if(!flying && mapData?.flatFooting){
+    const edge=mapData.flatFooting(player.pos.x,player.pos.z,prevY-.6,prevY+.001,.29);
+    player.groundY=Math.max(player.groundY,edge);
+  }
   const vyBefore = player.vel.y;
   const verticalDelta=exactVertical?ballisticDisplacement(vyBefore,GRAVITY,dt):vyBefore*dt;
   const peakRise=exactVertical?ballisticPeakRise(vyBefore,GRAVITY,dt):Math.max(0,verticalDelta);
@@ -7667,6 +7764,10 @@ function loop(now) {
   // 眼高只由蹲伏驱动；落地缓冲走独立的 viewDip、上台阶滞后走 stepLift，三者互不干扰
   const targetEye = player.crouching ? CROUCH_EYE : EYE;
   if (!matchPaused) player.eyeH += (targetEye - player.eyeH) * Math.min(1, 22 * dt);
+  if(!matchPaused && player.crouching && mapData?.headroom){
+    const {x,y,z}=player.pos;
+    player.eyeH=Math.min(player.eyeH,Math.max(CROUCH_EYE,mapData.headroom(x,z,y,PLAYER_RADIUS)-.08));
+  }
   // 大厅不渲染地图；对局与结算沿用玩家视角。
   if (state !== "menu") {
     camera.position.set(

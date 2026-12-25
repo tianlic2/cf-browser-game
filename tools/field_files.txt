@@ -677,7 +677,9 @@ tools/test_public_deploy_browser.mjs
 tools/test_public_editions_browser.mjs
 tools/test_public_ordinary_browser.mjs
 tools/test_quarter_finishes.mjs
+tools/test_quarter_jump_browser.mjs
 tools/test_render_budget.mjs
+tools/test_respawn_draw_browser.mjs
 tools/test_ruins_outdoors.mjs
 tools/test_ruins_rendering.mjs
 tools/test_ruins_routes_browser.mjs

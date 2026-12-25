@@ -19,7 +19,7 @@ export function buildWalkSurfaces(values,footings) {
     const nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
     const normalLength=Math.hypot(nx,ny,nz);
     if (!normalLength) continue;
-    const triangle={ax,ay,az,bx,by,bz,cx,cy,cz,footing:footings?.[i/9],
+    const triangle={flatTop:ny>0 && Math.max(ay,by,cy)-Math.min(ay,by,cy)<.001,ax,ay,az,bx,by,bz,cx,cy,cz,footing:footings?.[i/9],
       minY:Math.min(ay,by,cy),maxY:Math.max(ay,by,cy)};
     const minX=Math.min(ax,bx,cx), maxX=Math.max(ax,bx,cx);
     const minZ=Math.min(az,bz,cz), maxZ=Math.max(az,bz,cz);
@@ -87,5 +87,20 @@ export function buildWalkSurfaces(values,footings) {
         }
     return false;
   };
-  return {surfaceAt,surfacesAt,blockerAt,footMaterialAt};
+  // Only exposed, upward-facing horizontal triangles can support the edge
+  // of a boot. Keep ramps on the centre sample and exclude lintel undersides.
+  function flatFooting(x,z,low,high,radius){
+    let best=-Infinity;
+    for(let i=Math.floor((x-radius)/cellSize);i<=Math.floor((x+radius)/cellSize);i++)
+      for(let j=Math.floor((z-radius)/cellSize);j<=Math.floor((z+radius)/cellSize);j++){
+        const local=cells.get(i+','+j);
+        if(!local)continue;
+        for(const t of local){
+          if(!t.flatTop||t.ay<low||t.ay>high||t.ay<=best)continue;
+          if(horizontalDistanceSq(t,x,z)<radius*radius)best=t.ay;
+        }
+      }
+    return best;
+  }
+  return {surfaceAt,surfacesAt,blockerAt,footMaterialAt,flatFooting};
 }

@@ -116,10 +116,13 @@ export function axeSweep(view){
     mesh.visible=false;
     const pass=passes[name];
     if(!colors[skin]||!pass||!(interval>0))return;
+    phase=view.sweepPhase??phase;
     const linger=pass.heavy ? .255 : .18;
     if(phase<=pass.start||phase>=pass.end+linger/interval)return;
     uniforms.tint.value.fromArray(colors[skin]);
-    geo.setDrawRange(pass.first,steps*6);
+    const end=Math.min(pass.end,view.trailLimit??1);
+    const count=Math.round(steps*(end-pass.start)/(pass.end-pass.start));
+    geo.setDrawRange(pass.first,count*6);
     uniforms.front.value=(phase-pass.start)/(pass.end-pass.start);
     uniforms.lifetime.value=(pass.end-pass.start)*interval/linger;
     uniforms.width.value=pass.heavy?1.26:1;

@@ -60,6 +60,37 @@ for(const id of originalWeaponIds){
  assert(minLen>.060&&maxLen<.13);
 }
 
+// The free hand used to rise through the returning axe. Check every
+// vertex against conservative head and haft bounds in the grip frame.
+{
+ const {KNIFE}=await import('../scripts/melee.js');
+ const view=createOriginalView('knife'),local=new T.Matrix4(),point=new T.Vector3();
+ const head=new T.Box3(new T.Vector3(-.024,.132,-.114),new T.Vector3(.024,.385,.102));
+ const haft=new T.Box3(new T.Vector3(-.021,-.112,-.021),new T.Vector3(.021,.14,.021));
+ const hand=hands.armL.grp.children[0],verts=hand.geometry.attributes.position;
+ let closest=Infinity;
+ for(const [kind,clip] of [['light','combo_1'],['thrust','combo_2'],['heavy','bigshot']]){
+   const {hitStart,interval}=KNIFE[kind];
+   for(const surface of [null,'wall','body'])for(const held of kind==='heavy'?[false]:[false,true]){
+     for(let i=0;i<=interval*120;i++){
+       const t=i/120,attack={t,kind,contact:t>=hitStart?surface:null};
+       const latch=t>=interval*(kind==='light'?.61:.70);
+       const linkFrom=latch?kind:kind==='light'?'thrust':'light';
+       const rollTime=latch?t-interval:t+1/60;
+       view.sample(clip,t,held?{attack,linkFrom,rollTime}:{attack});
+       hands.sample(view);
+       local.copy(view.body.matrixWorld).invert().multiply(hand.matrixWorld);
+       for(let j=0;j<verts.count;j++){
+         point.fromBufferAttribute(verts,j).applyMatrix4(local);
+         closest=Math.min(closest,head.distanceToPoint(point),haft.distanceToPoint(point));
+       }
+     }
+   }
+ }
+ assert(closest>.008,'axe crowds the free hand '+closest);
+ console.log('PASS axe clearance (mm)',(closest*1000).toFixed(1));
+}
+
 // Static poses and interrupted sampling must not depend on the previous
 // weapon. The wrist must still drive the cuff if its centre did not move.
 const sleeve=hands.armL.sleeve;

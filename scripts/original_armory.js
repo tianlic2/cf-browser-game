@@ -12,7 +12,7 @@ const table = {
   cfv_m4a1:   {rest:[.148,-.214,-.248,.045,.081,-.037],left:[0,-.004,-.286],muzzle:[0,.085,-.592],mag:[0,-.048,-.108],bolt:[-.023,.115,.044],select:.96666667,reload:3.18518519,fire:.158},
   barrett:    {rest:[.178,-.274,-.273,.044,.083,-.047],left:[-.008,.033,-.39],muzzle:[0,.092,-1.08],mag:[0,-.063,-.146],bolt:[.059,.094,-.144],select:1.371429,reload:3.85,fire:1.325},
   cfv_deagle: {rest:[.141,-.176,-.326,.026,.075,-.054],left:[-.032,-.017,-.034],muzzle:[0,.072,-.211],mag:[0,-.066,.02],bolt:[0,.089,-.023],select:1.08571429,reload:2,fire:.27},
-  knife:      {rest:[.252,-.238,-.358,-.84,.69,-.29],left:[-.215,-.152,-.116],muzzle:[0,.327,-.112],mag:[0,0,0],bolt:[0,0,0],select:.64},
+  knife:      {rest:[.261,-.162,-.346,-.314,.68,-.61],left:[-.215,-.152,-.116],muzzle:[0,.327,-.112],mag:[0,0,0],bolt:[0,0,0],select:.64},
 };
 for(const id of ['frag','flash','smoke'])table[id]={
   rest:[.165,-.137,-.315,-.17,.48,-.09],left:[-.164,-.115,-.074],muzzle:[0,.07,0],
@@ -49,15 +49,21 @@ function cutFrame(mode,shaft,leading,depth,halfSpan,swing,travel){
     new T.Matrix4().makeBasis(axis.clone().negate(),h,edge.clone().negate()));
   const fist=new T.Vector3().fromArray(table.knife.muzzle).applyQuaternion(q).negate();
   fist.z-=depth;
-  return {axis,edge,q,fist,mid:(mode.hitStart+mode.hitEnd)*.5/mode.interval,halfSpan,swing,travel};
+  return {axis,edge,q,fist,start:mode.hitStart/mode.interval,mid:(mode.hitStart+mode.hitEnd)*.5/mode.interval,halfSpan,swing,travel};
+}
+// A short catch needs a broad velocity peak, with zero speed at both ends.
+function recovery(start,end,t){
+  const u=T.MathUtils.clamp((t-start)/(end-start),0,1);
+  return u*u*(5+u*(-10+u*(10-4*u)));
 }
 // Intermediate low guard. The grip stays on the left while the edge
 // rolls through the bottom of the arc, ready to travel back to the right.
-const lowGuard=new T.Quaternion(-.44,.045,.466,.77).normalize();
+const lowGuard=new T.Quaternion(-.49,-.156,.616,.604).normalize();
+const highGuard=new T.Quaternion(-.127,.044,-.23,.96).normalize();
 const cuts={
-  combo_1:cutFrame(KNIFE.light,[-.29,.52,-.807],[-.85,-.5,-.13],.775,.278,.80,.136),
-  combo_2:cutFrame(KNIFE.thrust,[-.47,.55,-.69],[.84,.18,-.52],.756,.254,.68,.13),
-  bigshot:cutFrame(KNIFE.heavy,[-.25,.54,-.805],[-.22,-.89,-.53],.836,.172,1.03,.16)
+  combo_1:cutFrame(KNIFE.light,[.104,.24,-.96],[-.79,-.55,-.23],.659,.273,1.24,.232),
+  combo_2:cutFrame(KNIFE.thrust,[-.34,.31,-.89],[.891,.428,-.21],.65,.29,1.27,.23),
+  bigshot:cutFrame(KNIFE.heavy,[-.14,.38,-.914],[-.21,-.94,-.38],.726,.135,1.45,.24)
 };
 export function createOriginalView(id) {
   const spec=table[id], rest=spec.rest, places=weaponAnchors(id);
@@ -405,37 +411,81 @@ export function createOriginalView(id) {
     body.rotation.y+=(short?-.145:.093)*roll;
     body.rotation.z+=(short?-.41:blade?-.56:.287)*roll;
   }
-  let brace=0;
-  function strike(clip,p,rollTime){
-    // Keep the wrist low through a held swing. Start a linked backhand
-    // in the turn, skipping the reach from idle. Match both position and
-    // velocity at the first trail sample, including a late re-press.
-    if(rollTime!==undefined){
-      if(clip==='combo_1'&&p>.61)p=.61+.085*(1-Math.exp(-((p-.61)/.085)));
-      if(clip==='combo_2'&&p<.24){
-        const start=1-ease(0,.095,rollTime-p*duration(clip));
-        p+=(.21+.03*(p/.24)**8-p)*start;
-      }
-    }
-    const {axis,edge,q,fist,mid,halfSpan,swing,travel}=cuts[clip];
+  const stroke=blade?{advance:0,flare:0,raise:0}:null;
+  let brace=0,counter=0;
+  function strike(clip,p,attack,rollTime,linkFrom){
+    const carrying=rollTime<0&&(linkFrom==='thrust'?clip==='combo_2':clip==='combo_1');
+    const {axis,edge,q,fist,start,mid,halfSpan,swing,travel}=cuts[clip];
     const back=clip==='combo_2',chop=clip==='bigshot';
-    // The elbow sets the arc first. The blade catches up at the centre
-    // of contact, then travels on after the fist has started braking.
-    const reach=lift(p,0,mid-.045,mid+.04,chop?.88:.95);
-    const turn=lift(p,.018,mid-.072,mid+.076,.997);
-    const through=2*ease(mid-halfSpan,mid+halfSpan,p)-1;
-    const arm=2*ease(mid-halfSpan*1.21,mid+halfSpan*1.21,p)-1;
-    const coil=lift(p,0,mid-halfSpan*.76,mid-halfSpan*.72,mid);
-    const roll=lift(p,mid,mid+halfSpan,mid+halfSpan+.013,1);
-    const settle=lift(p,mid+.09,mid+(chop?.26:.29),mid+(chop?.27:.30),1);
-    body.position.lerp(fist,reach).addScaledVector(edge,travel*arm*reach);
-    body.position.x+=(back?-.119:chop?.084:.041)*coil+(back?.063:chop?-.04:-.107)*roll;
-    body.position.y+=(back?.05:chop?.054:.081)*coil-(back?.034:chop?.094:.079)*settle;
-    body.position.z+=(chop?.069:back?.043:.035)*coil+.044*settle;
-    body.quaternion.slerp(q,turn).premultiply(inv.setFromAxisAngle(axis,swing*through*turn));
-    // Relax on a lower return path so the edge doesn't retrace the blow.
-    body.quaternion.premultiply(inv.setFromAxisAngle(tool.set(1,0,0),-.27*settle));
-    brace=lift(p,.018,mid-.036,mid+.075,.962);
+    // Preview trails use the middle of the damage window. Move that sample
+    // to the first live sweep while keeping continuous speed through it.
+    if(attack){
+      const exponent=chop?12:back?3.3:2.9;
+      if(p<start)p+=(mid-start)*(p/start)**exponent;
+      else{
+        const tail=(p-start)/(1-start);
+        p+=(mid-start)*(1-tail)**2*(1+2*tail+
+          exponent*(p-start)/start*Math.exp(-tail*(chop?80:44)));
+      }
+      api.sweepPhase=p;
+    }
+    // A held stroke already arrived at the opposite guard. Do not wind
+    // through the idle grip again. Rejoin the cached edge before its trail.
+    if(back&&linkFrom!=='thrust'&&rollTime!==undefined&&p<.24){
+      const connected=1-recovery(0,.099,rollTime-api.seconds);
+      // Ease into the return at unit speed at the join.
+      const join=.24,span=join/11;
+      p+=(join-span+span*(p/join)**11-p)*connected;
+    }
+    const phase=(p-mid)/halfSpan;
+    const u=T.MathUtils.clamp(phase<0?phase/(1-(chop?.76:back?.15:.32)*phase):phase,-1,1);
+    const swingTime=u*(1.32-.14*Math.abs(u)-.18*u*u);
+    // Protract first, roll the edge after the forearm. The fist crosses
+    // below the sight line and comes back toward the chest on the exit.
+    let hand=swingTime,head=swingTime,shock=0,pull=0;
+    const wall=attack?.contact==='wall';
+    if(attack?.contact){
+      const age=Math.max(0,attack.t-KNIFE[attack.kind].hitStart);
+      const bite=1-Math.exp(-age/(wall?.006:.013));
+      const extract=ease(wall?.012:.027,wall?.088:chop?.207:.132,age);
+      head=bite*(wall?.061:.113)+extract*(wall?-.32:.54);
+      hand=bite*(wall?.109:.156)+extract*(wall?-.31:.61);
+      pull=(wall?.078:.048)*lift(age,0,.073,.082,chop?.41:.198);
+      shock=(wall?.104:.048)*impulse(age,wall?.071:.098);
+      api.trailLimit=mid+halfSpan*(wall?.04:.076+.39*extract);
+    }
+    const load=lift(p,0,mid-halfSpan,mid-halfSpan*.96,mid-halfSpan*.33);
+    // Stay low or high during the transition. Only an isolated swing
+    // should unwind through the resting grip before the next strike.
+    const finish=carrying?Math.min(p,mid+halfSpan):p;
+    const through=lift(finish,mid,mid+halfSpan,mid+halfSpan+.016,1);
+    const reach=lift(finish,0,mid-halfSpan*.46,mid+halfSpan*.86,1);
+    const turn=ease(0,mid-halfSpan*.46,finish)*
+      (1-recovery(back?.686:mid+halfSpan*.87,1,finish));
+    const drive=lift(p,0,mid-halfSpan*.43,mid+.034,chop?.86:.91);
+    const sink=through*(wall?.19:back?.45:1);
+    // The shoulder travels on a much wider radius than the wrist. Keep
+    // the cutting edge leading and carry a miss all the way past the frame.
+    tool.copy(fist).addScaledVector(edge,travel*hand);
+    tool.z+=.067*hand*hand+pull+(chop?.027:.039)*load;
+    tool.x+=(back?-.076:chop?.062:.057)*load;
+    tool.y+=(chop?.10:back?-.036:.115)*load;
+    body.position.lerp(tool,reach);
+    body.position.x+=(back?.103:-.059)*through;
+    body.position.y-=.114*sink;
+    body.position.z+=.043*sink;
+    inv.setFromAxisAngle(axis,swing*head-shock).multiply(q);
+    body.quaternion.slerp(inv,turn);
+    body.rotateZ((back?.21:chop?.145:-.14)*load+(back?-.36:.24)*sink);
+    body.rotateX(-.18*sink+shock*.5);
+    // Keep the free hand tucked away on the near side of a missed cut.
+    const clear=wall?.22:back?.42:1;
+    brace=drive+(1-drive)*clear*lift(p,mid,mid+.14,chop?.72:.77,.985);
+    if(back)brace+=(1-brace)*lift(p,0,.206,mid,.77);
+    counter=(back?-1:1)*(load-.69*sink);
+    stroke.advance=drive-(chop?.48:.21)*load-3*pull;
+    stroke.flare=(back?-.63:1)*load+(back?.69:-.87)*sink;
+    stroke.raise=(chop?1:.69)*load-.49*sink;
   }
   function throwRound(clip,t,p,remaining){
     const gone=clip==='fire', cock=gone?0:ease(.32,.64,t);
@@ -457,23 +507,26 @@ export function createOriginalView(id) {
     body.rotation.z-=.4*extension;
   }
   let thrownTemplate;
-  const api={beginLower,root,body,gun,anchors,parts,pose,id,duration,clip:'idle_0',seconds:0,
+  const api={beginLower,root,body,gun,anchors,parts,pose,stroke,id,duration,clip:'idle_0',seconds:0,
     eventTime(clip,key){
       if(id==='barrett')return clip==='select'?spec.select*timing.select:.38;
-      if(id==='knife')return ({select:.01,combo_1:.11,combo_2:.15,bigshot:.38})[clip];
+      // Lead by the onset-to-peak time of each field swing sample.
+      if(id==='knife')return ({select:.01,combo_1:KNIFE.light.hitStart-.07,
+        combo_2:KNIFE.thrust.hitStart-.04,bigshot:KNIFE.heavy.hitStart-.19})[clip];
       return undefined;
     },
     projectile:()=>(thrownTemplate??=createOriginalWorld(id)).clone(true),
     muzzle:out=>anchors.muzzle.getWorldPosition(out),
     sample(clip,seconds,extra) {
-      api.clip=clip;api.seconds=seconds;
+      api.clip=clip;api.seconds=seconds;api.trailLimit=1;api.sweepPhase=undefined;
       if(clip==='lower'){
         lower(T.MathUtils.clamp(seconds,0,1));root.updateMatrixWorld(true);
         return api;
       }
       const p=T.MathUtils.clamp(seconds/duration(clip),0,1);
       body.position.fromArray(rest);body.rotation.set(rest[3],rest[4],rest[5],'YXZ');
-      brace=0;
+      brace=counter=0;
+      if(blade)stroke.advance=stroke.flare=stroke.raise=0;
       pose.leftOpen=blade||spec.throwable?.54:0;
       pose.cup=pose.peel=pose.load=pose.rightOpen=pose.trigger=pose.leftGrip=pose.indexSafe=pose.leftRack=pose.rightRack=0;
       for(const name in anchors){
@@ -484,7 +537,7 @@ export function createOriginalView(id) {
       if(bolt){bolt.position.set(0,0,0);bolt.visible=true;}
       if(clip==='select')draw(p,extra?.span||spec.select);
       else if(clip==='reload'&&magazine)load(p,extra?.span||spec.reload,extra?.empty);
-      else if(blade&&['combo_1','combo_2','bigshot'].includes(clip))strike(clip,p,extra?.rollTime);
+      else if(blade&&['combo_1','combo_2','bigshot'].includes(clip))strike(clip,p,extra?.attack,extra?.rollTime,extra?.linkFrom);
       else if(spec.throwable&&(clip==='prefire'||clip==='fire'))throwRound(clip,seconds,p,extra?.releaseIn??Infinity);
       else if(clip.startsWith('fire')||clip.startsWith('shoot')){
         const t=seconds;
@@ -506,18 +559,30 @@ export function createOriginalView(id) {
         if(blade){
           if(extra?.rollTime!==undefined){
             // Blend out even if released between the two attacks.
-            const carry=clip==='combo_2'
-              ?(1-ease(0,.095,extra.rollTime-seconds))*(1-ease(0,.24,p))
-              :lift(extra.rollTime,-.151,0,0,.095);
-            body.position.lerp(tool.set(-.008,-.158,-.419),carry);
-            body.quaternion.slerp(lowGuard,carry);
-            brace+=carry*(.86-brace);
+            // A held return cut feeds a raised right guard into the next
+            // forehand. On release, unwind the same pose without a new attack.
+            const high=extra.linkFrom==='thrust';
+            const next=high?'combo_1':'combo_2';
+            const carry=clip===next
+              ?(1-recovery(0,.099,extra.rollTime-seconds))*(1-ease(0,high?.19:.24,api.sweepPhase??p))
+              :recovery(high?-.119:-.151,0,extra.rollTime)*(1-recovery(0,.099,extra.rollTime));
+            body.position.lerp(high?tool.set(.311,-.058,-.31):tool.set(-.134,-.256,-.294),carry);
+            body.quaternion.slerp(high?highGuard:lowGuard,carry);
+            brace+=((high?.39:1)-brace)*carry;
+            counter+=((high?.38:-.26)-counter)*carry;
+            stroke.advance+=((high?.08:.57)-stroke.advance)*carry;
+            stroke.flare+=((high?.48:-.44)-stroke.flare)*carry;
+            stroke.raise+=((high?.33:0)-stroke.raise)*carry;
           }
-          pose.leftOpen-=.21*brace;
+          pose.leftOpen=.58-.39*brace+.067*counter;
         }
         // Free hand follows the player, not the rotated head of the axe.
-        free.set(-.168-.041*brace,-.212-.044*brace,-.338+.057*brace).sub(body.position);
-        free.applyQuaternion(inv.copy(body.quaternion).invert());
+        if(blade){
+          // The off hand opens at guard, folding clear before the elbow crosses.
+          free.set(-.223-.102*brace+.018*counter,-.183-.132*brace-.016*counter,
+            -.306+.204*brace-.012*counter);
+        }else free.set(-.168,-.212,-.338);
+        free.sub(body.position).applyQuaternion(inv.copy(body.quaternion).invert());
         if(clip==='select'){
           const delay=1-ease(.12,.61,p), counter=lift(p,.17,.438,.467,.885);
           free.y+=.025*counter-.174*delay;
@@ -527,6 +592,11 @@ export function createOriginalView(id) {
         }
         anchors.left.position.lerp(free,1-pose.leftGrip);
         anchors.left.quaternion.slerp(inv,1-pose.leftGrip);
+        if(blade){
+          anchors.left.rotateY(-.11-.30*brace);
+          anchors.left.rotateX(.46-.38*brace+.09*counter);
+          anchors.left.rotateZ(-1.17+.31*brace-.13*counter);
+        }
       }
       root.updateMatrixWorld(true);
       return api;

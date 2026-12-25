@@ -54,7 +54,8 @@ function limb(left) {
       if(sidearm){
         step.set(.032,.017,.034).multiplyScalar(near);
         twist.identity().slerp(overhand,near);grp.quaternion.multiply(twist);
-      }else if(hatchet||round)step.set(-.056,-.025,.008).multiplyScalar(near);
+      }else if(hatchet)step.set(0,0,0);
+      else if(round)step.set(-.056,-.025,.008).multiplyScalar(near);
       else if(id==='cfv_m4a1')step.set(.008,.021,0).multiplyScalar(near*T.MathUtils.smoothstep(1-near,.2,.6));
       else step.set(id==='ak'?.009:.008,id==='ak'?.012:id==='barrett'?.014:.021,0).multiplyScalar(near);
       grp.position.add(step.applyQuaternion(grp.quaternion));
@@ -65,7 +66,7 @@ function limb(left) {
     }
     grp.updateMatrix();
     wrist.copy(glove.wrist).applyMatrix4(grp.matrix);
-    sleeve.update(wrist,palm.copy(grp.quaternion).multiply(glove.hand.quaternion));
+    sleeve.update(wrist,palm.copy(grp.quaternion).multiply(glove.hand.quaternion),hatchet?view.stroke:null);
   }};
 }
 export class FieldHands {

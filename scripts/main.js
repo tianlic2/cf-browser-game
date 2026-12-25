@@ -1473,8 +1473,9 @@ let matchPaused = false;
 let lockRequestCancelled = false;
 let time = 0;
 let fireEnabled = false;
-// Absolute simulation time when the held forehand rolls into the return cut.
-let axeLinkAt = -Infinity;
+const reducedAxeMotion=matchMedia("(prefers-reduced-motion: reduce)");
+// End time and direction of the held swing. Only the recovery pose is latched.
+let axeLinkAt = -Infinity, axeLinkFrom = null;
 let knifeHeavyHeld = false, knifeChain = 0, knifeLastSwingAt = -Infinity, meleeState = null, meleeHold = null;
 let classicView = null, classicFireT = Infinity;
 let m4cView = null, m4cFireT = Infinity, m4cShotN = -1;
@@ -4275,7 +4276,7 @@ function axeAttackSoundAt(kind, mode) {
 function meleeMode(kind){return activeSkinId("knife")==="dragon"?scaledKukriMode(kind):KNIFE[kind];}
 function cancelMelee() {
   meleeState=null;meleeHold=null;ironbeastMeleeState=null;
-  axeLinkAt=-Infinity;knifeHeavyHeld=false;knifeChain=0;knifeLastSwingAt=-Infinity;
+  axeLinkAt=-Infinity;axeLinkFrom=null;knifeHeavyHeld=false;knifeChain=0;knifeLastSwingAt=-Infinity;
 }
 function meleeAttack(heavy=false) {
   if (currentId!=="knife" || state!=="playing" || dead || switchBlocking() || meleeState || cur().state.cooldown>0) return;
@@ -4295,9 +4296,11 @@ function updateMelee(dt) {
   const a=meleeState,mode=meleeMode(a.kind),before=a.t;a.t+=dt;
   const meleeSkin=activeSkinId("knife"),dragonHeavy=meleeSkin==="dragon"&&a.kind==="heavy";
   // Latch only the visual recovery. Releasing late must not queue an attack.
-  const carryAt=mode.interval*.61;
-  if(a.kind==='light'&&before<carryAt&&a.t>=carryAt&&fireEnabled&&!knifeHeavyHeld&&meleeSkin!=='dragon')
+  const carryAt=mode.interval*(a.kind==='thrust'?.70:.61);
+  if(a.kind!=='heavy'&&before<carryAt&&a.t>=carryAt&&fireEnabled&&!knifeHeavyHeld&&meleeSkin!=='dragon'){
     axeLinkAt=time+mode.interval-a.t;
+    axeLinkFrom=a.kind;
+  }
   if(!a.sounded&&a.t>=axeAttackSoundAt(a.kind,mode)){
     sfx.melee(a.kind,meleeSkin,dragonHeavy?"windup":"swing");a.sounded=true;
   }
@@ -4375,6 +4378,8 @@ function resolveMeleeSweep(action,mode,meleeSkin) {
   if(enemyHitCount===0&&!wallImpact)wallImpact=meleeWallImpact(origin,mode,range);
   if(enemyHitCount===0&&wallImpact)resolveKnifeHit(wallImpact.hit,wallImpact.direction,mode);
   action.hit=enemyHitCount>0||!!wallImpact;
+  // Consume the existing sweep once. Keep this result through a kill/despawn.
+  if(meleeSkin!=='dragon')action.contact=enemyHitCount?'body':wallImpact?'wall':null;
   action.damageResolved=true;
   if(enemyHitCount>0&&meleeSkin==="dragon"&&action.kind==="heavy")action.sourceClip="stab";
 }
@@ -7297,7 +7302,12 @@ function animateWeapon(dt) {
     if(elapsed<v.duration(shot)){clip=shot;clock=elapsed;}
   }
   const link=vid==='knife'&&!meleeHold&&time-axeLinkAt<.20;
-  v.sample(clip,clock,link?{rollTime:time-axeLinkAt}:toss?{releaseIn:toss.releaseAt-toss.t}:
+  if(attack||link){
+    axePose.linkFrom=axeLinkFrom;
+    axePose.rollTime=link?time-axeLinkAt:undefined;
+    axePose.attack=attack;
+  }
+  v.sample(clip,clock,attack||link?axePose:toss?{releaseIn:toss.releaseAt-toss.t}:
     reloading?{span:st.reloadDur,empty:st.mag===0}:
     deploy?{span:switchState.dur-switchState.holster}:undefined);
   if(classicNades[vid])v.gun.visible=!toss?.thrown&&(st.count>0);
@@ -7379,6 +7389,7 @@ function animateWeapon(dt) {
   }
   updateMuzzleFlash(dt);
 }
+const axePose={rollTime:undefined,attack:null,linkFrom:null};
 const _prismPose=new THREE.Vector3(),_prismAxis=new THREE.Quaternion();
 const _muzzleLocal = new THREE.Vector3();
 const _invGroup = new THREE.Matrix4(); // 武器组矩阵的逆（相机空间 → 组局部），换弹时手臂用
@@ -7529,6 +7540,16 @@ function update(dt, rawDt) {
   if (WEAPON_STATE.cooldown > 0) WEAPON_STATE.cooldown -= dt;
   updateIronbeastMelee(dt);
   updateMelee(dt);
+  // Roll only the rendered horizon. Player pitch, yaw and melee rays stay fixed.
+  if(meleeState&&currentId==='knife'&&activeSkinId('knife')!=='dragon'&&!reducedAxeMotion.matches){
+    const {kind,t,contact}=meleeState;
+    const {hitStart,interval}=KNIFE[kind];
+    const smooth=THREE.MathUtils.smoothstep;
+    const load=smooth(t,0,hitStart*.57),turn=smooth(t,hitStart*.65,hitStart+.057);
+    const weight=kind==='heavy'?.0085:kind==='thrust'?-.0058:.0065;
+    camera.rotation.z+=weight*(.57*load*(1-turn)-turn*(contact==='wall'?.46:1))*
+      (1-smooth(t,hitStart+.059,interval*.93));
+  }
   if(state!=="playing")return;
   if(currentId==='knife'&&!dead&&!chat.isTyping()&&!switchBlocking()) {
     if(knifeHeavyHeld)meleeAttack(true);

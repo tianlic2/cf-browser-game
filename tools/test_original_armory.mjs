@@ -191,6 +191,12 @@ for(const id of originalWeaponIds){
     const camera=new T.PerspectiveCamera(75,1.6,.01,5);
     camera.updateMatrixWorld();
     report.crossings={};
+    // Check the live silhouette with the same 75 degree lens used in play.
+    view.sample('idle_0',0);
+    const guard=rest.clone().project(camera);
+    assert(guard.x>.32&&guard.x<.72&&guard.y>0,'axe obstructs the sight line');
+    const offHand=view.anchors.left.getWorldPosition(new T.Vector3());
+    assert(offHand.x<-.16&&offHand.y>-.205,'free wrist below the frame');
     for(const [action,clip] of [['light','combo_1'],['thrust','combo_2'],['heavy','bigshot']]){
       const {hitStart,hitEnd,interval}=KNIFE[action];
       const track=[hitStart,(hitStart+hitEnd)*.5,hitEnd].map(t=>{
@@ -212,6 +218,57 @@ for(const id of originalWeaponIds){
         assert(velocity.length()>2&&velocity.normalize().dot(edge)>.88,action+' edge leads '+i);
       }
       if(action!=='heavy')assert(Math.sign(track[2].x)===(action==='light'?-1:1));
+      // Match the actual sweep time, independently of the render rate.
+      // Contact clamps the trail as well as the swing, not the attack timer.
+      const play=(t,contact)=>view.sample(clip,t,{attack:{kind:action,t,contact}});
+      const tip=(t,contact)=>play(t,contact).muzzle(new T.Vector3());
+      const exits={miss:0,wall:0};
+      for(const surface of ['miss','wall']){
+        for(let i=1;i<=Math.round((interval-hitStart)*120);i++){
+          const point=tip(hitStart+i/120,surface==='miss'?null:surface).project(camera);
+          if(action==='thrust'?point.x>1:point.y< -1)exits[surface]++;
+        }
+      }
+      assert(exits.miss>=5&&!exits.wall,action+' must follow through only on a miss '+JSON.stringify(exits));
+      if(action==='heavy')assert(tip(.286,null).project(camera).y>1,'no overhead load');
+      const centre=tip(hitStart,null);
+      const bladeDir=new T.Vector3(0,0,-1).applyQuaternion(view.body.quaternion);
+      const projected=centre.clone().project(camera);
+      assert(Math.hypot(projected.x,projected.y)<.001,action+' misses sweep time');
+      const follow=[];
+      let fullTrail;
+      for(const contact of [null,'body','wall']){
+        near(centre,tip(hitStart,contact),'contact jumps '+action);
+        follow.push(tip(hitStart+.08,contact).sub(centre).dot(bladeDir));
+        sweep('thunder',clip,view.seconds/interval,interval,1);
+        const trail=view.root.getObjectByName('thunder-sweep');
+        if(!contact)fullTrail=trail.geometry.drawRange.count;
+        else assert(trail.geometry.drawRange.count<fullTrail,'trail passes through contact');
+        for(const hz of [30,60,120]){
+          const first=Math.ceil(hitStart*hz)/hz;
+          const hit=tip(first,contact);
+          assert(hit.distanceTo(centre)<.21,action+' late at '+hz);
+          assert.equal(view.pose.rightOpen,0);
+        }
+        near(rest,tip(interval,contact),'failed recovery '+action);
+      }
+      assert(follow[0]>follow[1]&&follow[1]>0&&follow[2]<0,action+' resistance '+follow);
+      // Attack clocks differ from preview clocks. Test the same 60 Hz
+      // sight-line displacement a player sees, including the first frame
+      // across hitStart. Braking must happen after the blow, even on a miss.
+      const pixel=t=>tip(t,null).project(camera).multiply(new T.Vector3(576,360,0));
+      const n=Math.ceil(hitStart*60);
+      const speeds=[];
+      for(let frame=n-3;frame<=n;frame++){
+        speeds.push(pixel(frame/60).distanceTo(pixel((frame-1)/60)));
+      }
+      assert(speeds[3]>speeds[0]*1.15&&speeds[3]>=speeds[2]*.96,action+' braking early '+speeds);
+      const travel=pixel(hitStart+.012).sub(pixel(hitStart-.012));
+      assert(action==='thrust'?travel.y>10:travel.y< -20,action+' cutting direction');
+      const before=tip(hitStart-.04,null);
+      assert(view.stroke.advance>.65&&before.distanceTo(centre)>.12,action+' drive leads edge '+view.stroke.advance+' '+before.distanceTo(centre));
+      tip(interval,null);
+      assert.deepEqual(view.stroke,{advance:0,flare:0,raise:0});
     }
     // Holding and releasing have the same first contact. Blend into the
     // second stroke only in the gap outside both visible trail intervals.
@@ -235,6 +292,32 @@ for(const id of originalWeaponIds){
           assert(view.body.quaternion.angleTo(q)<1e-5);
         }
         prior={q,pos};
+      }
+    }
+    // Check held transitions in both directions with the actual simulation
+    // clock. Releasing after the latch must unwind from the same guard.
+    for(const [from,to] of [['light','thrust'],['thrust','light']]){
+      const clip={light:'combo_1',thrust:'combo_2'};
+      for(const target of [to,null]){
+        let prev;
+        for(let i=-28;i<=30;i++){
+          const dt=i/240,kind=i<0?from:target,t=i<0?span+dt:dt;
+          view.sample(clip[kind]||'idle_0',t,{linkFrom:from,rollTime:dt,attack:kind?{kind,t}:null});
+          const pos=view.body.position.clone(),q=view.body.quaternion.clone();
+          if(!i)assert(from==='light'?pos.x<0:pos.x>.28&&pos.y>-.17,'wrong guard '+from);
+          if(prev){
+            assert(prev.pos.distanceTo(pos)<.032,'linked step '+from+' '+i);
+            assert(prev.q.angleTo(q)<.14,'linked wrist '+from+' '+i);
+          }
+          prev={pos,q};
+        }
+        if(!target)near(rest,view.muzzle(new T.Vector3()),'release from '+from);
+        else{
+          const t=KNIFE[target].hitStart;
+          view.sample(clip[target],t,{linkFrom:from,rollTime:t,attack:{kind:target,t}});
+          const edge=view.muzzle(new T.Vector3()).project(camera);
+          assert(Math.hypot(edge.x,edge.y)<.001,'linked strike misses '+target);
+        }
       }
     }
   }else{

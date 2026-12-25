@@ -534,7 +534,15 @@ const verticalSupport=profile([-56,-31,45],[-29.3,-2,-9],[0,1,0],[-1,-.1,.06],
   [27,9,-9,-26].map((y,i)=>[[-25,y,-5],[-17,y-1,-21],[-1,y-2,-26],
     [16-i,y-3,-19.5],[22.5-i*.5,y-4,-4-i*1.5]]),
   [[-33,-3,21],[-23,13,22],[-7,22,25.4],[9,23,23.1],[20,20,12]]);
+// A free wrist beside a swinging tool has no fore-end under its palm.
+// Use the open hand's wrist frame so the knuckles never flip during a cut.
+const guardGrip=profile([0,0,0],[0,0,-73],[0,1,0],[-1,0,0],
+  [28,10,-9,-26].map((y,i)=>[
+    [0,y,-71+i*2],[10,y,-92+i*3],[27,y,-102+i*4],
+    [44-i*2,y,-92+i*5],[45-i*2,y,-72+i*4]]),
+  [[7,14,-28],[18,24,-33],[30,32,-43],[38,35,-54],[41,27,-65]]);
 const leftSets={
+  knife:[guardGrip,leftMag],
   ak:[leftSupport,curvedMag],cfv_m4a1:[verticalSupport,leftMag,chargingHook],
   barrett:[heavySupport,heavyShoe],cfv_deagle:[cup,pistolShoe,slideGrip],
   free:[leftSupport,leftMag]
@@ -821,19 +829,28 @@ export function createSleeve(left) {
   const cross=v(0,0,0),dir=v(0,0,0),basis=v(0,0,0),centre=v(0,0,0),p=v(0,0,0);
   const dorsal=v(),fore=v(),local=v(1,0,0),forward=v(0,0,1),orient=new THREE.Quaternion();
   let lastTwist=0,positioned=false;
-  return {mesh,update(wrist,pose){
+  return {mesh,update(wrist,pose,stroke){
+    // Counter-rotate the free shoulder. On the gripping side, protract
+    // the shoulder before the wrist turns and lift the elbow on the load.
+    const reachDrive=stroke?(left?-.36:1)*stroke.advance:0;
+    const flare=stroke?(left?-.42:1)*stroke.flare:0;
+    const raise=stroke?(left?-.2:1)*stroke.raise:0;
+    const sx=side*.211+side*(.028*flare-.038*reachDrive);
+    const sy=-.225+.07*raise+.024*reachDrive,sz=.153-.104*reachDrive;
+    const moved=shoulder.x!==sx||shoulder.y!==sy||shoulder.z!==sz;
+    shoulder.set(sx,sy,sz);
     dorsal.set(0,1,0);
     if(pose)dorsal.applyQuaternion(pose);
     // Propagate pronation out of the wrist, fading to zero at the elbow.
     const twist=.60*dorsal.x-.26*side*dorsal.y+.24*dorsal.z;
-    if(positioned&&w.distanceToSquared(wrist)<1e-12&&Math.abs(lastTwist-twist)<1e-6)return;
+    if(positioned&&!moved&&w.distanceToSquared(wrist)<1e-12&&Math.abs(lastTwist-twist)<1e-6)return;
     lastTwist=twist;
     positioned=true;
     w.copy(wrist);
     axis.subVectors(shoulder,w);const reach=axis.length();axis.normalize();
     const u=THREE.MathUtils.clamp((reach*reach+.27*.27-.33*.33)/(2*Math.max(.05,reach)),.08,.28);
     const bend=Math.sqrt(Math.max(.002,.27*.27-u*u));
-    basis.set(side*.72,-1,.03).addScaledVector(axis,-basis.dot(axis)).normalize();
+    basis.set(side*(.72+.58*flare+.33*raise),-1+.49*raise,.03).addScaledVector(axis,-basis.dot(axis)).normalize();
     elbow.copy(w).addScaledVector(axis,u).addScaledVector(basis,bend);
     const stride=numSides+1,span=3*stride;
     const compression=THREE.MathUtils.clamp((.49-reach)*4,-.65,1);

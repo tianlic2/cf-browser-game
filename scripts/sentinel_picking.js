@@ -35,7 +35,8 @@ export function indexPatrol(mesh){
   const versions=attributes.map(a=>a.version);
 
   mesh.raycast=function(caster,hits){
-    if(this!==mesh||mesh.geometry!==g||!mesh.boundingSphere||Array.isArray(mesh.material)||
+    // Cosmetic shells never replace this original skinned picking surface.
+    if(this!==mesh||!mesh.boundingSphere||Array.isArray(mesh.material)||
        g.drawRange.start!==0||g.drawRange.count!==Infinity||
        attributes[0]!==g.index||attributes[1]!==g.attributes.position||
        attributes[2]!==g.attributes.skinIndex||attributes[3]!==g.attributes.skinWeight||

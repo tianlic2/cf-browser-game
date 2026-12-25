@@ -1239,6 +1239,7 @@ export class EnemyManager {
   constructor(scene, groundSize, opts = {}) {
     this.scene = scene;
     this.groundSize = groundSize;
+    this.outfits=opts.outfits;
     this.enemies = [];   // 存活（射线目标 / aliveCount 依此）
     this.corpses = [];   // 倒地尸身（既挡不了子弹，也不计入存活）
     this.free = [];      // 对象池
@@ -1296,6 +1297,7 @@ export class EnemyManager {
     e.reset(x, z, Object.assign({ name: this.nextName() }, load || {}));
     e.onReloadContact = this.onReloadContact;
     const tacticalSlot = this.tacticalSerial++;
+    if(this.outfits)e.rig.setAppearance(this.outfits[tacticalSlot%this.outfits.length]);
     // Reset on acquisition too, so a pooled actor cannot carry a patrol
     // across maps or into a different slot.
     const path = this.entryPatrols?.[tacticalSlot % 8];

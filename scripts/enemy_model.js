@@ -4,7 +4,7 @@
 import {ActiveBalance} from './active_balance.js';
 import * as T from '../vendor/three/build/three.module.js';
 import {indexPatrol} from './sentinel_picking.js';
-import {offsets, patrolUniform, dressPatrol} from './sentinel_uniform.js';
+import {offsets, patrolUniform, patrolOutfit, dressPatrol} from './sentinel_uniform.js';
 import {stepClock,footstep,resetGait} from './npc_gait.js';
 import {breathing} from './fox_idle.js';
 
@@ -15,7 +15,14 @@ const TAU=Math.PI*2;
 let flashMap;
 export function setEnemyMuzzleTexture(texture){ flashMap=texture; }
 export const RIFLE_LEN=.92;
-export async function preparePatrol(){ patrolUniform();return true; }
+export async function preparePatrol(){
+  patrolUniform();
+  for(const id of ['knight','pioneer']){
+    if(typeof window!=='undefined')await new Promise(r=>setTimeout(r,0));
+    patrolOutfit(id);
+  }
+  return true;
+}
 
 function patrolMaterial(i,tint,maps,band){
   const mat=new T.MeshStandardMaterial({
@@ -174,6 +181,8 @@ export class SoldierRig{
       this.meshes.push(mesh);this.mats.push(mat);
       if(i)this.headMats.push(mat);
     }
+    this.tint=tint;
+    this.appearance='patrol';
     this.helmetMeshes=[this.meshes[2]];
     this.mount=new T.Group();
     this.chest.add(this.mount);
@@ -218,6 +227,15 @@ export class SoldierRig{
       this.mag.set(0,-.033,.117);
       this.muzzleLocal.fromArray(template?.userData.enemyMuzzle||[0,.085,.60]);
     }
+  }
+
+  setAppearance(id){
+    if(id===this.appearance)return;
+    const kit=patrolOutfit(id);
+    this.appearance=id;
+    this.supports=kit.supports;
+    this.mats[0].color.setHex(id==='patrol'?this.tint:0xffffff);
+    for(let i=0;i<this.meshes.length;i++)this.meshes[i].geometry=kit.parts[i];
   }
 
   setFriendly(friendly){

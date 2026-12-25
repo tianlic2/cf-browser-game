@@ -1679,7 +1679,7 @@ const feedback=createKillFeedback(graphicsStorage,name=>{
 const editions = PUBLIC_DEPLOY
   ? (await import('./editions/public.js?v=atelier-1')).publicEditions(scene,sfx,strikeContact,feedback)
   : null;
-const enemyManager = new EnemyManager(scene, 60);
+const enemyManager = new EnemyManager(scene, 60, {outfits:['knight','pioneer','patrol']});
 const floorAt=(x,y,z)=>mapData?.footMaterialAt?.(x,y,z)??'stone';
 enemyManager.onReloadContact = (actor,contact) => {
   const {x,y,z}=actor.group.position;

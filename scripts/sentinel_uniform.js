@@ -1,6 +1,8 @@
 // Original Sentinel patrol. Garment blocks, stitched boots and sling rigging
 // are adapted from this project's own frost_patrol.js tailoring code. Only
 // positions in metres and analytically generated skin weights are used.
+import {armorRelief} from './relic_relief.js';
+import {forgeOutfit,alloyClass} from './relic_armor.js';
 import * as T from '../vendor/three/build/three.module.js';
 const TAU=Math.PI*2, V=(...xyz)=>new T.Vector3(...xyz), sides=[-1,1];
 const oil=0x21232a,rubber=0x353534,shell=0x657277,panel=0x46535a,
@@ -21,13 +23,16 @@ offsets.push([0,1.695,0]); // eye station
 const patrolSilhouettes=new WeakMap();
 export function distantPatrolGeometry(source){return patrolSilhouettes.get(source);}
 
-function surface(){
+function surface(forged=false){
   const pos=[],idx=[],uv=[],colors=[],indices=[],weights=[],seams=[],response=[];
   // Assemble complete islands in descending size so the renderer can
   // omit subpixel stitches and fittings without extra draw calls.
   const islands=[[],[],[]],distant=[];
   function classify(first,size,start,n,open=false){
-    const dest=islands[size<=.0045?2:size<=.0085?1:0];
+    // Retain the larger rolled edges on the middle LOD.
+    const fine=forged ? .0038 : .0045;
+    const mid=forged ? .0105 : .0085;
+    const dest=islands[size<=fine?2:size<=mid?1:0];
     for(let i=first;i<idx.length;i++)dest.push(idx[i]);
     if(dest!==islands[0])return;
     // Sample the same UV seam and skin weights around each ring. Retain the
@@ -45,15 +50,16 @@ function surface(){
   }
   const hue=new T.Color();
   const count=()=>pos.length/3;
-  const add=(bone,x,y,z,u,v,tone,shade=1,blend=-1,w=0)=>{
+  const add=(bone,x,y,z,u,v,tone,shade=1,blend=-1,w=0,die=0)=>{
     const off=offsets[bone];
     pos.push(off[0]+x,off[1]+y,off[2]+z);
     indices.push(bone,blend<0?bone:blend,0,0);
     weights.push(1-w,w,0,0);
     const tile=tone===armor?7:tone===signal?6:tone===glass?5:tone===steel?4:tone===oil||tone===seal?3:
       tone===rubber||tone===leather?2:tone===panel||tone===shell?0:1;
-    response.push((tile+.5)/8,.5);
-    uv.push(u+bone*.23,v+bone*.09);
+    const kind=forged?alloyClass(tone):0;
+    response.push(((kind===1||kind===6?4:kind===2?3:kind===3?1:kind===4?2:kind===5?3:tile)+.5)/8,.5+kind+8*die);
+    if(die)uv.push(u,v);else uv.push(u+bone*.23,v+bone*.09);
     hue.setHex(tone);
     // Compensate the mean dye value after sRGB decoding.
     shade*=6.1;
@@ -129,7 +135,12 @@ function surface(){
       seams.push([row,row+n]);
     }
     cap(start,n,false);cap(count()-n-1,n,true);
-    classify(first,Array.isArray(r)?Math.max(...r):r,start,n);
+    const radius=Array.isArray(r)?Math.max(...r):r;
+    // Recessed fastener faces ride on a larger housing. The housing alone
+    // carries their silhouette when the projection is only a few pixels.
+    const shallow=forged&&points.length===2&&V(...points[0]).distanceTo(V(...points[1]))<.0065;
+    const optic=forged&&alloyClass(color)===5;
+    classify(first,optic ? .011 : shallow ? Math.min(radius,.003) : radius,start,n);
   }
   function visor(color,w,h,z){
     const first=idx.length,n=32,start=count();
@@ -146,6 +157,27 @@ function surface(){
       if(j)join(row-n-1,row,n);
     }
     classify(first,h,start,n,true);
+  }
+  // Parametric armor panels share the same vertex format and distance
+  // budget as the uniform. Keep both endpoints in the coarse silhouette.
+  function panelGrid(key,color,fn,n,m,reverse=false,detail=0,die=0){
+    const start=count();
+    for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+      const u=i/n,v=j/m,[x,y,z,shade=1,other=-1,weight=0]=fn(u,v);
+      add(key,x,y,z,die?u:u*n*.031,die?v:v*m*.053,color,shade,other,weight,die);
+    }
+    function grid(dst,step){
+      const row=n+1;
+      for(let j=0;j<m;j+=step)for(let i=0;i<n;i+=step){
+        const a=start+j*row+i,b=a+Math.min(step,n-i),dy=Math.min(step,m-j)*row;
+        if(reverse)dst.push(a,b+dy,b,a,a+dy,b+dy);
+        else dst.push(a,b,b+dy,a,b+dy,a+dy);
+      }
+    }
+    const k=idx.length;
+    grid(idx,1);
+    for(let i=k;i<idx.length;i++)islands[detail].push(idx[i]);
+    if(!detail)grid(distant,2);
   }
   function finish(){
     const g=new T.BufferGeometry();
@@ -174,7 +206,7 @@ function surface(){
     patrolSilhouettes.set(g,far);
     return g;
   }
-  return {loft,pad,tube,visor,finish};
+  return {loft,pad,tube,visor,panelGrid,finish};
 }
 
 function coat({loft,pad,tube}){
@@ -358,6 +390,11 @@ function sleeve({loft,pad,tube},s,upper){
     tube(fore,panel,[[.065,-.262,0],[.067,-.262,0]],.017,12);
     tube(fore,tape,[[.068,-.262,0],[.068,-.273,.005]],.0019);
   }
+  gloves({loft,pad,tube},s,hand);
+}
+
+function gloves({loft,pad,tube},s,hand,trim=web){
+  const web=trim;
   // Palms use the weapon's local axes while in contact. The trigger hand
   // wraps around a near-vertical grip, the other hand cradles the fore-end.
   // Keep the hollow inside the grip clear. Dorsal reinforcement, padded
@@ -676,6 +713,21 @@ function ripstop(){
     const scale=127/Math.hypot(dx,dy,1);
     normal.set([128+dx*scale,128+dy*scale,128+scale,255],at(x,y)*4);
   }
+  // Bake a weathered crackle mask in the unused alpha of the existing
+  // normal texture. Periodic, warped cells avoid seams and a new sampler.
+  const centers=Float32Array.from({length:512},()=>.12+random()*.76);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    const i=at(x,y),u=x/32+.16*field[i],v=y/32+.16*field[at(y,-x)];
+    let a=8,b=8;
+    const ix=Math.floor(u),iy=Math.floor(v);
+    for(let cy=iy-1;cy<=iy+1;cy++)for(let cx=ix-1;cx<=ix+1;cx++){
+      const k=((cy&15)*16+(cx&15))*2;
+      const d=(u-cx-centers[k])**2+(v-cy-centers[k+1])**2;
+      if(d<a){b=a;a=d}else if(d<b)b=d;
+    }
+    const crack=Math.max(0,1-25*(b-a))*Math.min(1,Math.max(0,.47+field[at(x*2,y*2)]));
+    normal[i*4+3]=Math.round(255*crack);
+  }
   const map=texture(rgba,n,n,'patrol-dye'),normalMap=texture(normal,n,n,'patrol-ripstop');
   map.colorSpace=T.SRGBColorSpace;
   for(const t of [map,normalMap]){
@@ -691,29 +743,96 @@ function ripstop(){
 }
 
 export function dressPatrol(mat,band){
-  mat.customProgramCacheKey=()=> 'sentinel-fabric-v2';
+  mat.customProgramCacheKey=()=> 'sentinel-fabric-v5';
   mat.onBeforeCompile=shader=>{
     shader.uniforms.patrolBand=band;
-    shader.fragmentShader='uniform vec3 patrolBand;\n'+shader.fragmentShader.replace(
+    shader.uniforms.patrolRelief={value:armorRelief()};
+    shader.fragmentShader='uniform sampler2D patrolRelief; uniform vec3 patrolBand;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',`
+        float code=floor(vRoughnessMapUv.y);
+        float finishId=mod(code,8.);
+        float die=floor(code/8.);
+        vec4 stamp=vec4(.502,.502,0.,0.);
+        if(die>.5){
+          vec2 footprint=fwidth(vMapUv);
+          float distanceFade=1.-smoothstep(.021,.1,max(footprint.x,footprint.y));
+          float k=die-1.;
+          vec2 tile=vec2(mod(k,3.),floor(k/3.));
+          vec2 at=(tile*384.+8.+368.*vMapUv)/1152.;
+          stamp=mix(stamp,texture2D(patrolRelief,at),distanceFade);
+        }
         float kit=floor(vRoughnessMapUv.x*8.);
         vec3 dye=texture2D(map,vMapUv).rgb;
+        vec4 micro=texture2D(normalMap,vNormalMapUv);
         float cloth=1.-step(.5,kit);
         float strap=float(kit==1.||kit==6.);
         float lens=float(kit==5.);
         float pigment=mix(mix(dye.b,dye.g,strap),dye.r,cloth);
+        if(finishId==2.)pigment=mix(.126,pigment,.39)*(1.-.51*micro.a);
+        if(finishId==3.)pigment*=.85+1.4*(dye.g-.12);
+        if(finishId==1.)pigment*=1.-.27*micro.a;
         diffuseColor.rgb*=mix(pigment,.164,lens);
         if(kit==6.)diffuseColor.rgb*=patrolBand;
+        if(finishId==4.){
+          // Offset rings of burnished mail. Fade before the rings alias.
+          vec2 q=vMapUv*63.;
+          float size=max(fwidth(q.x),fwidth(q.y));
+          q.x+=.5*mod(floor(q.y),2.);
+          vec2 oval=fract(q)-.5;
+          oval.y+=.34*oval.x*(mod(floor(q.y),2.)*2.-1.);
+          float d=length(oval*vec2(.82,1.22));
+          float links=1.-smoothstep(.035,.148,abs(d-.32));
+          diffuseColor.rgb*=mix(.27+links*(1.49+oval.y*3.),1.,smoothstep(.12,.53,size));
+        }
+        if(finishId==6.){
+          vec2 p=vMapUv*vec2(12.,29.);
+          float plait=sin((p.x+p.y)*6.283)*.77+sin((p.x-p.y)*6.283)*.23;
+          diffuseColor.rgb*=.83+.51*plait*(1.-smoothstep(.12,.58,max(fwidth(p.x),fwidth(p.y))));
+        }
+      `).replace('#include <color_fragment>',`
+        #include <color_fragment>
+        if(die>.5){
+          vec3 inlay=die>=7.?vec3(.75,.196,.021):vec3(.53,.273,.078);
+          diffuseColor.rgb=mix(diffuseColor.rgb,inlay*(.76+dye.b),stamp.b*.95);
+          diffuseColor.rgb*=1.-.98*stamp.a;
+        }
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
         roughnessFactor=clamp(roughnessFactor+(.155-dye.b)*.9,.1,.95);
+        if(finishId==2.)roughnessFactor=.32+.32*micro.a+(.155-dye.b);
+        if(finishId==1.)roughnessFactor+=.16*micro.a;
+        roughnessFactor=mix(roughnessFactor,.26,stamp.b);
       `).replace('#include <normal_fragment_maps>',`
-        vec3 weave=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
+        vec3 weave=micro.xyz*2.-1.;
         weave.xy*=normalScale*(.2+.8*cloth+.51*strap)*(1.-lens);
+        if(finishId==1.||finishId==2.)weave.xy*=.32;
+        if(finishId==3.)weave.xy*=1.18;
+        weave.xy+=(stamp.rg-vec2(.502))*1.08;
         normal=normalize(tbn*weave);
       `).replace('#include <opaque_fragment>',`
         // A curved, copper-coated shield. The upper and lower lobes follow
         // the reflected world horizon and fade with the scene lighting.
+        if(finishId==1.||finishId==2.||finishId==6.){
+          // Broad reflected sky and a cool horizon on the bevels. The
+          // scene's ordinary direct, environment and shadow terms stay live.
+          vec3 V=normalize(vViewPosition);
+          vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
+          float fres=pow(1.-saturate(dot(V,normal)),3.);
+          float strip=exp(-abs(R.y+.16*R.x-.42)*15.);
+          float glint=pow(saturate(dot(R,normalize(vec3(-.69,.22,.69)))),36.);
+          float sky=.041+.27*smoothstep(-.03,.29,R.y)+1.19*strip+1.57*glint;
+          sky+=.62*exp(-abs(R.y+.21*R.z-.68)*38.)*smoothstep(-.6,.4,R.x);
+          sky+=.28*exp(-abs(R.y+.49)*17.);
+          if(finishId==1.)outgoingLight*=.68;
+          if(finishId==2.)sky*=1.28;
+          vec3 tint=finishId!=2.?diffuseColor.rgb:vec3(.12);
+          outgoingLight+=sky*(tint+.11*fres)*vec3(.93,.99,1.07);
+        }
+        if(finishId==3.){
+          float pile=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+          outgoingLight+=diffuseColor.rgb*(.055+.73*pile);
+        }
+        if(finishId==5.)outgoingLight+=vec3(2.1,.46,.032);
         if(lens>.5){
           vec3 view=normalize(vViewPosition);
           vec3 ray=inverseTransformDirection(reflect(-view,normal),viewMatrix);
@@ -767,6 +886,18 @@ function occlude(g){
   }
 }
 
+const wardrobe=new Map();
+export function patrolOutfit(id){
+  if(id==='patrol')return patrolUniform();
+  if(id!=='knight'&&id!=='pioneer')throw new RangeError('Unknown patrol outfit: '+id);
+  if(!wardrobe.has(id)){
+    const kit=[surface(true),surface(true),surface(true)];
+    forgeOutfit(id,...kit,gloves);
+    const parts=kit.map(q=>q.finish());
+    wardrobe.set(id,{parts,supports:parts.map(buildSupport)});
+  }
+  return wardrobe.get(id);
+}
 let shared;
 export function patrolUniform(){
   if(shared)return shared;

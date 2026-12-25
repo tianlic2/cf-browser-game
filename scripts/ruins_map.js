@@ -1,6 +1,7 @@
 // Shuanglin, a late-autumn palace in a wooded ravine. Metres, Y up.
 // Lazy-loaded when the palace is selected.
 import * as T from 'three';
+import {cloisterProps} from './field_breakage.js';
 import {outdoorBatches} from './ruins_outdoors.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import { makeKit } from './foundry_kit.js';
@@ -80,7 +81,8 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio,compact=false)
   onProgress(.52);
   buildBelfry(k,close);close('belfry');
   memorial(k);close('memorial');
-  cloister(k);close('cloister');
+  const bars=[];cloister(k,bars);close('cloister');
+  const fragile=cloisterProps(root,obstacles,materials,bars);
   walls(k);courtDetails(k);close('walls');
   const updatePool=buildGrotto(k,root);close('grotto');
   const updateHeights=buildHeights(k,root,schist);close('heights');
@@ -125,7 +127,7 @@ export async function buildRuinsMap(scene,onProgress=()=>{},audio,compact=false)
     }
     return 'stone';
   }
-  return {name:'霜林遗宫',source:'ruins',siteEvents,footMaterialAt,visuals:[world],colliders,obstacles,topdown,bounds,
+  return {name:'霜林遗宫',source:'ruins',fragile,siteEvents,footMaterialAt,visuals:[world],colliders,obstacles,topdown,bounds,
     spawns:{player,enemy},spawnYaws:{player:player.map(([x])=>Math.atan2(x,17))},
     // Restore the last footing below the lowest actual slab (-16.2 m).
     floorY:-21,voidY:-17.5,stepHeight:.45,navigationMaxHeight:4.09,navigationStep:.5,navigationLinkClimb:.46,

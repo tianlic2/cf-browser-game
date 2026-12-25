@@ -6,7 +6,7 @@ const signs=[-1,1],pi=Math.PI;
 const ash=['wood',0xbdb5a4],grey=['stone',0xbcb8a5],green=['bronze',0x91b59a];
 const fixed=(k,...args)=>{const b=k.hit(...args);b.walkable=false;return b;};
 
-export function cloister(k){
+export function cloister(k,bars){
   const west=16.72,east=22.28;
   k.solid(19.5,.068,.3,6.64,.136,26.2,'paving');
   for(const z of [-12.3,-8.1,-3.9,.3,4.5,8.7,12.9]){
@@ -58,7 +58,13 @@ export function cloister(k){
     fixed(k,east,1.55,z,.369,2.88,4.2);
     for(let j=-6;j<=6;j++){
       const y=(j===-2||j===-3)&&i!==5?1.45+j*.17:2.94;
-      k.box(east,(.984+y)/2,z+j*.286,.069,y-.984,.063,'wood');
+      if(bars&&j%2&&y>2.5){
+        // Mortised ends stay with the lintel and sill. Only the unsupported
+        // length between the two rails may be shot away.
+        for(const [a,b] of [[.984,1.546],[2.394,y]])
+          k.box(east,(a+b)/2,z+j*.286,.069,b-a,.063,'wood');
+        bars.push({center:{x:east,y:1.97,z:z+j*.286},w:.069,h:.848,d:.063,kind:'wood'});
+      }else k.box(east,(.984+y)/2,z+j*.286,.069,y-.984,.063,'wood');
       if(j%2||y<2.5)continue;
       for(const s of signs){
         k.beam([east,2.44,z+j*.286],[east,1.98,z+j*.286+s*.267],.044,.048,'red');

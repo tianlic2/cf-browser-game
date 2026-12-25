@@ -54,40 +54,25 @@ export function marketJars(root,obstacles,materials,audio){
     roughnessMap:materials.stone.roughnessMap,normalMap:materials.stone.normalMap,normalScale:new T.Vector2(.072,.072)});
   const jars=new T.InstancedMesh(new T.LatheGeometry(profile.map(([x,y])=>new T.Vector2(x,y)),20),clay,spots.length);
   jars.name='canal-jars';jars.receiveShadow=true;jars.userData.impactSurface='stone';
-  const bits=new T.InstancedMesh(new T.TetrahedronGeometry(1),clay,48);
-  bits.frustumCulled=false;root.add(jars,bits);obstacles.push(jars);
-  const m=new T.Matrix4(),scale=new T.Vector3(),broken=new Set(),starts=[];
+  root.add(jars);obstacles.push(jars);
+  const m=new T.Matrix4(),broken=new Set();
   function reset(){
-    starts.length=0;bits.visible=false;broken.clear();
+    broken.clear();
     spots.forEach((p,i)=>jars.setMatrixAt(i,m.makeTranslation(p.x,p.y,p.z)));
     jars.instanceMatrix.needsUpdate=true;
   }
-  function shatter(i,t){
+  function shatter(i){
     if(broken.has(i)||!spots[i])return;
     const p=spots[i];
     audio?.propContact('pottery',p.x,p.y+.17,p.z,.76);
     broken.add(i);jars.setMatrixAt(i,m.makeTranslation(0,-250,0));jars.instanceMatrix.needsUpdate=true;
-    starts.push({p:spots[i],t});if(starts.length>4)starts.shift();
+    jars.onBreak?.(p);
   }
   reset();
-  return {reset,shot(){},
-    hit(h,t){if(h.object===jars)shatter(h.instanceId,t)},
-    blast(p,t){spots.forEach((q,i)=>{if(p.distanceToSquared(q)<8)shatter(i,t)})},
-    update(t){
-      if(!starts.length)return;
-      while(starts.length&&t-starts[0].t>.81)starts.shift();
-      let n=0;
-      for(const {p,t:start} of starts){
-        const age=t-start;
-        for(let j=0;j<12;j++){
-          const a=j*2.4,d=.11+age*(.51+j*.11),size=.037*Math.min(1,(.81-age)*6);
-          m.makeRotationX(a+9*age).scale(scale.set(size,size*.38,size*1.3));
-          const floor=d<.62?p.y+.014:.014;
-          m.setPosition(p.x+Math.cos(a)*d,Math.max(floor,p.y+.14+(1.72-j*.11)*age-4.9*age*age),p.z+Math.sin(a)*d);
-          bits.setMatrixAt(n++,m);
-        }
-      }
-      bits.visible=!!n;bits.count=n;bits.instanceMatrix.needsUpdate=true;
-    }};
+  return {reset,shot(){},update(){},
+    hit(h){if(h.object===jars)shatter(h.instanceId)},
+    blast(p,t,visible){spots.forEach((q,i)=>{
+      if(p.distanceToSquared(q)<8&&(!visible||visible(p,q.clone().lerp(p,.16))))shatter(i);
+    })}};
 }
 export const crateHeight=i=>[1.13,1.43,1.7,1.03,1.21,1.89,1.27][i%7];

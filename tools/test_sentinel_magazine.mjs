@@ -187,3 +187,70 @@ assert.equal(actor.helmetDrop,null);
 assert.equal(actor.onFallContact,null);
 assert.ok(!actor.rig.dying&&actor.rig.mount.visible);
 console.log('PASS: physical falls, direction, contact, stairs, ramp, walls, reuse and 30/60/144 Hz invariance.');
+
+// Same contact plane as the viewmodel. Check both sides of a combo and
+// a downward chop independently of camera facing or victim heading.
+const {axeImpactDirection}=await import('../scripts/original_armory.js');
+const moves={light:'combo_1',thrust:'combo_2',heavy:'bigshot'};
+function cut(axe,{hp=100,y=1.34,heading=0,look=0,solids=[floor],height=0}={}){
+  poseForShot(heading);
+  actor.health=hp;
+  actor.group.position.y=height;
+  actor.group.updateMatrixWorld(true);
+  actor.colliders=solids;
+  actor.navigation={floorY:-3,heightAt:()=>height};
+  const dir=axeImpactDirection(moves[axe],look,-.214,new T.Vector3());
+  const point={x:.04,y:y+height,z:.16};
+  const damage=axe==='heavy'?150:60;
+  assert.equal(actor.takeDamage(damage,y>1.5,dir,{axe,point}),hp<=damage);
+  if(actor.dead)return;
+  assert.equal(actor.flinch,0);
+  actor.rig.animate(.10,{aim:1});
+  const response={...actor.rig.response};
+  actor.rig.animate(.32,{aim:1});
+  assert.ok(Object.values(actor.rig.response).every(x=>x===0));
+  return response;
+}
+const fore=cut('light'),back=cut('thrust'),chop=cut('heavy',{hp:200});
+assert.ok(fore.roll>.22&&back.roll<-.22&&fore.turn*back.turn<0);
+assert.ok(fore.nod>0&&back.nod<0&&chop.sink>fore.sink*1.42&&fore.sink>back.sink);
+assert.ok(cut('light',{heading:Math.PI}).roll<0);
+assert.ok(cut('light',{y:.6}).sink>fore.sink&&cut('light',{y:1.6}).nod>fore.nod);
+assert.ok(Math.abs(cut('thrust',{heading:1.2,look:1.2}).roll-back.roll)<1e-6);
+for(const pitch of [-1.5,1.5]){
+  const d=new T.Vector3();
+  assert.ok(axeImpactDirection('combo_2',0,pitch,d).y>0);
+  assert.ok(axeImpactDirection('bigshot',0,pitch,d).y<-.4);
+}
+function cutFall(axe,fps=60,opts={}){
+  cut(axe,{...opts,hp:45});
+  const r=actor.ragdoll;
+  const release=r.head.vel.clone();
+  let contacts=0;
+  actor.onFallContact=()=>contacts++;
+  for(let i=0;i<Math.round(1.5*fps);i++)actor.updateCorpse(1/fps);
+  assert.equal(contacts,1);
+  assert.equal(r,cache);
+  assert.ok(!actor.deathSniper&&r.parts.every(b=>Number.isFinite(b.p.lengthSq())));
+  return {release,end:r.hips.p.clone(),land:r.firstContact,wall:r.wall};
+}
+const left=cutFall('light'),right=cutFall('thrust'),down=cutFall('heavy');
+assert.ok(left.end.x<-.3&&right.end.x>.35&&down.end.z<-.3);
+assert.ok(left.release.y<0&&right.release.y>0&&down.release.y<left.release.y-1);
+assert.ok(down.land<left.land&&left.land<right.land);
+for(const kind of Object.keys(moves)){
+  const slow=cutFall(kind,30),fast=cutFall(kind,144);
+  assert.ok(slow.end.distanceTo(fast.end)<.002&&slow.land===fast.land);
+  assert.ok(clearance(p=>p.y)>-.065);
+}
+assert.ok(cutFall('light',60,{look:Math.PI/2}).end.z>.3);
+assert.ok(cutFall('thrust',60,{y:1.61}).release.x>right.release.x);
+assert.ok(cutFall('light',60,{y:.6}).release.x>left.release.x);
+const block={x:-.68,z:0,hx:.025,hz:3,h:3};
+assert.ok(cutFall('light',60,{solids:[floor,block]}).wall);
+assert.ok(clearance(p=>p.x+.655)>-.065);
+cutFall('heavy',60,{solids:[floor,...steps],height:.96});
+cutFall('thrust',60,{solids:[incline]});
+assert.ok(clearance(p=>(p.y-k*p.z)*n)>-.065);
+assert.ok(Math.abs(fall().travel-standard.travel)<.002);
+console.log('PASS: axe reactions, anatomical impulses, contact, reuse and frame rates.');

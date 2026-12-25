@@ -1,6 +1,7 @@
 // Sentinel. All joints, bind stations, motion and materials originate in the
 // project. +Z is forward. 'Bip01_*' names keep the ship's animated light
 // blockers working without a second set of invisible targets.
+import {ActiveBalance} from './active_balance.js';
 import * as T from '../vendor/three/build/three.module.js';
 import {indexPatrol} from './sentinel_picking.js';
 import {offsets, patrolUniform, dressPatrol} from './sentinel_uniform.js';
@@ -114,11 +115,6 @@ function restorePatrol(renderer,scene,camera,g){
 
 const stepCycle=Object.freeze({duration:1});
 let count=0;
-// A short positive impulse followed by a smaller counter-movement.
-function recoilWave(seconds){
-  return seconds>0 ? 1.89*Math.sin(23*seconds)*Math.exp(-11*seconds)*(1-smoothstep(seconds,.24,.37)) : 0;
-}
-
 export class SoldierRig{
   static fallContact=.54;
 
@@ -194,6 +190,7 @@ export class SoldierRig{
     this.baseAction={time:0,getClip:()=>stepCycle};
     this.fallBones=[...this.bones,this.spine];
     this.preFall=this.fallBones.map(Q);
+    this.balance=new ActiveBalance();
     this.impulses=Array.from({length:3},()=>({age:1}));
     this.response={};
     this.fallStart=V();this.focus=Q();
@@ -237,6 +234,7 @@ export class SoldierRig{
     this.motionForward=1;this.kick=this.flashLife=0;
     this.blind=0;
     this.deathTime=0;this.dying=false;
+    this.balance.reset();
     this.nextImpulse=0;
     for(const hit of this.impulses)hit.age=1;
     this.setFlash(0);
@@ -287,39 +285,65 @@ export class SoldierRig{
     return {group,radius};
   }
 
-  reactToShot(point,dir,yaw,damage,head){
+  reactToShot(point,dir,yaw,damage,head,axe){
     const h=this.impulses[this.nextImpulse++%this.impulses.length];
     const c=Math.cos(yaw),s=Math.sin(yaw),chest=this.chest.matrixWorld.elements;
     const lever=point ? clamp(((point.x-chest[12])*c-(point.z-chest[14])*s)/.26,-1,1) : 0;
     h.leg=!head && point && point.y<this.pelvis.matrixWorld.elements[13]+.03;
     h.head=head;
+    h.axe=axe;
+    h.y=dir.y||0;
     h.x=c*dir.x-s*dir.z;
     h.z=s*dir.x+c*dir.z;
     h.torque=.46*h.x-h.z*lever;
     h.gain=clamp(.46+damage*.013,.50,1.2);
-    h.age=0;
+    this.balance.strike(h,lever,yaw);
+    h.age=axe?0:1;
   }
 
   stepResponse(dt){
-    let pitch=0,roll=0,turn=0,sink=0,nod=0,tip=0;
+    const balance=this.balance;
+    balance.advance(dt);
+    const q=balance.q;
+    let pitch=q[0],roll=q[1],turn=q[2],nod=q[3],tip=q[4],sink=q[5],dx=q[6],dz=q[7],cut=false;
     for(const h of this.impulses){
       if(h.age>=.41)continue;
       const t=h.age+=dt;
-      const body=recoilWave(t-(h.head ? .029 : 0))*h.gain;
-      const neck=recoilWave(t-(h.head?0:.027))*h.gain*(h.head ? .31 : h.leg ? .037 : .093);
-      const force=body*(h.leg ? .052 : .148);
-      pitch+=force*h.z;
-      roll-=force*h.x;
-      turn+=body*h.torque*(h.leg ? .07 : .19);
-      sink+=Math.max(0,body)*(h.leg ? .106 : .027);
-      nod+=neck*h.z;
-      tip-=neck*h.x;
+      if(h.axe){
+        if(t>=.41)continue;
+        cut=true;
+        // Catch at the shoulder, transfer weight onto the planted leg, then
+        // recover past neutral. A strike to the head leads the shoulders.
+        const heavy=h.axe==='heavy',up=Math.max(0,h.y),down=Math.max(0,-h.y);
+        const u=t-(h.head ? .026 : 0);
+        const body=smoothstep(u,0,heavy ? .078 : .058)*(1-smoothstep(u,.086,.255))
+          -.13*smoothstep(u,.18,.27)*(1-smoothstep(u,.27,.38));
+        const v=t-(h.head ? 0 : .029);
+        const neck=smoothstep(v,0,.049)*(1-smoothstep(v,.072,.205))
+          -.19*smoothstep(v,.132,.222)*(1-smoothstep(v,.222,.34));
+        const load=smoothstep(t,h.leg ? 0 : .025,heavy ? .142 : .11)*(1-smoothstep(t,.145,heavy ? .405 : .35));
+        const bend=body*(h.leg ? .42 : 1)*(heavy ? 1.28 : 1);
+        const snap=neck*(h.head ? .43 : h.leg ? .065 : .18);
+        roll-=.38*bend*h.x;
+        pitch+=bend*(.21*h.z-.30*h.y);
+        turn+=bend*.47*h.torque;
+        tip-=snap*h.x;
+        nod+=snap*(.66*h.z-1.16*h.y);
+        sink+=load*(h.leg ? .148 : heavy ? .18 : .038+.084*down-.067*up);
+        dx+=load*h.x*(h.leg ? .047 : .094);
+        dz+=load*h.z*(heavy ? .124 : .074);
+        continue;
+      }
     }
     const r=this.response;
-    r.pitch=clamp(pitch,-.22,.22);
-    r.roll=clamp(roll,-.22,.22);
-    r.turn=clamp(turn,-.26,.26);
-    r.sink=Math.min(.12,sink);
+    const leanLimit=cut ? .35 : .22,twistLimit=cut ? .43 : .26;
+    r.wrist=q[8];r.stock=q[9];
+    r.dx=clamp(dx,-.105,.105);
+    r.dz=clamp(dz,-.105,.105);
+    r.pitch=clamp(pitch,-leanLimit,leanLimit);
+    r.roll=clamp(roll,-leanLimit,leanLimit);
+    r.turn=clamp(turn,-twistLimit,twistLimit);
+    r.sink=Math.min(cut ? .19 : .12,sink);
     r.nod=clamp(nod,-.37,.37);
     r.tip=clamp(tip,-.37,.37);
     return r;
@@ -349,9 +373,9 @@ export class SoldierRig{
     const shift=Math.sin(this.clock*1.23+this.seed*TAU)*(1-move)*(1-aim);
     const yaw=.113*Math.cos(cycle-.38)*move-.23*lateral-turn*.68;
     const roll=clamp(-this.bank*.094-turn*.32,-.14,.14)*move;
-    const sideShift=-.034*Math.sin(cycle)*move+.013*shift+.014*this.bank;
+    const sideShift=r.dx-.034*Math.sin(cycle)*move+.013*shift+.014*this.bank;
     const pitch=s.aimPitch||0;
-    const z=-.106*c-.015*this.brake;
+    const z=r.dz-.106*c-.015*this.brake;
     const compression=Math.cos(2*cycle-1.67);
     let hipY=.946-.372*c-.032*aim-.019*move-.026*run-
       (.013*move+.016*run)*compression-.045*this.landing-.013*Math.abs(this.bank);
@@ -367,7 +391,7 @@ export class SoldierRig{
       // stride. Lower the hips enough to leave the knee slightly flexed.
       hipY=Math.min(hipY,.04+leg.target.y+Math.sqrt(Math.max(0,.816**2-dx*dx-dz*dz)));
     }
-    hipY-=r.sink*(1-.61*c)*(1-this.air);
+    hipY-=((s.duck||0)*.125+r.sink)*(1-.61*c)*(1-this.air);
     this.pelvis.position.set(sideShift,hipY,z);
     this.pelvis.rotation.set(0,yaw,0);
     const pelvisInv=this.focus.copy(this.pelvis.quaternion).invert();
@@ -392,7 +416,10 @@ export class SoldierRig{
     this.head.rotation.set(-lean*.26+pitch*.4-.15*flinch-.61*(s.glide||0)+check*.22+.05*run,
       .17*aim+.083*(1-aim)+turn*.52+.126*(s.scan||0)*Math.sin(s.scanPhase||0),
       .077*aim-.48*sway-.24*roll+.027*shift);
-    this.spine.rotation.x+=.47*r.pitch;
+    this.spine.rotation.x+=.47*r.pitch+.14*(s.duck||0);
+    this.neck.rotation.x+=.095*(s.duck||0);
+    // Positive roll tips the head toward local -X.
+    this.spine.rotation.z-=(s.dodge||0)*.138;
     this.spine.rotation.z+=.47*r.roll;
     this.chest.rotation.x+=.53*r.pitch;
     this.chest.rotation.z+=.53*r.roll;
@@ -468,8 +495,8 @@ export class SoldierRig{
       .17*reload+.30*(1-aim)+.17*carry-.035*swayGain*arc-.028*free*this.pivot,
       -.27*reload-.074*swayGain*arc-.156*carry-.038*this.bank,'YXZ');
     const response=this.response;
-    this.mount.rotation.x+=.54*response.pitch+response.sink;
-    this.mount.rotation.y+=.75*response.turn;
+    this.mount.rotation.x+=.54*response.pitch+response.sink+response.stock;
+    this.mount.rotation.y+=.75*response.turn+response.wrist;
     this.mount.rotation.z+=response.roll+.37*response.turn;
     this.mount.quaternion.premultiply(chestInv);
     this.magazinePose(p);

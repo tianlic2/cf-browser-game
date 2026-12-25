@@ -65,6 +65,14 @@ const cuts={
   combo_2:cutFrame(KNIFE.thrust,[-.34,.31,-.89],[.891,.428,-.21],.65,.29,1.27,.23),
   bigshot:cutFrame(KNIFE.heavy,[-.14,.38,-.914],[-.21,-.94,-.38],.726,.135,1.45,.24)
 };
+// The cutting edge is in view space. Add the forward drive of the
+// shoulder, damping extreme look angles so a rising cut still lifts.
+const cutBasis=new T.Euler();
+export function axeImpactDirection(clip,yaw,pitch,out){
+  out.copy(cuts[clip].edge);
+  out.z-=clip==='bigshot' ? .47 : .27;
+  return out.applyEuler(cutBasis.set(T.MathUtils.clamp(pitch,-.52,.52)*.55,yaw,0,'YXZ')).normalize();
+}
 export function createOriginalView(id) {
   const spec=table[id], rest=spec.rest, places=weaponAnchors(id);
   const root=new T.Group(), body=forge(id,true);

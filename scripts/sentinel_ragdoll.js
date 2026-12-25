@@ -179,6 +179,7 @@ export class SentinelRagdoll{
   constructor(rig){
     this.parts=[];
     this.pairs=[];
+    this.limbs=[];
     this.contacts=[];
     this.rig=rig;
     const part=(...args)=>{
@@ -217,6 +218,7 @@ export class SentinelRagdoll{
         [proxy(0,.004,.05,.072),proxy(0,-.104,0,.082),proxy(0,-.251,0,.077),proxy(0,-.374,0,.074)]);
       const boot=part(leg.ankle,calf,1.45,.125,v(0,-.032,.056),
         [-.65,.77,-.55,.55,-.43,.43],[proxy(0,-.016,-.046,.088),proxy(0,-.015,.148,.088)]);
+      this.limbs.push({side,forearm,hand,thigh,calf,boot});
       pair(forearm,chest,.21);pair(forearm,head,.176);pair(forearm,pelvis,.197);
       pair(hand,chest,.231);pair(hand,head,.198);pair(hand,pelvis,.21);
       pair(hand,thigh,.146);pair(forearm,thigh,.148);pair(humerus,pelvis,.204);
@@ -247,7 +249,7 @@ export class SentinelRagdoll{
   }
 
 
-  start(actor){
+  start(actor,axe,point,dir){
     const rig=this.rig,world=this.world;
     rig.root.updateWorldMatrix(true,true);
     this.chestPose.copy(rig.chest.quaternion);
@@ -263,8 +265,11 @@ export class SentinelRagdoll{
     const speed=heavy?(head?3.82:3.57):head?1.85:1.21;
     const up=heavy?(head?1.96:1.55):head?1.39:.03;
     const omega=heavy?2.22:head?2.44:1.91;
-    const driftX=clamp(actor.vel.x*.45,-1.7,1.7);
-    const driftZ=clamp(actor.vel.z*.45,-1.7,1.7);
+    const chop=axe==='heavy',lift=axe==='thrust';
+    const low=axe && point.y<rig.pelvis.matrixWorld.elements[13]+.03;
+    const carry=axe ? .16 : .45;
+    const driftX=clamp(actor.vel.x*carry,-1.7,1.7);
+    const driftZ=clamp(actor.vel.z*carry,-1.7,1.7);
     const spin=clamp(actor.hitTorque*3+side*.36,-1.46,1.46);
     for(const b of this.parts){
       const joint=b===this.head?rig.neck:b===this.chest?rig.spine:b.bone;
@@ -286,6 +291,22 @@ export class SentinelRagdoll{
       b.p.setFromMatrixPosition(joint.matrixWorld).add(tmp.copy(b.center).applyQuaternion(b.q));
       b.prev.copy(b.p);
       const h=b.p.y-this.hips.p.y;
+      if(axe){
+        // Release from the exact animated pose. A torso cut pivots over
+        // the boots, a low cut takes the legs out from under the pelvis.
+        const near=1/(1+10*b.p.distanceToSquared(point));
+        const leverage=low && !chop ? clamp(-h,-.32,.68) : clamp(h,-.46,.68);
+        const snap=near*(head ? 2.75 : 1.68);
+        const drive=(chop ? 1.46 : lift ? 1.31 : 1.09)+leverage*(chop ? 1.94 : 2.48)+snap;
+        const weight=clamp(1+h,.14,1.46);
+        const vertical=dir.y*(chop ? 3.18 : lift ? 1.43 : 1.17)*weight+dir.y*snap;
+        const torque=clamp(actor.hitTorque*4.5+side*.16,-2.25,2.25);
+        const rate=(low && !chop ? -1 : 1)*((chop ? 1.85 : 2.32)+snap);
+        b.vel.set(dirX*drive+driftX,vertical+clamp(actor.jumpVelocity||0,-4,2.6),dirZ*drive+driftZ);
+        b.spin.set(dirZ*rate,torque*(.55+near),-dirX*rate);
+        b.touch=false;
+        continue;
+      }
       const k=speed+omega*h+(head&&b===this.head?4.2:0);
       const arm=b.bone===rig.armL.hd||b.bone===rig.armR.hd;
       const lateral=arm?(b.bone===rig.armL.hd?1.25:-1.25):0;
@@ -296,6 +317,8 @@ export class SentinelRagdoll{
       b.spin.set(dirZ*rate,spin,-dirX*rate);
       b.touch=false;
     }
+    rig.balance?.transfer(this,actor.group.rotation.y);
+    if(axe)this.releaseLimbs(actor.group.rotation.y,dir,chop,low);
     this.steps=this.sleepTime=this.time=this.carry=0;
     this.asleep=this.landed=this.wall=false;
     this.firstContact=-1;
@@ -304,6 +327,35 @@ export class SentinelRagdoll{
     rig.dying=true;
     rig.mount.visible=false;
     if(rig.muzzleFlash)rig.muzzleFlash.visible=false;
+  }
+
+  releaseLimbs(yaw,dir,chop,low){
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    const across=c*dir.x-s*dir.z;
+    for(const {side,forearm,hand,thigh,calf,boot} of this.limbs){
+      // The grip breaks. Let the trailing wrist lag as the near arm opens.
+      const leading=side*across>0;
+      const spread=side*(leading ? 1.85 : 1.26);
+      hand.vel.x+=c*spread-dir.x*.86;
+      hand.vel.z-=s*spread+dir.z*.86;
+      hand.vel.y-=chop ? 1.18 : 2.05;
+      forearm.vel.x+=c*spread*.59;
+      forearm.vel.z-=s*spread*.59;
+      forearm.vel.y-=1.25;
+      // Fold one knee into the fall while the other foot drags. Use the
+      // actor's sagittal plane even for side and rear strikes.
+      const flex=(leading ? 1 : .19)*(chop ? .87 : low ? .58 : 1);
+      thigh.vel.x+=s*flex;
+      thigh.vel.z+=c*flex;
+      calf.vel.x+=s*.54*flex;
+      calf.vel.z+=c*.54*flex;
+      boot.vel.x-=s*1.13*flex;
+      boot.vel.z-=c*1.13*flex;
+      thigh.spin.x-=c*4.6*flex;
+      thigh.spin.z+=s*4.6*flex;
+      calf.spin.x+=c*3.4*flex;
+      calf.spin.z-=s*3.4*flex;
+    }
   }
 
   step(iterations){

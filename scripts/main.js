@@ -1,4 +1,5 @@
 import {engraveScope} from './optic.js';
+import {suppressAlong} from './active_balance.js';
 import {canalTeams} from './canal_teams.js';
 import {signature,prepareSignature,awardSignature,clearSignatures} from './ultimate.js';
 import {isZeus,isForged,zeusOptic,dragonOptic} from './editions/catalog.js';
@@ -47,7 +48,7 @@ import { indexStaticBrushes, brushCandidates, intersectsBrush, brushSupport, bru
 import { sweepActorAxis, overlapsActors, findActorSpawn } from "./actor_collision.js";
 import { chooseDistributedSpawnIndex } from './distributed_spawns.js';
 import { FieldHands, ARM_ANCHORS, ELBOWS, MAGWELL } from './field_hands.js';
-import { createOriginalWorld, createOriginalView, originalWeaponIds, weaponAnchors } from './original_armory.js';
+import { createOriginalWorld, createOriginalView, originalWeaponIds, weaponAnchors, axeImpactDirection } from './original_armory.js';
 import { prepareMapMaterials, prepareMapTextures } from "./map_material_warmup.js?v=2";
 import { FirstPersonFilm } from './first_person_film.js';
 import { RenderBudget, setRenderArea } from './render_budget.js?v=edge-stability-1';
@@ -3700,6 +3701,7 @@ function activateMap(selected) {
     for(const visual of selected.visuals)if(!visual.parent)scene.add(visual);
   }
   mapData = selected;
+  impactVfx.breakage.bind(mapData);
   applyEstateQuality(true);
 
   mapData.setActive?.(true);
@@ -4149,7 +4151,8 @@ function updateGrenades(dt) {
     // Keep the actual detonation height, including airbursts and box tops.
 
     if (g.kind === "frag") {
-      mapData?.siteEvents?.blast(p,time);
+      mapData?.siteEvents?.blast(p,time,grenadeExposure);
+      impactVfx.breakage.blast(p,grenadeExposure);
       grenadeVfx.explode(p);
       spawnImpact(p, false);
       emit(new THREE.Vector3(p.x, p.y + 0.3, p.z), 0xffaa44, true);
@@ -4371,19 +4374,20 @@ function resolveMeleeSweep(action,mode,meleeSkin) {
       if(wallHit&&(!wallImpact||wallHit.distance<wallImpact.hit.distance))wallImpact={hit:wallHit,direction};
       continue;
     }
-    resolveKnifeHit(enemyHit,direction,mode);
+    resolveKnifeHit(enemyHit,direction,mode,action.kind);
     enemyHitCount++;
   }
   // 没有候选敌人时仍保留墙面火花/源命中声，但只用 7 条稀疏射线，不再做 65 次全场扫描。
   if(enemyHitCount===0&&!wallImpact)wallImpact=meleeWallImpact(origin,mode,range);
-  if(enemyHitCount===0&&wallImpact)resolveKnifeHit(wallImpact.hit,wallImpact.direction,mode);
+  if(enemyHitCount===0&&wallImpact)resolveKnifeHit(wallImpact.hit,wallImpact.direction,mode,action.kind);
   action.hit=enemyHitCount>0||!!wallImpact;
   // Consume the existing sweep once. Keep this result through a kill/despawn.
   if(meleeSkin!=='dragon')action.contact=enemyHitCount?'body':wallImpact?'wall':null;
   action.damageResolved=true;
   if(enemyHitCount>0&&meleeSkin==="dragon"&&action.kind==="heavy")action.sourceClip="stab";
 }
-function resolveKnifeHit(h,dir,mode) {
+const axeForce=new THREE.Vector3();
+function resolveKnifeHit(h,dir,mode,kind) {
   const enemy=h.object.userData.enemy;
   const meleeSkin=activeSkinId("knife"),silentEnemyImpact=meleeSkin==="dragon";
   if(enemy&&!enemy.dead) {
@@ -4394,13 +4398,20 @@ function resolveKnifeHit(h,dir,mode) {
     enemy.combatAt=time;spawnBlood(h.point,dir);
     flashCrosshairHit();
     if(head&&!silentEnemyImpact)sfx.headshot();
-    if(damageEnemyByPlayer(enemy,dmg,head,dir)){
+    // The targeting ray still decides backstabs and visibility.
+    const axe=silentEnemyImpact ? null : AXE_CLIP_BY_ATTACK[kind];
+    const force=axe ? axeImpactDirection(axe,player.yaw,player.pitch,axeForce) : dir;
+    if(damageEnemyByPlayer(enemy,dmg,head,force,axe ? {point:h.point,axe:kind} : null)){
       if(head)spawnHeadshotBurst(h.point,dir);
       onEnemyDeath(enemy,head,gunDisplayName("knife"),golden,{sourceId:'knife',sourceSkin:meleeSkin});
     }
-    else {addHitMark(head?"head":"hit",{golden});if(!head&&!silentEnemyImpact)sfx.hit();enemy.setFlash();}
+    else {addHitMark(head?"head":"hit",{golden});if(!head&&!silentEnemyImpact)sfx.hit();}
     if(!silentEnemyImpact)sfx.impact(h.point,"knife_flesh",meleeSkin);
-  } else if(!enemy){impactVfx.surface(h,false,dir);sfx.impact(h.point,"knife_wall",activeSkinId("knife"));}
+  } else if(!enemy){
+    mapData?.siteEvents?.hit(h,time);
+    impactVfx.surface(h,false,dir,false,kind==='heavy'?3:2);
+    sfx.impact(h.point,"knife_wall",activeSkinId("knife"));
+  }
 }
 
 // 炫金雷神源 MDL 的第七段动作名就是 `knife-attack`，并带自己的 5004 音效事件。
@@ -4637,6 +4648,8 @@ function fire() {
     (terminalImpact.woodEntry || (terminalImpact.object.userData.enemy && def.penetratesEnemies));
   if (terminalImpact && !continuesAfterImpact) _playerTraceEnd.copy(terminalImpact.point);
   else _playerTraceEnd.copy(origin).addScaledVector(dir, raycaster.far);
+  suppressAlong(enemyManager.enemies,origin,_playerTraceEnd,
+    def.type==='sniper' ? .59 : def.type==='pistol' ? .23 : .39,passClear,null,impacts);
   if (playerTracerEnabled(def))
     pendingPlayerTraces.push({weaponId:currentId, end:_playerTraceEnd.clone(),style:progress.fx?signature(def.id,shotSkin,shotRank)?.id:0});
   const ionised=progress.fx&&isForged(def.id,shotSkin,shotRank)?(shotRank===8?-1:1):0;
@@ -4669,7 +4682,7 @@ function fire() {
       }
     } else {
       mapData?.siteEvents?.hit(h,time);
-      const contact=impactVfx.surface(h,true,dir,ionised);
+      const contact=impactVfx.surface(h,true,dir,ionised,def.type==='sniper'?3:1);
       sfx.impact(h.point,contact);
     }
   }
@@ -4929,7 +4942,7 @@ function updateReload(dt) {
 }
 
 // ---------- 粒子池（爆炸 / 闪光）与材质命中特效 ----------
-const impactVfx = new ImpactVfx(scene, camera);
+const impactVfx = new ImpactVfx(scene, camera, sfx);
 const grenadeVfx = new GrenadeVfx(scene, camera);
 const pool = [];
 function makePool(n) {
@@ -5019,6 +5032,17 @@ function queueEnemyImpact(hit,direction,tracer,hostile=true){
 }
 
 // ---------- 敌人感知与开火 ----------
+const lateralRay=new THREE.Raycaster();
+const passAt=new THREE.Vector3(),targetAt=new THREE.Vector3();
+function passClear(x,y,z,tx,ty,tz){
+  passAt.set(x,y,z);targetAt.set(tx,ty,tz);
+  const distance=passAt.distanceTo(targetAt);
+  if(distance<.025)return true;
+  lateralRay.ray.origin.copy(passAt);
+  lateralRay.ray.direction.subVectors(targetAt,passAt).multiplyScalar(1/distance);
+  lateralRay.far=distance-.01;
+  return !playerSkills.occludesSound(passAt,targetAt)&&!occludedByMeshes(lateralRay,obstacleFlat);
+}
 const enemySightRay = new THREE.Raycaster();
 const enemySightOrigin = new THREE.Vector3();
 const enemySightDirection = new THREE.Vector3();
@@ -5033,7 +5057,7 @@ function enemySeesPlayer(e) {
   const facing = (Math.sin(e.group.rotation.y) * dx + Math.cos(e.group.rotation.y) * dz) /
     Math.max(.01, horizontal);
   if (horizontal > 2.8 && facing < (e.awareness.memory > 0 ? -.15 : .28)) return false;
-  const eyeHeight = e.crouching ? 1.22 : 1.65;
+  const eyeHeight = e.crouching ? 1.22 : 1.65-.135*e.duck;
   enemySightOrigin.set(from.x, from.y + eyeHeight, from.z);
   enemySightDirection.set(dx, to.y + EYE - enemySightOrigin.y, dz);
   const distance = enemySightDirection.length();
@@ -5064,12 +5088,14 @@ function squadShot(a,b,actors){
   a.recoil();
   const muzzle=a.muzzleWorld(_mz),from=grenadeExposure(origin,muzzle)?muzzle:origin;
   sfx.enemyShoot(from.x,from.y,from.z,a.gunId,a.gunSkin);
-  const hit=Math.random()<Math.max(.12,.61-len*.012)*(a.objective.friendly?1:ENEMY_TUNING.acc);
+  const hit=Math.random()<(1-.43*a.pressure-.25*a.rig.balance.instability)*Math.max(.12,.61-len*.012)*(a.objective.friendly?1:ENEMY_TUNING.acc);
   if(!hit){aim.x+=line.z*.91;aim.z-=line.x*.91;aim.y+=Math.random()-.5}
   const dir=aim.clone().sub(from).normalize();
   raycaster.set(from,dir);raycaster.far=hit?from.distanceTo(aim):110;
   const wall=raycaster.intersectObjects(obstacleFlat,false)[0];
   const end=wall?.point||(hit?aim:from.clone().addScaledVector(dir,100));
+  suppressAlong(a.objective.friendly?enemyManager.enemies:friends.enemies,from,end,
+    a.sniperCadence?.55:.36,passClear,hit&&!wall?b:null);
   const tr=emitEnemyRound(from,end,a.gunId,{hit:hit&&!wall});
   if(wall){queueEnemyImpact(wall,dir,tr,!a.objective.friendly);return}
   if(!hit)return;
@@ -5089,6 +5115,7 @@ function blueScore(){return canalMode()?canalSquad.allies.reduce((sum,a)=>sum+a.
 const bomb=demolition({scene,player,red:enemyManager,blue:friends,sfx,clear:grenadeExposure,
   smoke:smokeBlocks,fire:squadShot,notify:matchNotice,blast:p=>{
     const center=p.clone();center.y+=.4;
+    impactVfx.breakage.blast(center,grenadeExposure);
     grenadeVfx.explode(center);sfx.explosion(center);emit(center,0xffb340,true);
   }});
 function enemiesShoot() {
@@ -5129,7 +5156,7 @@ function enemiesShoot() {
       1 - (e.motionSpeed || 0) * .075);
     const focus = .78 + Math.max(0, Math.min(1, e.aimFocus || 0)) * .22;
     const hitProb = Math.max(0.05, Math.min(0.95,
-      baseHit * shooterStability * focus *
+      baseHit * shooterStability * focus * (1-.43*e.pressure-.25*e.rig.balance.instability) *
       Math.max(0.5, 1 - pSpeed * 0.05) * ENEMY_TUNING.acc));
     const direct=Math.random()<hitProb;
     if(!direct){
@@ -5166,6 +5193,7 @@ function enemiesShoot() {
     }
     const end=coverHit||obstruction?.point||(direct?eye:_enemyTraceEnd);
     const hit=direct&&!coverHit&&!obstruction;
+    if(canalMode())suppressAlong(friends.enemies,start,end,e.sniperCadence?.55:.36,passClear);
     const tracer=emitEnemyRound(start,end,e.gunId,{hit});
     if(coverHit){
       sfx.skill(playerSkills.lastInterceptKind==='cage'?'cageHit':'coverHit',coverHit);
@@ -5693,6 +5721,7 @@ function quitMatchToLobby() {
   document.body.classList.remove("bomb-match");
   resetSupply();
   mapData?.siteEvents?.reset();
+  impactVfx.breakage.reset();
   updateMatchUi();
   lockRequestCancelled = true;
   matchPaused = false;
@@ -6261,6 +6290,7 @@ function endTDM(result) {
   state = "over";
   resetSupply();
   mapData?.siteEvents?.reset();
+  impactVfx.breakage.reset();
   cancelAllSkillPreviews();
   playerSkills.endMatch(player);
   matchPaused = false;
@@ -8066,6 +8096,7 @@ async function init() {
         colliders: colliders.length, obstacles: obstacleFlat.length,
         navNodes: enemyManager.navigation?.points?.length || 0,
         spawns: mapData?.spawns }),
+      breakage:impactVfx.breakage,
       impactFx: () => impactVfx.stats(),
       enemyRoundFx: (start,end,weapon='ak') => emitEnemyRound(new THREE.Vector3(...start),new THREE.Vector3(...end),weapon),
       enemyBulletState: () => ({played:enemyFlybyPlayed,occluded:enemyFlybyBlocked,

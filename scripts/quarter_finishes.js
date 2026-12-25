@@ -108,12 +108,24 @@ const surface=`
       *(1.12-.21*run-.25*damp);
   #endif
   #ifdef PANES
+    float rim=0.;
+    if(shadeUV.x<0. && shadeUV.y<.01){
+      // Keep irregular remnants along the glazing rebate only.
+      vec2 p=abs(wallSpan-.5);
+      float tooth=fract(dot(floor(streetP*3.),vec3(.153,.731,.497)));
+      float jag=.072*abs(fract(dot(wallSpan,vec2(6.2,4.3))+tooth)-.5);
+      float edge=max(p.x,p.y)-.468+jag+.085*p.x*p.y;
+      if(edge<0.)discard;
+      rim=1.-smoothstep(0.,.011,edge);
+    }
     // Each pane sees a narrow bright sky over a much darker opposite roof.
     vec3 ray=reflect(-V,streetN);
     float lintel=.02+.19*(1.-sky)+.045*(seep.g-.5);
     float horizon=smoothstep(lintel-.055,lintel+.045,ray.y);
     float wash=.45+.43*grit.b+.2*seep.r;
     diffuseColor.rgb=mix(vec3(.044,.079,.096),vec3(.172,.255,.317),horizon)*wash;
+    if(shadeUV.x<0.)diffuseColor.rgb*=max(.88,shadeUV.y);
+    diffuseColor.rgb+=rim*vec3(.51,.65,.69);
   #endif
   #ifdef BEAMS
     float drying=smoothstep(.18,.72,.43*grit.g+.27*grit.r+.30*seep.g);
@@ -180,7 +192,15 @@ export function districtShader(contact,light,grain,masonry){
       bond:{value:masonry.map},bondNormal:{value:masonry.normalMap}});
     const shared='varying vec2 shadeUV,wallSpan; varying vec3 streetP,streetN;\n';
     s.vertexShader=shared+'attribute vec2 contactUV,reveal;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n shadeUV=contactUV;wallSpan=reveal;streetP=position;streetN=normal;');
+      `#include <begin_vertex>
+       #if defined(PANES) && defined(USE_INSTANCING)
+         shadeUV=vec2(-1.,instanceColor.r);
+         wallSpan=uv;
+         streetP=(instanceMatrix*vec4(position,1.)).xyz;
+         streetN=normalize(mat3(instanceMatrix)*normal);
+       #else
+         shadeUV=contactUV;wallSpan=reveal;streetP=position;streetN=normal;
+       #endif`);
     const align=(chunk,uv)=>s.defines.COBBLES?chunk.replaceAll(uv,'stoneUV'):chunk;
     // The initial relief lookup is unshifted. The colour, normal and
     // roughness then use the same displaced flagstone coordinate.

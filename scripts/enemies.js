@@ -171,6 +171,8 @@ export class Enemy {
     this.corpseT = 0;
     this.deathSniper = false;
     this.hitTorque = 0;
+    this.pressure=this.duck=this.dodge=this.passLock=this.braceT=this.braceLock=0;
+    this.pressureGoal=null;this.duckSign=0;this.seekCover=false;
     this.onFallContact = null;
     this.blindT = 0;
     // 最近一次「暴露自己」的时刻（开火 / 被玩家命中），由 main.js 写入（见 enemiesShoot
@@ -348,6 +350,7 @@ export class Enemy {
   update(dt, player, peers = null, targetAlive = true, canSee = true, moveGoal = null) {
     if (this.dead) { this.updateCorpse(dt); return; }
 
+    if(this.pressure||this.duck||this.braceLock||this.passLock)this.advancePressure(dt);
     this.animT += dt * 8;
     this.aimHoldT = Math.max(0, this.aimHoldT - dt);
     this.stanceT = Math.max(0, this.stanceT - dt);
@@ -383,6 +386,7 @@ export class Enemy {
       this.rig.animate(dt, {
         ground:this.navigation,origin:this.group.position,
         yawSin:Math.sin(this.group.rotation.y),yawCos:Math.cos(this.group.rotation.y),
+        duck:this.duck,dodge:this.dodge,
         moved: 0, speed: 0, aim: this.aimLevel, aimPitch: this.aimPitch,
         blind: this.blindT > 0 ? 1 : 0, flinch: this.flinch, dead: false,
         airborne: this.airborne, jumpPhase: this.jumpPhase,
@@ -395,6 +399,18 @@ export class Enemy {
     }
 
     const gp = this.group.position;
+    if(this.seekCover&&canSee&&this.blindT<=0&&!this.airborne&&this.coverT<=0){
+      this.seekCover=false;
+      // A bot may only select cover against a target it has seen.
+      const limit=this.bounds;
+      this.pressureGoal=chooseCover(this.colliders,gp,player.pos,
+        (x,z)=>(!limit||Math.abs(x)<limit.hw-ENEMY_RADIUS&&Math.abs(z)<limit.hl-ENEMY_RADIUS)
+          &&!this.blockedAt(x,z)&&!this.actorBlockedAt(x,z));
+    }
+    if(this.pressureGoal&&this.coverT<=0&&this.blindT<=0&&(!this.objective||canSee)){
+      moveGoal=this.pressureGoal;
+      this.intent='suppressed-cover';
+    }
     const walkingTo = moveGoal || player.pos;
     const dx = player.pos.x - gp.x;
     const dz = player.pos.z - gp.z;
@@ -580,7 +596,7 @@ export class Enemy {
     const control = !fight ? 1 : moveGoal
       ? THREE.MathUtils.smoothstep(walkingDist,.61,1.92)*.76+.24
       : Math.min(1,wl*1.15);
-    const sp = stride*control*this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
+    const sp = (1-this.rig.balance.instability*.57)*stride*control*this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
     const tx = wl > 1e-4 ? (wx / wl) * sp : 0;
     const tz = wl > 1e-4 ? (wz / wl) * sp : 0;
     const braking=this.vel.x*tx+this.vel.z*tz<=0 || control<.44;
@@ -610,6 +626,16 @@ export class Enemy {
     const rawZ = this.vel.z * dt + (this.airborne ? 0 : sepZ);
     const [sx, sz] = this.airborne ? [rawX, rawZ] : this.avoid(rawX, rawZ);
     this.moveBy(sx, sz);
+    // The stabilising step goes through the real movement sweeps. Don't
+    // redirect a hit around a corner via the navigation steering system.
+    const force=this.rig.balance;
+    if(force.ticks&&!this.airborne&&Math.abs(force.stepX)+Math.abs(force.stepZ)>.055){
+      const x=gp.x,z=gp.z;
+      const delta=-Math.expm1(-7.8*dt)/7.8;
+      this.moveBy(force.stepX*delta,force.stepZ*delta);
+      if(Math.abs(gp.x-x)<Math.abs(force.stepX*delta)*.3)force.stepX*=.12;
+      if(Math.abs(gp.z-z)<Math.abs(force.stepZ*delta)*.3)force.stepZ*=.12;
+    }
     const moved = Math.hypot(gp.x - before.x, gp.z - before.z);
     const wanted = Math.hypot(this.vel.x, this.vel.z) * dt;
 
@@ -672,6 +698,7 @@ export class Enemy {
     this.aimPitch += (Math.max(-0.22, Math.min(0.22, wantPitch)) - this.aimPitch) * k(6);
     this.rig.animate(dt, {
       ground:this.navigation,origin:gp,yawSin:Math.sin(yaw),yawCos:Math.cos(yaw),
+      duck:this.duck,dodge:this.dodge,
       moved,                          // 本帧实际走过的路程 → 步频/步幅
       speed: speedNow,
       crouching: this.crouching,
@@ -708,12 +735,12 @@ export class Enemy {
     // ---- 点射：3~5 连发 + 停顿，替代原来的「2 秒一发」----
     // 致盲时不推进点射：updateBurst 结尾会把 wantShoot 置回 true，
     // 而旧写法在致盲分支直接 return，根本走不到这里（main.js 的 enemiesShoot 也有 blindT 守卫，是双保险）
-    if (!blind && canSee && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0 &&
+    if (!blind && canSee && !this.braceT && this.rig.balance.instability<.78 && this.awareness.reaction <= 0 && this.coverT <= 0 && this.reloadT <= 0 &&
         !this.adjustmentGoal)
       this.updateBurst(dt, dist);
     else this.wantShoot = false;
 
-    this.eyeline.copy(gp).add(new THREE.Vector3(0, this.crouching ? 1.22 : 1.68, 0));
+    this.eyeline.copy(gp).add(new THREE.Vector3(0, this.crouching ? 1.22 : 1.68-.135*this.duck, 0));
     this.applyFlash(dt);
   }
 
@@ -1026,6 +1053,37 @@ export class Enemy {
   }
 
   // 击杀 → 进入倒地状态（先不销毁：尸身要留在场上）
+  pressurize(energy,x,z){
+    if(this.dead||this.passLock>0)return;
+    this.passLock=.065;
+    this.pressure=Math.min(1,this.pressure+energy);
+    const yaw=this.group.rotation.y;
+    this.duckSign=-Math.sign(x*Math.cos(yaw)-z*Math.sin(yaw));
+    this.aimFocus*=1-.32*energy;
+    // A single passing round produces a wince. A burst can force a
+    // commitment, but never continuously renew a cease-fire.
+    if(this.pressure>.58&&this.braceLock<=0){
+      this.braceT=.22+.11*Math.abs(Math.sin(this.seed));
+      this.braceLock=1.6+.38*Math.cos(this.seed);
+      this.seekCover=true;
+      this.stanceT=Math.max(this.stanceT,this.braceT+.3);
+      this.wantShoot=false;
+    }
+  }
+
+  advancePressure(dt){
+    this.passLock=Math.max(0,this.passLock-dt);
+    this.braceT=Math.max(0,this.braceT-dt);
+    this.braceLock=Math.max(0,this.braceLock-dt);
+    this.pressure=Math.max(0,this.pressure-dt*.52);
+    const target=this.airborne?0:Math.min(1,this.pressure*1.28);
+    this.duck+=(target-this.duck)*-Math.expm1(-dt*(target>this.duck?25:7));
+    this.dodge+=(this.duckSign*target-this.dodge)*-Math.expm1(-dt*12);
+    if(!target&&this.duck<.001)this.dodge=this.duck=0;
+    if(this.braceLock<.75)this.pressureGoal=null;
+    if(!this.braceT)this.seekCover=false;
+  }
+
   takeDamage(amount, headshot = false, impactDir = null, shot = null) {
     if (this.dead) return false;
     this.health -= amount;
@@ -1056,11 +1114,11 @@ export class Enemy {
       const p=this.group.position;
       if(shot?.point)this.hitTorque=(shot.point.z-p.z)*this.deathPushX-(shot.point.x-p.x)*this.deathPushZ;
       this.ragdoll??=new SentinelRagdoll(this.rig);
-      this.ragdoll.start(this);
+      this.ragdoll.start(this,shot?.axe,shot?.point,impactDir);
       return true;
     }
     if(shot && impactDir){
-      this.rig.reactToShot(shot.point,impactDir,this.group.rotation.y,amount,headshot);
+      this.rig.reactToShot(shot.point,impactDir,this.group.rotation.y,amount,headshot,shot.axe);
       this.flinch=0;
       this.flashAmt=.38;
     }

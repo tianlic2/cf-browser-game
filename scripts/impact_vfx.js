@@ -1,3 +1,4 @@
+import {Breakage} from './field_breakage.js';
 import {impactDust} from './impact_dust.js';
 import { enemyRoundProfile, enemyExposure } from './enemy_ballistics.js?v=approach-1';
 import { createTracerMaterial, bindTracer } from './enemy_tracer_material.js?v=muzzle-ray-3';
@@ -105,7 +106,8 @@ function playerTraceDistance(tracer, fraction) {
 }
 
 export class ImpactVfx {
-  constructor(scene, camera = null) {
+  constructor(scene, camera = null, audio=null) {
+    this.breakage=new Breakage(scene,camera,audio);
     this.camera = camera;
     this.detailRay = new THREE.Raycaster();
     this.instanceWorld = new THREE.Matrix4();
@@ -337,7 +339,7 @@ export class ImpactVfx {
       if(chip)chip.sprite.material.color.setHex(heat<0?(i%3?0xff4906:0xffdd72):i===0?0xffc879:i%2?0x449dff:0xbbfaff);
     }
   }
-  surface(hit, bullet = true, incomingDirection = null,ionised=false) {
+  surface(hit, bullet = true, incomingDirection = null,ionised=false,energy=1) {
     // Decorative sheets and battens can sit just in front of the resolved box.
     // Look back along this shot only within its surface skin, after gameplay resolved it.
     if (bullet && hit.object.impactLayers && incomingDirection) {
@@ -354,6 +356,12 @@ export class ImpactVfx {
     const surface = info.impactSurfaceAt?.(hit.uv) ?? info.impactSurface ??
       (info.bulletMaterial === 'wood' ? 'wood' : 'stone');
     const pos = hit.point.clone().addScaledVector(n, .006);
+    const stage=this.breakage.hit(hit,n,incomingDirection,surface,energy);
+    if(stage<0){
+      // No floating bullet holes after the receiver has disappeared.
+      if(ionised)this.ionFlash(pos,n,1,ionised);
+      return surface;
+    }
     if (bullet) {
       if(ionised)this.ionFlash(pos,n,1,ionised);
       const q = new THREE.Quaternion().setFromUnitVectors(this.up,n);
@@ -378,11 +386,13 @@ export class ImpactVfx {
         }
       }
       q.multiply(new THREE.Quaternion().setFromAxisAngle(this.up,angle));
-      const size = (.15 + Math.random()*.045) * (surface==='cloth' ? .85 : 1);
+      const size = (.15 + Math.random()*.045) * (surface==='cloth' ? .85 : 1)
+        * (1+.216*Math.max(0,stage-1));
+      if(surface==='wood'&&stage>1)stretch=1+.13*stage;
       const mark = this.marks[this.markCursor];
       if(this.markSurface.stamp(mark,this.markCursor,hit,q,size,surface,info.impactFinish,false,this.markLighting,n,stretch)){
         mark.t = 0;mark.ionised=Number(ionised);
-        mark.life = this.markLife;
+        mark.life = stage>1?this.markLife+stage*5:this.markLife;
         this.markCursor = (this.markCursor + 1) % this.markLimit;
         this._syncMarks();
       }
@@ -575,6 +585,7 @@ export class ImpactVfx {
       if (tracer.t >= tracer.life && !contact) tracer.mesh.visible=false;
       else this._placeTracer(tracer,previous);
     }
+    this.breakage.update(dt);
     this.powder.update(dt);
     if (this.camera) this.viewRotation.setFromMatrix4(this.camera.matrixWorldInverse);
     for (const p of this.particles) {
@@ -615,6 +626,7 @@ export class ImpactVfx {
   }
 
   clear() {
+    this.breakage.reset();
     this.powder.clear();
     this.markCursor = 0;
     for (const mark of this.marks) { mark.t = Infinity; mark.life = 0; }

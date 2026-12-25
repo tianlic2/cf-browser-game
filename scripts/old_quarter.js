@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {gunzipSync} from 'three/addons/libs/fflate.module.js';
+import {glazing} from './field_breakage.js';
 import {makeKit} from './foundry_kit.js';
 import {streetLight,districtShader} from './quarter_finishes.js';
 import {archStones,facadePanels} from './quarter_masonry.js';
@@ -215,7 +216,10 @@ function dress(kit,{kind,N:[nx,ny,nz],plane,paths,axis},random,vines,corners){
     }
     band(u,y+h*.5+.092,w+.25,.118,.172,'cutstone');
     band(u,y+h*.5+.166,w+.31,.047,.22,'cutstone');
-    band(u,y,w,h,.045,'glass');
+    if(kit.windows){
+      band(u,y,w,h,.014,['steel',0x2d343b]);
+      kit.windows.push({center:at(u,y,.036),w,h,yaw,count:Math.max(2,Math.round(w/.52))});
+    }else band(u,y,w,h,.045,'glass');
     frame(u,y,w,h,.087,.116,tint);
     const count=Math.max(2,Math.round(w/.52));
     for(let i=1;i<count;i++)band(u+w*(i/count-.5),y,.036,h-.12,.085,tint);
@@ -467,7 +471,9 @@ export async function buildQuarter(scene,report=()=>{}){
     mesh.castShadow=true;
   }
   report(.57);
+  kit.windows=[];
   const random=buildDetails(data,kit,vines,shell);
+  const windows=glazing(root,kit.windows,mats.glass);
   creepers(root,vines,random);
   const detail=kit.flush('streets',false,indexMasonry);
   for(const mesh of detail.children)mesh.castShadow=!['glass','water','lamp'].includes(mesh.name.slice(8));
@@ -489,7 +495,7 @@ export async function buildQuarter(scene,report=()=>{}){
   // crates. Side faces, balconies and roofs are not ground-level cover.
   const topdown=shell.filter(s=>s.kind==='case'&&s.N[1]>.98)
     .map(s=>({kind:'crate',rings:s.paths.map(path=>path.map(v=>[v.x,v.y]))}));
-  return {name:'黑色城镇',source:'quarter',outdoor:outdoorBatches(root),visuals:[root],colliders,bounds,obstacles,topdown,
+  return {name:'黑色城镇',source:'quarter',glazing:windows,outdoor:outdoorBatches(root),visuals:[root],colliders,bounds,obstacles,topdown,
     south:starts,north:ends,headings:[south,north].map(b=>b.map(p=>p.yaw)),inside,sites,
     spawns:{player:starts,enemy:ends},spawnYaws:{player:south.map(p=>p.yaw)},
     surfaceAt,surfacesAt,blockerAt,footMaterialAt,floorY:-6.44,voidY:-8,

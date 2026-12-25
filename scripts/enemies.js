@@ -146,6 +146,7 @@ export class Enemy {
   reset(x, z, opts = {}) {
     this.clearHelmetDrop();
     this.objective=null;
+    this.palace=null;
     this.health = ENEMY_HP;
     this.maxHealth = ENEMY_HP;
     this.damage = (opts.damage ?? ENEMY_DAMAGE) * ENEMY_TUNING.dmg;
@@ -401,7 +402,7 @@ export class Enemy {
     }
 
     const gp = this.group.position;
-    if(this.seekCover&&canSee&&this.blindT<=0&&!this.airborne&&this.coverT<=0){
+    if(!this.palace&&this.seekCover&&canSee&&this.blindT<=0&&!this.airborne&&this.coverT<=0){
       this.seekCover=false;
       // A bot may only select cover against a target it has seen.
       const limit=this.bounds;
@@ -440,11 +441,13 @@ export class Enemy {
     this.scanPhase += dt * (0.6 + this.traits.scan * 0.8);
 
     // ---------- ① 转身（限角速度，不再一帧转到位）----------
-    const walkingDist = Math.hypot(walkingTo.x - gp.x, walkingTo.z - gp.z);
+    // Different floors can have the same plan coordinates.
+    const walkingDist = this.palace ? Math.hypot(walkingTo.x-gp.x,walkingTo.z-gp.z,walkingTo.y-gp.y)
+      : Math.hypot(walkingTo.x - gp.x, walkingTo.z - gp.z);
     let route = null;
     this.routeWaypointT = Math.max(0, this.routeWaypointT - dt);
     const held = this.routeWaypoint;
-    if (!crossing && !blind && walkingDist > .75 && this.navigation?.steer) {
+    if (!crossing && !blind && !(this.palace && !moveGoal) && walkingDist > .75 && this.navigation?.steer) {
       if (held && this.routeWaypointT > 0 &&
           Math.hypot(walkingTo.x-held.goalX,walkingTo.z-held.goalZ) < 1.5 &&
           Math.hypot(gp.x-held.x,gp.z-held.z) > .28) {
@@ -472,6 +475,11 @@ export class Enemy {
     if (!blind && !canSee && walkingDist > .75) targetRot = route
       ? Math.atan2(route.x, route.z)
       : Math.atan2(walkingTo.x - gp.x, walkingTo.z - gp.z);
+    // Keep the last observed direction while stepping back out of cover.
+    if(this.palace&&!blind&&!canSee&&this.awareness.memory>0&&
+        (this.palace.order==='peek'||this.palace.order==='shelter'||
+        (this.palace.order==='investigate'&&walkingDist<1.6)))
+      targetRot=Math.atan2(this.awareness.x-gp.x,this.awareness.z-gp.z);
     // 转成角速度再积分（而不是直接写角度）：这样转身有起转/收住的过渡，
     // 直接 min(TURN_RATE*dt, diff*k) 会是「匀速转到停」，看着像机器人原地打转
     const maxTurn = TURN_RATE * this.traits.turn;   // 性格：转身快慢
@@ -546,8 +554,9 @@ export class Enemy {
       if (moveGoal) {
         const gx = walkingTo.x - gp.x, gz = walkingTo.z - gp.z;
         const gd = Math.hypot(gx, gz);
-        wx = gd > .75 ? gx / gd : 0;
-        wz = gd > .75 ? gz / gd : 0;
+        const stop=this.palace?.pair?.phase ? .25 : .75;
+        wx = gd > stop ? gx / gd : 0;
+        wz = gd > stop ? gz / gd : 0;
       }
     }
     // A flow-field direction is refreshed every frame. It must not cancel an
@@ -595,7 +604,10 @@ export class Enemy {
     const fight=canSee&&!blind&&!route&&!this.airborne;
     const forward=wl>1e-4?(wx*dir.x+wz*dir.z)/wl:0;
     const stride = fight ? .65 + .35 * Math.max(0, forward) : 1;
-    const control = !fight ? 1 : moveGoal
+    // Ease into a column's shadow instead of overshooting its far edge
+    // when losing sight changes the movement mode to a full run.
+    const control = this.palace?.pair && !blind ? THREE.MathUtils.clamp(walkingDist*.58,.18,1)
+      : !fight ? 1 : moveGoal
       ? THREE.MathUtils.smoothstep(walkingDist,.61,1.92)*.76+.24
       : Math.min(1,wl*1.15);
     const sp = (1-this.rig.balance.instability*.57)*stride*control*this.speed * (this.chill>0?.54:1) * (blind ? 0.4 : 1) * pace * cornerPace;
@@ -1274,6 +1286,10 @@ export class EnemyManager {
   }
 
   resetNamePool() {
+    if(this.palace){
+      this.lastNoise=this.callout=null;this.nextCallout=0;
+      this.palace.reset();
+    }
     this._namePool = createNpcNamePool(32);
     this._nameSeq = 0;
     this.tacticalSerial = 0;
@@ -1312,6 +1328,7 @@ export class EnemyManager {
         near: anchor.near, far: anchor.far, burst: anchor.burst, pause: anchor.pause };
     } else e.tacticalProfile = travelProfile;
     e.tacticRole = Math.sign(e.tacticalProfile.lane);
+    if(this.palace)this.palace.assign(e,tacticalSlot);
     return e;
   }
 
@@ -1379,14 +1396,16 @@ export class EnemyManager {
   // timing or lane instead of becoming permanently blacklisted.
   recordDanger(position, radius = 6.5) {
     if (!position) return;
+    this.palace?.casualty(position);
     const existing = this.dangerZones.find(zone =>
+      (!this.palace||Math.abs(position.y-zone.y)<2)&&
       Math.hypot(zone.x - position.x, zone.z - position.z) < radius * .7);
     if (existing) {
       existing.x = (existing.x * existing.weight + position.x) / (existing.weight + 1);
       existing.z = (existing.z * existing.weight + position.z) / (existing.weight + 1);
       existing.weight = Math.min(3, existing.weight + .72);
       existing.at = this.senseClock;
-    } else this.dangerZones.push({ x: position.x, z: position.z, radius,
+    } else this.dangerZones.push({ x: position.x, y:position.y, z: position.z, radius,
       weight: 1, at: this.senseClock });
     if (this.dangerZones.length > 10) this.dangerZones.shift();
   }
@@ -1463,6 +1482,7 @@ export class EnemyManager {
         e.bounds = this._bounds;
         e.navigation = this.navigation;
         e.actorBodies = actorBodies;
+        if(this.palace&&e.dead)continue;
         const visible = targetAlive && (senseTarget ? senseTarget(e, player) : true);
         sight.set(e, visible);
         if (visible && this.senseClock >= this.nextCallout) {
@@ -1473,7 +1493,9 @@ export class EnemyManager {
           this.nextCallout = this.senseClock + 1.45;
         }
       }
+      if(targetAlive)this.palace?.begin(dt,this.enemies,sight);
       for (const e of this.enemies) {
+        if(this.palace&&e.dead)continue;
         if (!targetAlive) {
           e.entryPatrol = null;
           e.postKillT = Math.max(0, (e.postKillT || 0) - dt);
@@ -1504,11 +1526,20 @@ export class EnemyManager {
         e.postKillRole = '';
         const p = e.group.position, visible = sight.get(e);
         const noise = this.lastNoise && this.senseClock - this.lastNoise.at < .25 &&
+          (!this.palace || Math.abs(this.lastNoise.y-p.y)<5) &&
           Math.hypot(p.x - this.lastNoise.x, p.z - this.lastNoise.z) < this.lastNoise.radius
           ? this.lastNoise : null;
         const radio = this.callout && this.senseClock >= this.callout.deliverAt &&
           this.senseClock - this.callout.deliverAt < .25 ? this.callout : null;
         updateAwareness(e.awareness, dt, visible ? player.pos : null, noise || radio);
+        if(this.palace){
+          const goal=this.palace.plan(e,dt,this.enemies,this.dangerZones);
+          if(goal&&goal!==p)this.navigation.update(goal);
+          const perceived=visible?player.pos:e.awareness.memory>0?e.awareness:goal||p;
+          e.update(dt,{pos:perceived,eyeH:visible?player.eyeH:undefined},this.enemies,true,visible,goal);
+          if(!e.airborne)p.y=this.navigation.heightAt(p.x,p.z,p.y);
+          continue;
+        }
         const patrol = e.entryPatrol;
         if (patrol) {
           const pt = patrol.path[patrol.index];
@@ -1673,6 +1704,11 @@ export class EnemyManager {
   }
 
   loseTarget(killer = null, playerPosition = null) {
+    this.palace?.reset();
+    if(this.palace){
+      this.lastNoise=this.callout=null;
+      for(const a of this.enemies)this.palace.disengage(a);
+    }
     this.postKillSerial = (this.postKillSerial || 0) + 1;
     this.lastKiller = killer || null;
     this.lastPlayerDown = playerPosition ? {

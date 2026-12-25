@@ -64,6 +64,7 @@ import { tameEnvIntensity as tameWorldEnv } from "./envtame.js";
 import { weaponIconSvg, headshotBadgeSvg, killMedalSvg } from "./icons.js?v=hbr7-1";
 import { Minimap, mmVisible } from "./minimap.js";
 import { Lobby } from "./lobby.js?v=room-ui-1";
+import { createPalaceTactics } from './ruins_tactics.js';
 import { occludedByMeshes } from './transport_geometry_index.js';
 import { silhouettes } from './combat_silhouettes.js';
 import { weaponPreview } from "./weapon_preview.js?v=atelier-1";
@@ -3762,6 +3763,7 @@ function activateMap(selected) {
         climb: mapData.stepHeight, linkClimb:mapData.navigationLinkClimb, surfaceAt: mapData.surfaceAt,
         surfacesAt: mapData.surfacesAt, blockerAt: mapData.blockerAt });
   enemyManager.navigation = mapData.navigation || null;
+  enemyManager.palace = mapData.source==='ruins' ? createPalaceTactics(mapData.navigation,passClear) : null;
   if (minimap) {
     minimap.setSourceOverview(mapData.radarOverview || null);
     minimap.placeName=mapData.placeName;
@@ -8726,6 +8728,7 @@ async function init() {
         awareness: { mode: e.awareness.mode, visible: e.awareness.visible,
           memory: e.awareness.memory, x: e.awareness.x, z: e.awareness.z },
         mag: e.mag, reloadT: e.reloadT, coverT: e.coverT,
+        palaceOrder:e.palace?.order, palaceGoal:e.palace?.goal ? {...e.palace.goal} : null,
         tacticalRole: e.tacticalProfile?.id || null,
         tacticalSlot: e.tacticalProfile?.slot ?? null,
         routeLane: e.tacticalProfile?.lane ?? 0,

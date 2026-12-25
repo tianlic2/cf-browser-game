@@ -500,6 +500,7 @@ scripts/ruins_regalia.js
 scripts/ruins_relief.js
 scripts/ruins_ridges.js
 scripts/ruins_sanctum.js
+scripts/ruins_tactics.js
 scripts/ruins_wreckage.js
 scripts/scar_light.js
 scripts/sentinel_picking.js
@@ -688,6 +689,7 @@ tools/test_respawn_draw_browser.mjs
 tools/test_ruins_outdoors.mjs
 tools/test_ruins_rendering.mjs
 tools/test_ruins_routes_browser.mjs
+tools/test_ruins_tactics_browser.mjs
 tools/test_scar_light.mjs
 tools/test_scar_light_browser.mjs
 tools/test_scope_audio.mjs

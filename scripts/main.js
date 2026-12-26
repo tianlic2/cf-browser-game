@@ -1449,7 +1449,8 @@ const player = {
   sneaking: false,
   crouching: false,
   airDuckLift: 0,
-  jumpOriginY:0, jumpTucked:false, jumpDriveX:0, jumpDriveZ:0, jumpContact:false,windowShift:0,windowX:0,windowZ:0,
+  jumpOriginY:0, jumpTucked:false, jumpDriveX:0, jumpDriveZ:0, jumpContact:false, jumpApproach:0,
+  windowShift:0,windowX:0,windowZ:0,
   eyeH: EYE,
   viewDip: 0,   // 落地缓冲：独立于 eyeH，否则会破坏蹲伏过渡
   landingView: 0,
@@ -6442,6 +6443,7 @@ function actorSupportAt(x, z, feetY, actors) {
 
 function placePlayerAtClearSpawn() {
   player.jumpDriveX=player.jumpDriveZ=0;
+  player.jumpApproach=0;
   player.jumpContact=player.jumpTucked=false;
   player.windowShift=0;
   player.airDuckLift = 0;
@@ -6745,11 +6747,13 @@ function fitJumpOpening(dt,target,actors){
   const {x,y,z}=player.pos;
   const speed=Math.hypot(target.x,target.z);
   if(speed<.01||player.crouching||player.vel.y< -6)return;
-  const look=(.23+Math.min(.18,dt*Math.hypot(player.vel.x,player.vel.z)))/speed;
+  const look=(player.jumpApproach ? .60 : .23+Math.min(.18,dt*Math.hypot(player.vel.x,player.vel.z)))/speed;
   const px=x+target.x*look,pz=z+target.z*look;
   const apex=y+Math.max(0,player.vel.y)**2/(2*GRAVITY);
   const {rise,tuck}=mapData.jumpProfile;
-  const lip=mapData.flatFooting(px,pz,y-1.05,Math.min(apex+tuck,player.jumpOriginY+rise+tuck,y+1.02),PLAYER_RADIUS);
+  const limit=Math.min(apex+tuck,player.jumpOriginY+rise+tuck,y+1.02);
+  const slope=mapData.inclinedFooting(px,pz,y-1.05,limit,PLAYER_RADIUS);
+  const lip=Math.max(mapData.flatFooting(px,pz,y-1.05,limit,PLAYER_RADIUS),slope);
   if(!Number.isFinite(lip))return;
   // Probe from the lip, not from the knees. A projecting beam can stop a
   // standing jump before the feet reach even a low crate.
@@ -6759,10 +6763,26 @@ function fitJumpOpening(dt,target,actors){
   const tight=gap<PLAYER_TOP||!!blockedBy(px,pz,clearanceY,0,false,PLAYER_TOP);
   if(!high&&!tight)return;
   if(overlapsActors(px,clearanceY,pz,actors))return;
-  if(gap<CROUCH_TOP||blockedBy(px,pz,clearanceY,0,false,CROUCH_TOP)){
+  const blocker=blockedBy(px,pz,clearanceY,0,false,CROUCH_TOP);
+  if(gap<CROUCH_TOP||blocker){
     if(lip<y || lip>y+1.02 || player.vel.y<=0)return;
     const tx=-target.z/speed,tz=target.x/speed;
     if(Math.abs(player.vel.x*tx+player.vel.z*tz)>.5)return;
+    if(lip===slope&&blocker?.inclinedTop){
+      // A taller case can overhang one corner of the low one. Slide
+      // just far enough to clear it, then recheck before drawing up the legs.
+      if(!player.windowShift)for(const shift of [.06,-.06,.12,-.12]){
+        const sx=px+tx*shift,sz=pz+tz*shift;
+        const h=mapData.inclinedFooting(sx,sz,lip-.04,lip+.04,PLAYER_RADIUS);
+        if(!Number.isFinite(h)||blockedBy(sx,sz,h+.004,0,false,CROUCH_TOP)||
+          overlapsActors(sx,h,sz,actors)||mapData.headroom(sx,sz,h+.004,PLAYER_RADIUS)<CROUCH_TOP)continue;
+        player.windowX=Math.sign(shift)*tx;
+        player.windowZ=Math.sign(shift)*tz;
+        player.windowShift=Math.abs(shift);
+        break;
+      }
+      return;
+    }
     const left=windowShoulder(px,pz,lip,tx*.23,tz*.23,actors);
     const right=windowShoulder(px,pz,lip,-tx*.23,-tz*.23,actors);
     if(left===right)return;
@@ -6789,6 +6809,7 @@ function playerJumpVelocity(){
 function movePlayer(dt) {
   const stepX=player.pos.x,stepZ=player.pos.z;
   const startedGrounded = player.onGround;
+  const fromRest = player.vel.x**2+player.vel.z**2 < .25;
   // 死亡视角：只保留重力与落地，一切输入都不接受 —— 但**不能整块跳过这个函数**，
   // 否则在空中被打死时尸体会挂在半空 3 秒。水平速度在这段时间里按加速度自然衰减停下。
   const canAct = !dead && !backpackOpen() && !gameMenuOpen();
@@ -6797,6 +6818,7 @@ function movePlayer(dt) {
   if(flying)player.onGround=false;
   if(player.onGround || flying || !canAct || !mapData?.flatFooting){
     player.jumpDriveX=player.jumpDriveZ=0;
+    player.jumpApproach=0;
     player.jumpTucked=player.jumpContact=false;
     player.windowShift=0;
   }
@@ -6885,6 +6907,14 @@ function movePlayer(dt) {
     player.jumpBuf = 0;
     player.coyote = 0;
     player.jumpContact=!!mapData?.flatFooting;
+    if(fromRest&&startedGrounded&&mapData?.jumpApproach){
+      player.jumpApproach=mapData.jumpApproach(player.pos,target,mapData.jumpProfile);
+      if(player.jumpApproach){
+        const ratio=player.jumpApproach/Math.hypot(target.x,target.z);
+        player.vel.x=target.x*ratio;
+        player.vel.z=target.z*ratio;
+      }
+    }
     sfx.jump();
   }
 
@@ -6893,6 +6923,13 @@ function movePlayer(dt) {
   if(player.jumpContact && hasMoveInput){
     player.vel.x=jumpDrive(player.vel.x,target.x,player.jumpDriveX,dt);
     player.vel.z=jumpDrive(player.vel.z,target.z,player.jumpDriveZ,dt);
+    if(player.jumpApproach){
+      const speed=Math.hypot(player.vel.x,player.vel.z);
+      if(speed>player.jumpApproach){
+        player.vel.x*=player.jumpApproach/speed;
+        player.vel.z*=player.jumpApproach/speed;
+      }
+    }
     fitJumpOpening(dt,target,actors);
   }
   player.jumpDriveX=player.jumpDriveZ=0;
@@ -6967,7 +7004,9 @@ function movePlayer(dt) {
   // the horizontal step allowance to pull the feet up to an unreached top.
   if(!flying && mapData?.flatFooting){
     const edge=mapData.flatFooting(player.pos.x,player.pos.z,prevY-.6,prevY+.001,.29);
-    player.groundY=Math.max(player.groundY,edge);
+    const slope=mapData.inclinedFooting(player.pos.x,player.pos.z,prevY-.6,prevY+supportStep,.28,
+      player.onGround?prevY:undefined);
+    player.groundY=Math.max(player.groundY,edge,slope);
   }
   const vyBefore = player.vel.y;
   const verticalDelta=exactVertical?ballisticDisplacement(vyBefore,GRAVITY,dt):vyBefore*dt;

@@ -94,6 +94,17 @@ export function intersectsBrush(c, x, z, feet = 0, radius = .45, step = .5,
   if (c.active === false) return false;
   if ((c.y0 ?? 0) >= feet + height) return false;
   if (Math.abs(x-c.x) >= c.hx+radius || Math.abs(z-c.z) >= c.hz+radius) return false;
+  // Expanding a tilted plane by the torso radius also raises its top.
+  // Once the feet clear the actual adjacent lip it is no longer a wall.
+  if(c.inclinedTop){
+    const lip=c.inclinedTop(x,z,radius,step>0?feet+step:Infinity);
+    if(Number.isFinite(lip)){
+      if(lip<=feet+step+.001)return false;
+      // A horizontal move can meet the rising top itself before a
+      // vertical wall triangle. Stop there so the old foot can land.
+      if(brushContainsPoint(c,x,feet+step,z,.002))return true;
+    }
+  }
   // Rectangular/programmatic brushes keep the classic global-top shortcut.
   // Imported BSP leaves may overlap vertically, so their top is a legal step
   // only when that face is exposed on the outside of the complete solid union.

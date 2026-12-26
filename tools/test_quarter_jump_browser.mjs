@@ -126,6 +126,90 @@ try{
  assert.ok(controls[4].peak<.1 && controls[4].rise<1.06);
  console.log({controls,high:rows.filter(r=>r.high).length,landed:rows.filter(r=>r.landed).length,windows:rows.filter(r=>r.through).length});
  const failed=rows.filter(r=>r.jumps!==1||(r.high ? r.landed||r.advance>.11||r.rise>1.051 : !(r.landed||r.through)));
+ // Waterway stairs and the two tilted boxes. Only set the initial pose.
+ // The second jump starts where the first one actually settled.
+ const waterway=[];
+ for(const hz of [20,30,60,90,120,144,240]){
+   for(const weapon of ['ak','knife']){
+     await p.evaluate(weapon=>{
+       const t=__tactical;t.switchWeapon(weapon,true);t.clearSwitch();
+       if(t.curId()!==weapon)throw Error('unexpected weapon '+t.curId());
+     },weapon);
+     const place=async(x,z,yaw)=>p.evaluate(({x,z,yaw})=>{
+       const t=__tactical,a=t.player,y=t.demolitionActors().nav.surfaceAt(x,z,-1);
+       if(!Number.isFinite(y))throw Error('Missing start floor');
+       a.pos.set(x,y,z);a.vel.set(0,0,0);
+       Object.assign(a,{groundY:y,yaw,eyeH:1.62,onGround:true,crouching:false,jumpBuf:0,coyote:0});
+     },{x,z,yaw});
+     async function move(key,jump,hold,settle=.48){
+       await p.keyboard.down(key);
+       if(jump)await p.keyboard.down('Space');
+       const step=(seconds)=>p.evaluate(({seconds,hz})=>{
+         const t=__tactical,a=t.player,out=[];
+         for(let i=0;i<Math.round(seconds*hz);i++){
+           const x=a.pos.x,z=a.pos.z;
+           t.movementStep(1/hz);
+           const speed=Math.hypot(a.pos.x-x,a.pos.z-z)*hz;
+           if(!Number.isFinite(a.pos.y+speed)||speed>7.21)throw Error('Invalid displacement '+[hz,speed,...a.pos.toArray()]);
+           out.push({x:a.pos.x,y:a.pos.y,z:a.pos.z,ground:a.onGround});
+         }
+         return out;
+       },{seconds,hz});
+       const path=await step(hold);
+       await p.keyboard.up(key);
+       if(jump)await p.keyboard.up('Space');
+       path.push(...await step(settle));
+       return path;
+     }
+     const verify=async(path,kind)=>{
+       const end=path.at(-1),label=JSON.stringify({kind,hz,weapon,end});
+       assert.ok(path.slice(-Math.ceil(.2*hz)).every(f=>f.ground),label);
+       const support=await p.evaluate(({kind,x,z,y})=>{
+         const t=__tactical,ray=new t.THREE.Raycaster();
+         // An off-centre foot may overlap a cap while the player's middle
+         // is above a lower tread. Cast through the actual strip.
+         if(kind==='cap')z=-5.03;
+         ray.set(new t.THREE.Vector3(x,y+.05,z),new t.THREE.Vector3(0,-1,0));
+         const hit=ray.intersectObjects(t.scene.getObjectByName('foundry-district').children,false)[0];
+         return {height:hit?.point.y,name:hit?.object.name};
+       },{kind,...end});
+       assert.ok(Math.abs(support.height-end.y)<.005,label+' '+JSON.stringify(support));
+       if(kind==='cap')assert.ok(Math.abs(end.z+5.03)<.41,label);
+       if(kind==='small'||kind==='high')assert.equal(support.name,'district-packing',label);
+       if(kind==='small')assert.ok(end.y> -2.05&&end.y< -1.88,label);
+       if(kind==='high')assert.ok(end.y> -1.2&&end.y< -1,label);
+       if(kind==='floor')assert.ok(path.every(f=>f.z>=-2.508&&f.y< -1.65)&&end.y< -2.85,label);
+       waterway.push({kind,hz,weapon,end});
+     };
+     await place(-41.5447,-4.21,-Math.PI/2);
+     await verify(await move('w',true,.55),'small');
+     await verify(await move('w',true,.52),'high');
+     for(const [x,z] of [[-40.63,-3.22],[-40.22,-2.588]]){
+       await place(x,z,0);
+       await verify(await move('w',true,.52),'small');
+     }
+     await place(-38.86,-2.45,0);
+     await verify(await move('w',true,.8),'floor');
+     await place(-41.6,-5.68,-Math.PI/2);
+     await verify(await move('d',false,.105),'cap');
+     await place(-41.6,-5.68,-Math.PI/2);
+     await verify(await move('d',true,.24),'cap');
+     const up=await move('w',false,weapon==='knife'?.85:1.09);
+     assert.ok(up.every(f=>f.ground)&&up.at(-1).x> -35.9,JSON.stringify({weapon,hz,start:up[0],end:up.at(-1),air:up.find(f=>!f.ground)}));
+     await verify(up,'cap');
+     const down=await move('s',false,weapon==='knife'?1.10:1.4);
+     assert.ok(down.every(f=>f.ground)&&down.at(-1).x< -43,JSON.stringify({weapon,hz,start:down[0],end:down.at(-1),air:down.find(f=>!f.ground)}));
+     await verify(down,'cap');
+     await place(-44.55,-5.03,-Math.PI/2);
+     const climb=await move('w',true,weapon==='knife'?1.7:2.0);
+     const contact=climb.findIndex(f=>f.ground);
+     assert.ok(contact>0&&climb.slice(contact).every(f=>f.ground)&&climb.at(-1).x> -35.7,
+       JSON.stringify({hz,weapon,contact,last:climb.at(-1)}));
+     await verify(climb,'cap');
+   }
+ }
+ assert.equal(await p.evaluate(()=>__tactical.loopErrors()),0);
+ console.log('Waterway checks passed',waterway.length);
  console.log({checked:rows.length,failed,errors});
  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
 }finally{await browser.close()}

@@ -8,7 +8,7 @@ import {cargoJoinery,closeCrateEdges} from './quarter_joinery.js';
 import {indexMasonry} from './ruins_geometry.js?v=palace-2';
 import {outdoorBatches} from './ruins_outdoors.js';
 import {dawn} from './ruins_dawn.js?v=palace-3';
-import {indexStaticBrushes,brushCandidates,brushBottom} from './brush_collision.js?v=ruins-1';
+import {indexStaticBrushes,brushCandidates,brushBottom,brushTop} from './brush_collision.js?v=ruins-1';
 import {buildWalkSurfaces} from './goldsrc_surface.js';
 
 import {grainMap,packDetails} from './ruins_finish.js?v=palace-3';
@@ -398,6 +398,83 @@ function zonePaint(root,sites){
   }
 }
 
+// The canal stairs have narrow sloping stone caps. The boxes next to them
+// sit tilted on the bank. Bind the visible top to its own solid once, so
+// both the side sweep and the landing use the height nearest the player's feet.
+function inclinedFootings(shell,colliders,surfaceAt){
+  const tops=[];
+  for(const {kind,vertices,N:[nx,ny,nz],plane} of shell){
+    if(ny<.8||ny>=1||(kind!=='case'&&kind!=='lime'))continue;
+    const xs=vertices.map(p=>p[0]),zs=vertices.map(p=>p[2]);
+    const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs);
+    const span=Math.max(x1-x0,z1-z0),width=Math.min(x1-x0,z1-z0);
+    if(kind==='lime'&&(span<2||width>.35))continue;
+    const x=(x0+x1)/2,z=(z0+z1)/2;
+    const level=(x,z)=>(plane-nx*x-nz*z)/ny;
+    const solid=brushCandidates(colliders,x,z,0).find(c=>Math.abs(brushTop(c,x,z)-level(x,z))<.004);
+    if(!solid||solid.inclinedTop)continue;
+    const curb=kind==='lime';
+    const end=curb ? solid.x+solid.hx : x1;
+    solid.inclinedTop=(x,z,radius,stepLimit=Infinity)=>{
+      // Clamp to the lip, never extrapolate a slope past its ends. The
+      // rendered shell, including any cutouts, has the final say.
+      let px=Math.max(x0+.0001,Math.min(end-.0001,x));
+      const pz=Math.max(z0+.0001,Math.min(z1-.0001,z));
+      if((px-x)**2+(pz-z)**2>radius*radius)return -Infinity;
+      // When transferring from a tread to the side cap, the downhill
+      // heel can reach it first. Keep the same step limit, and sample
+      // only the part of the cap under the player's cylinder.
+      if(curb&&px<=x1&&level(px,pz)>stepLimit&&nx!==0){
+        const heel=(plane-ny*(stepLimit-.002)-nz*pz)/nx;
+        if(heel>=x0&&heel<=x1&&Math.abs(heel-x)<=.35)px=heel;
+      }
+      // The final section of each cap levels out at the landing.
+      const expected=Math.min(solid.h,level(px,pz));
+      let y=surfaceAt(px,pz,expected+.004);
+      // Quantised triangles along the cap have sub-millimetre seams.
+      // Try a neighbour on the same cross-section, never a made-up height.
+      if(curb&&Math.abs(y-expected)>.004)
+        y=surfaceAt(px,pz+(pz<(z0+z1)/2 ? .001 : -.001),expected+.004);
+      return Math.abs(y-expected)<.004?y:-Infinity;
+    };
+    tops.push({height:solid.inclinedTop,curb,x0,x1});
+  }
+  function inclinedFooting(x,z,low,high,radius,standingY){
+    let best=-Infinity;
+    for(const top of tops){
+      const walking=standingY!==undefined;
+      let y=top.height(x,z,radius,walking?high:Infinity);
+      if(standingY!==undefined&&top.curb&&!Number.isFinite(y)){
+        // Maintain contact at a level edge until the trailing heel clears
+        // the solid. Starting a fall earlier causes a lateral ejection.
+        const heel=top.height(x,z,.45);
+        if(Math.abs(heel-standingY)<.003)y=heel;
+        else if(Math.abs(heel-standingY)<.2)y=top.height(x,z,.32);
+      }
+      if(y>=low&&y<=high&&y>best)best=y;
+    }
+    return best;
+  }
+  // W + Space in the same frame starts with a frame-dependent fraction
+  // of ground speed. Give a short hop from rest a consistent approach.
+  // A running jump keeps its momentum and can still clear the entire curb.
+  function jumpApproach(pos,wish,profile){
+    const speed=Math.hypot(wish.x,wish.z);
+    if(!speed)return 0;
+    const dx=wish.x/speed,dz=wish.z/speed;
+    for(const top of tops){
+      const lip=top.height(pos.x+dx*.8,pos.z+dz*.8,.45);
+      const rise=lip-pos.y;
+      if(rise<.4||rise>profile.rise+profile.tuck)continue;
+      if(!top.curb)return Math.min(speed,3);
+      if(Math.abs(dz)>.9&&pos.x>=top.x0&&pos.x<=top.x1&&rise<profile.rise)
+        return Math.min(speed,1.65);
+    }
+    return 0;
+  }
+  return {inclinedFooting,jumpApproach};
+}
+
 export async function buildQuarter(scene,report=()=>{}){
   const [bytes,{materials:mats,layout,width,height},sky]=await Promise.all([archive('survey'),finishes(),new T.CubeTextureLoader().loadAsync(
     ['px','nx','py','ny','pz','nz'].map(s=>new URL('../assets/transport-materials/sky/'+s+'.webp',import.meta.url).href))]);
@@ -460,6 +537,7 @@ export async function buildQuarter(scene,report=()=>{}){
     }
   }
   const {surfaceAt,surfacesAt,blockerAt,footMaterialAt,flatFooting}=buildWalkSurfaces(walk,footings);
+  const slopes=inclinedFootings(shell,colliders,surfaceAt);
   const district=kit.flush('district',true,(geo,key)=>{
     if(facades.has(key))geo.userData.facades=facades.get(key);
     const uv=charts.get(key);
@@ -519,7 +597,7 @@ export async function buildQuarter(scene,report=()=>{}){
       // Leave a small time window to clear the edge near the apex.
       liftFor(height){return Math.max(0,Math.min(this.tuck,height-this.rise+.08))}
     }),
-    flatFooting,headroom,hasVerticalClearance,strictAirborneSupport:true,exactJumpMotion:true,
+    flatFooting,...slopes,headroom,hasVerticalClearance,strictAirborneSupport:true,exactJumpMotion:true,
     smoothGroundTransitions:true,downhillViewRecovery:5.2,
     background:sky,environment:sky,fog:new T.FogExp2(0xb2c6da,.0126),
     renderLook:{sunPosition:sun,sunIntensity:4.78,sunColor:0xffe1c1,exposure:1.075,
